@@ -31,7 +31,7 @@ export function Recovery({ view, onNavigate }: { view: AuthView; onNavigate: (v:
         {isReset ? <>
           <Field label="New password" type="password" placeholder="Enter new password" />
           <Field label="Confirm new password" type="password" placeholder="Enter password again" />
-        </> : <Field label="APU email" type="email" placeholder="name@mail.apu.edu.my" defaultValue="aisyah@mail.apu.edu.my" />}
+        </> : <Field label="APU email" type="email" placeholder="Enter APU email" defaultValue="aisyah@mail.apu.edu.my" />}
         <Button full size="lg">{isReset ? 'Reset password' : 'Send reset link'}</Button>
       </form>
     </>

@@ -78,3 +78,32 @@
 .filter-select-menu li:hover{background:#F1F5F9}
 .filter-select-menu li.active{background:#EFF6FF;color:#2563EB;font-weight:600}
 .filter-select:last-child .filter-select-menu{left:auto;right:0}
+
+/* ===== My Redemptions: mobile card list ===== */
+.redemption-list{list-style:none;margin:0;padding:0}
+.redemption-list li{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:14px 16px;border-bottom:1px solid #EEF2F7}
+.redemption-list li:last-child{border-bottom:0}
+.rl-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.rl-main strong{font-size:14px;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-main small{font-size:12px;color:#64748B}
+.rl-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.rl-cost{font-size:14px;font-weight:700;color:#0F172A;white-space:nowrap}
+.rl-side > *:last-child{font-size:11px;padding:2px 8px;white-space:nowrap}
+.redemption-list li.clickable{cursor:pointer}
+.redemption-list li.clickable:active{background:#F8FAFC}
+
+/* ===== Mobile: no horizontal overflow + full-width tabs ===== */
+@media (max-width:767px){
+  html,body,#root{width:100%;max-width:100%;overflow-x:hidden}
+  .activity-card{max-width:100%;overflow:hidden}
+}
+
+/* ===== My Redemptions: desktop table column widths ===== */
+.redemptions-table{width:100%;table-layout:fixed}
+.redemptions-table th:nth-child(1),.redemptions-table td:nth-child(1){width:32%}
+.redemptions-table th:nth-child(2),.redemptions-table td:nth-child(2){width:18%}
+.redemptions-table th:nth-child(3),.redemptions-table td:nth-child(3){width:14%}
+.redemptions-table th:nth-child(4),.redemptions-table td:nth-child(4){width:20%}
+.redemptions-table th:nth-child(5),.redemptions-table td:nth-child(5){width:16%;text-align:right}
+.redemptions-table td.redemption-action{white-space:nowrap}
+.redemptions-table td.redemption-action > *{margin-left:auto}

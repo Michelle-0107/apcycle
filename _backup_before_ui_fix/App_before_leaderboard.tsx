@@ -375,7 +375,7 @@ function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => void; onL
         <p>Sign in to continue to your APCycle account.</p>
       </div>
       <form onSubmit={submit} className="auth-form">
-        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP Key or TPKey@mail.apu.edu.my" error={error} onChange={() => setError('')} />
+        <Field label="Email or APU ID" name="identity" placeholder="e.g. APU email" error={error} onChange={() => setError('')} />
         <Field
           label="Password"
           name="password"
@@ -424,7 +424,7 @@ function Register({ onNavigate }: { onNavigate: (v: AuthView) => void }) {
       <form onSubmit={submit} className="auth-form form-grid">
         <Field label="APU ID" placeholder="e.g. TP089491" defaultValue="TP089491" hint="Your student or staff identification number" />
         <Field label="Full name" placeholder="As shown on your APU ID" />
-        <div className="grid-full"><Field label="APU email" type="email" placeholder="name@mail.apu.edu.my" error={submitted ? 'Use your official APU email address.' : undefined} /></div>
+        <div className="grid-full"><Field label="APU email" type="email" placeholder="Enter APU email" error={submitted ? 'Use your official APU email address.' : undefined} /></div>
         <div className="grid-full">
           <Field label="Password" type={showPassword ? 'text' : 'password'} placeholder="Create a strong password" action={<button type="button" className="icon-button input-eye" onClick={() => setShowPassword(!showPassword)}><Eye size={18} /></button>} />
           <div className="password-strength"><ProgressBar value={72} /><span><strong>Good</strong> · Use 8+ characters, a number and symbol</span></div>
@@ -477,7 +477,7 @@ function Recovery({ view, onNavigate }: { view: AuthView; onNavigate: (v: AuthVi
         {isReset ? <>
           <Field label="New password" type="password" placeholder="Enter new password" />
           <Field label="Confirm new password" type="password" placeholder="Enter password again" />
-        </> : <Field label="APU email" type="email" placeholder="name@mail.apu.edu.my" defaultValue="aisyah@mail.apu.edu.my" />}
+        </> : <Field label="APU email" type="email" placeholder="Enter APU email" defaultValue="aisyah@mail.apu.edu.my" />}
         <Button full size="lg">{isReset ? 'Reset password' : 'Send reset link'}</Button>
       </form>
     </>
