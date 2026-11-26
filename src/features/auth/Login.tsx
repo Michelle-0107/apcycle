@@ -1,0 +1,63 @@
+import React, { useState } from 'react'
+import {
+  Eye,
+  EyeOff,
+} from 'lucide-react'
+import type { Role, AuthView } from '../../types/index'
+import { roleDetails } from '../../shared/config/roleDetails'
+import { Button } from '../../shared/components/Button'
+import { Field } from '../../shared/components/Field'
+import { Checkbox } from '../../shared/components/Checkbox'
+
+export function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => void; onLogin: (r: Role) => void }) {
+  const [role, setRole] = useState<Role>('Campus User')
+  const [showPassword, setShowPassword] = useState(false)
+  const [remember, setRemember] = useState(true)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget as HTMLFormElement)
+    if (!String(data.get('identity')).trim()) {
+      setError('Please enter your APU ID or email address.')
+      return
+    }
+    setLoading(true)
+    window.setTimeout(() => onLogin(role), 650)
+  }
+  return (
+    <>
+      <div className="auth-heading">
+        <h2>Welcome back</h2>
+        <p>Sign in to continue to your APCycle account.</p>
+      </div>
+      <form onSubmit={submit} className="auth-form">
+        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP089491 or name@mail.apu.edu.my" error={error} onChange={() => setError('')} />
+        <Field
+          label="Password"
+          name="password"
+          placeholder="Enter your password"
+          type={showPassword ? 'text' : 'password'}
+          defaultValue="password123"
+          action={<button type="button" className="icon-button input-eye" onClick={() => setShowPassword(!showPassword)} aria-label="Toggle password">{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+        />
+        <div className="form-row">
+          <Checkbox label="Remember me" checked={remember} onChange={() => setRemember(!remember)} />
+          <button type="button" className="link-button" onClick={() => onNavigate('forgot')}>Forgot password?</button>
+        </div>
+        <Button full size="lg" loading={loading}>Sign in</Button>
+      </form>
+      <div className="divider"><span>Demo access</span></div>
+      <div className="role-switcher">
+        <span>Sign in as:</span>
+        <div className="role-grid">
+          {(Object.keys(roleDetails) as Role[]).map((item) => {
+            const Icon = roleDetails[item].icon
+            return <button key={item} className={role === item ? 'active' : ''} onClick={() => setRole(item)}><Icon size={17} /><span>{item}</span></button>
+          })}
+        </div>
+      </div>
+      <p className="auth-switch">New to APCycle? <button onClick={() => onNavigate('register')}>Create an account</button></p>
+    </>
+  )
+}

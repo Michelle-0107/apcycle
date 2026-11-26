@@ -1,0 +1,33 @@
+import { useState } from 'react'
+import { Bell, CircleHelp, FileText, Gift, Home, Layers, Leaf, LogOut, MapPin, Settings, User, Users } from 'lucide-react'
+import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
+import { type AdminPage, AdminDashboard, EnvironmentalImpact, UsersStaff, BoothsAdmin, AdminBatches, RewardsAdmin, ReportsAdmin } from './components'
+
+type AdminKey = AdminPage | 'Admin guide' | 'System settings'
+const NAV: ShellNavItem<AdminKey>[] = [
+  { key: 'Dashboard', label: 'Dashboard', icon: Home }, { key: 'Environmental Impact', label: 'Environmental Impact', icon: Leaf }, { key: 'Users & Staff', label: 'Users & Staff', icon: Users },
+  { key: 'Booths', label: 'Booths', icon: MapPin }, { key: 'Recycling Batches', label: 'Recycling Batches', icon: Layers }, { key: 'Rewards', label: 'Rewards', icon: Gift }, { key: 'Reports', label: 'Reports', icon: FileText },
+]
+
+export function AdminApp({ onSignOut }: { onSignOut: () => void }) {
+  const [page, setPage] = useState<AdminPage>('Dashboard')
+  const { toast, notify, clear } = useToast()
+  const navigate = (next: AdminKey) => { if (next === 'Admin guide' || next === 'System settings') return; setPage(next); window.scrollTo({ top: 0 }) }
+  return <AppShell<AdminKey>
+    shellClass="admin-shell" mainClass="admin-content"
+    user={{ name: 'Sarah Tan', caption: 'System Administrator' }}
+    navItems={NAV} footerItems={[{ key: 'Admin guide', label: 'Admin guide', icon: CircleHelp, navigable: false }, { key: 'System settings', label: 'System settings', icon: Settings, navigable: false }]}
+    active={page} onNavigate={navigate} onSignOut={onSignOut}
+    topbarActions={<button className="icon-button bell-button"><Bell /><i>6</i></button>}
+    profileMenu={() => <><button><User /> Profile</button><button><Settings /> System settings</button><i /><button className="danger-text" onClick={onSignOut}><LogOut /> Sign out</button></>}
+    bottomNav={{ keys: ['Dashboard', 'Users & Staff', 'Recycling Batches', 'Reports'], more: true, moreKeys: ['Environmental Impact', 'Booths', 'Rewards'] }}
+    toast={toast} onToastClose={clear}>
+    {page === 'Dashboard' && <AdminDashboard notify={notify} />}
+    {page === 'Environmental Impact' && <EnvironmentalImpact />}
+    {page === 'Users & Staff' && <UsersStaff notify={notify} />}
+    {page === 'Booths' && <BoothsAdmin notify={notify} />}
+    {page === 'Recycling Batches' && <AdminBatches notify={notify} />}
+    {page === 'Rewards' && <RewardsAdmin notify={notify} />}
+    {page === 'Reports' && <ReportsAdmin notify={notify} />}
+  </AppShell>
+}

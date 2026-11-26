@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { useAppState } from '../../state/AppContext'
+import { timeAgo } from '../../lib/format'
+import { AlertTriangle, Award, Bell, BookOpen, Gift, Home, LogOut, PackageCheck, QrCode, RotateCcw, Trophy, User } from 'lucide-react'
+import { Button } from '../../shared/components/Button'
+import { Modal } from '../../shared/components/Modal'
+import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
+import type { CampusPage } from '../../types/index'
+import { CampusDashboard } from './pages/DashboardPage'
+import { QueueScreen } from './pages/MyQrPage'
+import { JoinQueueFlow } from './components/JoinQueueModal'
+import { ItemsScreen } from './pages/MyItemsPage'
+import { RewardsScreen } from './pages/RewardsPage'
+import { LeaderboardScreen } from './pages/LeaderboardPage'
+import { GuideScreen } from './pages/GuidePage'
+import { ProfileScreen } from './pages/ProfilePage'
+import { NOTIFICATION_ICONS, NotificationsScreen } from './pages/NotificationsPage'
+
+const NAV: ShellNavItem<CampusPage>[] = [
+  { key: 'Dashboard', label: 'Dashboard', icon: Home }, { key: 'My QR', label: 'My QR', icon: QrCode }, { key: 'My Items', label: 'My Items', icon: PackageCheck },
+  { key: 'Rewards', label: 'Rewards', icon: Gift }, { key: 'Leaderboard', label: 'Leaderboard', icon: Trophy }, { key: 'Guide', label: 'Guide', icon: BookOpen },
+]
+const FOOTER: ShellNavItem<CampusPage>[] = [{ key: 'Profile', label: 'Profile', icon: User }, { key: 'Notifications', label: 'Notifications', icon: Bell }]
+
+export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
+  const [page, setPage] = useState<CampusPage>('Dashboard')
+  const [notificationMenu, setNotificationMenu] = useState(false)
+  const [joinFlow, setJoinFlow] = useState(false)
+  const [inQueue, setInQueue] = useState(false)
+  const { data, tier, unreadCount, markAllNotificationsRead, resetDemo, pending } = useAppState()
+  const [resetOpen, setResetOpen] = useState(false)
+  const { toast, notify, clear } = useToast()
+  const navigate = (next: CampusPage) => { setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  return <AppShell<CampusPage>
+    shellClass="campus-shell" mainClass="campus-content"
+    user={{ name: 'Michelle Lee', caption: <><i className={`tier-dot tier-dot--${tier.name.toLowerCase()}`} />{tier.name} tier</> }}
+    navItems={NAV} footerItems={FOOTER} active={page} onNavigate={navigate} onSignOut={onSignOut}
+    onProfileToggle={() => setNotificationMenu(false)}
+    topbarActions={<div className="dropdown-wrap"><button className="icon-button bell-button" onClick={() => setNotificationMenu(!notificationMenu)}><Bell size={21} />{unreadCount > 0 && <i>{unreadCount}</i>}</button>{notificationMenu && <div className="dropdown notifications"><div className="dropdown-title"><strong>Notifications</strong><button onClick={() => markAllNotificationsRead()}>Mark all read</button></div>{data.notifications.slice(0, 3).map((n) => { const Icon = n.severity === 'warning' ? AlertTriangle : NOTIFICATION_ICONS[n.type]; return <div className={`notification ${n.read ? '' : 'unread'}`} key={n.id}><span className="notif-icon"><Icon size={16} /></span><p><strong>{n.title}</strong><small>{n.body}</small><time>{timeAgo(n.createdAt)}</time></p></div> })}<button className="dropdown-footer" onClick={() => { navigate('Notifications'); setNotificationMenu(false) }}>View all notifications</button></div>}</div>}
+    profileMenu={(close) => <><button onClick={() => { navigate('Profile'); close() }}><User size={17} /> Profile</button><button onClick={() => { navigate('Rewards'); close() }}><Award size={17} /> {data.user.availablePoints.toLocaleString()} points</button><i /><button className="demo-reset" onClick={() => { close(); setResetOpen(true) }}><RotateCcw size={16} /> Reset demo data</button><button className="danger-text" onClick={onSignOut}><LogOut size={17} /> Sign out</button></>}
+    bottomNav={{ keys: ['Dashboard', 'My Items', 'My QR', 'Rewards'], centerKey: 'My QR', more: true, moreKeys: ['Leaderboard', 'Guide', 'Profile'] }}
+    toast={toast} onToastClose={clear}
+    overlays={<>
+      <JoinQueueFlow open={joinFlow} onClose={() => setJoinFlow(false)} onComplete={() => { setInQueue(true); setPage('My QR'); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }} />
+      <Modal open={resetOpen} title="Reset demo data?" onClose={() => { if (!pending) setResetOpen(false) }} actions={<><Button variant="secondary" disabled={pending} onClick={() => setResetOpen(false)}>Cancel</Button><Button loading={pending} disabled={pending} onClick={async () => { await resetDemo(); setResetOpen(false); notify('Demo data reset to the starting state') }}>Reset demo data</Button></>}>
+        <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
+      </Modal>
+    </>}>
+    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} />}
+    {page === 'My QR' && <QueueScreen inQueue={inQueue} setInQueue={setInQueue} startJoin={() => setJoinFlow(true)} />}
+    {page === 'My Items' && <ItemsScreen />}
+    {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}
+    {page === 'Leaderboard' && <LeaderboardScreen />}
+    {page === 'Guide' && <GuideScreen />}
+    {page === 'Profile' && <ProfileScreen notify={notify} />}
+    {page === 'Notifications' && <NotificationsScreen />}
+  </AppShell>
+}
