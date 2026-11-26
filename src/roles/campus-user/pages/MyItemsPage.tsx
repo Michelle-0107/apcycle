@@ -20,15 +20,15 @@ import { ItemIcon } from '../../../shared/components/ItemIcon'
 import { PageHeading } from '../../../shared/components/PageHeading'
 import { Tabs } from '../../../shared/components/Tabs'
 
-export function ItemsScreen() {
+export function ItemsScreen({ initialItemId, onClearInitial }: { initialItemId?: string | null; onClearInitial?: () => void } = {}) {
   const [tab, setTab] = useState('All')
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<(typeof campusItems)[number] | null>(null)
+  const [selected, setSelected] = useState<(typeof campusItems)[number] | null>(() => campusItems.find((i) => i.id === initialItemId) ?? null)
   const filtered = campusItems.filter((item) => {
     const statusMatch = tab === 'All' || (tab === 'In Progress' ? ['Under Assessment', 'In Repair'].includes(item.status) : tab === 'Reused' ? item.status === 'Reusable' : item.status === tab)
     return statusMatch && `${item.name} ${item.id}`.toLowerCase().includes(search.toLowerCase())
   })
-  if (selected) return <ItemDetail item={selected} onBack={() => setSelected(null)} />
+  if (selected) return <ItemDetail item={selected} onBack={() => { setSelected(null); onClearInitial?.() }} />
   return <>
     <PageHeading title="My Items" />
     <Card className="items-card">

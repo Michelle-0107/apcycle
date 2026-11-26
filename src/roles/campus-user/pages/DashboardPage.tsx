@@ -20,7 +20,7 @@ import { campusItems } from '../data'
 import { itemTone } from '../../../shared/utils/itemTone'
 import { ItemIcon } from '../../../shared/components/ItemIcon'
 
-export function CampusDashboard({ navigate, inQueue }: { navigate: (page: CampusPage) => void; inQueue: boolean }) {
+export function CampusDashboard({ navigate, inQueue, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; openItem?: (id: string) => void }) {
   const { data, tier } = useAppState()
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -56,7 +56,7 @@ export function CampusDashboard({ navigate, inQueue }: { navigate: (page: Campus
     <div className="campus-dashboard-grid">
       <Card className="recent-list-card">
         <div className="section-heading"><div><h3>Recent items</h3></div><Button variant="ghost" size="sm" onClick={() => navigate('My Items')}>View all <ChevronRight size={16} /></Button></div>
-        <div className="recent-list">{campusItems.map((item) => <button key={item.id} className={`row--${itemTone(item.status)}`} onClick={() => navigate('My Items')}><ItemIcon category={item.category} status={item.status} /><span><strong>{item.name}</strong><small><span className="item-id">{item.id} · </span>{item.date}</small></span><StatusBadge>{item.status}</StatusBadge><ChevronRight size={17} /></button>)}</div>
+        <div className="recent-list">{campusItems.map((item) => <button key={item.id} className={`row--${itemTone(item.status)}`} onClick={() => (openItem ? openItem(item.id) : navigate('My Items'))}><ItemIcon category={item.category} status={item.status} /><span><strong>{item.name}</strong><small><span className="item-id">{item.id} · </span>{item.date}</small></span><StatusBadge>{item.status}</StatusBadge><ChevronRight size={17} /></button>)}</div>
       </Card>
     </div>
   </>

@@ -24,13 +24,14 @@ const FOOTER: ShellNavItem<CampusPage>[] = [{ key: 'Profile', label: 'Profile', 
 
 export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
   const [page, setPage] = useState<CampusPage>('Dashboard')
+  const [openItemId, setOpenItemId] = useState<string | null>(null)
   const [notificationMenu, setNotificationMenu] = useState(false)
   const [joinFlow, setJoinFlow] = useState(false)
   const [inQueue, setInQueue] = useState(false)
   const { data, tier, unreadCount, markAllNotificationsRead, resetDemo, pending } = useAppState()
   const [resetOpen, setResetOpen] = useState(false)
   const { toast, notify, clear } = useToast()
-  const navigate = (next: CampusPage) => { setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const navigate = (next: CampusPage) => { if (next !== 'My Items') setOpenItemId(null); setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   return <AppShell<CampusPage>
     shellClass="campus-shell" mainClass="campus-content"
     user={{ name: 'Michelle Lee', caption: <><i className={`tier-dot tier-dot--${tier.name.toLowerCase()}`} />{tier.name} tier</> }}
@@ -46,9 +47,9 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
         <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
       </Modal>
     </>}>
-    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} />}
+    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
     {page === 'My QR' && <QueueScreen inQueue={inQueue} setInQueue={setInQueue} startJoin={() => setJoinFlow(true)} />}
-    {page === 'My Items' && <ItemsScreen />}
+    {page === 'My Items' && <ItemsScreen key={openItemId ?? 'list'} initialItemId={openItemId} onClearInitial={() => setOpenItemId(null)} />}
     {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}
     {page === 'Leaderboard' && <LeaderboardScreen />}
     {page === 'Guide' && <GuideScreen />}
