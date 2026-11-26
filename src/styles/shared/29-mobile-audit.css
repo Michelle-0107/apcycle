@@ -45,3 +45,22 @@
 /* ===== All page headings: title only, actions vertically centred ===== */
 .page-heading--bare { display: flex; align-items: center !important; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .page-heading--bare h2 { margin: 0 !important; }
+
+
+/* ===== Bell: full icon visible, badge sits outside the glyph ===== */
+.topbar .bell-button { position: relative; width: 40px !important; height: 40px !important; overflow: visible !important; display: grid; place-items: center; }
+.topbar .bell-button svg { width: 22px !important; height: 22px !important; padding: 0 !important; background: none !important; overflow: visible; flex: 0 0 auto; }
+.topbar .bell-button i { position: absolute; top: 3px !important; right: 2px !important; min-width: 17px; height: 17px; font-size: 10px !important;
+  display: grid; place-items: center; transform: none; border: 2px solid #fff; }
+
+/* ===== Page titles always left-aligned (all roles, all sizes) ===== */
+.page-heading--bare { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: space-between !important; text-align: left !important; }
+.page-heading--bare > div:first-child { margin-right: auto; text-align: left !important; }
+.page-heading--bare h2 { text-align: left !important; }
+
+/* Leaderboard: podium needs room for the crown once the tabs move up */
+.page-heading:has(.rewards-tabs) + .podium { margin-top: 36px; }
+
+/* Leaderboard: real breathing room between heading and podium (crown + avatars overhang the cards) */
+.podium { margin-top: 64px !important; }
+@media (max-width: 767px) { .podium { margin-top: 56px !important; } }

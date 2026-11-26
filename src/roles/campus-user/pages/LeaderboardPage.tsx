@@ -12,11 +12,9 @@ import { Tabs } from '../../../shared/components/Tabs'
 
 export function LeaderboardScreen() {
   const [period, setPeriod] = useState('This Month')
-  const [group, setGroup] = useState('All')
   const people = [['4', 'Irfan Hakim', 'Gold', '1,820', '13.2'], ['5', 'Siti Nur', 'Gold', '1,710', '11.8'], ['6', 'Jason Wong', 'Silver', '1,590', '10.4'], ['12', 'Michelle Lee', 'Silver', '1,240', '8.6'], ['13', 'Arjun Patel', 'Silver', '1,190', '8.1']]
   return <>
-    <PageHeading title="Leaderboard" />
-    <div className="leader-controls"><Tabs tabs={['This Month', 'All Time']} active={period} onChange={setPeriod} /><select value={group} onChange={(e) => setGroup(e.target.value)}><option>All</option><option>Students</option><option>Staff</option></select></div>
+    <PageHeading title="Leaderboard" action={<div className="rewards-tabs"><Tabs tabs={['This Month', 'All Time']} active={period} onChange={setPeriod} /></div>} />
     <div className="podium">
       <Card className="podium-person second"><Avatar name="Nur Aina" /><Medal className="podium-medal" /><strong>Nur Aina</strong><span>2,320 pts</span><i>2</i></Card>
       <Card className="podium-person first"><span className="crown"><Crown /></span><Avatar name="Daniel Tan" /><Medal className="podium-medal" /><strong>Daniel Tan</strong><span>2,680 pts</span><i>1</i></Card>
