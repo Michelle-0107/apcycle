@@ -1,0 +1,53 @@
+/* ================================================================
+   Leaderboard: metal tiers, podium materials, avatar palette
+   ================================================================ */
+/* Tier badges */
+.tier-label { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; font-size: 13px; font-weight: 600; }
+.tier-label.gold { color: #B45309; background: #FEF3C7; border-color: #FDE68A; }
+.tier-label.silver { color: #475569; background: #F1F5F9; border-color: #CBD5E1; }
+.tier-label.bronze { color: #9A3412; background: #FFEDD5; border-color: #FED7AA; }
+.tier-label.champion, .tier-label.platinum { color: #0369A1; background: #E0F2FE; border-color: #BAE6FD; }
+.tier-label svg { flex: 0 0 auto; }
+.tier-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; box-shadow: 0 0 0 2px rgba(203,213,225,.25); }
+.tier-dot--gold { background: #F59E0B; box-shadow: 0 0 0 2px rgba(245,158,11,.25); }
+.tier-dot--bronze { background: #D97706; }
+.tier-dot--champion { background: #38BDF8; }
+
+/* Avatar palette (sidebar keeps its own style) */
+.avatar--sage { background: #DCFCE7 !important; color: #166534 !important; }
+.avatar--apricot { background: #FEF3C7 !important; color: #92400E !important; }
+.avatar--sky { background: #E0F2FE !important; color: #075985 !important; }
+.avatar--peach { background: #FFE4E6 !important; color: #9F1239 !important; }
+.avatar--lavender { background: #F3E8FF !important; color: #6B21A8 !important; }
+
+
+/* Podium */
+.podium-person .avatar { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ring, #E2E8F0); }
+.podium-person .podium-medal { width: 22px; height: 22px; margin: 4px 0 8px; color: var(--metal-dark, #64748B); fill: var(--metal-light, #E2E8F0); }
+.podium-person > i { color: #fff; background: linear-gradient(135deg, var(--metal-from), var(--metal-to)) !important; box-shadow: 0 2px 6px rgba(15,23,42,.12); }
+.podium-person.first { --ring: #F59E0B; --metal-from: #FBBF24; --metal-to: #D97706; --metal-dark: #B45309; --metal-light: #FDE68A;
+  background: linear-gradient(#FFFBEB, #FFFFFF) !important; border-color: #F59E0B !important; }
+.podium-person.second { --ring: #94A3B8; --metal-from: #94A3B8; --metal-to: #64748B; --metal-dark: #475569; --metal-light: #E2E8F0; }
+.podium-person.third { --ring: #D97706; --metal-from: #D97706; --metal-to: #B45309; --metal-dark: #9A3412; --metal-light: #FED7AA; }
+.podium-person .crown { color: #F59E0B; }
+.podium-person .crown svg { fill: #FDE68A; }
+.podium-person > span:not(.avatar):not(.crown) { color: var(--muted); font-weight: 600; }
+
+/* Table numbers: proportional digits so "1,820" and "13.2" don't spread apart */
+.rank-table { font-variant-numeric: proportional-nums; }
+.rank-table > div > b { font-size: 15px; color: var(--solder); }
+.rank-recycled { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.rank-recycled svg { flex: 0 0 auto; }
+
+/* Current user row */
+.rank-table > div.current-user { border-left: 4px solid #059669; }
+.rank-table .current-user span:nth-child(2) small { padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 600; }
+
+/* Leaderboard finishing touches */
+.podium-person.first .avatar { background: #FEF3C7 !important; color: #92400E !important; }
+.podium-person.second .avatar { background: #F1F5F9 !important; color: #475569 !important; }
+.podium-person.third .avatar { background: #FFEDD5 !important; color: #9A3412 !important; }
+.rank-recycled svg { color: #16A34A !important; stroke: #16A34A; }
+.rank-table { margin-bottom: 72px; }
+.your-rank { bottom: 12px; box-shadow: 0 10px 28px rgba(15, 23, 42, .22), 0 2px 6px rgba(15, 23, 42, .12); }
+@media (max-width: 767px) { .campus-shell .rank-table { margin-bottom: 64px; } }

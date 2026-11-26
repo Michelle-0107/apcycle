@@ -1,0 +1,12 @@
+/* ===== Guide page ===== */
+.policy-banner { background: rgba(255,251,235,.8) !important; border: 1px solid rgba(253,230,138,.8) !important; }
+.policy-banner > svg { color: #D97706 !important; }
+.policy-banner strong { color: #92400E; }
+.policy-banner p { color: #78350F !important; }
+.accepted-grid > .card { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px; padding: 14px 16px !important; min-height: 0 !important; }
+.accepted-grid > .card > span { flex: 0 0 auto; margin: 0 !important; }
+.accepted-grid > .card > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.accepted-grid > .card strong { margin: 0 !important; }
+.accepted-grid > .card small { font-size: 13px; color: var(--muted); }
+.booth-closed-pill { padding: 3px 9px; border-radius: 6px; background: #F1F5F9; color: #64748B; font-size: 13px; font-weight: 600; }
+.booth--closed > span:first-child { background: #F1F5F9 !important; color: #94A3B8 !important; }

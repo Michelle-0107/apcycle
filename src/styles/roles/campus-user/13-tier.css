@@ -1,0 +1,44 @@
+/* ================================================================
+   Dashboard colour: tier metals, badge set, semantic stat cards
+   ================================================================ */
+/* Tier medal matches the leaderboard metals */
+.tier-medal--silver { background: #F1F5F9 !important; color: #475569 !important; box-shadow: inset 0 0 0 1.5px #CBD5E1 !important; }
+.tier-medal--gold { background: #FEF3C7 !important; color: #B45309 !important; box-shadow: inset 0 0 0 1.5px #FDE68A !important; }
+.tier-medal--bronze { background: #FFEDD5 !important; color: #9A3412 !important; box-shadow: inset 0 0 0 1.5px #FED7AA !important; }
+.tier-medal--champion { background: #E0F2FE !important; color: #0369A1 !important; box-shadow: inset 0 0 0 1.5px #BAE6FD !important; }
+
+.tier-word--gold { color: #B45309 !important; font-weight: 700; }
+.tier-word--bronze { color: #9A3412 !important; }
+.tier-word--champion { color: #0369A1 !important; }
+
+/* Progress: silver into amber, crown at the goal */
+.tier-bar { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.tier-bar .progress { flex: 1; }
+
+.tier-bar-goal { position: absolute; right: -4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: #FEF3C7; color: #B45309; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #FDE68A; }
+.tier-strip-progress > span { margin-left: 10px; }
+.tier-strip-main small { font-weight: 500; }
+
+/* Badge set: each earned badge has its own colour; locked stays dashed grey */
+
+
+
+
+/* Stat cards by meaning */
+.stat-icon--items { background: #ECFDF5 !important; color: #059669 !important; }
+.stat-icon--waste { background: #EFF6FF !important; color: #2563EB !important; }
+.stat-icon--carbon { background: #FFFBEB !important; color: #D97706 !important; }
+.stats-grid--three .stat-card:nth-child(1) small { color: #047857; }
+.stats-grid--three .stat-card:nth-child(2) small { color: #1D4ED8; }
+.stats-grid--three .stat-card:nth-child(3) small { color: #15803D; }
+
+/* Item icons follow the outcome */
+.item-icon--good { background: #ECFDF5 !important; color: #059669 !important; }
+.item-icon--progress { background: #EFF6FF !important; color: #2563EB !important; }
+.item-icon--danger { background: #FEF2F2 !important; color: #DC2626 !important; }
+
+/* Show my QR: the main scan entry gets a brand-green icon and soft tint */
+
+
+.button.qr-entry:hover { border-color: var(--board); }

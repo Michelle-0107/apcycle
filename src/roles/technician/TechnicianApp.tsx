@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { Award, Bell, CircleHelp, ClipboardList, Layers, LogOut, ScanLine, Settings, User, Wrench } from 'lucide-react'
 import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
-import { type TechnicianPage, AssessmentInbox, TechnicianScanner, ItemRecordSkeleton, AssessmentRecord, RepairsBoard, RecyclingBatches } from './components'
+import { type TechnicianPage } from './types'
+import { AssessmentInbox } from './pages/AssessmentInboxPage'
+import { TechnicianScanner } from './pages/ScanItemPage'
+import { ItemRecordSkeleton } from './components/ItemRecordSkeleton'
+import { AssessmentRecord } from './pages/AssessmentRecordPage'
+import { RepairsBoard } from './pages/RepairsPage'
+import { RecyclingBatches } from './pages/RecyclingBatchesPage'
 
 type TechKey = TechnicianPage | 'Assessment rules' | 'Preferences'
 const NAV: ShellNavItem<TechKey>[] = [{ key: 'Assessment Inbox', label: 'Assessment Inbox', icon: ClipboardList }, { key: 'Scan Item', label: 'Scan Item', icon: ScanLine }, { key: 'Repairs', label: 'Repairs', icon: Wrench }, { key: 'Recycling Batches', label: 'Recycling Batches', icon: Layers }]

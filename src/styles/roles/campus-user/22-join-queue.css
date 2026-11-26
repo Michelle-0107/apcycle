@@ -1,0 +1,26 @@
+/* ===== Join queue: policy step ===== */
+.policy-step { text-align: center; }
+.policy-step .policy-icon { width: 56px; height: 56px; margin: 4px auto 14px; display: grid; place-items: center; border-radius: 50%;
+  background: #FFFBEB !important; color: #D97706 !important; border: 1px solid rgba(253,230,138,.6) !important; }
+.policy-step .policy-icon svg { width: 24px; height: 24px; }
+.policy-step h3 { margin: 0 0 6px; }
+.policy-step > p { color: #334155 !important; font-weight: 500 !important; font-size: 14px; margin: 0 0 16px; }
+.policy-step > p mark { background: none; color: #DC2626; font-weight: 700; }
+.policy-points { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.policy-points li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #475569; }
+.policy-points li svg { flex: 0 0 auto; color: #16A34A; }
+.policy-agree { display: flex; align-items: center; gap: 10px; padding: 14px; margin-bottom: 14px; border: 1px solid #E2E8F0; border-radius: 12px;
+  cursor: pointer; text-align: left; font-size: 14px; color: #334155; transition: border-color .15s, background .15s; user-select: none; }
+.policy-agree:hover { background: #F8FAFC; }
+.policy-agree input { position: absolute; opacity: 0; pointer-events: none; }
+.policy-agree-box { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #CBD5E1; background: #fff;
+  display: grid; place-items: center; color: #fff; transition: all .15s; }
+.policy-agree.checked { border-color: #2563EB; background: #EFF6FF; }
+.policy-agree.checked .policy-agree-box { background: #2563EB; border-color: #2563EB; }
+.policy-agree:has(input:focus-visible) { outline: 2px solid #93C5FD; outline-offset: 2px; }
+.policy-step .button { transition: background-color .2s, color .2s; }
+.policy-step .button:disabled { background: #F1F5F9 !important; color: #94A3B8 !important; border: 1px solid #E2E8F0 !important; box-shadow: none !important; cursor: not-allowed !important; opacity: 1 !important; }
+.policy-step .button:not(:disabled) { background: #2563EB !important; color: #fff !important; font-weight: 700; }
+
+.recent-list-card .section-heading h3 { margin: 0 !important; }
+.profile-button > span { justify-content: center; }

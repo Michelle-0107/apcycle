@@ -10,7 +10,6 @@ import { CampusUserApp } from './roles/campus-user/CampusUserApp'
 import { CollectorApp } from './roles/collector/CollectorApp'
 import { TechnicianApp } from './roles/technician/TechnicianApp'
 import { AdminApp } from './roles/admin/AdminApp'
-import { Dashboard } from './features/dashboard/RoleDashboard'
 
 export default function App() {
   const [view, setView] = useState<AuthView>('login')
@@ -19,7 +18,6 @@ export default function App() {
   if (role === 'Collector') return <AppProvider><CollectorApp onSignOut={() => { setRole(null); setView('login') }} /></AppProvider>
   if (role === 'Technician') return <AppProvider><TechnicianApp onSignOut={() => { setRole(null); setView('login') }} /></AppProvider>
   if (role === 'Admin') return <AppProvider><AdminApp onSignOut={() => { setRole(null); setView('login') }} /></AppProvider>
-  if (role) return <Dashboard role={role} onSignOut={() => { setRole(null); setView('login') }} />
   return (
     <AuthLayout view={view}>
       {view === 'login' && <Login onNavigate={setView} onLogin={setRole} />}

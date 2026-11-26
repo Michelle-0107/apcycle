@@ -1,0 +1,48 @@
+/* ===== Mobile rewards toolbar: segmented tabs, compact sort, no dividers ===== */
+@media (max-width: 767px) {
+
+  .rewards-toolbar { border-bottom: 0 !important; padding-bottom: 0 !important; margin-bottom: 16px !important; gap: 12px !important; }
+  .rewards-toolbar .tabs { display: flex; width: 100%; padding: 4px; gap: 2px; border-radius: 12px; background: #EEF2F6; border: 0 !important; }
+  .rewards-toolbar .tabs button { flex: 1 1 0; height: 34px !important; padding: 0 6px !important; border: 0 !important; border-radius: 9px;
+    font-size: 13px !important; color: #64748B; background: transparent; }
+  .rewards-toolbar .tabs button.active { background: #fff !important; color: #1D4ED8 !important; font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15,23,42,.1); border-bottom: 0 !important; }
+  .rewards-sort { align-self: flex-end; gap: 0 !important; }
+  .rewards-sort > span { display: none; }
+  .rewards-sort select { flex: 0 0 auto !important; width: auto !important; padding: 0 28px 0 12px !important; border-radius: 99px !important; border: 1px solid #E2E8F0 !important; background-color: #fff; color: #334155; }
+  .campus-shell .reward-grid { margin-top: 0 !important; }
+}
+
+
+/* ===== Rewards IA: tabs on top, 2-tab pill, hero, compact sort ===== */
+.rewards-tabs { margin: 4px 0 16px; }
+.rewards-tabs .tabs { display: inline-flex; width: auto; padding: 4px; gap: 2px; border: 0 !important; border-radius: 999px; background: #F1F5F9; overflow: visible; }
+.rewards-tabs .tabs button { height: 36px !important; padding: 0 18px !important; border: 0 !important; border-radius: 999px; background: transparent; color: #475569; font-size: 14px; font-weight: 500; }
+.rewards-tabs .tabs button.active { background: #fff !important; color: #2563EB !important; font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 1px 3px rgba(15,23,42,.06); border-bottom: 0 !important; }
+.points-hero { margin-bottom: 0 !important; }
+.points-hero-cta { border-radius: 999px !important; border: 1px solid rgba(255,255,255,.2) !important; background: rgba(255,255,255,.1) !important;
+  height: auto !important; padding: 7px 14px !important; font-size: 14px !important; font-weight: 500 !important; gap: 4px; }
+.rewards-sortbar { display: flex; justify-content: flex-end; margin: 20px 0 16px; border: 0; }
+.rewards-sort { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
+.rewards-sort > span { display: none; }
+.rewards-sort select { appearance: none; -webkit-appearance: none; width: auto !important; flex: 0 0 auto !important; height: 36px !important;
+  padding: 0 36px 0 16px !important; border-radius: 999px !important; border: 1px solid #CBD5E1 !important; background: #fff !important;
+  font-size: 14px !important; color: #0F172A; cursor: pointer; }
+.rewards-sort svg { position: absolute; right: 13px; pointer-events: none; color: #334155; }
+.rewards-toolbar { display: none !important; }
+.reward-grid { margin-top: 0 !important; }
+.reward-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5rem; }
+.reward-card .button { height: 36px !important; min-height: 36px !important; white-space: nowrap !important; }
+.reward-card .button:disabled { background: #F1F5F9 !important; color: #64748B !important; border: 1px solid #E2E8F0 !important; cursor: not-allowed !important; }
+/* other tab views sit right under the tab bar */
+.rewards-tabs + .activity-card, .points-hero + .activity-card, .points-hero + .card { margin-top: 20px; }
+
+@media (max-width: 767px) {
+  .campus-shell .points-hero { min-height: 112px !important; padding: 16px 20px !important; border-radius: 16px !important; margin-bottom: 0 !important; gap: 12px !important; }
+  .points-hero-cta { padding: 6px 14px !important; font-size: 12px !important; height: auto !important; }
+  .rewards-tabs .tabs button { height: 34px !important; padding: 0 16px !important; font-size: 14px !important; flex: 0 0 auto !important; }
+  .rewards-sortbar { margin: 20px 0 16px; }
+  .rewards-sort select { height: 34px !important; font-size: 13px !important; }
+  .reward-card .button { height: 36px !important; min-height: 36px !important; }
+  .campus-shell .reward-grid { grid-template-columns: 1fr 1fr !important; }
+}

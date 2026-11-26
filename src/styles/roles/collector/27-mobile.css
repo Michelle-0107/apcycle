@@ -1,0 +1,13 @@
+/* ===== Collector queue list: stable mobile rows ===== */
+@media (max-width: 767px) {
+  .collector-queue-list > div {
+    display: grid !important; grid-template-columns: 32px 36px minmax(0, 1fr) auto !important;
+    align-items: center !important; gap: 10px !important; padding: 12px 14px !important; min-height: 64px !important;
+  }
+  .collector-queue-list .queue-number { grid-column: 1; }
+  .collector-queue-list .avatar { display: grid !important; grid-column: 2; width: 36px !important; height: 36px !important; }
+  .collector-queue-list p { grid-column: 3; min-width: 0; }
+  .collector-queue-list p strong, .collector-queue-list p small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .collector-queue-list .waited-time { grid-column: 4 !important; display: inline-flex !important; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px; color: var(--muted); }
+  .collector-queue-list .joined-time, .collector-queue-list .icon-button { display: none !important; }
+}

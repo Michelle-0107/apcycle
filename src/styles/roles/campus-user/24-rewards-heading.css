@@ -1,0 +1,20 @@
+/* ===== Rewards heading: title + tabs on one row ===== */
+.page-heading:has(.rewards-tabs) { display: flex; flex-direction: row; align-items: center !important; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.page-heading .rewards-tabs { margin: 0 !important; }
+@media (max-width: 639px) {
+  .page-heading:has(.rewards-tabs) { flex-direction: column !important; align-items: flex-start !important; gap: 12px; margin-bottom: 16px; }
+}
+
+
+/* ===== Rewards heading: single row on ALL sizes ===== */
+.page-heading:has(.rewards-tabs), .campus-shell .page-heading:has(.rewards-tabs) {
+  display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+  align-items: center !important; justify-content: space-between !important; gap: 8px !important; }
+.page-heading:has(.rewards-tabs) > div:first-child { min-width: 0; }
+.page-heading:has(.rewards-tabs) h2 { white-space: nowrap; margin: 0 !important; }
+.page-heading .rewards-tabs { flex: 0 0 auto; }
+@media (max-width: 639px) {
+  .page-heading:has(.rewards-tabs) h2 { font-size: 20px !important; }
+  .page-heading .rewards-tabs .tabs { padding: 3px !important; }
+  .page-heading .rewards-tabs .tabs button { height: 28px !important; padding: 0 10px !important; font-size: 12px !important; white-space: nowrap; }
+}

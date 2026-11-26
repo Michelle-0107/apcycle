@@ -1,0 +1,16 @@
+/* ===== Dark cards: headings/text always light ===== */
+.queue-overview h3, .queue-overview strong, .impact-hero.primary h3, .impact-hero.primary strong, .points-hero h3 { color: #fff !important; }
+.queue-overview p, .queue-overview small, .impact-hero.primary p, .impact-hero.primary small, .impact-hero.primary span { color: #CBD5E1 !important; }
+.queue-overview h3 { font-weight: 600; }
+
+
+/* ===== Dark surfaces audit: force readable text everywhere ===== */
+:is(.auth-art, .your-rank, .impact-hero.primary, .queue-overview, .points-hero, .scanner-view, .tier-strip) :is(h1, h2, h3, h4, strong, b) { color: #FFFFFF !important; }
+:is(.auth-art, .your-rank, .impact-hero.primary, .queue-overview, .points-hero, .scanner-view) :is(p, small, li, label) { color: #CBD5E1 !important; }
+.auth-art .journey strong { color: #FFFFFF !important; }
+.auth-art .journey small { color: #94A3B8 !important; }
+.your-rank, .your-rank span { color: #E2E8F0 !important; }
+.your-rank svg { color: #FBBF24 !important; }
+.scanner-view, .scanner-view span { color: #E2E8F0 !important; }
+.impact-hero.primary > span { color: #fff !important; }
+.tier-strip .tier-word--gold, .tier-strip-main small .tier-word--gold { color: #FBBF24 !important; }

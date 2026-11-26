@@ -1,0 +1,83 @@
+/* ===== Mobile topbar: midnight navy, all-white logo (all pages) ===== */
+@media (max-width: 1000px) {
+
+  .topbar .logo > span:last-child, .topbar .logo > span:last-child span { color: #fff !important; }
+  .topbar .icon-button, .topbar .menu-button, .topbar .bell-button { background: transparent !important; }
+
+
+  .topbar .profile-button .avatar { width: 32px !important; height: 32px !important; background: #DBEAFE !important; color: #1D4ED8 !important; box-shadow: none !important; border: 0 !important; }
+}
+
+/* Headings without subtitle */
+.page-heading--bare h2 { margin-bottom: 0; }
+.page-heading--bare { margin-bottom: 20px; }
+
+/* Dashboard greeting: one line, buttons vertically centred */
+.campus-welcome { align-items: center !important; }
+.campus-welcome h2 { margin: 0 !important; }
+.campus-welcome .welcome-actions { align-self: center !important; }
+
+
+/* ===== Mobile topbar: white (final) ===== */
+@media (max-width: 1000px) {
+  .topbar, .campus-shell .topbar { background: #fff !important; border-bottom: 1px solid rgba(226,232,240,.8) !important; }
+  .topbar .logo > span:last-child { color: #0F172A !important; }
+  .topbar .logo > span:last-child span { color: #2563EB !important; }
+  .topbar .icon-button, .topbar .menu-button, .topbar .bell-button { color: #475569 !important; }
+  .topbar .icon-button:hover, .topbar .profile-button:hover { background: #F1F5F9 !important; color: #0F172A !important; }
+  .topbar .bell-button i { box-shadow: 0 0 0 2px #fff; }
+}
+
+.profile-card-head h3 { margin: 0 !important; }
+
+
+/* ===== Sidebar collapse toggle in header ===== */
+.campus-shell .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sidebar-toggle { width: 28px; height: 28px; flex: 0 0 28px; display: grid; place-items: center; border: 0; border-radius: 7px;
+  background: transparent; color: #94A3B8; cursor: pointer; transition: background .15s, color .15s; }
+.sidebar-toggle:hover { background: #1E293B; color: #F1F5F9; }
+
+.sidebar .signout:hover { color: #FCA5A5 !important; background: rgba(239,68,68,.1) !important; }
+@media (max-width: 1000px) { .sidebar-toggle { display: none; } }
+
+
+/* ===== Collapsed sidebar: logo doubles as expand button ===== */
+.sidebar--collapsed .sidebar-head { position: relative; flex-direction: row !important; justify-content: center !important; gap: 0 !important; }
+.sidebar--collapsed .sidebar-toggle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+.sidebar--collapsed .sidebar-head:hover .sidebar-toggle, .sidebar--collapsed .sidebar-toggle:focus-visible { opacity: 1; }
+.sidebar--collapsed .sidebar-head .logo { transition: opacity .15s; }
+
+
+
+/* ===== Collapsed logo/expand: swap icon inside the logo tile (no second box) ===== */
+.sidebar--collapsed .sidebar-head:hover .logo { opacity: 1 !important; }
+.sidebar--collapsed .sidebar-toggle { background: transparent !important; color: #fff !important; width: 100% !important; height: 100% !important;
+  border-radius: 10px; opacity: 0; transition: opacity .18s ease; }
+.sidebar--collapsed .sidebar-toggle svg { transition: transform .18s ease; transform: scale(.85); }
+.sidebar--collapsed .sidebar-head .logo-mark svg { transition: opacity .18s ease, transform .18s ease; }
+.sidebar--collapsed .sidebar-head:hover .logo-mark svg { opacity: 0; transform: scale(.85); }
+.sidebar--collapsed .sidebar-head:hover .sidebar-toggle { opacity: 1; }
+.sidebar--collapsed .sidebar-head:hover .sidebar-toggle svg { transform: scale(1); }
+.sidebar--collapsed .sidebar-head:hover .logo-mark { filter: brightness(1.08); }
+
+
+
+/* ===== Collapsed: logo tile IS the expand button (replaces earlier overlay) ===== */
+.logo-expand { display: block; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; }
+.logo-expand .logo-mark { position: relative; }
+.logo-expand .logo-mark svg { left: 50%; top: 50%; transition: opacity .16s ease, transform .16s ease; }
+.logo-expand-leaf { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.logo-expand-icon { transform: translate(-50%, -50%) scale(.8); opacity: 0; }
+
+
+.logo-expand:focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
+.sidebar--collapsed .sidebar-head { cursor: default; }
+
+
+/* ===== Fix: stack leaf + expand icon with grid (no absolute positioning) ===== */
+.logo-expand .logo-mark { display: grid !important; place-items: center; width: 36px; height: 36px; color: #fff !important; }
+.logo-expand .logo-mark svg { position: static !important; grid-area: 1 / 1; width: 20px !important; height: 20px !important; color: #fff !important; display: block !important; }
+.logo-expand .logo-expand-leaf { opacity: 1 !important; transform: scale(1) !important; }
+.logo-expand .logo-expand-icon { opacity: 0 !important; transform: scale(.8) !important; }
+.logo-expand:hover .logo-expand-leaf, .logo-expand:focus-visible .logo-expand-leaf { opacity: 0 !important; transform: scale(.8) !important; }
+.logo-expand:hover .logo-expand-icon, .logo-expand:focus-visible .logo-expand-icon { opacity: 1 !important; transform: scale(1) !important; }

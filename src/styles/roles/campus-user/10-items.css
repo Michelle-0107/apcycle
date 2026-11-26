@@ -1,0 +1,201 @@
+/* ================================================================
+   My Items: one toolbar line, fixed grid columns, soft status badges
+   ================================================================ */
+/* Toolbar: the divider runs the full card width; the active tab's 2px bar sits on it */
+.items-controls { display: flex; justify-content: space-between; gap: 16px; padding: 0 22px; border-bottom: 1px solid var(--border); }
+.items-controls .tabs { align-self: stretch; border: 0 !important; padding: 0; background: none; gap: 4px; }
+.items-controls .tabs button { padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none !important; box-shadow: none !important; color: var(--muted); font-size: 14px; }
+.items-controls .tabs button.active { color: #1D4ED8; font-weight: 700; border-bottom-color: #1D4ED8; }
+.items-controls .search-box { flex: 0 1 280px; max-width: 280px; height: 38px; border-color: #CBD5E1; border-radius: var(--r-control); }
+
+/* Same column template for header and rows */
+.items-head, .items-list > button {
+  display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.3fr) 20px;
+  align-items: center; column-gap: 20px; padding: 0 22px;
+}
+.items-head { height: 40px; background: var(--bench); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--muted); }
+.items-head > span:nth-child(4) { text-align: right; }
+.items-list { padding-top: 0 !important; }
+.items-list > button { min-height: 68px; border: 0; border-top: 1px solid #EEF2F7; background: #fff; color: var(--text); text-align: left; font-size: 14px; }
+.items-list > button:first-child { border-top: 0; }
+.items-list > button:hover { background: #F8FAFC; }
+.item-cell-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.item-cell-main .item-icon { flex: 0 0 auto; }
+.items-list .item-primary { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.items-list .item-primary strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.items-list .item-primary small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; }
+.item-date { color: var(--text); font-variant-numeric: tabular-nums; }
+.item-booth { display: flex; align-items: center; gap: 6px; color: var(--text); min-width: 0; }
+.item-booth svg { flex: 0 0 auto; color: var(--muted); }
+.item-outcome { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.items-list .points-earned { min-width: 56px; text-align: right; font-size: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.item-chevron { color: #B4BEB7; justify-self: end; }
+.items-list > button:hover .item-chevron { color: var(--board); }
+
+/* Soft badges site-wide: tinted fill, dark text, never looks like a button */
+.status { font-weight: 600; border: 0; }
+.status--reusable, .status--repaired, .status--open, .status--approved, .status--fulfilled, .status--completed { color: #137333; background: #E6F4EA; }
+.status--not-accepted, .status--rejected { color: #C5221F; background: #FCE8E6; }
+
+@media (max-width: 1100px) {
+  .items-head, .items-list > button { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) 20px; }
+  .items-head > span:nth-child(3), .item-booth { display: none !important; }
+}
+@media (max-width: 767px) {
+  .items-controls { flex-direction: column; align-items: stretch; padding: 12px 16px 0; gap: 10px; }
+  .items-controls .search-box { order: -1; flex: auto; max-width: none; width: 100%; }
+  .items-controls .tabs button { height: 46px; }
+  .items-head { display: none; }
+  .campus-shell .items-list > button, .items-list > button { grid-template-columns: minmax(0, 1fr) auto 16px; column-gap: 10px; padding: 12px 16px; }
+  .items-list > button > .item-date, .items-list > button > .item-booth { display: none !important; }
+  .items-list > button > .item-outcome { display: flex !important; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .items-list > button > .item-outcome .points-earned { display: block !important; font-size: 13px; min-width: 0; }
+  .items-list > button > .item-chevron { display: block !important; }
+}
+
+/* Fix: tabs overflowed by 1px (margin-bottom:-1px) and showed a scrollbar */
+.items-controls .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.items-controls .tabs::-webkit-scrollbar { display: none; }
+.items-controls .tabs button { margin-bottom: 0; height: 55px; }
+.items-controls { align-items: stretch; }
+.items-controls .search-box { align-self: center; }
+
+
+/* ================================================================
+   Item detail: name first, no table lines, matched card heights
+   ================================================================ */
+.detail-back { margin-bottom: 24px; }
+.detail-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+.detail-header .item-icon { width: 48px; height: 48px; flex: 0 0 auto; }
+.detail-title { min-width: 0; }
+.detail-title h2 { font-size: 26px; line-height: 1.2; margin: 0 0 2px; }
+.detail-title p { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.detail-header-side { margin-left: auto; display: flex; align-items: center; }
+.detail-header .status { margin-left: 0; }
+.tag-button { display: inline-flex; align-items: center; height: 40px; border-radius: var(--r-control); background: #fff; color: var(--solder); font-size: 14px; font-weight: 600; transition: border-color .18s cubic-bezier(0.22, 1, 0.36, 1); }
+.tag-button:hover { border-color: var(--board); }
+.tag-thumb { display: block; }
+.tag-modal { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4px 0 8px; }
+.tag-modal .large-qr { width: 240px; height: 240px; padding: 12px; margin: 0 0 16px; border: 1px solid var(--border); border-radius: 14px; box-shadow: none; }
+.tag-modal strong { font-size: 17px; color: var(--solder); }
+.tag-modal p { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Two cards, same height */
+.item-detail-grid { gap: 20px; }
+
+
+/* Fields: plain two-line labels, spacing instead of borders */
+.detail-fields { display: grid; gap: 24px 32px; margin: 0; }
+.detail-fields > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.detail-fields dt { font-size: 13px; color: var(--muted); }
+.detail-fields dd { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+
+/* Impact banner fills the bottom of the left card */
+.impact-banner { border-radius: 12px; }
+.impact-banner > div { display: flex; align-items: center; }
+.impact-banner > div > span { flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--board); }
+.impact-banner p { margin: 0; display: flex; flex-direction: column; }
+.impact-banner strong { line-height: 1.2; color: var(--solder); font-variant-numeric: proportional-nums; }
+
+
+/* Journey: tighter steps, 2px connector, completed segments in green */
+.item-journey .timeline { padding: 20px 22px 8px; }
+.item-journey .timeline > div { padding-bottom: 14px; }
+.item-journey .timeline > div::before { width: 2px; left: 13px; top: 28px; bottom: 0; background: #DBE3EE; }
+.item-journey .timeline > div.done::before { background: var(--board); }
+.item-journey .timeline > div.done i { background: var(--board); border-color: var(--board); color: #fff; }
+.item-journey .timeline > div.current i { background: #fff; }
+.item-journey .timeline strong { font-size: 15px; }
+
+@media (max-width: 1000px) {
+
+}
+@media (max-width: 767px) {
+  .detail-header { flex-wrap: wrap; gap: 12px; }
+  .detail-title h2 { font-size: 22px; }
+  .detail-header-side { margin-left: 0; width: 100%; justify-content: space-between; }
+  .detail-fields { padding: 18px 16px; gap: 18px 20px; }
+  .impact-banner { margin: 0 16px 16px; padding: 14px 16px; }
+  .impact-banner strong { font-size: 17px; }
+}
+
+/* Item detail, round 2: denser fields, compact banner, matched header controls */
+
+.impact-banner { align-items: center; }
+
+
+
+.impact-banner > div > span { width: 34px; height: 34px; }
+.impact-banner > div > span svg { width: 16px; height: 16px; }
+
+
+.detail-header-side { gap: 8px; }
+.detail-header-side .status, .tag-button { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; }
+.tag-button { gap: 8px; padding: 0 14px 0 8px; border: 1px solid var(--border); }
+.tag-thumb { width: 22px; height: 22px; }
+
+@media (max-width: 1200px) {
+
+}
+@media (max-width: 767px) {
+  .detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .impact-banner > div { padding: 0 16px; }
+}
+
+/* Item detail, round 3: equal columns, fields and banner span the full card */
+.item-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.detail-fields { width: auto; justify-content: stretch; }
+.impact-banner { gap: 0; }
+.impact-banner > div { padding: 0 0 0 20px; }
+
+.impact-banner > div + div { border-left: 1px solid #DBE3EE; }
+
+@media (max-width: 1200px) {
+  .detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .item-detail-grid { grid-template-columns: 1fr; }
+
+}
+@media (max-width: 640px) {
+
+
+
+}
+
+/* Item detail, round 4: 2x2 fields, banner aligned to card padding, tighter metric units */
+.info-card { display: flex; flex-direction: column; }
+.detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 24px; row-gap: 28px; padding: 28px 22px; align-content: start; }
+.detail-fields dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.impact-banner { box-sizing: border-box; width: calc(100% - 44px); margin: 0 22px 22px !important; padding: 16px 18px;
+  display: grid; grid-template-columns: 1fr 1fr; }
+.impact-banner > div { gap: 10px; padding-left: 18px; }
+.impact-banner > div:first-child { padding-left: 0; }
+.impact-banner p { gap: 2px; }
+.impact-banner strong { font-size: 17px; }
+.impact-banner small { font-size: 14px; color: #475569; }
+@media (max-width: 1000px) {
+  .detail-fields { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 640px) {
+  .detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; padding: 20px 16px; row-gap: 20px; }
+  .impact-banner { width: calc(100% - 32px); margin: 0 16px 16px !important; }
+  .impact-banner > div { padding-left: 12px; }
+}
+
+/* Item detail: banner follows the fields closely; left card keeps its natural height */
+
+.detail-fields { flex: 0 0 auto; padding-bottom: 20px; }
+
+
+/* Item detail: both cards share the row height; content stays at the top, spare space falls to the bottom */
+.item-detail-grid { align-items: stretch; }
+.item-detail-grid > .card { height: 100%; }
+.info-card { justify-content: flex-start; }
+
+@media (max-width: 1000px) { .item-detail-grid > .card { height: auto; } }
+
+/* Item detail: split spare height evenly above and below the banner */
+.impact-banner { margin-top: auto !important; margin-bottom: auto !important; }
+.info-card::after { content: ''; display: block; height: 22px; flex: 0 0 auto; }
+@media (max-width: 1000px) { .impact-banner { margin-bottom: 22px !important; } .info-card::after { display: none; } }

@@ -1,0 +1,112 @@
+/* ===== Topbar: desktop = white + cool divider; mobile = midnight brand bar ===== */
+.topbar { background: #fff; border-bottom: 1px solid rgba(226,232,240,.8) !important; }
+.topbar .profile-button .avatar { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #CBD5E1 !important; }
+.tier-gain { display: inline-flex !important; width: fit-content; max-width: max-content; align-items: center; white-space: nowrap; }
+
+@media (max-width: 1000px) {
+
+  .topbar .logo, .topbar .logo > span:last-child { color: #fff !important; }
+
+  .topbar .logo-mark { background: linear-gradient(145deg, #2563EB, #0EA5E9) !important; color: #fff !important; }
+
+  .topbar .icon-button:hover { background: rgba(148,163,184,.12) !important; color: #fff !important; }
+
+  .topbar .profile-button:hover { background: rgba(148,163,184,.12) !important; }
+
+  .topbar .profile-button > span, .topbar .profile-button > svg { color: #E2E8F0 !important; }
+}
+
+
+/* ===== Mobile polish v2 ===== */
+@media (max-width: 1000px) {
+  /* 1. Brand name all white, same as sidebar */
+  .topbar .logo > span:last-child, .topbar .logo > span:last-child span { font-weight: 800; }
+  /* 2. Avatar: 32px, ice blue, no ring */
+  .topbar .profile-button .avatar, .campus-shell .topbar .profile-button .avatar {
+    width: 32px !important; height: 32px !important; font-size: 12px !important;
+    background: #DBEAFE !important; color: #1D4ED8 !important; box-shadow: none !important; border: 0 !important; }
+}
+@media (max-width: 767px) {
+  /* 3 + 4. Bottom nav: lifted shadow, blue active label, QR as centre button */
+  .campus-shell .bottom-nav { box-shadow: 0 -4px 12px rgba(15,23,42,.06), 0 -1px 0 rgba(226,232,240,.8) !important; overflow: visible; }
+  .campus-shell .bottom-nav button.active, .campus-shell .bottom-nav button.active svg { color: #2563EB !important; }
+  .campus-shell .bottom-nav button.active:not(.bottom-nav-qr) svg { background: #EFF6FF; border-radius: 99px; padding: 3px 12px; width: 46px !important; height: 28px !important; box-sizing: border-box; }
+
+  .campus-shell .bottom-nav .bottom-nav-qr { position: relative; justify-content: flex-end; overflow: visible; background: transparent !important; }
+  .qr-fab { left: 50%; display: grid; place-items: center; background: #2563EB; color: #fff; }
+  .campus-shell .bottom-nav .bottom-nav-qr .qr-fab svg { color: #fff !important; background: none !important; padding: 0 !important; }
+  .campus-shell .bottom-nav .bottom-nav-qr.active .qr-fab { background: #1D4ED8; }
+}
+
+
+/* ===== Mobile topbar back to white ===== */
+@media (max-width: 1000px) {
+  .topbar, .campus-shell .topbar { color: var(--text); }
+
+
+
+
+
+}
+/* QR centre button: sit higher so the label stays visible */
+@media (max-width: 767px) {
+  .qr-fab { top: -28px !important; }
+  .campus-shell .bottom-nav .bottom-nav-qr span { position: relative; z-index: 1; }
+}
+
+
+/* ===== Mobile rewards + bottom nav fixes ===== */
+.reward-category .cat-short { display: none; }
+@media (max-width: 767px) {
+  .reward-category .cat-full { display: none; }
+  .reward-category .cat-short { display: inline; }
+  .reward-image > .reward-category, .reward-image > .stock-pill { font-size: 11px !important; padding: 3px 8px !important; max-width: calc(50% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Points hero: number left, CTA right */
+  .points-hero, .campus-shell .points-hero { flex-direction: row !important; align-items: center !important; padding: 18px 18px !important; }
+  .points-hero-main p { font-size: 13px; }
+  .campus-shell .points-hero h2, .points-hero-main h2 { font-size: 30px !important; }
+
+
+  /* Bottom nav: QR button sits inside the bar, all labels on one baseline */
+  .campus-shell .bottom-nav { padding: 8px 4px calc(8px + env(safe-area-inset-bottom)) !important; align-items: flex-end; }
+  .campus-shell .bottom-nav button { height: 50px !important; justify-content: flex-end !important; gap: 4px !important; padding: 0 !important; }
+  .campus-shell .bottom-nav button span { line-height: 14px; font-size: 12px; }
+  .campus-shell .bottom-nav .bottom-nav-qr { padding-bottom: 0 !important; }
+  .qr-fab { position: static !important; transform: none !important; width: 36px !important; height: 30px !important; border-radius: 99px !important;
+    box-shadow: 0 3px 10px rgba(37,99,235,.35) !important; }
+  .campus-shell .bottom-nav .bottom-nav-qr .qr-fab svg { width: 20px !important; height: 20px !important; }
+  .campus-shell .bottom-nav button svg { height: 28px !important; }
+  .campus-shell .bottom-nav button:not(.bottom-nav-qr) svg { width: 46px !important; padding: 3px 12px; box-sizing: border-box; border-radius: 99px; }
+}
+
+
+/* ===== Points hero: stable height, no squeezing ===== */
+.hero-label-short { display: none; }
+.points-hero-main { min-width: 0; flex: 1 1 auto; }
+.points-hero-main p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.points-hero-cta { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 767px) {
+  .points-hero, .campus-shell .points-hero { min-height: 116px !important; gap: 12px !important; justify-content: space-between !important; }
+  .points-hero-main p { margin-bottom: 6px !important; }
+}
+@media (max-width: 380px) {
+  .points-hero-cta { height: 32px; padding: 0 10px; font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .hero-label-full { display: none; }
+  .hero-label-short { display: inline; }
+}
+
+
+/* ===== Mobile: short labels, single-line buttons, aligned card text ===== */
+.lbl-short { display: none; }
+.reward-note { line-height: 1.45; }
+@media (max-width: 767px) {
+  .lbl-full { display: none; }
+  .lbl-short { display: inline; }
+  .points-hero-cta { gap: 4px; border-radius: 99px !important; }
+  .points-hero-cta svg { width: 14px; height: 14px; }
+  .reward-card .button { white-space: nowrap !important; padding: 0 8px !important; gap: 5px !important; justify-content: center; }
+  .reward-card .button svg { width: 13px; height: 13px; flex: 0 0 auto; }
+}

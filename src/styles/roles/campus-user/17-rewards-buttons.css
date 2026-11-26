@@ -1,0 +1,28 @@
+/* ===== Rewards: clear locked vs redeemable buttons ===== */
+.reward-card .button:disabled, .reward-card button:disabled {
+  background: #F1F5F9 !important; color: #64748B !important; border: 1px solid #E2E8F0 !important;
+  box-shadow: none !important; cursor: not-allowed !important; opacity: 1 !important; transform: none !important; gap: 6px;
+}
+.reward-card .button:disabled svg { color: #94A3B8; }
+.reward-card .button:not(:disabled) { background: #2563EB !important; color: #fff !important; }
+.reward-card .button:not(:disabled):hover { background: #1D4ED8 !important; }
+
+/* Category tints for reward icons */
+.reward-card .reward-icon svg { color: #2563EB; }
+.reward-card--voucher .reward-image { background: #FFFBEB !important; }
+.reward-card--voucher .reward-icon svg { color: #D97706; }
+.reward-card--tech .reward-image { background: #EEF2FF !important; }
+.reward-card--tech .reward-icon svg { color: #4F46E5; }
+.reward-card--merchandise .reward-image { background: #EFF6FF !important; }
+
+/* Points hero: subtle glow + CTA on the right */
+.points-hero { position: relative; overflow: hidden; display: flex !important; align-items: center; justify-content: space-between; gap: 20px; }
+.points-hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(96,165,250,.28), transparent 65%); pointer-events: none; }
+.points-hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(rgba(255,255,255,.12) 1px, transparent 1px); background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000); mask-image: linear-gradient(90deg, transparent 40%, #000); }
+.points-hero > * { position: relative; z-index: 1; }
+.points-hero-cta { display: inline-flex; align-items: center; color: #fff; cursor: pointer; }
+.points-hero-cta:hover { background: rgba(255,255,255,.18); }
+@media (max-width: 600px) { .points-hero { flex-direction: column; align-items: flex-start; } }

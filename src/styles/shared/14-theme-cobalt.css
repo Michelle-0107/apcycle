@@ -1,0 +1,82 @@
+/* ================================================================
+   Theme: Tech-Circular Slate & Cobalt
+   Midnight #0F172A · Cobalt #2563EB · Sky #EFF6FF · Slate #F8FAFC
+   Green / red / amber are kept only where they mean status.
+   ================================================================ */
+:root {
+  --solder: #0F172A; --board: #2563EB; --moss: #0EA5E9; --lichen: #E8EFFD; --mint: #60A5FA; --bench: #F8FAFC; --signal: #DC2626;
+  --primary: #2563EB; --primary-hover: #1D4ED8; --primary-light: #EFF6FF; --accent: #0EA5E9; --info: #2563EB;
+  --text: #0F172A; --muted: #64748B; --border: #E2E8F0; --background: #F8FAFC;
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, .14);
+}
+body { background: #F8FAFC; }
+
+/* Sidebar */
+.sidebar { background: #0F172A !important; }
+.sidebar-role { background: rgba(148,163,184,.08) !important; border-color: rgba(148,163,184,.16) !important; }
+.sidebar .avatar { background: rgba(148,163,184,.22) !important; color: #E2E8F0 !important; }
+.side-nav button, .sidebar-bottom button { color: #94A3B8; }
+.side-nav button:hover, .sidebar-bottom button:hover { background: rgba(148,163,184,.1); color: #F1F5F9; }
+.side-nav button.active { background: rgba(37,99,235,.18) !important; color: #fff; box-shadow: inset 3px 0 0 #3B82F6 !important; }
+.side-nav button.active svg { color: #60A5FA !important; }
+.sidebar-bottom { border-top-color: rgba(148,163,184,.14) !important; }
+.sidebar .logo-mark { background: linear-gradient(145deg, #2563EB, #0EA5E9) !important; color: #fff !important; }
+.logo-mark { background: #2563EB; color: #fff; }
+.logo > span:last-child span { color: #2563EB; }
+.sidebar .logo > span:last-child span { color: #fff; }
+.tier-dot { background: #CBD5E1; }
+
+/* Buttons and focus */
+.button--primary { background: #2563EB !important; }
+.button--primary:hover { background: #1D4ED8 !important; }
+.button--secondary { border-color: #CBD5E1; color: #0F172A; }
+.button--ghost { color: #2563EB; }
+.button.qr-entry { background: #fff; border-color: #CBD5E1; }
+.button.qr-entry svg { color: #2563EB; }
+:where(button, input, select, a, [tabindex]):focus-visible { outline-color: #2563EB; }
+.input:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+.progress span { background: #2563EB; }
+
+/* Dashboard tier card */
+.tier-word--silver { display: inline-block; padding: 1px 10px; border-radius: 999px; background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155 !important; }
+
+
+.tier-strip-progress .progress { background: #E2E8F0 !important; }
+
+/* Stat cards: whole card tinted by meaning */
+.stats-grid--three .stat-card:nth-child(1) { background: #ECFDF5; border-color: #A7F3D0; }
+.stats-grid--three .stat-card:nth-child(2) { background: #EFF6FF; border-color: #BFDBFE; }
+.stats-grid--three .stat-card:nth-child(3) { background: #FFFBEB; border-color: #FDE68A; }
+.stats-grid--three .stat-card:nth-child(1) .stat-icon { background: #D1FAE5 !important; color: #059669 !important; }
+.stats-grid--three .stat-card:nth-child(2) .stat-icon { background: #DBEAFE !important; color: #2563EB !important; }
+.stats-grid--three .stat-card:nth-child(3) .stat-icon { background: #FEF3C7 !important; color: #D97706 !important; }
+.stats-grid--three .stat-card:nth-child(2) strong { color: #1E3A8A; }
+
+/* Recent items: rows tinted to match their status */
+.recent-list > button.row--good { background: #F0FDF4; }
+.recent-list > button.row--danger { background: #FEF2F2; }
+.recent-list > button.row--progress { background: #EFF6FF; }
+.recent-list > button.row--good:hover { background: #DCFCE7; }
+.recent-list > button.row--danger:hover { background: #FEE2E2; }
+.recent-list > button.row--progress:hover { background: #DBEAFE; }
+.recent-list > button { border-top-color: #fff !important; }
+.status--in-repair, .status--under-assessment, .status--repairable { color: #1D4ED8 !important; background: #DBEAFE !important; }
+.status--recycled, .status--recyclable, .status--batched { color: #334155 !important; background: #E2E8F0 !important; }
+
+/* Shared surfaces */
+.tabs button.active, .items-controls .tabs button.active { color: #1D4ED8 !important; border-bottom-color: #2563EB !important; }
+.rank-table > div.current-user { background: #EFF6FF !important; border-left-color: #2563EB !important; }
+.rank-table .current-user span:nth-child(2) small { background: #2563EB !important; }
+.your-rank { background: #1E3A8A !important; }
+.toast { background: #0F172A; }
+.points-hero, .queue-overview, .impact-hero.primary { background: linear-gradient(135deg, #0F172A, #1E3A8A) !important; }
+.queue-status--active { background: #EFF6FF; border-color: #BFDBFE; }
+.queue-status--active .live-dot { background: #2563EB; box-shadow: 0 0 0 4px rgba(37,99,235,.18); }
+.queue-status strong .queue-pos { color: #2563EB; }
+.qr-pass { background: #EFF6FF !important; border-color: #BFDBFE !important; }
+.impact-banner { background: #EFF6FF; }
+.item-journey .timeline > div.done::before, .item-journey .timeline > div.done i { background: #2563EB; border-color: #2563EB; }
+.item-journey .timeline > div.current i { border-color: #2563EB; color: #2563EB; box-shadow: 0 0 0 4px #DBEAFE; }
+.timeline .current i { background: #2563EB; border-color: #2563EB; }
+.auth-art { background: linear-gradient(160deg, #0F172A, #1E3A8A) !important; }
+.journey-end .journey-node { background: #60A5FA; border-color: #60A5FA; color: #0F172A; }

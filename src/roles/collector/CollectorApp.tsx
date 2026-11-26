@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { ArrowRightLeft, CircleHelp, ClipboardList, LogOut, PackageCheck, Settings, User, Users } from 'lucide-react'
 import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
-import { type CollectorPage, type ReceiveStep, LiveQueueBoard, IdentifyUser, type ReceiveRow, ReceivingForm, SubmissionSuccess, HandoverScreen, CollectorHistory } from './components'
+import { type CollectorPage, type ReceiveStep, type ReceiveRow } from './types'
+import { LiveQueueBoard } from './pages/LiveQueuePage'
+import { IdentifyUser, ReceivingForm, SubmissionSuccess } from './pages/ReceiveItemsPage'
+import { HandoverScreen } from './pages/HandoverPage'
+import { CollectorHistory } from './pages/HistoryPage'
 
 type CollectorKey = CollectorPage | 'Collector guide'
 const NAV: ShellNavItem<CollectorKey>[] = [{ key: 'Live Queue', label: 'Live Queue', icon: Users }, { key: 'Receive Items', label: 'Receive Items', icon: PackageCheck }, { key: 'Handover', label: 'Handover', icon: ArrowRightLeft }, { key: 'History', label: 'History', icon: ClipboardList }]

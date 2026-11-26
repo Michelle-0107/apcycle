@@ -1,0 +1,253 @@
+/* ================================================================
+   APCycle design layer — one green family, no accent colours.
+   Solder #0F172A · Board #2563EB · Moss #0EA5E9 · Lichen #E8EFFD
+   Bench #F8FAFC · Signal #DC2626 (errors / not accepted only)
+   ================================================================ */
+:root { --warning: var(--moss); --danger: var(--signal); --shadow: none; --r-panel: 14px; --r-control: 8px; --r-tag: 6px; --radius: var(--r-panel); line-height: 1.5; }
+body { -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { color: var(--solder); letter-spacing: -0.015em; font-weight: 700; }
+/* Tabular figures only where numbers line up — global tnum spaced out
+   punctuation in emails and IDs. */
+td, .stat-card strong, .queue-number, .position-chip, .pagination button, .rank-table, .points-hero h2, .admin-kpis strong { font-variant-numeric: tabular-nums; }
+:where(button, input, select, a, [tabindex]):focus-visible { outline: 2px solid var(--board); outline-offset: 2px; }
+
+/* No all-caps labels anywhere */
+.eyebrow, .divider, .card-kicker, th, .tip-card > span, .tier-card > p, .live-label, .rank-head,
+.queue-overview small, .now-label span, .suggestion-card small, .batch-list-label,
+.report-preview-head > div:first-child > span, .side-nav p {
+  text-transform: none !important; letter-spacing: 0 !important;
+}
+.side-nav p { display: none; }
+
+/* No decorative gradients: flat fills */
+.logo-mark, .avatar, .tip-card, .tier-pill, .queue-banner, .tier-card, .tier-medal, .reward-image,
+.podium-person.first, .now-serving, .tree-equivalent { background-image: none !important; }
+.tip-card { background: #fff; border-color: var(--border); }
+.tier-card { background: #fff; }
+.tier-medal { background: var(--lichen); color: var(--board); box-shadow: none; }
+
+
+.now-serving { background: #fff; border: 2px solid var(--board); }
+.tree-equivalent { background: #fff; }
+.queue-banner { background: var(--lichen); border-color: #DBE3EE; color: var(--solder); }
+
+
+.queue-overview::after { display: none; }
+.scanner-view { background: var(--solder); }
+.scanner-view i { background: var(--mint); box-shadow: none; }
+
+/* Logo */
+.logo { color: var(--solder); font-weight: 800; letter-spacing: -0.02em; }
+
+.logo-mark { border-radius: var(--r-control); box-shadow: none; }
+.logo--light, .logo--light > span:last-child span { color: #fff; }
+.logo--light .logo-mark { background: #fff; color: var(--solder); }
+
+/* Avatar: initials must sit inside the circle */
+.avatar { background: var(--lichen); color: var(--solder); border: 0; box-shadow: none; font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+.avatar--small { width: 36px; height: 36px; font-size: 13px; }
+
+
+/* Buttons */
+.button { border-radius: var(--r-control); font-weight: 600; }
+.button--md { height: 42px; padding: 0 18px; font-size: 14px; }
+.button--sm { height: 34px; padding: 0 12px; font-size: 14px; }
+.button--lg { height: 48px; padding: 0 22px; font-size: 15px; }
+.button--primary { box-shadow: none; }
+.button--primary:hover { transform: none; }
+.button--secondary { background: #fff; }
+.button--secondary:hover { background: var(--bench); }
+
+.button--danger { background: var(--signal); }
+
+/* Fields: label above, icon inside the input */
+.field { gap: 6px; }
+.field-label { font-size: 14px; font-weight: 600; color: var(--solder); }
+.input-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.input { height: 44px; min-height: 44px; font-size: 15px; border-radius: var(--r-control); border-color: #CBD5E1; padding: 0 14px; }
+.input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: flex; color: var(--muted); pointer-events: none; z-index: 1; }
+.input-icon svg { width: 17px; height: 17px; }
+.input-wrap:has(.input-icon) .input { padding-left: 40px; }
+.input:focus { outline: none; }
+.input:disabled { color: var(--muted); background: var(--bench); border-color: var(--border); }
+.field-error { color: var(--signal); font-size: 13px; }
+.field-hint { font-size: 13px; color: var(--muted); }
+
+/* Sign-in panel */
+.auth-art { padding: 40px 56px; }
+.auth-art::after { display: none; }
+.auth-art::before { content: none; }
+.auth-art-top > span { border-radius: var(--r-tag); border-color: rgba(255,255,255,.2); font-size: 13px; color: rgba(255,255,255,.8); }
+.auth-visual { width: min(460px, 100%); margin: auto 0; }
+.auth-visual h1 { color: #fff; font-size: clamp(34px, 3.4vw, 48px); line-height: 1.08; letter-spacing: -0.03em; margin-bottom: 14px; }
+.auth-visual > p { color: rgba(255,255,255,.78); font-size: 16px; line-height: 1.6; max-width: 40ch; margin-bottom: 32px; }
+.journey { list-style: none; margin: 0 0 24px; padding: 0; position: relative; }
+.journey::before { content: ''; position: absolute; left: 19px; top: 20px; bottom: 20px; width: 2px;
+  background: linear-gradient(var(--mint) 0 0) top / 2px 0 no-repeat, rgba(255,255,255,.2); animation: trace 2.4s .3s cubic-bezier(.6,0,.3,1) forwards; }
+@keyframes trace { to { background-size: 2px 100%; } }
+.journey li { display: grid; grid-template-columns: 40px 1fr; gap: 16px; align-items: center; padding: 9px 0; }
+.journey-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--solder); color: #fff; border: 2px solid rgba(255,255,255,.28); z-index: 1; }
+
+.journey li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.journey strong { color: #fff; font-size: 16px; }
+.journey small { color: rgba(255,255,255,.68); font-size: 14px; }
+.journey-tag { display: none; }
+.auth-impact { gap: 32px; }
+.auth-impact i { display: none; }
+.auth-impact strong { font-size: 22px; color: #fff; }
+.auth-impact small { font-size: 13px; color: rgba(255,255,255,.7); }
+.auth-heading { text-align: left; margin-bottom: 26px; }
+.auth-heading h2 { font-size: 28px; }
+.auth-heading p { color: var(--muted); font-size: 15px; }
+.welcome-icon { display: none; }
+.divider { font-size: 14px; color: var(--muted); }
+.role-grid button { height: auto; min-height: 60px; padding: 8px 4px; border-radius: var(--r-control); font-size: 13px; line-height: 1.25; text-align: center; }
+.role-grid button.active { color: var(--solder); border-color: var(--board); background: var(--lichen); box-shadow: inset 0 0 0 1px var(--board); }
+.auth-footer { font-size: 13px; color: var(--muted); display: flex; gap: 14px; justify-content: center; }
+
+/* App shell */
+.sidebar { border-right: 0; color: #fff; }
+.sidebar .logo, .sidebar .logo > span:last-child span { color: #fff; }
+
+.sidebar-role { align-items: center; gap: 11px; margin: 0 0 20px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.1) !important; border-radius: 12px; min-width: 0; }
+.sidebar-role > span { min-width: 0; line-height: 1.25; }
+.sidebar-role strong { color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-role small { color: rgba(255,255,255,.65); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+.side-nav button, .sidebar-bottom button { border-radius: var(--r-control); }
+
+.side-nav button.active { font-weight: 600; }
+
+.side-nav svg, .sidebar-bottom svg { flex: 0 0 auto; }
+
+.topbar { height: 68px; padding: 0 28px; }
+.topbar-title h1 { font-size: 18px; color: var(--solder); }
+.topbar-title p { font-size: 13px; }
+.topbar-actions { gap: 10px; }
+.icon-button { width: 40px; height: 40px; place-items: center; border-radius: var(--r-control); }
+.bell-button i { right: 4px; top: 4px; width: auto; padding: 0 4px; border-radius: 9px; font-weight: 700; line-height: 1; background: var(--signal); border: 2px solid #fff; }
+.profile-button { height: 48px; padding: 0 8px 0 4px; gap: 10px; border-radius: 10px; }
+.profile-button:hover { background: var(--bench); }
+.profile-button > span { line-height: 1.25; font-size: 14px; color: var(--solder); }
+.profile-button small { font-size: 13px; margin-top: 1px; }
+.profile-button > svg { color: var(--muted); }
+
+/* Panels */
+.card { border-radius: var(--r-panel); box-shadow: none; border-color: var(--border); }
+.modal, .dropdown, .toast { box-shadow: var(--shadow-lg); }
+.modal { border-radius: var(--r-panel); }
+.dropdown { border-radius: 12px; }
+
+.section-heading { padding: 20px 22px 16px; }
+.section-heading h3 { font-size: 16px; }
+.section-heading p { font-size: 14px; }
+.security-icon { border-radius: var(--r-control); }
+.form-actions { padding: 16px 22px; gap: 10px; }
+.profile-fields { gap: 18px 16px; padding: 0 22px 22px; }
+.profile-grid { grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+.profile-summary { min-height: 0; padding: 28px 22px; }
+.profile-summary > div strong { color: var(--solder); }
+.tier-pill { background: var(--lichen); border: 0; color: var(--solder); border-radius: var(--r-tag); }
+
+.page-heading, .admin-heading, .collector-page-heading, .technician-heading, .welcome-row { flex-wrap: wrap; }
+.page-heading h2, .admin-heading h2, .collector-page-heading h2, .technician-heading h2 { font-size: 26px; letter-spacing: -0.02em; }
+.welcome-row h2 { font-size: 26px; letter-spacing: -0.02em; }
+.page-heading p, .admin-heading p, .collector-page-heading p, .technician-heading p { font-size: 14px; color: var(--muted); max-width: 64ch; }
+.eyebrow, .card-kicker { font-size: 14px; font-weight: 600; color: var(--board); }
+
+/* Key numbers */
+.stat-card { min-width: 0; }
+.stat-card strong { font-size: 24px; letter-spacing: -0.02em; color: var(--solder); line-height: 1.15; }
+.stat-card span { font-size: 14px; color: var(--muted); }
+.stat-card small { font-size: 13px; color: var(--board); font-weight: 600; }
+.stat-icon { border-radius: var(--r-control); }
+.stat-icon--green, .stat-icon--teal, .stat-icon--blue, .stat-icon--amber { color: var(--board); background: var(--lichen); }
+.admin-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.admin-kpis .stat-card strong { font-size: 22px; }
+
+/* Tables */
+th { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bench); }
+td { font-size: 14px; }
+tbody tr:hover { background: #F8FAFC; }
+
+/* Fixed grid tracks sized for the old 9px text — widen so text fits */
+.rank-head, .rank-table > div:not(.rank-head) { grid-template-columns: 64px minmax(180px, 1fr) 110px 110px 110px; }
+.collector-queue-list > div { grid-template-columns: 40px auto minmax(0,1fr) 100px 96px 40px; }
+.item-entry-fields { grid-template-columns: 1.1fr 150px 1.3fr; }
+.handover-list > label { grid-template-columns: 20px auto minmax(0,1fr) 80px; }
+.batch-items > div { grid-template-columns: auto minmax(0,1fr) 84px 40px; }
+.reward-admin-table > div:not(.admin-card-head) { grid-template-columns: auto minmax(0,1fr) 160px; }
+.password-strength { grid-template-columns: 110px 1fr; }
+.pagination button { width: 32px; height: 32px; border-radius: 6px; }
+.join-stepper span, .timeline i { width: 28px; height: 28px; }
+.admin-stepper span { width: 30px; height: 30px; }
+.queue-number { width: 34px; height: 34px; }
+.notif-icon { width: 32px; height: 32px; }
+
+/* Tabs */
+.tabs button { font-size: 14px; }
+.tabs button.active { color: var(--solder); border-bottom-color: var(--board); }
+
+/* Status tags follow the item lifecycle, all within the green family */
+.status { border-radius: var(--r-tag); font-size: 13px; padding: 4px 9px; line-height: 1.3; }
+.status--registered { color: #334155; background: #EEF2F7; }
+.status--handed-over, .status--picked-up, .status--scheduled { color: #1E40AF; background: #EEF2F7; }
+.status--under-assessment, .status--pending, .status--repairable, .status--in-repair { color: #1E6A72; background: #DDEEEF; }
+
+.status--recyclable, .status--batched, .status--recycled { color: var(--solder); background: var(--lichen); }
+
+
+/* Role badges and notices */
+.role-badge, .account-status, .verified-chip { border-radius: var(--r-tag); }
+.role-badge.student, .role-badge.collector, .role-badge.technician, .role-badge.admin { color: var(--solder); background: var(--lichen); }
+.notification-type, .notification-type.items, .notification-type.queue, .notification-type.rewards, .notif-icon, .notif-icon.blue { color: var(--board); background: var(--lichen); }
+.policy-banner, .info-note { color: var(--solder); background: #F1F5F9; border-color: #DBE3EE; }
+
+
+/* Timelines */
+
+
+
+
+
+.lifecycle span { border-radius: var(--r-tag); color: var(--solder); }
+
+/* Charts */
+.recharts-text { fill: var(--muted); font-size: 13px; }
+.recharts-cartesian-grid line { stroke: #E2E8F0; }
+
+@media (max-width: 1100px) {
+  .profile-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .auth-art { padding: 28px 24px; }
+  .topbar { padding: 0 16px; }
+  .page-heading h2, .admin-heading h2, .collector-page-heading h2, .technician-heading h2, .welcome-row h2 { font-size: 22px; }
+  .stat-card strong { font-size: 20px; }
+  .profile-fields { grid-template-columns: 1fr; padding: 0 16px 18px; }
+  .rank-head, .rank-table > div:not(.rank-head) { width: 640px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey::before { animation: none; background-size: 2px 100%; }
+  * { transition: none !important; animation: none !important; }
+}
+
+/* Fix: avatar is a <span>, so ".sidebar-role > span" and ".profile-button > span"
+   (flex column, align start) were overriding it and pushing initials to the corner. */
+.sidebar-role > .avatar, .profile-button > .avatar, span.avatar {
+  display: grid !important; place-items: center; flex-direction: initial; align-items: center; justify-content: center;
+  text-align: center; padding: 0; margin: 0; line-height: 1; flex: 0 0 auto;
+}
+/* Fix: hamburger only when the sidebar is hidden; title sits beside it, never under it */
+.topbar-title { display: flex; align-items: center; gap: 10px; }
+.topbar-title > div { display: flex; flex-direction: column; justify-content: center; }
+
+/* Topbar carries no page title — each page already has its own heading.
+   Only the menu button (narrow screens) and the actions remain. */
+.topbar-title > div, .topbar-title h1, .topbar-title p { display: none !important; }
+.topbar { justify-content: space-between; }
+
+/* Date above the greeting reads as plain supporting text, not a kicker label */
+.welcome-row .eyebrow, .campus-welcome .eyebrow { color: var(--muted); font-weight: 500; font-size: 14px; }
+
+/* Count badge is a glyph, not text: keep it compact */
+.bell-button i { font-size: 11px !important; min-width: 18px; height: 18px; }
