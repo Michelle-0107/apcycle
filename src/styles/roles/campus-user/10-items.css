@@ -199,3 +199,20 @@
 .impact-banner { margin-top: auto !important; margin-bottom: auto !important; }
 .info-card::after { content: ''; display: block; height: 22px; flex: 0 0 auto; }
 @media (max-width: 1000px) { .impact-banner { margin-bottom: 22px !important; } .info-card::after { display: none; } }
+
+
+/* === Detail header / info card layout fixes === */
+.info-heading{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:12px}
+.info-heading .tag-button{flex-shrink:0;display:inline-flex;align-items:center;gap:6px}
+@media (max-width:640px){.info-heading .tag-button{padding:6px 10px !important;font-size:12px !important}}
+.impact-banner{display:grid !important;grid-template-columns:1fr 1fr !important;gap:0 !important}
+.impact-banner>div{display:flex !important;align-items:center !important;gap:10px !important;min-width:0}
+.impact-banner>div+div{border-left:1px solid rgba(37,99,235,.15);padding-left:16px}
+.impact-banner>div:first-child{padding-right:16px}
+.impact-banner>div::before,.impact-banner>div::after{display:none}
+.detail-header{display:flex;align-items:center;gap:12px}
+.detail-title{flex:1;min-width:0}
+.detail-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.detail-title-row h2{margin:0}
+.detail-status{display:inline-flex;flex-shrink:0;margin-left:auto;align-self:center}
+.detail-status .badge,.detail-status>*{font-size:12px !important;padding:3px 10px !important;border-radius:9999px !important;line-height:1.5;white-space:nowrap}

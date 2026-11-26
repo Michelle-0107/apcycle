@@ -58,19 +58,16 @@ export function ItemDetail({ item, onBack }: { item: (typeof campusItems)[number
     <button className="back-link detail-back" onClick={onBack}><ChevronLeft size={17} /> Back to all items</button>
     <div className="detail-header">
       <ItemIcon category={item.category} />
-      <div className="detail-title"><h2>{item.name}</h2><p>{item.id}</p></div>
-      <div className="detail-header-side">
-        <StatusBadge>{item.status}</StatusBadge>
-        <button className="tag-button" onClick={() => setTagOpen(true)} title="View item tag" aria-label="View item tag"><span className="tag-thumb"><QRArt value={item.id} /></span>View item tag</button>
-      </div>
+      <div className="detail-title"><div className="detail-title-row"><h2>{item.name}</h2></div><p>{item.id}</p></div>
+      <span className="detail-status"><StatusBadge>{item.status}</StatusBadge></span>
     </div>
     {rejected && <div className="danger-box"><AlertTriangle size={20} /><div><strong>This item was not accepted</strong><p>The battery casing was swollen and brought without a safety seal. This item cannot be returned.</p></div></div>}
     <div className="item-detail-grid">
       <Card className="info-card">
-        <div className="section-heading"><div><h3>Item information</h3><p>What you handed in and where</p></div></div>
+        <div className="section-heading info-heading"><div><h3>Item information</h3><p>What you handed in and where</p></div><button className="tag-button" onClick={() => setTagOpen(true)} title="View item tag" aria-label="View item tag"><span className="tag-thumb"><QRArt value={item.id} /></span>View item tag</button></div>
         <dl className="detail-fields">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         <div className="impact-banner">
-          <div><span><Coins size={18} /></span><p><strong>{item.points} points</strong><small>earned for this item</small></p></div>
+          <div><span><Coins size={18} /></span><p><strong>{item.points} points</strong><small>Points earned</small></p></div>
           <div><span><Leaf size={18} /></span><p><strong>{item.co2}</strong><small>CO₂ saved</small></p></div>
         </div>
       </Card>

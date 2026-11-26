@@ -126,7 +126,7 @@ export function EnvironmentalImpact() {
 }
 
 export const adminUsers = [
-  { name: 'Michelle Lee', id: 'TP089491', email: 'michelle.lee@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,240', joined: '12 Mar 2025' },
+  { name: 'Michelle Lee', id: 'TP089491', email: 'TP089491@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,240', joined: '12 Mar 2025' },
   { name: 'Jason Wong', id: 'TP081205', email: 'jason.wong@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,590', joined: '02 Feb 2025' },
   { name: 'Ahmad Rahman', id: 'ST00582', email: 'ahmad.rahman@apu.edu.my', role: 'Collector', status: 'Active', points: '—', joined: '18 Jan 2025' },
   { name: 'Lim Wei Jian', id: 'ST00314', email: 'lim.wj@apu.edu.my', role: 'Technician', status: 'Active', points: '—', joined: '10 Jan 2025' },

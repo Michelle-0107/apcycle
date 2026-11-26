@@ -381,7 +381,7 @@ function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => void; onL
         <p>Sign in to continue to your APCycle account.</p>
       </div>
       <form onSubmit={submit} className="auth-form">
-        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP089491 or name@mail.apu.edu.my" error={error} onChange={() => setError('')} />
+        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP Key or TPKey@mail.apu.edu.my" error={error} onChange={() => setError('')} />
         <Field
           label="Password"
           name="password"
@@ -826,7 +826,7 @@ function ProfileScreen({ notify }: { notify: (message: string) => void }) {
         </div>
       </Card>
       <div className="profile-forms">
-        <Card><div className="section-heading profile-card-head"><span className="profile-head-icon"><User size={18} /></span><div><h3>Personal information</h3><p>Your APU account details</p></div><Button onClick={() => notify('Your profile is up to date')}>Save changes</Button></div><div className="profile-fields"><div className="grid-full"><Field label="Full name" defaultValue="Michelle Lee" /></div><Field label="APU ID" defaultValue="TP089491" disabled /><Field label="APU email" defaultValue="michelle.lee@mail.apu.edu.my" disabled icon={<Mail size={16} />} /></div></Card>
+        <Card><div className="section-heading profile-card-head"><span className="profile-head-icon"><User size={18} /></span><div><h3>Personal information</h3><p>Your APU account details</p></div><Button onClick={() => notify('Your profile is up to date')}>Save changes</Button></div><div className="profile-fields"><div className="grid-full"><Field label="Full name" defaultValue="Michelle Lee" /></div><Field label="APU ID" defaultValue="TP089491" disabled /><Field label="APU email" defaultValue="TP089491@mail.apu.edu.my" disabled icon={<Mail size={16} />} /></div></Card>
         <Card><div className="section-heading profile-card-head"><span className="profile-head-icon"><ShieldCheck size={18} /></span><div><h3>Password & security</h3><p>A fresh password every few months keeps you safe</p></div><Button variant="secondary" onClick={() => notify('Password changed. You’re all set.')}>Update password</Button></div><div className="profile-fields"><Field label="Current password" type="password" placeholder="Enter current password" /><Field label="New password" type="password" placeholder="At least 8 characters" /></div></Card>
       </div>
     </div>
@@ -1315,7 +1315,7 @@ function EnvironmentalImpact() {
 }
 
 const adminUsers = [
-  { name: 'Michelle Lee', id: 'TP089491', email: 'michelle.lee@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,240', joined: '12 Mar 2025' },
+  { name: 'Michelle Lee', id: 'TP089491', email: 'TP089491@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,240', joined: '12 Mar 2025' },
   { name: 'Jason Wong', id: 'TP081205', email: 'jason.wong@mail.apu.edu.my', role: 'Student', status: 'Active', points: '1,590', joined: '02 Feb 2025' },
   { name: 'Ahmad Rahman', id: 'ST00582', email: 'ahmad.rahman@apu.edu.my', role: 'Collector', status: 'Active', points: '—', joined: '18 Jan 2025' },
   { name: 'Lim Wei Jian', id: 'ST00314', email: 'lim.wj@apu.edu.my', role: 'Technician', status: 'Active', points: '—', joined: '10 Jan 2025' },

@@ -67,3 +67,14 @@
   .rewards-filterbar .rewards-sort:last-child select { width: 100% !important; }
   .rewards-filterbar .rewards-sort svg { right: 7px !important; width: 13px !important; height: 13px !important; }
 }
+
+/* ===== Custom filter dropdown (opens below, never covers trigger) ===== */
+.filter-select{position:relative;display:inline-flex;align-items:center}
+.filter-select-trigger{height:34px;padding:0 24px 0 10px;border-radius:999px;border:1px solid #CBD5E1;background:#fff;color:#334155;font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;width:100%;text-align:left;cursor:pointer;font-family:inherit}
+.filter-select-trigger[aria-expanded="true"]{border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.filter-select > svg{position:absolute;right:8px;pointer-events:none}
+.filter-select-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:50;min-width:100%;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-shadow:0 10px 24px rgba(15,23,42,.12)}
+.filter-select-menu li{padding:8px 12px;font-size:13px;color:#334155;border-radius:8px;white-space:nowrap;cursor:pointer}
+.filter-select-menu li:hover{background:#F1F5F9}
+.filter-select-menu li.active{background:#EFF6FF;color:#2563EB;font-weight:600}
+.filter-select:last-child .filter-select-menu{left:auto;right:0}

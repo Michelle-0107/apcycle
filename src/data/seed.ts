@@ -15,7 +15,7 @@ export function createSeedData(now = new Date()): AppData {
     user: {
       id: USER_ID,
       name: 'Michelle Lee',
-      email: 'michelle.lee@mail.apu.edu.my',
+      email: 'TP089491@mail.apu.edu.my',
       role: 'Campus User',
       lifetimePoints: 1240,
       availablePoints: 740,

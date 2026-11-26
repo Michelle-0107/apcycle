@@ -32,7 +32,7 @@ export function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => vo
         <p>Sign in to continue to your APCycle account.</p>
       </div>
       <form onSubmit={submit} className="auth-form">
-        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP089491 or name@mail.apu.edu.my" error={error} onChange={() => setError('')} />
+        <Field label="Email or APU ID" name="identity" placeholder="e.g. TP Key or TPKey@mail.apu.edu.my" error={error} onChange={() => setError('')} />
         <Field
           label="Password"
           name="password"

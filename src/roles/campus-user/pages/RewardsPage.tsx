@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppState } from '../../../state/AppContext'
 import { ApiError } from '../../../services/mockApi'
 import type { Redemption, RewardIconKey } from '../../../data/types'
@@ -35,6 +35,24 @@ function useIsMobile(query = '(max-width: 767px)') {
     return () => mq.removeEventListener('change', on)
   }, [query])
   return match
+}
+
+
+function FilterSelect({ value, onChange, options, label, ariaLabel }: { value: string; onChange: (v: string) => void; options: string[]; label: (o: string) => string; ariaLabel: string }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  return <div className="rewards-sort filter-select" ref={ref}>
+    <button type="button" className="filter-select-trigger" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{label(value)}</button>
+    <ChevronDown size={16} />
+    {open && <ul className="filter-select-menu" role="listbox">{options.map((o) => <li key={o} role="option" aria-selected={o === value} className={o === value ? 'active' : ''} onClick={() => { onChange(o); setOpen(false) }}>{label(o)}</li>)}</ul>}
+  </div>
 }
 
 export const REWARD_ICONS: Record<RewardIconKey, typeof Gift> = { tumbler: CircleDollarSign, tote: Gift, voucher: Award, organizer: Box }
@@ -84,9 +102,9 @@ export function RewardsScreen({ notify, onEarnMore }: { notify: (message: string
         : <button className="points-hero-cta" onClick={() => setTab('Points History')}>Points history <ArrowUpRight size={14} /></button>}
     </div>}
     {tab === 'Catalogue' && <div className="rewards-filterbar">
-      <label className="rewards-sort"><select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by type">{categories.map((c) => <option key={c} value={c}>{mobile ? (c === 'All' ? 'All Types' : c) : `Type: ${c}`}</option>)}</select><ChevronDown size={16} /></label>
-      <label className="rewards-sort"><select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} aria-label="Filter by stock">{['All Items', 'In Stock', 'Low Stock', 'Plenty Available'].map((o) => <option key={o} value={o}>{mobile ? (o === 'All Items' ? 'All Stock' : o === 'Low Stock' ? 'Low (≤ 5)' : o === 'Plenty Available' ? 'Plenty (> 10)' : 'In stock') : `Stock: ${o === 'Low Stock' ? 'Low (≤ 5)' : o === 'Plenty Available' ? 'Plenty (> 10)' : o === 'In Stock' ? 'In stock' : 'All'}`}</option>)}</select><ChevronDown size={16} /></label>
-      <label className="rewards-sort"><select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort rewards">{['Recommended', 'Points: Low to High', 'Points: High to Low', 'Stock: Low to High', 'Stock: High to Low'].map((o) => <option key={o} value={o}>{mobile ? o : `Sort: ${o}`}</option>)}</select><ChevronDown size={16} /></label>
+      <FilterSelect value={category} onChange={setCategory} options={categories} ariaLabel="Filter by type" label={(c) => mobile ? (c === 'All' ? 'All Types' : c) : `Type: ${c}`} />
+      <FilterSelect value={stockFilter} onChange={setStockFilter} options={['All Items', 'In Stock', 'Low Stock', 'Plenty Available']} ariaLabel="Filter by stock" label={(o) => mobile ? (o === 'All Items' ? 'All Stock' : o === 'Low Stock' ? 'Low (\u2264 5)' : o === 'Plenty Available' ? 'Plenty (> 10)' : 'In stock') : `Stock: ${o === 'Low Stock' ? 'Low (\u2264 5)' : o === 'Plenty Available' ? 'Plenty (> 10)' : o === 'In Stock' ? 'In stock' : 'All'}`} />
+      <FilterSelect value={sort} onChange={setSort} options={['Recommended', 'Points: Low to High', 'Points: High to Low', 'Stock: Low to High', 'Stock: High to Low']} ariaLabel="Sort rewards" label={(o) => mobile ? o : `Sort: ${o}`} />
     </div>}
     {tab === 'Catalogue' && <div className="reward-grid">{shown.map((item) => {
       const RewardIcon = REWARD_ICONS[item.icon] ?? Gift
