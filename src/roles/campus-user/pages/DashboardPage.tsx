@@ -20,13 +20,28 @@ import { campusItems } from '../data'
 import { itemTone } from '../../../shared/utils/itemTone'
 import { ItemIcon } from '../../../shared/components/ItemIcon'
 
-export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; startLeave: () => void; openItem?: (id: string) => void }) {
+export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, showQr, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; startLeave: () => void; showQr: () => void; openItem?: (id: string) => void }) {
   const { data, tier } = useAppState()
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   return <>
-    {inQueue && <button className="queue-banner" onClick={() => navigate('My QR')}><span className="live-dot" /> <strong>You’re #3 in the queue</strong><span>at Booth A, Block E</span><span className="queue-link">View queue <ChevronRight size={16} /></span></button>}
-    <div className="welcome-row campus-welcome"><div><h2>{greeting}, Michelle 👋</h2></div><div className="welcome-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={() => navigate('My QR')}>Show my QR</Button>{inQueue ? <Button variant="danger" icon={<Users size={17} />} onClick={startLeave}>Leave queue</Button> : <Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button>}</div></div>
+    <div className="welcome-stack">
+      <div className="welcome-row campus-welcome">
+        <div className="welcome-greeting"><h2>{greeting}, Michelle 👋</h2></div>
+        {!inQueue && <div className="welcome-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button></div>}
+      </div>
+      {inQueue && <div className="queue-banner">
+        <button className="queue-banner-main" onClick={() => navigate('My QR')}>
+          <span className="live-dot" />
+          <span className="queue-banner-text">
+            <span className="queue-banner-line1"><strong>You’re #3 in the queue</strong><span>at Booth A, Block E</span></span>
+            <small className="queue-banner-line2">About 6–8 min · 2 ahead of you</small>
+          </span>
+          <span className="queue-link">View queue <ChevronRight size={16} /></span>
+        </button>
+        <div className="queue-banner-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button variant="danger" icon={<Users size={17} />} onClick={startLeave}>Leave queue</Button></div>
+      </div>}
+    </div>
 
     <section className="tier-strip" aria-label="Your reward tier">
         <span className={`tier-medal tier-medal--${tier.name.toLowerCase()}`}><Medal size={26} /></span>

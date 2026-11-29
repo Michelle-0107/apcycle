@@ -4,6 +4,7 @@ import { timeAgo } from '../../lib/format'
 import { AlertTriangle, Award, Bell, BookOpen, Gift, Home, LogOut, PackageCheck, QrCode, RotateCcw, Trophy, User } from 'lucide-react'
 import { Button } from '../../shared/components/Button'
 import { Modal } from '../../shared/components/Modal'
+import { QRArt } from '../../shared/components/QRCode'
 import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
 import type { CampusPage } from '../../types/index'
 import { CampusDashboard } from './pages/DashboardPage'
@@ -29,12 +30,13 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
   const [joinFlow, setJoinFlow] = useState(false)
   const [inQueue, setInQueue] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false)
+  const [showQr, setShowQr] = useState(false)
   const { data, tier, unreadCount, markAllNotificationsRead, resetDemo, pending } = useAppState()
   const [resetOpen, setResetOpen] = useState(false)
   const { toast, notify, clear } = useToast()
   const navigate = (next: CampusPage) => { if (next !== 'My Items') setOpenItemId(null); setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openJoinFlow = () => { if (!inQueue) setJoinFlow(true) }
-  const handleJoinComplete = () => { if (inQueue) return; setInQueue(true); setPage('My QR'); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }
+  const handleJoinComplete = () => { if (inQueue) return; setInQueue(true); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }
   const startLeave = () => setLeaveConfirm(true)
   return <AppShell<CampusPage>
     shellClass="campus-shell" mainClass="campus-content"
@@ -53,8 +55,15 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
       <Modal open={resetOpen} title="Reset demo data?" onClose={() => { if (!pending) setResetOpen(false) }} actions={<><Button variant="secondary" disabled={pending} onClick={() => setResetOpen(false)}>Cancel</Button><Button loading={pending} disabled={pending} onClick={async () => { await resetDemo(); setResetOpen(false); notify('Demo data reset to the starting state') }}>Reset demo data</Button></>}>
         <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
       </Modal>
+      <Modal open={showQr} title="My QR" onClose={() => setShowQr(false)}>
+        <div className="qr-popup">
+          <div className="large-qr qr-popup-art" aria-label="Your APCycle account QR code"><QRArt /></div>
+          <h3>Michelle Lee</h3><p>TP089491</p>
+          <Button variant="ghost" size="sm" onClick={() => { setShowQr(false); navigate('My QR') }}>Go to My QR</Button>
+        </div>
+      </Modal>
     </>}>
-    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
+    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} showQr={() => setShowQr(true)} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
     {page === 'My QR' && <QueueScreen inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} />}
     {page === 'My Items' && <ItemsScreen key={openItemId ?? 'list'} initialItemId={openItemId} onClearInitial={() => setOpenItemId(null)} />}
     {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}

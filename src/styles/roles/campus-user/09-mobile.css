@@ -17,6 +17,14 @@
   /* Page frame */
   .campus-shell .dashboard { padding: 18px 16px calc(84px + env(safe-area-inset-bottom)); }
   .campus-shell .page-heading, .campus-shell .welcome-row { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 18px; }
+  .campus-shell .welcome-stack { gap: 14px; margin-bottom: 18px; }
+  .campus-shell .welcome-stack .welcome-row { margin-bottom: 0; }
+  /* Mobile reading order: greeting, then queue banner, then the two action buttons */
+  .campus-shell .welcome-stack { display: flex; flex-direction: column; }
+  .campus-shell .welcome-stack .welcome-row { display: contents; }
+  .campus-shell .welcome-stack .welcome-greeting { order: 1; }
+  .campus-shell .welcome-stack .queue-banner { order: 2; }
+  .campus-shell .welcome-stack .welcome-actions { order: 3; }
   .campus-shell .page-heading h2, .campus-shell .welcome-row h2 { font-size: 22px; margin-bottom: 4px; }
   .campus-shell .page-heading p, .campus-shell .welcome-row > div > span { font-size: 14px; line-height: 1.5; }
   .campus-shell .page-heading .button { width: auto; align-self: flex-start; }
@@ -176,8 +184,9 @@
   background: #fff; border: 1px solid var(--border); border-radius: var(--r-panel); }
 .queue-status-icon { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--lichen); color: var(--board); }
 .queue-status p { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
-.queue-status strong { font-size: 15px; color: var(--solder); line-height: 1.35; }
-.queue-status small { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.queue-status strong { display: block; font-size: 15px; font-weight: 600; color: var(--solder); line-height: 1.4; }
+.queue-status strong .queue-pos { font-weight: 800; }
+.queue-status small { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.4; white-space: normal; }
 .queue-status .button { flex: 0 0 auto; }
 
 .queue-status--active .queue-status-icon { background: #fff; }
@@ -187,13 +196,18 @@
 @media (max-width: 767px) {
   .qr-queue-stack { max-width: none; gap: 12px; }
   .queue-status { padding: 12px 12px 12px 14px; gap: 12px; }
-  .queue-status small { display: none; }
+  .queue-status small { display: flex; }
   .queue-status strong { font-size: 14px; }
 }
 
-/* My QR & Queue: whole reading column centred in the work area */
-.qr-page { width: 100%; max-width: 640px; margin: 0 auto; }
+/* My QR & Queue: whole reading column centred in the work area, with breathing room */
+.qr-page { width: 100%; max-width: 640px; margin: 0 auto; min-height: calc(100dvh - 240px); display: flex; flex-direction: column; justify-content: center; }
 .qr-page .qr-queue-stack { max-width: none; }
+.qr-page .qr-queue-stack { gap: 28px; }
+@media (max-width: 767px) {
+  .qr-page { min-height: calc(100dvh - 200px); }
+  .qr-page .qr-queue-stack { gap: 20px; }
+}
 
 /* QR pass: QR, name, ID, quiet footnote. Nothing that looks clickable. */
 .qr-pass { padding: 32px 24px 22px !important; text-align: center; }
