@@ -28,12 +28,14 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
   const [notificationMenu, setNotificationMenu] = useState(false)
   const [joinFlow, setJoinFlow] = useState(false)
   const [inQueue, setInQueue] = useState(false)
+  const [leaveConfirm, setLeaveConfirm] = useState(false)
   const { data, tier, unreadCount, markAllNotificationsRead, resetDemo, pending } = useAppState()
   const [resetOpen, setResetOpen] = useState(false)
   const { toast, notify, clear } = useToast()
   const navigate = (next: CampusPage) => { if (next !== 'My Items') setOpenItemId(null); setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openJoinFlow = () => { if (!inQueue) setJoinFlow(true) }
   const handleJoinComplete = () => { if (inQueue) return; setInQueue(true); setPage('My QR'); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }
+  const startLeave = () => setLeaveConfirm(true)
   return <AppShell<CampusPage>
     shellClass="campus-shell" mainClass="campus-content"
     user={{ name: 'Michelle Lee', caption: <><i className={`tier-dot tier-dot--${tier.name.toLowerCase()}`} />{tier.name} tier</> }}
@@ -45,12 +47,15 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
     toast={toast} onToastClose={clear}
     overlays={<>
       <JoinQueueFlow open={joinFlow} onClose={() => setJoinFlow(false)} onComplete={handleJoinComplete} />
+      <Modal open={leaveConfirm} title="Leave this queue?" onClose={() => setLeaveConfirm(false)} actions={<><Button variant="secondary" onClick={() => setLeaveConfirm(false)}>Stay in queue</Button><Button variant="danger" onClick={() => { setInQueue(false); setLeaveConfirm(false) }}>Leave queue</Button></>}>
+        <p className="confirm-copy">You’ll lose your current position and will need to scan the booth QR again to rejoin.</p>
+      </Modal>
       <Modal open={resetOpen} title="Reset demo data?" onClose={() => { if (!pending) setResetOpen(false) }} actions={<><Button variant="secondary" disabled={pending} onClick={() => setResetOpen(false)}>Cancel</Button><Button loading={pending} disabled={pending} onClick={async () => { await resetDemo(); setResetOpen(false); notify('Demo data reset to the starting state') }}>Reset demo data</Button></>}>
         <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
       </Modal>
     </>}>
-    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
-    {page === 'My QR' && <QueueScreen inQueue={inQueue} setInQueue={setInQueue} startJoin={openJoinFlow} />}
+    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
+    {page === 'My QR' && <QueueScreen inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} />}
     {page === 'My Items' && <ItemsScreen key={openItemId ?? 'list'} initialItemId={openItemId} onClearInitial={() => setOpenItemId(null)} />}
     {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}
     {page === 'Leaderboard' && <LeaderboardScreen />}
