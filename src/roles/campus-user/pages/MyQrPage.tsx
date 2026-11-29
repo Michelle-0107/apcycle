@@ -26,7 +26,7 @@ export function QueueScreen({ inQueue, setInQueue, startJoin }: { inQueue: boole
         : <div className="queue-status" role="status">
             <span className="queue-status-icon"><Users size={18} /></span>
             <p><strong>You’re not in a queue</strong><small>Heading to a booth? Scan its QR code and we’ll hold your place.</small></p>
-            <Button size="sm" icon={<ScanLine size={16} />} onClick={startJoin}>Join queue</Button>
+            <Button size="sm" icon={<ScanLine size={16} />} onClick={startJoin}>Join the queue</Button>
           </div>}
       <Card className="account-qr-card qr-pass">
         <div className="large-qr" aria-label="Your APCycle account QR code"><QRArt /></div>

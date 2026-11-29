@@ -20,13 +20,13 @@ import { campusItems } from '../data'
 import { itemTone } from '../../../shared/utils/itemTone'
 import { ItemIcon } from '../../../shared/components/ItemIcon'
 
-export function CampusDashboard({ navigate, inQueue, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; openItem?: (id: string) => void }) {
+export function CampusDashboard({ navigate, inQueue, startJoin, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; openItem?: (id: string) => void }) {
   const { data, tier } = useAppState()
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   return <>
     {inQueue && <button className="queue-banner" onClick={() => navigate('My QR')}><span className="live-dot" /> <strong>You’re #3 in the queue</strong><span>at Booth A, Block E</span><span className="queue-link">View queue <ChevronRight size={16} /></span></button>}
-    <div className="welcome-row campus-welcome"><div><h2>{greeting}, Michelle 👋</h2></div><div className="welcome-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={() => navigate('My QR')}>Show my QR</Button><Button icon={<Users size={17} />} onClick={() => navigate('My QR')}>Join the queue</Button></div></div>
+    <div className="welcome-row campus-welcome"><div><h2>{greeting}, Michelle 👋</h2></div><div className="welcome-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={() => navigate('My QR')}>Show my QR</Button>{!inQueue && <Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button>}</div></div>
 
     <section className="tier-strip" aria-label="Your reward tier">
         <span className={`tier-medal tier-medal--${tier.name.toLowerCase()}`}><Medal size={26} /></span>

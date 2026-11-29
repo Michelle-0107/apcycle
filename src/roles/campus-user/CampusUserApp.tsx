@@ -32,6 +32,8 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
   const [resetOpen, setResetOpen] = useState(false)
   const { toast, notify, clear } = useToast()
   const navigate = (next: CampusPage) => { if (next !== 'My Items') setOpenItemId(null); setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openJoinFlow = () => { if (!inQueue) setJoinFlow(true) }
+  const handleJoinComplete = () => { if (inQueue) return; setInQueue(true); setPage('My QR'); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }
   return <AppShell<CampusPage>
     shellClass="campus-shell" mainClass="campus-content"
     user={{ name: 'Michelle Lee', caption: <><i className={`tier-dot tier-dot--${tier.name.toLowerCase()}`} />{tier.name} tier</> }}
@@ -42,13 +44,13 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
     bottomNav={{ keys: ['Dashboard', 'My Items', 'My QR', 'Rewards'], centerKey: 'My QR', more: true, moreKeys: ['Leaderboard', 'Guide', 'Profile'] }}
     toast={toast} onToastClose={clear}
     overlays={<>
-      <JoinQueueFlow open={joinFlow} onClose={() => setJoinFlow(false)} onComplete={() => { setInQueue(true); setPage('My QR'); notify('You’re in! We’ll let you know when it’s your turn at Booth A') }} />
+      <JoinQueueFlow open={joinFlow} onClose={() => setJoinFlow(false)} onComplete={handleJoinComplete} />
       <Modal open={resetOpen} title="Reset demo data?" onClose={() => { if (!pending) setResetOpen(false) }} actions={<><Button variant="secondary" disabled={pending} onClick={() => setResetOpen(false)}>Cancel</Button><Button loading={pending} disabled={pending} onClick={async () => { await resetDemo(); setResetOpen(false); notify('Demo data reset to the starting state') }}>Reset demo data</Button></>}>
         <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
       </Modal>
     </>}>
-    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
-    {page === 'My QR' && <QueueScreen inQueue={inQueue} setInQueue={setInQueue} startJoin={() => setJoinFlow(true)} />}
+    {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
+    {page === 'My QR' && <QueueScreen inQueue={inQueue} setInQueue={setInQueue} startJoin={openJoinFlow} />}
     {page === 'My Items' && <ItemsScreen key={openItemId ?? 'list'} initialItemId={openItemId} onClearInitial={() => setOpenItemId(null)} />}
     {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}
     {page === 'Leaderboard' && <LeaderboardScreen />}
