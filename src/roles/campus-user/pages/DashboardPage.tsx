@@ -44,22 +44,26 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
     </div>
 
     <section className="tier-strip" aria-label="Your reward tier">
+      <div className="tier-strip-top">
         <span className={`tier-medal tier-medal--${tier.name.toLowerCase()}`}><Medal size={26} /></span>
         <div className="tier-strip-main">
-          <p>You’re a <strong className={`tier-word tier-word--${tier.name.toLowerCase()}`}>{tier.name}</strong> recycler <span className="tier-gain">+60 points this month</span></p>
+          <p><span className="tier-headline">You’re a <strong className={`tier-word tier-word--${tier.name.toLowerCase()}`}>{tier.name}</strong> recycler</span> <span className="tier-gain">+60 points this month</span></p>
           <div className="tier-strip-progress"><div className="tier-bar"><ProgressBar value={tier.progress} />{tier.next && <span className="tier-bar-goal" title={`${tier.next} at ${tier.nextAt?.toLocaleString()} points`}><Crown size={11} /></span>}</div><span><b>{data.user.lifetimePoints.toLocaleString()}</b>{tier.nextAt ? ` / ${tier.nextAt.toLocaleString()} points` : ' points'}</span></div>
           <small>{tier.next ? <>{tier.remaining.toLocaleString()} points to <b className={`tier-word tier-word--${tier.next.toLowerCase()}`}>{tier.next}</b>, about {Math.max(1, Math.ceil(tier.remaining / 60))} more items.</> : 'You’ve reached the top tier. Thank you!'}</small>
         </div>
-        <div className="tier-strip-badges">
-          <p>Badges earned</p>
-          <div>
-            <span className="earned badge--leaf" title="First drop-off"><Leaf /></span>
-            <span className="earned badge--recycle" title="10 items recycled"><Recycle /></span>
-            <span className="earned badge--energy" title="Fast handover"><Zap /></span>
-            <span title="Reach Gold to unlock"><Crown /></span>
+      </div>
+        <div className="tier-strip-footer">
+          <div className="tier-strip-badges">
+            <p>Badges earned</p>
+            <div>
+              <span className="earned badge--leaf" title="First drop-off"><Leaf /></span>
+              <span className="earned badge--recycle" title="10 items recycled"><Recycle /></span>
+              <span className="earned badge--energy" title="Fast handover"><Zap /></span>
+              <span title="Reach Gold to unlock"><Crown /></span>
+            </div>
           </div>
+          <Button variant="secondary" onClick={() => navigate('Rewards')}>See rewards</Button>
         </div>
-        <Button variant="secondary" onClick={() => navigate('Rewards')}>See rewards</Button>
     </section>
 
     <div className="stats-grid stats-grid--three stats-bento">

@@ -29,7 +29,7 @@ td, .stat-card strong, .queue-number, .position-chip, .pagination button, .rank-
 
 .now-serving { background: #fff; border: 2px solid var(--board); }
 .tree-equivalent { background: #fff; }
-.queue-banner { background: var(--lichen); border-color: #DBE3EE; color: var(--solder); }
+.queue-banner { background: #E0ECFF; border-color: #BFDBFE; color: var(--solder); }
 
 
 .queue-overview::after { display: none; }

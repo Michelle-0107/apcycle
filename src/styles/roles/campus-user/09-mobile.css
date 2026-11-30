@@ -198,6 +198,8 @@
   .queue-status { padding: 12px 12px 12px 14px; gap: 12px; }
   .queue-status small { display: flex; }
   .queue-status strong { font-size: 14px; }
+  .queue-status-icon { width: 32px; height: 32px; }
+  .queue-status .button { padding: 0 12px; font-size: 13px; }
 }
 
 /* My QR & Queue: whole reading column centred in the work area, with breathing room */
@@ -205,8 +207,9 @@
 .qr-page .qr-queue-stack { max-width: none; }
 .qr-page .qr-queue-stack { gap: 28px; }
 @media (max-width: 767px) {
-  .qr-page { min-height: calc(100dvh - 200px); }
-  .qr-page .qr-queue-stack { gap: 20px; }
+  .qr-page { min-height: 0; justify-content: flex-start; }
+  .qr-page .page-heading--bare { margin-bottom: 12px; }
+  .qr-page .qr-queue-stack { gap: 12px; }
 }
 
 /* QR pass: QR, name, ID, quiet footnote. Nothing that looks clickable. */
@@ -221,8 +224,9 @@
 .queue-status strong .queue-pos { font-size: 18px; font-weight: 800; }
 .queue-status small { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 767px) {
-  .qr-pass { padding: 24px 16px 18px !important; }
-  .qr-pass .large-qr { width: min(260px, 72vw); height: min(260px, 72vw); }
+  .qr-pass { padding: 20px 16px 16px !important; }
+  .qr-pass .large-qr { width: min(210px, 56vw); height: min(210px, 56vw); margin: 0 auto 14px; }
+  .qr-pass .qr-tip { margin-top: 14px; }
   .queue-status--active small { display: inline-flex; }
 }
 
