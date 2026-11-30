@@ -8,12 +8,10 @@ import {
   Box,
   ChevronDown,
   CircleDollarSign,
-  Check,
   Gift,
   Leaf,
   Lock,
   QrCode,
-  Recycle,
   Zap,
   ArrowUpRight,
 } from 'lucide-react'
@@ -57,7 +55,7 @@ function FilterSelect({ value, onChange, options, label, ariaLabel }: { value: s
 
 export const REWARD_ICONS: Record<RewardIconKey, typeof Gift> = { tumbler: CircleDollarSign, tote: Gift, voucher: Award, organizer: Box }
 
-export function RewardsScreen({ notify }: { notify: (message: string) => void }) {
+export function RewardsScreen({ notify: _notify }: { notify: (message: string) => void }) {
   const { data, redeem, pending } = useAppState()
   const [tab, setTab] = useState('Catalogue')
   const [selectedId, setSelectedId] = useState<string | null>(null)

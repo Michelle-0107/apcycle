@@ -7,7 +7,6 @@ import {
   Layers,
   Recycle,
   RotateCcw,
-  User,
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/shared/components/Button'

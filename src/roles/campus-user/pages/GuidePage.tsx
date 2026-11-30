@@ -8,7 +8,6 @@ import {
   Laptop,
   MapPin,
   MousePointer2,
-  Recycle,
   Smartphone,
   Tablet,
   Zap,

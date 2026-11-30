@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { AlertTriangle, ChevronRight, Edit3, Search, UserPlus, UserX } from 'lucide-react'
-import type { Role } from '@/types/index'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { Avatar } from '@/shared/components/Avatar'

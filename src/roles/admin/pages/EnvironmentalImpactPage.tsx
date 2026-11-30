@@ -1,5 +1,5 @@
 import { Area, AreaChart, CartesianGrid, Cell, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Download, FileDown, Leaf, Recycle, TreePine } from 'lucide-react'
+import { AlertTriangle, FileDown, Leaf, Recycle, TreePine } from 'lucide-react'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { ProgressBar } from '@/shared/components/ProgressBar'

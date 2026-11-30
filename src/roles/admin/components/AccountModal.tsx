@@ -1,4 +1,3 @@
-import type { Role } from '@/types/index'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { Modal } from '@/shared/components/Modal'

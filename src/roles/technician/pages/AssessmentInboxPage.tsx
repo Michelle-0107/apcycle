@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import {
-  Cable,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
-  Laptop,
   ScanLine,
   Search,
-  Tablet,
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/shared/components/Button'

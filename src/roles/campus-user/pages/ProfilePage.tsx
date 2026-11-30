@@ -12,7 +12,7 @@ import { Avatar } from '@/shared/components/Avatar'
 import { PageHeading } from '@/shared/components/PageHeading'
 
 export function ProfileScreen({ notify }: { notify: (message: string) => void }) {
-  const { data, tier } = useAppState()
+  const { tier } = useAppState()
   return <div className="profile-page">
     <PageHeading title="Profile" />
     <div className="profile-stack">

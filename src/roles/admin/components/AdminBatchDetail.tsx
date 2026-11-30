@@ -7,7 +7,6 @@ import {
   Layers,
   PackageCheck,
   Plus,
-  Weight,
   Upload,
   Trash2,
   X,

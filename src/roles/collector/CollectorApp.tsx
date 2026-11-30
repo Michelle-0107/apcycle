@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, ArrowRightLeft, Check, ChevronDown, CircleHelp, ClipboardList, LogOut, PackageCheck, Users } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, Check, ChevronDown, CircleHelp, ClipboardList, LogOut, Users } from 'lucide-react'
 import { AppShell, useToast, type ShellNavItem } from '@/shared/components/AppShell'
 import { type CollectorPage, type ReceiveStep, type ReceiveRow, type BoothStatus, type QueuePerson } from './types'
 import { Modal } from '@/shared/components/Modal'

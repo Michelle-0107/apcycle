@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { BarChart3, Download, FileText, FileSpreadsheet, User, Weight } from 'lucide-react'
+import { BarChart3, Download, FileText, FileSpreadsheet } from 'lucide-react'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { monthlyData } from '../data'

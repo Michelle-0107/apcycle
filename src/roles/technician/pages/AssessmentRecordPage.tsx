@@ -11,7 +11,6 @@ import {
   Laptop,
   Recycle,
   Sparkles,
-  User,
   Wrench,
   Weight,
 } from 'lucide-react'
