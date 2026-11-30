@@ -1,6 +1,6 @@
 import { ScanLine, ShieldCheck } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
 import { TechnicianHeading } from '../components/TechnicianHeading'
 
 export function TechnicianScanner({ onScanned }: { onScanned: () => void }) {

@@ -10,8 +10,8 @@ import {
   User,
   Wrench,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
 import type { Classification } from '../types'
 
 export function OutcomeFollowUp({ classification, notify, setClassification }: { classification: Classification; notify: (message: string) => void; setClassification: (value: Classification) => void }) {

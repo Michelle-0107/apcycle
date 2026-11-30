@@ -5,8 +5,8 @@ import {
   Recycle,
   ShieldCheck,
 } from 'lucide-react'
-import type { AuthView } from '../../types/index'
-import { Logo } from '../../shared/components/Logo'
+import type { AuthView } from '@/types/index'
+import { Logo } from '@/shared/components/Logo'
 
 export function AuthLayout({ children, view }: { children: ReactNode; view: AuthView }) {
   return (

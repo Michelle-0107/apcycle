@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bell, CircleHelp, FileText, Gift, Home, Layers, Leaf, LogOut, MapPin, Settings, User, Users } from 'lucide-react'
-import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
+import { AppShell, useToast, type ShellNavItem } from '@/shared/components/AppShell'
 import { type AdminPage } from './types'
 import { AdminDashboard } from './pages/DashboardPage'
 import { EnvironmentalImpact } from './pages/EnvironmentalImpactPage'

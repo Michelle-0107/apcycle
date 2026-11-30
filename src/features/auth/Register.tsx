@@ -3,11 +3,11 @@ import {
   ChevronLeft,
   Eye,
 } from 'lucide-react'
-import type { AuthView } from '../../types/index'
-import { Button } from '../../shared/components/Button'
-import { Field } from '../../shared/components/Field'
-import { Checkbox } from '../../shared/components/Checkbox'
-import { ProgressBar } from '../../shared/components/ProgressBar'
+import type { AuthView } from '@/types/index'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
+import { Checkbox } from '@/shared/components/Checkbox'
+import { ProgressBar } from '@/shared/components/ProgressBar'
 
 export function Register({ onNavigate }: { onNavigate: (v: AuthView) => void }) {
   const [showPassword, setShowPassword] = useState(false)

@@ -5,8 +5,8 @@ import {
   Check,
   ShieldCheck,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Modal } from '../../../shared/components/Modal'
+import { Button } from '@/shared/components/Button'
+import { Modal } from '@/shared/components/Modal'
 
 export function JoinQueueFlow({ open, onClose, onComplete }: { open: boolean; onClose: () => void; onComplete: () => void }) {
   const [step, setStep] = useState(1)

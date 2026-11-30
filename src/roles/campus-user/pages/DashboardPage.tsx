@@ -1,4 +1,4 @@
-import { useAppState } from '../../../state/AppContext'
+import { useAppState } from '@/state/AppContext'
 import {
   ChevronRight,
   Crown,
@@ -10,15 +10,15 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { ProgressBar } from '../../../shared/components/ProgressBar'
-import { StatCard } from '../../../shared/components/StatCard'
-import type { CampusPage } from '../../../types/index'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { ProgressBar } from '@/shared/components/ProgressBar'
+import { StatCard } from '@/shared/components/StatCard'
+import type { CampusPage } from '@/types/index'
 import { campusItems } from '../data'
-import { itemTone } from '../../../shared/utils/itemTone'
-import { ItemIcon } from '../../../shared/components/ItemIcon'
+import { itemTone } from '@/shared/utils/itemTone'
+import { ItemIcon } from '@/shared/components/ItemIcon'
 
 export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, showQr, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; startLeave: () => void; showQr: () => void; openItem?: (id: string) => void }) {
   const { data, tier } = useAppState()

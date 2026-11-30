@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Clock, Edit3, MapPin, Plus, QrCode, Users } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { QRArt } from '../../../shared/components/QRCode'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { QRArt } from '@/shared/components/QRCode'
 import { AdminHeading } from '../components/AdminHeading'
 import { BoothModal } from '../components/BoothModal'
 

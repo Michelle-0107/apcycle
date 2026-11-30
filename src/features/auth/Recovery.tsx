@@ -3,9 +3,9 @@ import {
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react'
-import type { AuthView } from '../../types/index'
-import { Button } from '../../shared/components/Button'
-import { Field } from '../../shared/components/Field'
+import type { AuthView } from '@/types/index'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
 
 export function Recovery({ view, onNavigate }: { view: AuthView; onNavigate: (v: AuthView) => void }) {
   const isInbox = view === 'inbox'

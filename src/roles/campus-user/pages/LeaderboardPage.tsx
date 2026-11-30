@@ -1,10 +1,10 @@
 
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Crown, Leaf, Medal } from 'lucide-react'
-import { Card } from '../../../shared/components/Card'
-import { Avatar } from '../../../shared/components/Avatar'
-import { PageHeading } from '../../../shared/components/PageHeading'
-import { Tabs } from '../../../shared/components/Tabs'
+import { Card } from '@/shared/components/Card'
+import { Avatar } from '@/shared/components/Avatar'
+import { PageHeading } from '@/shared/components/PageHeading'
+import { Tabs } from '@/shared/components/Tabs'
 
 type LeaderboardPerson = {
   rank: number

@@ -15,10 +15,10 @@ import {
   Wrench,
   Weight,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { QRArt } from '../../../shared/components/QRCode'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { QRArt } from '@/shared/components/QRCode'
 import type { Classification } from '../types'
 import { RadioCards } from '../components/RadioCards'
 import { OutcomeFollowUp } from '../components/OutcomeFollowUp'

@@ -4,10 +4,10 @@ import {
   ScanLine,
   Users,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { QRArt } from '../../../shared/components/QRCode'
-import { PageHeading } from '../../../shared/components/PageHeading'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { QRArt } from '@/shared/components/QRCode'
+import { PageHeading } from '@/shared/components/PageHeading'
 
 export function QueueScreen({ inQueue, startJoin, startLeave }: { inQueue: boolean; startJoin: () => void; startLeave: () => void }) {
   return <>

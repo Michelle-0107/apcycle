@@ -1,7 +1,7 @@
-import type { Role } from '../../../types/index'
-import { Button } from '../../../shared/components/Button'
-import { Field } from '../../../shared/components/Field'
-import { Modal } from '../../../shared/components/Modal'
+import type { Role } from '@/types/index'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
+import { Modal } from '@/shared/components/Modal'
 import { adminUsers } from '../data'
 
 export function AccountModal({ open, onClose, edit, notify }: { open: boolean; onClose: () => void; edit?: typeof adminUsers[number] | null; notify: (message: string) => void }) {

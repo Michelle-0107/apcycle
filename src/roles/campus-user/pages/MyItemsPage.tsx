@@ -11,14 +11,14 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Modal } from '../../../shared/components/Modal'
-import { QRArt } from '../../../shared/components/QRCode'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Modal } from '@/shared/components/Modal'
+import { QRArt } from '@/shared/components/QRCode'
 import { campusItems } from '../data'
-import { ItemIcon } from '../../../shared/components/ItemIcon'
-import { PageHeading } from '../../../shared/components/PageHeading'
-import { Tabs } from '../../../shared/components/Tabs'
+import { ItemIcon } from '@/shared/components/ItemIcon'
+import { PageHeading } from '@/shared/components/PageHeading'
+import { Tabs } from '@/shared/components/Tabs'
 
 export function ItemsScreen({ initialItemId, onClearInitial }: { initialItemId?: string | null; onClearInitial?: () => void } = {}) {
   const [tab, setTab] = useState('All')

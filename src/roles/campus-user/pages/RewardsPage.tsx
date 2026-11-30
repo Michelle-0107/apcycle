@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useAppState } from '../../../state/AppContext'
-import { ApiError } from '../../../services/mockApi'
-import type { Redemption, RewardIconKey } from '../../../data/types'
-import { formatDate, formatPoints } from '../../../lib/format'
+import { useAppState } from '@/state/AppContext'
+import { ApiError } from '@/services/mockApi'
+import type { Redemption, RewardIconKey } from '@/data/types'
+import { formatDate, formatPoints } from '@/lib/format'
 import {
   Award,
   Box,
@@ -17,13 +17,13 @@ import {
   Zap,
   ArrowUpRight,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Modal } from '../../../shared/components/Modal'
-import { QRArt } from '../../../shared/components/QRCode'
-import { PageHeading } from '../../../shared/components/PageHeading'
-import { Tabs } from '../../../shared/components/Tabs'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Modal } from '@/shared/components/Modal'
+import { QRArt } from '@/shared/components/QRCode'
+import { PageHeading } from '@/shared/components/PageHeading'
+import { Tabs } from '@/shared/components/Tabs'
 
 
 function useIsMobile(query = '(max-width: 767px)') {

@@ -10,12 +10,12 @@ import {
   ToggleRight,
   Trophy,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Avatar } from '../../../shared/components/Avatar'
-import { Modal } from '../../../shared/components/Modal'
-import { Tabs } from '../../../shared/components/Tabs'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Avatar } from '@/shared/components/Avatar'
+import { Modal } from '@/shared/components/Modal'
+import { Tabs } from '@/shared/components/Tabs'
 import { AdminHeading } from '../components/AdminHeading'
 import { AdminRedemptions } from '../components/AdminRedemptions'
 

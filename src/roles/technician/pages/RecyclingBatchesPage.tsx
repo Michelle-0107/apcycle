@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { ChevronRight, Layers, PackageCheck, Plus, Weight, Trash2 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { ItemIcon } from '../../../shared/components/ItemIcon'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { ItemIcon } from '@/shared/components/ItemIcon'
 import { TechnicianHeading } from '../components/TechnicianHeading'
 
 export function RecyclingBatches({ notify }: { notify: (message: string) => void }) {

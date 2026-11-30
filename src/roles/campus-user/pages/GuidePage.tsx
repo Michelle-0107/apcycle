@@ -14,11 +14,11 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { PageHeading } from '../../../shared/components/PageHeading'
-import { Modal } from '../../../shared/components/Modal'
-import { Button } from '../../../shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { PageHeading } from '@/shared/components/PageHeading'
+import { Modal } from '@/shared/components/Modal'
+import { Button } from '@/shared/components/Button'
 
 interface CategoryDetail {
   icon: LucideIcon

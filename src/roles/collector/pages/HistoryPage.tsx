@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronRight } from 'lucide-react'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Tabs } from '../../../shared/components/Tabs'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Tabs } from '@/shared/components/Tabs'
 import { CollectorPageHeading } from '../components/CollectorPageHeading'
 
 export function CollectorHistory() {

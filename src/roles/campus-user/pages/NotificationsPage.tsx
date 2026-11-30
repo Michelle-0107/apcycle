@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useAppState } from '../../../state/AppContext'
-import type { NotificationType } from '../../../data/types'
-import { timeAgo } from '../../../lib/format'
+import { useAppState } from '@/state/AppContext'
+import type { NotificationType } from '@/data/types'
+import { timeAgo } from '@/lib/format'
 import {
   AlertTriangle,
   Bell,
@@ -9,10 +9,10 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { PageHeading } from '../../../shared/components/PageHeading'
-import { Tabs } from '../../../shared/components/Tabs'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { PageHeading } from '@/shared/components/PageHeading'
+import { Tabs } from '@/shared/components/Tabs'
 
 export const NOTIFICATION_ICONS: Record<NotificationType, typeof Bell> = { items: Wrench, queue: Users, rewards: Gift }
 

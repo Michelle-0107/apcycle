@@ -1,15 +1,15 @@
-import { useAppState } from '../../../state/AppContext'
+import { useAppState } from '@/state/AppContext'
 import {
   Mail,
   Medal,
   ShieldCheck,
   User,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Field } from '../../../shared/components/Field'
-import { Card } from '../../../shared/components/Card'
-import { Avatar } from '../../../shared/components/Avatar'
-import { PageHeading } from '../../../shared/components/PageHeading'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
+import { Card } from '@/shared/components/Card'
+import { Avatar } from '@/shared/components/Avatar'
+import { PageHeading } from '@/shared/components/PageHeading'
 
 export function ProfileScreen({ notify }: { notify: (message: string) => void }) {
   const { data, tier } = useAppState()

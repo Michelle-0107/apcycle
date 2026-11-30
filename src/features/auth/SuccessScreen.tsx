@@ -2,9 +2,9 @@ import {
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react'
-import { Button } from '../../shared/components/Button'
-import { Card } from '../../shared/components/Card'
-import { QRDisplay } from '../../shared/components/QRCode'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { QRDisplay } from '@/shared/components/QRCode'
 
 export function SuccessScreen({ onDashboard }: { onDashboard: () => void }) {
   return (

@@ -13,10 +13,10 @@ import {
   Wrench,
   Weight,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { StatCard } from '../../../shared/components/StatCard'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { StatCard } from '@/shared/components/StatCard'
 import { monthlyData, categoryData, outcomeData, boothData, CHART_COLORS } from '../data'
 import { AdminHeading } from '../components/AdminHeading'
 import { ChartCard } from '../components/ChartCard'

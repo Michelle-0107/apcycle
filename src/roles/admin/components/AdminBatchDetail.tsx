@@ -12,10 +12,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Field } from '../../../shared/components/Field'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
 import { adminBatches } from '../data'
 
 export function AdminBatchDetail({ batch, onBack, notify }: { batch: typeof adminBatches[number]; onBack: () => void; notify: (message: string) => void }) {

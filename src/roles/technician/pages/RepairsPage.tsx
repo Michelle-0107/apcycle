@@ -1,7 +1,7 @@
 import { ChevronRight, ClipboardList, Clock } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { ItemIcon } from '../../../shared/components/ItemIcon'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { ItemIcon } from '@/shared/components/ItemIcon'
 import { TechnicianHeading } from '../components/TechnicianHeading'
 
 export function RepairsBoard({ onOpen }: { onOpen: () => void }) {

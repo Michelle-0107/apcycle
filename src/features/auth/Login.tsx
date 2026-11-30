@@ -3,11 +3,11 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import type { Role, AuthView } from '../../types/index'
-import { roleDetails } from '../../shared/config/roleDetails'
-import { Button } from '../../shared/components/Button'
-import { Field } from '../../shared/components/Field'
-import { Checkbox } from '../../shared/components/Checkbox'
+import type { Role, AuthView } from '@/types/index'
+import { roleDetails } from '@/shared/config/roleDetails'
+import { Button } from '@/shared/components/Button'
+import { Field } from '@/shared/components/Field'
+import { Checkbox } from '@/shared/components/Checkbox'
 
 export function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => void; onLogin: (r: Role) => void }) {
   const [role, setRole] = useState<Role>('Campus User')

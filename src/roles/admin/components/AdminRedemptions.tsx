@@ -1,10 +1,10 @@
-import { useAppState } from '../../../state/AppContext'
-import { formatDate } from '../../../lib/format'
+import { useAppState } from '@/state/AppContext'
+import { formatDate } from '@/lib/format'
 import { Gift } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Avatar } from '../../../shared/components/Avatar'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Avatar } from '@/shared/components/Avatar'
 
 export function AdminRedemptions({ notify }: { notify: (message: string) => void }) {
   const { data, claim, pending } = useAppState()

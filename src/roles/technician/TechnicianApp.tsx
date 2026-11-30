@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Award, Bell, CircleHelp, ClipboardList, Layers, LogOut, ScanLine, Settings, User, Wrench } from 'lucide-react'
-import { AppShell, useToast, type ShellNavItem } from '../../shared/components/AppShell'
+import { AppShell, useToast, type ShellNavItem } from '@/shared/components/AppShell'
 import { type TechnicianPage } from './types'
 import { AssessmentInbox } from './pages/AssessmentInboxPage'
 import { TechnicianScanner } from './pages/ScanItemPage'

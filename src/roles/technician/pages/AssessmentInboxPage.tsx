@@ -10,11 +10,11 @@ import {
   Tablet,
   Wrench,
 } from 'lucide-react'
-import { Button } from '../../../shared/components/Button'
-import { Card } from '../../../shared/components/Card'
-import { StatusBadge } from '../../../shared/components/StatusBadge'
-import { Avatar } from '../../../shared/components/Avatar'
-import { StatCard } from '../../../shared/components/StatCard'
+import { Button } from '@/shared/components/Button'
+import { Card } from '@/shared/components/Card'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Avatar } from '@/shared/components/Avatar'
+import { StatCard } from '@/shared/components/StatCard'
 import { assessmentItems } from '../data'
 import { TechnicianHeading } from '../components/TechnicianHeading'
 
