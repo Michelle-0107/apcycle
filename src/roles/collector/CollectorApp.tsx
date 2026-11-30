@@ -45,9 +45,9 @@ export function CollectorApp({ onSignOut }: { onSignOut: () => void }) {
       </button>
       {boothMenuOpen && <div className="dropdown booth-status-menu">
         {(['Open', 'Paused', 'Closed'] as BoothStatus[]).map((status) => <button key={status} className={boothStatus === status ? 'active' : ''} onClick={() => chooseBoothStatus(status)}>
-          <span className={`status-dot status-dot--${status.toLowerCase()}`} />
-          <span className="status-option-label">{status}</span>
-          {boothStatus === status && <Check size={14} className="status-check" />}
+          <span className={`w-2 h-2 rounded-full flex-none ${status === 'Open' ? 'bg-[#22C55E]' : status === 'Paused' ? 'bg-[#F59E0B]' : 'bg-[#64748B]'}`} />
+          <span className="flex-1">{status}</span>
+          {boothStatus === status && <Check size={14} className="flex-none text-[#2563EB]" />}
         </button>)}
       </div>}
       </div>

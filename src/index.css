@@ -1,4 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
 
 /* Cascade order matters: files are imported in their original order. Add new rules to the matching file, or to the last file for global overrides. */
 @import './styles/base/01-tokens-and-reset.css';

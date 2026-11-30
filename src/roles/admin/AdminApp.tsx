@@ -21,7 +21,7 @@ export function AdminApp({ onSignOut }: { onSignOut: () => void }) {
   const { toast, notify, clear } = useToast()
   const navigate = (next: AdminKey) => { if (next === 'Admin guide' || next === 'System settings') return; setPage(next); window.scrollTo({ top: 0 }) }
   return <AppShell<AdminKey>
-    shellClass="admin-shell" mainClass="admin-content"
+    shellClass="admin-shell" mainClass="max-w-[1500px]"
     user={{ name: 'Sarah Tan', caption: 'System Administrator' }}
     navItems={NAV} footerItems={[{ key: 'Admin guide', label: 'Admin guide', icon: CircleHelp, navigable: false }, { key: 'System settings', label: 'System settings', icon: Settings, navigable: false }]}
     active={page} onNavigate={navigate} onSignOut={onSignOut}

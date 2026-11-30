@@ -4,7 +4,6 @@
 .technician-heading h2 { margin: 0 0 5px; font-size: 25px; letter-spacing: -.7px; }
 .technician-heading p { margin: 0; color: var(--muted); font-size: 14px; }
 .tech-stats { max-width: 820px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 18px; }
-.tech-inbox-table { overflow: hidden; }
 .tech-table-head { padding: 17px 19px 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .tech-table-head h3 { font-size: 15px; margin: 0 0 4px; }
 .tech-table-head p { color: var(--muted); font-size: 13px; margin: 0; }

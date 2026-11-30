@@ -16,7 +16,7 @@ export function HandoverScreen({ notify }: { notify: (message: string) => void }
   return <>
     <CollectorPageHeading title="Handover to Technician" description="Bundle registered items and record custody transfer." />
     <div className="handover-layout">
-      <Card className="handover-table">
+      <Card className="overflow-hidden">
         <div className="handover-toolbar"><label className="search-box"><Search /><input placeholder="Search item ID or name..." value={search} onChange={(e) => setSearch(e.target.value)} /></label><Button size="lg" variant="secondary" icon={<ScanLine />}>Scan item QR to select</Button></div>
         <div className="select-all"><Checkbox checked={selected.length === handoverItems.length} onChange={() => setSelected(selected.length === handoverItems.length ? [] : handoverItems.map((item) => item.id))} label={`Select all · ${handoverItems.length} waiting`} /></div>
         <div className="handover-list">{filtered.map((item) => <label className={selected.includes(item.id) ? 'selected' : ''} key={item.id}><input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item.id)} /><ItemIcon category={item.category} /><p><strong>{item.item}</strong><small>{item.id} · {item.user}</small></p><span>{item.time}</span></label>)}</div>
@@ -24,7 +24,7 @@ export function HandoverScreen({ notify }: { notify: (message: string) => void }
       <Card className="handover-panel">
         <div className="panel-title"><span><ArrowRightLeft /></span><div><h3>Transfer details</h3><p>{selected.length} items selected</p></div></div>
         <label className="collector-field"><span>Select technician</span><select><option>Technician Lim</option><option>Technician Farah</option><option>Technician Kumar</option></select></label>
-        <div className="technician-preview"><Avatar name="Technician Lim" small /><p><strong>Technician Lim</strong><small>Assessment Team · Available</small></p><span className="online-dot" /></div>
+        <div className="technician-preview"><Avatar name="Technician Lim" small /><p><strong>Technician Lim</strong><small>Assessment Team · Available</small></p><span className="w-[7px] h-[7px] rounded-full bg-[#36a94a]" /></div>
         <label className="collector-field"><span>Date & time</span><div className="field-with-icon"><CalendarDays /><input value="12 Nov 2025, 4:42 PM" readOnly /></div></label>
         <label className="collector-field"><span>Handover notes (optional)</span><textarea placeholder="Add handling notes..." /></label>
         <div className="handover-reminder"><ShieldCheck /> Both parties should verify the physical item count before confirming.</div>

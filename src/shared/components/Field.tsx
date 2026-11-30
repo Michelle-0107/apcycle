@@ -16,14 +16,14 @@ export function Field({
 }) {
   return (
     <label className="field">
-      <span className="field-label">{label}</span>
+      <span className="text-[14px] font-semibold text-[var(--solder)]">{label}</span>
       <span className={`input-wrap ${error ? 'input-wrap--error' : ''}`}>
         {icon && <span className="input-icon">{icon}</span>}
         <input className="input" {...props} />
         {action && <span className="input-action">{action}</span>}
       </span>
       {error && <span className="field-error">{error}</span>}
-      {!error && hint && <span className="field-hint">{hint}</span>}
+      {!error && hint && <span className="text-[13px] text-[var(--muted)]">{hint}</span>}
     </label>
   )
 }

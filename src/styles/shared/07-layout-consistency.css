@@ -83,7 +83,6 @@ td { height: 60px; }
 
 /* 8. Modals */
 .modal-head { padding: 20px 22px; }
-.modal-body { padding: 20px 22px; }
 .modal-actions { padding: 16px 22px; gap: 10px; }
 
 @media (max-width: 767px) {

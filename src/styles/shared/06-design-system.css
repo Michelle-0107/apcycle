@@ -62,7 +62,6 @@ td, .stat-card strong, .queue-number, .position-chip, .pagination button, .rank-
 
 /* Fields: label above, icon inside the input */
 .field { gap: 6px; }
-.field-label { font-size: 14px; font-weight: 600; color: var(--solder); }
 .input-wrap { position: relative; display: flex; align-items: center; width: 100%; }
 .input { height: 44px; min-height: 44px; font-size: 15px; border-radius: var(--r-control); border-color: #CBD5E1; padding: 0 14px; }
 .input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: flex; color: var(--muted); pointer-events: none; z-index: 1; }
@@ -71,7 +70,6 @@ td, .stat-card strong, .queue-number, .position-chip, .pagination button, .rank-
 .input:focus { outline: none; }
 .input:disabled { color: var(--muted); background: var(--bench); border-color: var(--border); }
 .field-error { color: var(--signal); font-size: 13px; }
-.field-hint { font-size: 13px; color: var(--muted); }
 
 /* Sign-in panel */
 .auth-art { padding: 40px 56px; }

@@ -59,7 +59,7 @@ export function ReceivingForm({
           <button className="add-item-button" onClick={() => setRows([{ id: Date.now(), category: '', quantity: 1, note: '' }])}><Plus /> Add item</button>
         </Card>}
         {rows.length > 0 && <>
-          <div className="dynamic-rows">{rows.map((row, index) => <Card className="item-entry" key={row.id}>
+          <div className="flex flex-col gap-[11px]">{rows.map((row, index) => <Card className="overflow-hidden" key={row.id}>
             <div className="item-entry-head"><span>Item {index + 1}</span>{rows.length > 1 && <button onClick={() => setRows(rows.filter((item) => item.id !== row.id))}><Trash2 /> Remove</button>}</div>
             <div className="item-entry-fields"><label><span>Category</span><select className={row.category === '' ? 'select-placeholder' : ''} value={row.category} onChange={(e) => update(row.id, { category: e.target.value })}><option value="" disabled>Select category...</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label><label><span>Quantity</span><QuantityStepper value={row.quantity} onChange={(quantity) => update(row.id, { quantity })} /></label><label className="entry-note"><span>Note (optional)</span><input placeholder="Condition, brand, model..." value={row.note} onChange={(e) => update(row.id, { note: e.target.value })} /></label></div>
           </Card>)}</div>
@@ -84,7 +84,7 @@ export function ReceivingForm({
 
 export function SubmissionSuccess({ count, rows, onNext, notify, personName }: { count: number; rows: ReceiveRow[]; onNext: () => void; notify: (message: string) => void; personName: string }) {
   const labels = Array.from({ length: count }, (_, index) => ({ id: `APC-2026-${String(124 + index).padStart(5, '0')}`, category: rows[index % rows.length]?.category || 'Item' }))
-  return <div className="submission-success">
+  return <div className="max-w-[980px] mx-auto">
     <div className="success-hero"><span><ShieldCheck /></span><h2>{count} items registered</h2><p>{personName}'s submission is complete. Ready to serve the next visitor.</p></div>
     <div className="success-actions"><Button size="lg" variant="secondary" icon={<Printer />} onClick={() => notify('All QR labels sent to booth printer')}>Print all labels</Button><Button size="lg" onClick={onNext}>Next in queue <ChevronRight /></Button></div>
     <div className="label-grid">{labels.map((label) => <Card className="qr-label" key={label.id}><div><QRArt /></div><span><strong>{label.id}</strong><small>{label.category}</small></span><StatusBadge>Registered</StatusBadge></Card>)}</div>

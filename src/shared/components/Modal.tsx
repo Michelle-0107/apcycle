@@ -24,7 +24,7 @@ export function Modal({
           <h2 id="modal-title">{title}</h2>
           <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
         </div>
-        <div className="modal-body">{children}</div>
+        <div className="py-5 px-[22px]">{children}</div>
         {actions && <div className="modal-actions">{actions}</div>}
       </div>
     </div>

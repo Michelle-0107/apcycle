@@ -33,7 +33,7 @@ export function AuthLayout({ children, view }: { children: ReactNode; view: Auth
         </div>
       </aside>
       <section className="auth-content">
-        <div className="mobile-auth-logo"><Logo /></div>
+        <div className="hidden max-[767px]:block max-[767px]:mx-auto max-[767px]:mt-0 max-[767px]:mb-[37px]"><Logo /></div>
         <div className={`auth-card auth-card--${view}`}>{children}</div>
         <p className="auth-footer">© 2026 Asia Pacific University <button>Privacy</button> <button>Help</button></p>
       </section>

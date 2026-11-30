@@ -33,9 +33,9 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
       {inQueue && <div className="queue-banner">
         <button className="queue-banner-main" onClick={() => navigate('My QR')}>
           <span className="live-dot" />
-          <span className="queue-banner-text">
+          <span className="flex flex-col gap-[3px] min-w-0">
             <span className="queue-banner-line1"><strong>You’re #3 in the queue</strong><span>at Booth A, Block E</span></span>
-            <small className="queue-banner-line2">About 6–8 min · 2 ahead of you</small>
+            <small className="text-[var(--muted)] text-[14px] font-medium">About 6–8 min · 2 ahead of you</small>
           </span>
           <span className="queue-link">View queue <ChevronRight size={16} /></span>
         </button>

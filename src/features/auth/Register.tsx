@@ -36,7 +36,7 @@ export function Register({ onNavigate }: { onNavigate: (v: AuthView) => void }) 
         <div className="grid-full"><Field label="Confirm password" type="password" placeholder="Enter password again" /></div>
         <div className="grid-full">
           <Checkbox checked={terms} onChange={() => setTerms(!terms)} label={<>I agree to APCycle’s <button type="button" className="inline-link">Terms of Use</button> and <button type="button" className="inline-link">Privacy Policy</button>.</>} />
-          {submitted && !terms && <span className="field-error terms-error">You must agree before creating an account.</span>}
+          {submitted && !terms && <span className="field-error block mt-[5px] ml-[25px]">You must agree before creating an account.</span>}
         </div>
         <div className="grid-full"><Button full size="lg">Create account</Button></div>
       </form>
