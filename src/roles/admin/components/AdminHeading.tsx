@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
+import { PageHeadingBase } from '@/shared/components/PageHeadingBase'
 
 export function AdminHeading({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
-  return <div className="admin-heading page-heading--bare" data-description={description}><div><h2>{title}</h2></div>{action}</div>
+  return <PageHeadingBase wrapperClassName="admin-heading" title={title} description={description} action={action} />
 }
