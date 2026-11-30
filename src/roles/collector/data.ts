@@ -1,4 +1,6 @@
-export const queuePeople = [
+import type { QueuePerson } from './types'
+
+export const queuePeople: QueuePerson[] = [
   { name: 'Michelle Lee', id: 'TP089491', joined: '4:18 PM', waited: '12 min', role: 'Student', tier: 'Silver' },
   { name: 'Jason Wong', id: 'TP081205', joined: '4:22 PM', waited: '8 min', role: 'Student', tier: 'Gold' },
   { name: 'Nur Aina', id: 'TP077421', joined: '4:24 PM', waited: '6 min', role: 'Staff', tier: 'Gold' },

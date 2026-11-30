@@ -1,0 +1,122 @@
+/* ================================================================
+   Collector / Technician / Admin: same "page title lives in the
+   topbar on desktop" treatment already applied to the campus user
+   shell. AppShell renders the active page's label as
+   .topbar-title h1 for every role (it's shared), but a global rule
+   in 06-design-system.css hides it everywhere. Re-show it here,
+   scoped to each role's shell class, only at the width where that
+   role's own sidebar is visible (each role swaps to its own bottom
+   nav / hamburger at a different breakpoint, so each gets its own
+   media query matching its existing desktop threshold) — and hide
+   the page's own duplicate <h2> title there, the same way the
+   campus shell does it. The description/action next to the title
+   (buttons, selects, filters) is untouched; none of these
+   components actually render their description text, so nothing
+   visible is lost.
+   Loaded after collector/03-base.css, technician/04-base.css,
+   admin/05-base.css so these rules win without extra specificity.
+   ================================================================ */
+
+/* ---------- Collector (desktop: >= 1021px, sidebar visible) ---------- */
+@media (min-width: 1021px) {
+  .collector-shell .topbar-title {
+    display: flex !important;
+    align-items: center !important;
+  }
+  .collector-shell .topbar-title > div {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .collector-shell .topbar-title h1 {
+    display: block !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: #0F172A !important;
+    margin: 0 !important;
+    line-height: 1.3 !important;
+    letter-spacing: -0.02em !important;
+  }
+  .collector-shell .topbar-title p { display: none !important; }
+
+  .collector-shell .page-heading--bare > div:first-child,
+  .collector-shell .collector-page-heading > div:first-child { display: none !important; }
+  .collector-shell .collector-page-heading { margin-bottom: 20px !important; justify-content: flex-end !important; }
+  .collector-shell .collector-page-heading:not(:has(> *:nth-child(2))) { display: none !important; }
+}
+
+/* ---------- Technician (desktop: >= 901px, sidebar visible) ---------- */
+@media (min-width: 901px) {
+  .technician-shell .topbar-title {
+    display: flex !important;
+    align-items: center !important;
+  }
+  .technician-shell .topbar-title > div {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .technician-shell .topbar-title h1 {
+    display: block !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: #0F172A !important;
+    margin: 0 !important;
+    line-height: 1.3 !important;
+    letter-spacing: -0.02em !important;
+  }
+  .technician-shell .topbar-title p { display: none !important; }
+
+  .technician-shell .page-heading--bare > div:first-child,
+  .technician-shell .technician-heading > div:first-child { display: none !important; }
+  .technician-shell .technician-heading { margin-bottom: 20px !important; justify-content: flex-end !important; }
+  .technician-shell .technician-heading:not(:has(> *:nth-child(2))) { display: none !important; }
+}
+
+/* ---------- Admin (desktop: >= 1051px, sidebar visible) ---------- */
+@media (min-width: 1051px) {
+  .admin-shell .topbar-title {
+    display: flex !important;
+    align-items: center !important;
+  }
+  .admin-shell .topbar-title > div {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+  }
+  .admin-shell .topbar-title h1 {
+    display: block !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: #0F172A !important;
+    margin: 0 !important;
+    line-height: 1.3 !important;
+    letter-spacing: -0.02em !important;
+  }
+  .admin-shell .topbar-title p { display: none !important; }
+
+  .admin-shell .page-heading--bare > div:first-child,
+  .admin-shell .admin-heading > div:first-child { display: none !important; }
+  .admin-shell .admin-heading { margin-bottom: 20px !important; justify-content: flex-end !important; }
+  .admin-shell .admin-heading:not(:has(> *:nth-child(2))) { display: none !important; }
+}
+
+/* ---------- Shared topbar polish for all three roles (desktop) ----------
+   Same tightened height as the campus shell, and a full-bleed bar
+   with symmetric fixed padding (not chasing any centered content
+   column — see the campus shell's notes on why that approach
+   went lopsided). */
+@media (min-width: 901px) {
+  .collector-shell .topbar,
+  .technician-shell .topbar,
+  .admin-shell .topbar {
+    height: 56px !important;
+    box-sizing: border-box !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+    padding-left: 32px !important;
+    padding-right: 32px !important;
+  }
+}

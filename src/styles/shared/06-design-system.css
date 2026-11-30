@@ -172,7 +172,7 @@ tbody tr:hover { background: #F8FAFC; }
 /* Fixed grid tracks sized for the old 9px text — widen so text fits */
 .rank-head, .rank-table > div:not(.rank-head) { grid-template-columns: 64px minmax(180px, 1fr) 110px 110px 110px; }
 .collector-queue-list > div { grid-template-columns: 40px auto minmax(0,1fr) 100px 96px 40px; }
-.item-entry-fields { grid-template-columns: 1.1fr 150px 1.3fr; }
+.item-entry-fields { grid-template-columns: minmax(170px, 1.1fr) 150px 1.3fr; }
 .handover-list > label { grid-template-columns: 20px auto minmax(0,1fr) 80px; }
 .batch-items > div { grid-template-columns: auto minmax(0,1fr) 84px 40px; }
 .reward-admin-table > div:not(.admin-card-head) { grid-template-columns: auto minmax(0,1fr) 160px; }
