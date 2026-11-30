@@ -66,7 +66,7 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
     {page === 'Dashboard' && <CampusDashboard navigate={navigate} inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} showQr={() => setShowQr(true)} openItem={(id) => { setOpenItemId(id); navigate('My Items') }} />}
     {page === 'My QR' && <QueueScreen inQueue={inQueue} startJoin={openJoinFlow} startLeave={startLeave} />}
     {page === 'My Items' && <ItemsScreen key={openItemId ?? 'list'} initialItemId={openItemId} onClearInitial={() => setOpenItemId(null)} />}
-    {page === 'Rewards' && <RewardsScreen notify={notify} onEarnMore={() => navigate('Guide')} />}
+    {page === 'Rewards' && <RewardsScreen notify={notify} />}
     {page === 'Leaderboard' && <LeaderboardScreen />}
     {page === 'Guide' && <GuideScreen />}
     {page === 'Profile' && <ProfileScreen notify={notify} />}

@@ -7,5 +7,3 @@ export const campusItems = [
   { id: 'APC-2026-00097', name: 'Logitech keyboard', category: 'Accessory', date: '18 Oct 2025', booth: 'Booth C – Library', status: 'Recycled', points: 10, weight: '0.7 kg', co2: '0.9 kg' },
   { id: 'APC-2026-00081', name: 'Samsung tablet', category: 'Tablet', date: '02 Oct 2025', booth: 'Booth A – Block E', status: 'Under Assessment', points: 15, weight: '0.5 kg', co2: '1.1 kg' },
 ]
-
-/** Outcome tone shared by item icons and list rows. */

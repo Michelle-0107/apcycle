@@ -57,14 +57,13 @@ function FilterSelect({ value, onChange, options, label, ariaLabel }: { value: s
 
 export const REWARD_ICONS: Record<RewardIconKey, typeof Gift> = { tumbler: CircleDollarSign, tote: Gift, voucher: Award, organizer: Box }
 
-export function RewardsScreen({ notify, onEarnMore }: { notify: (message: string) => void; onEarnMore?: () => void }) {
+export function RewardsScreen({ notify }: { notify: (message: string) => void }) {
   const { data, redeem, pending } = useAppState()
   const [tab, setTab] = useState('Catalogue')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [claim, setClaim] = useState<Redemption | null>(null)
   const [sort, setSort] = useState('Recommended')
-  void onEarnMore
   const balance = data.user.availablePoints
   const selected = data.rewards.find((r) => r.id === selectedId) ?? null
   const stockLevel = (n: number) => n === 0 ? 'out' : n <= 3 ? 'critical' : n <= 6 ? 'low' : 'ok'
