@@ -8,14 +8,28 @@ import {
 import type { AuthView } from '@/types/index'
 import { Logo } from '@/shared/components/Logo'
 
-export function AuthLayout({ children, view }: { children: ReactNode; view: AuthView }) {
+// Default to the approved Retro Blue theme; ?loginTheme=v2 or v3 previews the alternatives.
+const loginThemes = {
+  v1: 'login-editorial.png',
+  v2: 'login-retro.png',
+  v3: 'login-airy.png',
+} as const
+function getLoginTheme(): keyof typeof loginThemes {
+  const requested = new URLSearchParams(window.location.search).get('loginTheme')
+  const value = requested || import.meta.env.VITE_LOGIN_THEME || 'v2'
+  return value === 'v2' || value === 'v3' ? value : 'v1'
+}
+
+export function AuthLayout({ children, view, onHome }: { children: ReactNode; view: AuthView; onHome: () => void }) {
+  const theme = getLoginTheme()
   return (
-    <main className="auth-layout">
+    <main className={`auth-layout auth-layout--${view} auth-theme-${theme}`}>
       <aside className="auth-art">
         <div className="auth-art-top"><Logo light /><span>APU Sustainability Initiative</span></div>
                 <div className="auth-visual">
-          <h1>Drop it. Track it.<br />Give it a second life.</h1>
+          <h1>Drop it. Track it.<br /><span>Give it a second life.</span></h1>
           <p>Hand in old devices at a campus booth and follow each one from drop-off to reuse, repair or recycling.</p>
+          <img className="auth-illustration" src={`${import.meta.env.BASE_URL}images/${loginThemes[theme]}`} alt="" />
           <ol className="journey" aria-label="How a device moves through APCycle">
             <li><span className="journey-node"><QrCode size={18} /></span><span><strong>Registered</strong><small>You tag the device with its APCycle QR</small></span></li>
             <li><span className="journey-node"><PackageCheck size={18} /></span><span><strong>Collected</strong><small>A collector receives it at the booth</small></span></li>
@@ -33,7 +47,8 @@ export function AuthLayout({ children, view }: { children: ReactNode; view: Auth
         </div>
       </aside>
       <section className="auth-content">
-        <div className="hidden max-[767px]:block max-[767px]:mx-auto max-[767px]:mt-0 max-[767px]:mb-[37px]"><Logo /></div>
+        <div className="auth-mobile-logo"><Logo /><button type="button" className="link-button" onClick={onHome}>Back to home</button></div>
+        <button type="button" className="auth-desktop-back link-button" onClick={onHome}>‹ Back to home</button>
         <div className={`auth-card auth-card--${view}`}>{children}</div>
         <p className="auth-footer">© 2026 Asia Pacific University <button>Privacy</button> <button>Help</button></p>
       </section>
