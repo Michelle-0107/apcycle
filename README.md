@@ -73,6 +73,8 @@ To format the project with the configured formatter:
 pnpm format
 ```
 
+See `docs/` for styling, formatting, and code conventions (the Tailwind vs. hand-written CSS decision gate, the `@` path-alias rule, and the current state of `oxfmt`).
+
 ## Demo roles and data
 
 On the sign-in screen, choose one of the four demo roles and enter any non-empty APU ID or email address. The current sign-in form does not validate credentials or authenticate against a server.

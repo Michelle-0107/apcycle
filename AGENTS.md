@@ -32,14 +32,14 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias (`@` → `./src`)
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 
-Imports that cross from one top-level `src/` folder into another (e.g. a file under `src/roles/**` or `src/features/**` reaching into `shared/`, `types/`, `state/`, `lib/`, or `services/`) use the `@` alias, e.g. `@/shared/components/Button`. Imports within the same role or feature folder (e.g. `../data`, `./types`) stay relative.
+Imports that cross from one top-level `src/` folder into another (e.g. a file under `src/roles/**` or `src/features/**` reaching into `shared/`, `types/`, `state/`, `lib/`, or `services/`) use the `@` alias, e.g. `@/shared/components/Button`. Imports within the same role or feature folder (e.g. `../data`, `./types`) stay relative. See `docs/code-conventions.md` for the full alias rule, the `noUnusedLocals`/`noUnusedParameters` tsconfig policy, and why `tsconfig.json` has no `baseUrl`.
 
 ## Dependencies
 
 - Runtime: React 19 and React DOM 19
 - Styling: Tailwind CSS v4 with the `@tailwindcss/vite` plugin
 - Build tooling: Vite 8, TypeScript 5.7, and `@vitejs/plugin-react`
-- Formatting: oxfmt
+- Formatting: oxfmt — see `docs/formatting.md` for what's configured and why `oxfmt --check` isn't wired into any gate
 
 ## Styling
 
@@ -56,6 +56,8 @@ Tailwind's Preflight (`tailwindcss/preflight.css`) is deliberately **not** impor
 - Use a Tailwind utility class directly in JSX when the rule is a single, static declaration whose selector isn't re-declared or overridden anywhere else in `src/styles/**`, and whose value maps onto Tailwind's default scale (spacing, color, etc.) or an arbitrary-value utility referencing the project's own CSS variables (e.g. `bg-[var(--primary)]`).
 - Fall back to hand-written CSS in the matching `src/styles/roles/<role>/*.css` or `src/styles/shared/*.css` file whenever the rule: is re-declared/overridden by another file under the same class name, depends on a pseudo-element, `@keyframes`, or non-default timing, uses `:has()`/`:nth-child()`/`!important` cascade fights, or needs a breakpoint/value that doesn't map cleanly onto Tailwind's default scale (this project's breakpoints — `460px`, `767px`, `1000px`, `1100px` — don't match Tailwind's `sm`/`md`/`lg` defaults, so use an arbitrary variant like `max-[767px]:flex` rather than redefining the theme breakpoints).
 - If converting a rule wouldn't render pixel-identical to the existing custom CSS, keep the custom CSS — don't force a conversion to save lines. This matches the project's own working rule: 如果不一样的就用回去customize的css ("if it isn't identical, go back to custom CSS").
+
+See `docs/styling-conventions.md` for the full CONVERT-vs-KEEP-CUSTOM gate criteria (reproduced verbatim from the migration design doc) and the `--shadow-lg` cascade-layer collision note — this is the rule to apply to any new styling going forward, not just a historical record.
 
 `src/styles/**` is organized into numbered, cascade-ordered files imported in order from `src/index.css`: `base/01-tokens-and-reset.css` (design tokens plus global resets), one `roles/<role>/*.css` set per role, and `shared/*.css` for rules shared across roles (theme, shell, dark surfaces, late audit patches). Add new custom CSS to the matching existing file, or the last-imported shared file for global overrides, rather than creating new numbered files without reason.
 

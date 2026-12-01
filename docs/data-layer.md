@@ -1,3 +1,5 @@
+> **Flagged stale on 2026-12-01.** The "Not covered yet" section below says My Items, the queue, the leaderboard, and the Collector/Technician/Admin areas "still use data written into App.tsx." That's no longer accurate: `App.tsx` now only routes between role apps and holds no inline data. Per-role mock data instead lives in each role's own `data.ts` (e.g. `src/roles/admin/data.ts`), and some pages (e.g. `LeaderboardPage.tsx`) define their mock arrays inline in the component file itself. The rest of this document — the points model, the `mockApi.ts`/`localStorage`-backed redeem flow, and the file list — was checked against the current `src/data/**` and `src/services/**` and is accurate. This note flags the inaccuracy per the repo's docs-reorg task; it hasn't been rewritten to match current reality.
+
 # APCycle prototype data layer
 
 The Campus User area runs on shared state backed by `localStorage`, so the prototype behaves
