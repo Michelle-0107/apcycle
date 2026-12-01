@@ -22,7 +22,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `src/state/` - App-wide React context (`AppContext.tsx`)
 - `src/lib/` - Small framework-agnostic helpers (`format.ts`)
 - `src/features/auth/` - Sign-in/sign-up flow shown before a role is chosen (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `Recovery.tsx`, `SuccessScreen.tsx`)
-- `src/roles/<role>/` - One folder per role (`admin`, `campus-user`, `collector`, `technician`), each with its own `*App.tsx` entry point, `components/`, `pages/`, and role-scoped `data.ts`/`types.ts`
+- `src/roles/<role>/` - One folder per role (`admin`, `campus-user`, `collector`, `technician`), each with its own `*App.tsx` entry point, `components/`, `pages/`, and a role-scoped `data.ts`; `admin`, `collector`, and `technician` also have their own `types.ts` (`campus-user` imports its types from `@/data/types` instead)
 - `src/shared/components/` - Reusable UI building blocks used across features and roles (`Button.tsx`, `Card.tsx`, `Modal.tsx`, `PageHeading.tsx`/`PageHeadingBase.tsx`, etc.)
 - `src/shared/config/` - Shared static configuration (`roleDetails.tsx`)
 - `src/shared/utils/` - Shared utility functions (`itemTone.ts`)
