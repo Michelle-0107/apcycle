@@ -1,13 +1,6 @@
-# figma-make-app
+# APCycle Frontend
 
-React + Vite + Tailwind CSS project running inside Figma Make.
-
-## Development Server
-
-A Vite development server is **already running** on `$PORT` (default 8443). You don't need to start it manually.
-
-- Preview URL: The user can access the running app through the preview panel
-- Hot reload: Changes to source files are reflected immediately
+React + Vite + Tailwind CSS project.
 
 ## Project Structure
 
@@ -29,8 +22,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `src/styles/` - Hand-written CSS, numbered and cascade-ordered, imported from `src/index.css`: `base/` (tokens and resets), `roles/<role>/` (per-role base and feature styles), and `shared/` (cross-role theme/shell/layout rules)
 - `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
-- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias (`@` → `./src`)
-- `.mise.toml` - Toolchain versions for Node.js and pnpm
+- `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias (`@` → `./src`)
 
 Imports that cross from one top-level `src/` folder into another (e.g. a file under `src/roles/**` or `src/features/**` reaching into `shared/`, `types/`, `state/`, `lib/`, or `services/`) use the `@` alias, e.g. `@/shared/components/Button`. Imports within the same role or feature folder (e.g. `../data`, `./types`) stay relative. See `docs/code-conventions.md` for the full alias rule, the `noUnusedLocals`/`noUnusedParameters` tsconfig policy, and why `tsconfig.json` has no `baseUrl`.
 
@@ -46,13 +38,14 @@ Imports that cross from one top-level `src/` folder into another (e.g. a file un
 This project uses **Tailwind CSS v4** utilities through the `@tailwindcss/vite` plugin configured in `vite.config.ts`, alongside the larger, pre-existing body of hand-written BEM-style CSS in `src/styles/**`. `src/index.css` imports Tailwind's `theme` and `utilities` layers only:
 
 ```css
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 ```
 
 Tailwind's Preflight (`tailwindcss/preflight.css`) is deliberately **not** imported — it would silently change rendering today (e.g. it removes default list bullets on the unstyled `<ul>`/`<ol>` elements used for the collector/campus-user guide lists, which nothing in `src/styles/**` currently restyles). Adopting Preflight is possible but needs its own scoped slice starting with a bare-element audit; see `.agents/tasks/tailwind-cleanup-2026-11-30/design.md` ("Decision 1") for the full investigation. This scaffold does not need a Tailwind config file or PostCSS config.
 
 **House rule for new styling — prefer Tailwind, keep custom CSS where it isn't a clean match:**
+
 - Use a Tailwind utility class directly in JSX when the rule is a single, static declaration whose selector isn't re-declared or overridden anywhere else in `src/styles/**`, and whose value maps onto Tailwind's default scale (spacing, color, etc.) or an arbitrary-value utility referencing the project's own CSS variables (e.g. `bg-[var(--primary)]`).
 - Fall back to hand-written CSS in the matching `src/styles/roles/<role>/*.css` or `src/styles/shared/*.css` file whenever the rule: is re-declared/overridden by another file under the same class name, depends on a pseudo-element, `@keyframes`, or non-default timing, uses `:has()`/`:nth-child()`/`!important` cascade fights, or needs a breakpoint/value that doesn't map cleanly onto Tailwind's default scale (this project's breakpoints — `460px`, `767px`, `1000px`, `1100px` — don't match Tailwind's `sm`/`md`/`lg` defaults, so use an arbitrary variant like `max-[767px]:flex` rather than redefining the theme breakpoints).
 - If converting a rule wouldn't render pixel-identical to the existing custom CSS, keep the custom CSS — don't force a conversion to save lines. This matches the project's own working rule: 如果不一样的就用回去customize的css ("if it isn't identical, go back to custom CSS").
