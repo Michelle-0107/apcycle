@@ -45,7 +45,7 @@ export function LiveQueueBoard({
 
   return <>
     <PageHeading variant="collector" title="Live Queue" description="Who's waiting at your booth right now." />
-    <Card className="queue-overview min-h-[145px] py-[22px] px-[27px] max-[430px]:p-[19px] relative overflow-hidden border-0 after:hidden [&_h3]:!text-[#fff] [&_h3]:font-semibold [&_strong]:!text-[#fff] [&_p]:!text-[#CBD5E1] [&_small]:!text-[#CBD5E1]">
+    <Card className="queue-overview bg-[linear-gradient(135deg,#111C33,#203C6A)] min-h-[145px] py-[22px] px-[27px] max-[430px]:p-[19px] relative overflow-hidden border-0 after:hidden [&_h3]:!text-[#fff] [&_h3]:font-semibold [&_strong]:!text-[#fff] [&_p]:!text-[#CBD5E1] [&_small]:!text-[#CBD5E1]">
       <div className="flex items-center gap-[9px]"><span className="live-dot w-2 h-2 rounded-full animate-[pulse-live_1.8s_infinite] flex-none bg-[#8cf29b] shadow-[0_0_0_5px_rgba(140,242,155,0.18)]" /><small className="normal-case tracking-normal text-[13px] font-bold">Live now</small></div>
       <strong className="block mt-[14px] mr-2 text-[46px] leading-none tracking-[-2px]">{queue.length}</strong><h3 className="inline text-[19px]">people waiting</h3><p className="mt-[6px] mb-0 text-[13px]">Average wait time: 7 minutes</p>
     </Card>

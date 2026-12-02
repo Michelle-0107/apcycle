@@ -13,8 +13,9 @@ const toneClasses: Record<string, string> = {
   danger: 'item-icon--danger bg-[#FEF2F2] text-[#DC2626]',
 }
 
-export function ItemIcon({ category, status }: { category: string; status?: string }) {
+export function ItemIcon({ category, status, className = '' }: { category: string; status?: string; className?: string }) {
   const Icon = category === 'Laptop' ? Laptop : category === 'Mobile phone' ? Smartphone : category === 'Tablet' ? Tablet : category === 'Battery' ? Zap : MousePointer2
   const tone = status ? itemTone(status) : ''
-  return <span className={`item-icon ${tone ? toneClasses[tone] ?? '' : ''}`}><Icon size={19} /></span>
+  const toneCls = tone ? (toneClasses[tone] ?? 'text-[var(--primary)] bg-[var(--primary-light)]') : 'text-[var(--primary)] bg-[var(--primary-light)]'
+  return <span className={`item-icon w-[39px] h-[39px] grid place-items-center rounded-[9px] flex-none ${toneCls} ${className}`}><Icon size={19} /></span>
 }

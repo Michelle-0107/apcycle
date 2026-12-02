@@ -66,7 +66,7 @@ export function AssessmentRecord({ onBack, notify }: { onBack: () => void; notif
       <button className="back-link mb-6" onClick={onBack}><ChevronLeft /> Back to inbox</button>
       <div className="flex items-center justify-between mb-[18px] max-[430px]:[&_.item-icon]:hidden">
         <div className="flex items-center gap-3">
-          <span className="item-icon"><Laptop /></span>
+          <span className="item-icon w-[39px] h-[39px] grid place-items-center rounded-[9px] text-[var(--primary)] bg-[var(--primary-light)] flex-none"><Laptop /></span>
           <div>
             <p className="text-[var(--muted)] text-[13px] m-0 mb-[3px]">APC-2026-00125</p>
             <h2 className="text-[22px] max-[700px]:text-[19px] m-0">Dell XPS 13</h2>

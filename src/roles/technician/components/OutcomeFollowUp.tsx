@@ -64,7 +64,7 @@ export function OutcomeFollowUp({ classification, notify, setClassification }: {
             <p className="text-[var(--muted)] text-[13px] m-0">Document progress until the item is ready for reuse.</p>
           </div>
         </div>
-        <div className="repair-updates mb-[13px]">
+        <div className="repair-updates mb-[13px] [&>div]:flex [&>div]:items-start [&>div]:gap-3 [&>div]:min-h-0 [&>div]:pb-[14px] [&_i]:w-7 [&_i]:h-7 [&_i]:flex-none [&_i]:border-2 [&_i]:border-[#CBD5E1] [&_i]:bg-[#fff] [&_i]:text-[var(--board)] [&_i]:font-bold [&_strong]:text-[15px]">
           {updates.map((update, index) => (
             <div className="flex" key={update}>
               <i className="grid place-items-center rounded-full text-[13px] not-italic">{index + 1}</i>

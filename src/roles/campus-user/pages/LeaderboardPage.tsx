@@ -65,7 +65,7 @@ export function LeaderboardScreen() {
       <div
         className={
           isMe
-            ? 'current-user min-h-[64px] [&>span:nth-child(2)_small]:py-[2px] [&>span:nth-child(2)_small]:px-2 [&>span:nth-child(2)_small]:rounded-full [&>span:nth-child(2)_small]:text-[#fff] [&>span:nth-child(2)_small]:text-[12px] [&>span:nth-child(2)_small]:font-semibold'
+            ? 'current-user bg-[#EFF6FF] border-l-4 border-l-[#2563EB] min-h-[64px] [&>span:nth-child(2)_small]:py-[2px] [&>span:nth-child(2)_small]:px-2 [&>span:nth-child(2)_small]:rounded-full [&>span:nth-child(2)_small]:bg-[#2563EB] [&>span:nth-child(2)_small]:text-[#fff] [&>span:nth-child(2)_small]:text-[12px] [&>span:nth-child(2)_small]:font-semibold'
             : ''
         }
         key={person.rank}

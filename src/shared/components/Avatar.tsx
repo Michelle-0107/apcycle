@@ -8,6 +8,7 @@ const TONE_CLASSES: Record<string, string> = {
   sky: '!bg-[#E0F2FE] !text-[#075985]',
   peach: '!bg-[#FFE4E6] !text-[#9F1239]',
   lavender: '!bg-[#F3E8FF] !text-[#6B21A8]',
+  ice: '!bg-[#DBEAFE] !text-[#1D4ED8]',
 }
 
 export function Avatar({ name = 'Aisyah Rahman', small = false }: { name?: string; small?: boolean }) {

@@ -87,7 +87,7 @@ export function RecyclingBatches({ notify }: { notify: (message: string) => void
           </div>
           <div className="batch-items">
             {items.map(([id, name, weight]) => (
-              <div className="min-h-[65px] py-[9px] px-[18px] grid grid-cols-[auto_minmax(0,1fr)_84px_40px] items-center gap-[10px] border-t border-[var(--border)]" key={id}>
+              <div className="min-h-[65px] py-[9px] px-[18px] grid grid-cols-[auto_minmax(0,1fr)_84px_40px] max-[767px]:grid-cols-[minmax(0,1fr)_auto] max-[767px]:gap-2 max-[767px]:[&>:first-child]:hidden max-[767px]:[&_strong]:truncate max-[767px]:[&_small]:truncate items-center gap-[10px] border-t border-[var(--border)]" key={id}>
                 <ItemIcon category="Computer Accessory" />
                 <p className="flex flex-col gap-1 m-0">
                   <strong className="text-[13px]">{name}</strong>
