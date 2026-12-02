@@ -2,7 +2,6 @@
   "name": "apcycle-frontend",
   "private": true,
   "version": "1.0.0",
-  "packageManager": "pnpm@10.34.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
