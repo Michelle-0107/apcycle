@@ -1,6 +1,6 @@
 import type { PublicBooth } from './booths'
 import { PublicFooter, PublicTopbar } from './PublicChrome'
-import { Landing } from './LandingSection'
+import { LandingPage } from './LandingPage'
 import { Scanner } from './GuestScanner'
 import { QueueTicket } from './GuestQueueTicket'
 
@@ -36,7 +36,7 @@ export function PublicPages({
       ) : view === 'ticket' && booth ? (
         <QueueTicket booth={booth} onLeave={onLeave} onHome={onHome} />
       ) : (
-        <Landing />
+        <LandingPage />
       )}
       <PublicFooter />
     </div>

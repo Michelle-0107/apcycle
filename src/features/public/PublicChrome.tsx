@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Logo } from '@/shared/components/Logo'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
-import { btnBase, btnOutline, btnPrimary } from './publicStyles'
+import { btnBase, btnOutline, btnPrimary } from './classNames'
 
 type FooterTopic = 'Privacy' | 'Help' | 'Contact'
 const footerInfo: Record<FooterTopic, string> = {

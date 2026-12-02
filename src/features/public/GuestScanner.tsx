@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QrCode } from 'lucide-react'
 import { parseBoothCode, type PublicBooth } from './booths'
-import { btnBase, btnOutline, btnPrimary, btnWide, scanCornerBase, subtitleClass } from './publicStyles'
+import { btnBase, btnOutline, btnPrimary, btnWide, scanCornerBase, subtitleClass } from './classNames'
 
 type Detector = { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> }
 type DetectorConstructor = new (opts: { formats: string[] }) => Detector

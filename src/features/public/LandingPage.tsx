@@ -1,6 +1,6 @@
 import { PackageCheck, QrCode, Recycle, ShieldCheck } from 'lucide-react'
 import { booths } from './booths'
-import { sectionTitleClass, subtitleClass } from './publicStyles'
+import { sectionTitleClass, subtitleClass } from './classNames'
 
 const steps = [
   { label: 'Registered', description: 'You tag the device with its APCycle QR', Icon: QrCode },
@@ -15,7 +15,7 @@ const stats = [
   ['94%', 'Recovery rate'],
 ]
 
-export function Landing() {
+export function LandingPage() {
   return (
     <main className="flex-1">
       <section className="bg-[linear-gradient(180deg,#24282F_0%,#343D4D_33.333%,#126AC2_66.667%,#168CE4_100%)] text-[#fff]">

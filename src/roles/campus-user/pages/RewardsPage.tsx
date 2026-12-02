@@ -13,7 +13,7 @@ import {
 import { PageHeading } from '@/shared/components/PageHeading'
 import { Tabs } from '@/shared/components/Tabs'
 import { RewardsCatalogue } from '../components/rewards/RewardsCatalogue'
-import { PointsHistoryView, RedemptionsView } from '../components/rewards/RedemptionsView'
+import { PointsHistoryView, RedemptionsView } from '../components/rewards/ActivityViews'
 import { ClaimTicketModal, RedeemConfirmModal } from '../components/rewards/RewardModals'
 
 function useIsMobile(query = '(max-width: 767px)') {

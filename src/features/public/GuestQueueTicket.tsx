@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
 import type { PublicBooth } from './booths'
-import { btnBase, btnOutline, btnWide, subtitleClass } from './publicStyles'
+import { btnBase, btnOutline, btnWide, subtitleClass } from './classNames'
 
 export function QueueTicket({
   booth,

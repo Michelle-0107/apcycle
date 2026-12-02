@@ -26,13 +26,13 @@ Because Preflight isn't loaded, the six global resets in `@layer base` (see belo
 ```
 
 - `tailwindcss/theme.css` is imported into `layer(theme)`.
-- `src/styles/base/01-tokens-and-reset.css` (which includes `:root` tokens, the `@layer base` global element resets, and shared base rules) is imported into `layer(base)`.
+- `src/styles/base/foundation.css` (which includes `:root` tokens, the `@layer base` global element resets, and shared base rules) is imported into `layer(base)`.
 - New custom component CSS (when genuinely required) belongs inside `@layer components` in the relevant module's CSS file — never unlayered.
 - `tailwindcss/utilities.css` is imported into `layer(utilities)`, which outranks `theme`, `base`, and `components`, so Tailwind utilities always win without `!important`.
 
 ## The `--shadow-lg` cascade-layer collision
 
-`src/styles/base/01-tokens-and-reset.css` and Tailwind's generated `theme` layer both define a custom property named `--shadow-lg`, with different values. Because `base` is ordered *after* `theme` in `@layer theme, base, components, utilities;`, the project's `:root` tokens in `01-tokens-and-reset.css` outrank `layer(theme)` and win for every `--shadow-lg` consumer.
+`src/styles/base/foundation.css` and Tailwind's generated `theme` layer both define a custom property named `--shadow-lg`, with different values. Because `base` is ordered *after* `theme` in `@layer theme, base, components, utilities;`, the project's `:root` tokens in `foundation.css` outrank `layer(theme)` and win for every `--shadow-lg` consumer.
 
 (There is no collision on bare `--radius`/`--shadow` — Tailwind's `theme.css` only defines those inside a `/* Deprecated */ @theme default inline reference { ... }` block, which Tailwind v4's `inline reference` modifier excludes from the actually-generated stylesheet.)
 
@@ -50,7 +50,7 @@ Tailwind v4's default named color palette (`tailwindcss/theme.css`) is defined i
 
 ## Where hand-written CSS lives
 
-`src/styles/base/01-tokens-and-reset.css` (imported into `layer(base)` from `src/index.css`) is the sole remaining hand-written stylesheet for design tokens, `@layer base` resets, and shared base rules. Creating new numbered CSS files (e.g., `34-*.css`) is strictly prohibited; when custom CSS is genuinely required, place it in the relevant module's CSS file inside `@layer components`.
+`src/styles/base/foundation.css` (imported into `layer(base)` from `src/index.css`) is the sole remaining hand-written stylesheet for design tokens, `@layer base` resets, and shared base rules. Creating new numbered CSS files (e.g., `34-*.css`) is strictly prohibited; when custom CSS is genuinely required, place it in the relevant module's CSS file inside `@layer components`.
 
 ## See also
 
