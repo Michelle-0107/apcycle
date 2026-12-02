@@ -51,7 +51,7 @@ export function AdminDashboard({ notify }: { notify: (message: string) => void }
         </div>
       }
     />
-    <div className="admin-kpis grid gap-3 mb-4 max-[1250px]:grid-cols-3 max-[760px]:grid-cols-2 max-[520px]:grid-cols-1 [&_.stat-card]:p-[14px] [&_.stat-card]:items-start [&_.stat-card]:flex-col [&_.stat-card]:gap-[9px] max-[1250px]:[&_.stat-card]:flex-row max-[1250px]:[&_.stat-card]:items-center max-[760px]:[&_.stat-card]:items-start max-[760px]:[&_.stat-card]:flex-col max-[520px]:[&_.stat-card]:flex-row max-[520px]:[&_.stat-card]:items-center [&_.stat-icon]:w-[37px] [&_.stat-icon]:h-[37px]">
+    <div className="admin-kpis grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 mb-4 max-[1250px]:grid-cols-3 max-[760px]:grid-cols-2 max-[520px]:grid-cols-1 [&_.stat-card]:p-[14px] [&_.stat-card]:items-start [&_.stat-card]:flex-col [&_.stat-card]:gap-[9px] max-[1250px]:[&_.stat-card]:flex-row max-[1250px]:[&_.stat-card]:items-center max-[760px]:[&_.stat-card]:items-start max-[760px]:[&_.stat-card]:flex-col max-[520px]:[&_.stat-card]:flex-row max-[520px]:[&_.stat-card]:items-center [&_.stat-icon]:w-[37px] [&_.stat-icon]:h-[37px]">
       {kpis.map(([value, label, trend, Icon, tone]) => <StatCard key={label} icon={<Icon />} value={value} label={label} trend={`↑ ${trend} vs previous period`} tone={tone} />)}
     </div>
     <div className="admin-charts-grid grid grid-cols-[1.1fr_0.8fr_0.9fr] gap-[15px] max-[1250px]:grid-cols-2 max-[760px]:grid-cols-1">

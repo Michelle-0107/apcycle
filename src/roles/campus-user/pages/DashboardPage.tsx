@@ -51,7 +51,7 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
         <span className={`tier-medal tier-medal--${tier.name.toLowerCase()} m-0 w-14 h-14 rounded-full grid place-items-center bg-[rgba(255,255,255,0.1)] text-[#E2E8F0] shadow-[0_0_0_1px_rgba(255,255,255,0.2)] border-0 [&_svg]:w-[26px] [&_svg]:h-[26px]`}><Medal size={26} /></span>
         <div className="tier-strip-main">
           <p className="m-0 mb-[10px] text-[16px] flex items-center flex-wrap gap-x-3 gap-y-2 !text-[#fff]">
-            <span className="tier-headline">You’re a <strong className={`font-bold !text-[#fff] tier-word tier-word--${tier.name.toLowerCase()} ${tier.name === 'Silver' ? '!bg-[rgba(255,255,255,0.12)] !text-[#fff] border border-[rgba(255,255,255,0.22)]' : ''}`}>{tier.name}</strong> recycler</span>
+            <span className="tier-headline">You’re a <strong className={`font-bold ${tier.name === 'Silver' ? 'inline-block py-[1px] px-[10px] rounded-full bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.22)] !text-[#fff]' : `tier-word tier-word--${tier.name.toLowerCase()} !text-[#fff]`}`}>{tier.name}</strong> recycler</span>
             <span className="tier-gain m-0 py-[2px] px-[10px] rounded-full text-[14px] font-semibold leading-[1.5] bg-[rgba(59,130,246,0.2)] text-[#BFDBFE] border border-[rgba(96,165,250,0.3)]">+60 points this month</span>
           </p>
           <div className="tier-strip-progress flex items-center gap-[14px]">

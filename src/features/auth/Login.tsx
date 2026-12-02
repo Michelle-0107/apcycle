@@ -47,13 +47,13 @@ export function Login({ onNavigate, onLogin }: { onNavigate: (v: AuthView) => vo
         </div>
         <Button full size="lg" loading={loading}>Sign in</Button>
       </form>
-      <div className="divider"><span>Demo access</span></div>
+      <div className="divider normal-case tracking-normal text-[14px] text-[var(--muted)]"><span>Demo access</span></div>
       <div className="role-switcher">
         <span>Sign in as:</span>
         <div className="role-grid">
           {(Object.keys(roleDetails) as Role[]).map((item) => {
             const Icon = roleDetails[item].icon
-            return <button key={item} className={role === item ? 'active' : ''} onClick={() => setRole(item)}><Icon size={17} /><span>{item}</span></button>
+            return <button key={item} className={`h-auto min-h-[60px] py-2 px-1 rounded-[var(--r-control,8px)] text-[13px] leading-[1.25] text-center ${role === item ? 'active' : ''}`} onClick={() => setRole(item)}><Icon size={17} /><span>{item}</span></button>
           })}
         </div>
       </div>

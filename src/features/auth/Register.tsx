@@ -31,7 +31,7 @@ export function Register({ onNavigate }: { onNavigate: (v: AuthView) => void }) 
         <div className="col-span-full"><Field label="APU email" type="email" placeholder="Enter APU email" error={submitted ? 'Use your official APU email address.' : undefined} /></div>
         <div className="col-span-full">
           <Field label="Password" type={showPassword ? 'text' : 'password'} placeholder="Create a strong password" action={<button type="button" className="icon-button input-eye" onClick={() => setShowPassword(!showPassword)}><Eye size={18} /></button>} />
-          <div className="password-strength"><ProgressBar value={72} /><span><strong>Good</strong> · Use 8+ characters, a number and symbol</span></div>
+          <div className="password-strength grid-cols-[110px_1fr]"><ProgressBar value={72} /><span><strong>Good</strong> · Use 8+ characters, a number and symbol</span></div>
         </div>
         <div className="col-span-full"><Field label="Confirm password" type="password" placeholder="Enter password again" /></div>
         <div className="col-span-full">

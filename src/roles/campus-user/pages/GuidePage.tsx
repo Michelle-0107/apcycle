@@ -74,7 +74,7 @@ export function GuideScreen() {
   const accordions: Record<string, ReactNode> = {
     'How to prepare your device': <ol><li>Back up and securely wipe all personal data.</li><li>Remove your SIM and memory cards.</li><li>Tape exposed battery terminals before drop-off.</li></ol>,
     'Battery safety': <p>Place loose batteries in a clear bag and tape both terminals. Tell a collector immediately if a battery is hot, leaking, or swollen.</p>,
-    'What happens to my item': <div className="lifecycle flex items-center gap-[6px] flex-wrap [&>span]:py-[6px] [&>span]:px-2 [&>span]:bg-[var(--primary-light)] [&>svg]:w-3"><span>Drop off</span><ChevronRight /><span>Assess</span><ChevronRight /><span>Repair / Reuse</span><ChevronRight /><span>Recycle</span></div>,
+    'What happens to my item': <div className="lifecycle flex items-center gap-[6px] flex-wrap [&>span]:py-[6px] [&>span]:px-2 [&>span]:rounded-[var(--r-tag)] [&>span]:text-[var(--solder)] [&>span]:bg-[var(--primary-light)] [&>svg]:w-3"><span>Drop off</span><ChevronRight /><span>Assess</span><ChevronRight /><span>Repair / Reuse</span><ChevronRight /><span>Recycle</span></div>,
   }
   const detail = activeCategory ? CATEGORY_DETAILS[activeCategory] : null
   const DetailIcon = detail?.icon

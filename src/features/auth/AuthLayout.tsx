@@ -24,7 +24,7 @@ export function AuthLayout({ children, view, onHome }: { children: ReactNode; vi
   const theme = getLoginTheme()
   return (
     <main className={`auth-layout auth-layout--${view} auth-theme-${theme}`}>
-      <aside className="auth-art max-[767px]:hidden">
+      <aside className="auth-art before:content-none after:hidden max-[767px]:hidden">
         <div className="auth-art-top"><Logo light /><span>APU Sustainability Initiative</span></div>
                 <div className="auth-visual">
           <h1>Drop it. Track it.<br /><span>Give it a second life.</span></h1>

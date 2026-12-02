@@ -28,7 +28,7 @@ export function PageHeading({
   variant?: PageHeadingVariant
 }) {
   return (
-    <div className={`${WRAPPER_CLASSES[variant]} page-heading--bare`} data-description={description}>
+    <div className={`${WRAPPER_CLASSES[variant]} page-heading--bare flex-wrap [&_h2]:text-[26px] [&_h2]:tracking-[-0.02em] max-[767px]:[&_h2]:text-[22px]`} data-description={description}>
       <div>
         {onBack && (
           <button className="inline-flex items-center gap-1 mt-0 mr-0 mb-2 -ml-1 p-1 border-0 bg-transparent text-[var(--muted)] text-[13px] font-semibold hover:text-[var(--primary)] [&_svg]:w-[15px] [&_svg]:h-[15px]" onClick={onBack}>

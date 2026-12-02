@@ -51,15 +51,15 @@ export function QRDisplay({ code = 'APC-TP089491-24' }: { code?: string }) {
     window.setTimeout(() => setToast(''), 2200)
   }
   return (
-    <div className="qr-display">
-      <div className="qr-frame"><QRArt /></div>
+    <div className="qr-display py-[15px] px-[22px] pb-[19px] text-center flex items-center flex-col [&>strong]:text-[14px] [&>strong]:tracking-[.7px] [&>span]:text-[var(--muted)] [&>span]:text-[14px] [&>span]:mt-[5px] [&>span]:mb-[13px]">
+      <div className="qr-frame w-[154px] h-[154px] border border-[var(--border)] rounded-[10px] p-[13px] bg-[#fff] mb-[10px]"><QRArt /></div>
       <strong>{code}</strong>
       <span>Use this code at any APCycle drop-off point</span>
-      <div className="qr-actions">
+      <div className="qr-actions flex gap-[7px]">
         <Button variant="secondary" size="sm" icon={<Download size={16} />} onClick={() => notify('QR code saved to your device')}>Download</Button>
         <Button variant="ghost" size="sm" icon={<Printer size={16} />} onClick={() => notify('Print dialog opened')}>Print</Button>
       </div>
-      {toast && <div className="toast"><span><ShieldCheck size={18} />{toast}</span></div>}
+      {toast && <div className="toast fixed z-[150] right-[25px] bottom-6 min-w-[240px] min-h-[46px] pl-[14px] pr-[10px] rounded-[9px] shadow-[var(--shadow-lg)] text-[#fff] flex justify-between items-center animate-[toast-in_.25s_ease] max-[767px]:bottom-[78px] max-[767px]:left-4 max-[767px]:right-4 [&>span]:flex [&>span]:items-center [&>span]:gap-[9px] [&>span]:text-[14px]"><span><ShieldCheck size={18} />{toast}</span></div>}
     </div>
   )
 }

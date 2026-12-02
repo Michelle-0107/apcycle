@@ -1,5 +1,5 @@
 
 
 export function ProgressBar({ value }: { value: number }) {
-  return <div className="progress" aria-label={`${value}% complete`}><span style={{ width: `${value}%` }} /></div>
+  return <div className="progress w-full h-[6px] rounded-full bg-[#E2E8F0] overflow-hidden [&>span]:block [&>span]:h-full [&>span]:rounded-[inherit]" aria-label={`${value}% complete`}><span style={{ width: `${value}%` }} /></div>
 }

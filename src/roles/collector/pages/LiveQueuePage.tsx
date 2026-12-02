@@ -34,7 +34,7 @@ export function LiveQueueBoard({
   if (!current) {
     return <>
       <PageHeading variant="collector" title="Live Queue" description="Who's waiting at your booth right now." />
-      <Card className="now-serving mt-[17px] py-[19px] px-[22px] max-[430px]:p-[15px]"><p style={{ margin: 0, padding: '24px 0', textAlign: 'center', color: 'var(--muted)' }}>No one is waiting right now.</p></Card>
+      <Card className="now-serving bg-[#fff] border-2 border-[var(--board)] mt-[17px] py-[19px] px-[22px] max-[430px]:p-[15px]"><p style={{ margin: 0, padding: '24px 0', textAlign: 'center', color: 'var(--muted)' }}>No one is waiting right now.</p></Card>
       <WalkInButton onClick={() => setWalkInOpen(true)} />
       <WalkInModal open={walkInOpen} onClose={() => setWalkInOpen(false)} onSubmit={addWalkIn} />
     </>
@@ -45,11 +45,11 @@ export function LiveQueueBoard({
 
   return <>
     <PageHeading variant="collector" title="Live Queue" description="Who's waiting at your booth right now." />
-    <Card className="queue-overview min-h-[145px] py-[22px] px-[27px] max-[430px]:p-[19px] relative overflow-hidden border-0 after:content-[''] after:absolute after:w-[240px] after:h-[240px] after:border-[34px] after:border-[rgba(255,255,255,0.05)] after:rounded-full after:right-[-80px] after:bottom-[-150px]">
-      <div className="flex items-center gap-[9px]"><span className="live-dot w-2 h-2 rounded-full animate-[pulse-live_1.8s_infinite] flex-none bg-[#8cf29b] shadow-[0_0_0_5px_rgba(140,242,155,0.18)]" /><small className="uppercase tracking-[1px] text-[13px] font-bold">Live now</small></div>
+    <Card className="queue-overview min-h-[145px] py-[22px] px-[27px] max-[430px]:p-[19px] relative overflow-hidden border-0 after:hidden [&_h3]:!text-[#fff] [&_h3]:font-semibold [&_strong]:!text-[#fff] [&_p]:!text-[#CBD5E1] [&_small]:!text-[#CBD5E1]">
+      <div className="flex items-center gap-[9px]"><span className="live-dot w-2 h-2 rounded-full animate-[pulse-live_1.8s_infinite] flex-none bg-[#8cf29b] shadow-[0_0_0_5px_rgba(140,242,155,0.18)]" /><small className="normal-case tracking-normal text-[13px] font-bold">Live now</small></div>
       <strong className="block mt-[14px] mr-2 text-[46px] leading-none tracking-[-2px]">{queue.length}</strong><h3 className="inline text-[19px]">people waiting</h3><p className="mt-[6px] mb-0 text-[13px]">Average wait time: 7 minutes</p>
     </Card>
-    <Card className="now-serving mt-[17px] py-[19px] px-[22px] max-[430px]:p-[15px]">
+    <Card className="now-serving bg-[#fff] border-2 border-[var(--board)] mt-[17px] py-[19px] px-[22px] max-[430px]:p-[15px]">
       <div className="flex justify-between items-center pb-[13px] border-b border-[#dfebe1]"><span className="text-[var(--primary)] uppercase text-[13px] font-bold tracking-[1px]">Now serving</span><small className="text-[var(--muted)] text-[13px]">Joined at {current.joined}</small></div>
       <div className="min-h-[84px] flex items-center gap-[13px] [&_.avatar]:w-12 [&_.avatar]:h-12">
         <Avatar name={current.name} />

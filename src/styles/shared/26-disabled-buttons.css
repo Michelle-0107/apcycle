@@ -1,7 +1,0 @@
-/* ===== Global disabled buttons: readable slate style (all roles) ===== */
-.button:disabled, .button[disabled], button.button:disabled {
-  background: #F1F5F9 !important; color: #94A3B8 !important; border: 1px solid #E2E8F0 !important;
-  box-shadow: none !important; opacity: 1 !important; cursor: not-allowed !important; transform: none !important;
-}
-.button:disabled svg { color: #94A3B8 !important; }
-.button--primary:not(:disabled) { transition: background-color .2s, color .2s; }

@@ -15,5 +15,11 @@ export function Avatar({ name = 'Aisyah Rahman', small = false }: { name?: strin
   // Same name always gets the same colour.
   const hash = [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7)
   const tone = name === 'Michelle Lee' ? 'ice' : AVATAR_TONES[hash % AVATAR_TONES.length]
-  return <span className={`avatar avatar--${tone} ${TONE_CLASSES[tone] || ''} ${small ? 'avatar--small' : ''}`}>{initials}</span>
+  return (
+    <span
+      className={`avatar avatar--${tone} !grid place-items-center flex-none rounded-full bg-[var(--lichen)] text-[var(--solder)] border-0 shadow-none font-bold leading-none tracking-normal text-center p-0 m-0 ${small ? 'avatar--small w-9 h-9 text-[13px]' : 'w-[38px] h-[38px] text-[14px]'} ${TONE_CLASSES[tone] || ''}`}
+    >
+      {initials}
+    </span>
+  )
 }
