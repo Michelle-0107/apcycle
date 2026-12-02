@@ -53,7 +53,7 @@ export function AppShell<K extends string>(p: AppShellProps<K>) {
       <header className="topbar"><div className="topbar-title"><button className="icon-button menu-button" onClick={() => setMobileMenu(true)}><Menu /></button><span className="topbar-logo"><Logo /></span><div><p>APCycle</p><h1>{labelFor(p.active)}</h1></div></div>
         <div className="topbar-actions">
           {p.topbarActions}
-          <div className="dropdown-wrap"><button className="profile-button" onClick={() => { setProfileOpen(!profileOpen); p.onProfileToggle?.() }}><Avatar name={p.user.name} small /><span>{p.user.name}</span><ChevronDown size={16} /></button>{profileOpen && <div className="dropdown profile-menu">{p.profileMenu(() => setProfileOpen(false))}</div>}</div>
+          <div className="dropdown-wrap"><button className="profile-button" onClick={() => { setProfileOpen(!profileOpen); p.onProfileToggle?.() }}><Avatar name={p.user.name} small /><span className="justify-center">{p.user.name}</span><ChevronDown size={16} /></button>{profileOpen && <div className="dropdown profile-menu">{p.profileMenu(() => setProfileOpen(false))}</div>}</div>
         </div>
       </header>
       <main className={`dashboard ${p.mainClass}`}>{p.children}</main>

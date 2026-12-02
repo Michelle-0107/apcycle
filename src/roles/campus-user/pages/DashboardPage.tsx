@@ -74,7 +74,7 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
 
     <div className="campus-dashboard-grid">
       <Card className="recent-list-card">
-        <div className="section-heading"><div><h3>Recent items</h3></div><Button variant="ghost" size="sm" onClick={() => navigate('My Items')}>View all <ChevronRight size={16} /></Button></div>
+        <div className="section-heading"><div><h3 className="m-0">Recent items</h3></div><Button variant="ghost" size="sm" onClick={() => navigate('My Items')}>View all <ChevronRight size={16} /></Button></div>
         <div className="recent-list">{campusItems.map((item) => <button key={item.id} className={`row--${itemTone(item.status)}`} onClick={() => (openItem ? openItem(item.id) : navigate('My Items'))}><ItemIcon category={item.category} status={item.status} /><span><strong>{item.name}</strong><small><span className="item-id">{item.id} · </span>{item.date}</small></span><StatusBadge>{item.status}</StatusBadge><ChevronRight size={17} /></button>)}</div>
       </Card>
     </div>

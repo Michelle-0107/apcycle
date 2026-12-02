@@ -19,14 +19,12 @@
 @import './styles/roles/campus-user/12-leaderboard.css' layer(legacy);
 @import './styles/roles/campus-user/13-tier.css' layer(legacy);
 @import './styles/shared/14-theme-cobalt.css' layer(legacy);
-@import './styles/roles/campus-user/15-profile.css' layer(legacy);
 @import './styles/shared/16-shell-sidebar.css' layer(legacy);
 @import './styles/roles/campus-user/17-rewards-buttons.css' layer(legacy);
 @import './styles/shared/18-shell-mobile.css' layer(legacy);
 @import './styles/roles/campus-user/19-rewards-toolbar.css' layer(legacy);
 @import './styles/shared/20-shell-topbar-final.css' layer(legacy);
 @import './styles/roles/campus-user/21-dashboard-bento.css' layer(legacy);
-@import './styles/roles/campus-user/22-join-queue.css' layer(legacy);
 @import './styles/roles/campus-user/23-guide.css' layer(legacy);
 @import './styles/roles/campus-user/24-rewards-heading.css' layer(legacy);
 @import './styles/shared/25-app-shell.css' layer(legacy);
