@@ -26,7 +26,7 @@ export function NotificationsScreen() {
     <Card className="notification-page">
       {list.map((n) => {
         const Icon = n.severity === 'warning' ? AlertTriangle : NOTIFICATION_ICONS[n.type]
-        return <div className={n.read ? '' : 'unread'} key={n.id} onClick={() => { if (!n.read) markNotificationRead(n.id) }}><span className={`notification-type ${n.type}`}><Icon /></span><p><strong>{n.title}</strong><span>{n.body}</span><small>{timeAgo(n.createdAt)}</small></p>{!n.read && <i />}</div>
+        return <div className={n.read ? 'cursor-default' : 'unread cursor-pointer'} key={n.id} onClick={() => { if (!n.read) markNotificationRead(n.id) }}><span className={`notification-type ${n.type}`}><Icon /></span><p><strong>{n.title}</strong><span>{n.body}</span><small>{timeAgo(n.createdAt)}</small></p>{!n.read && <i />}</div>
       })}
       {!list.length && <div className="empty-state"><Bell size={28} /><strong>You’re all caught up</strong><span>New updates will appear here.</span></div>}
     </Card>

@@ -98,7 +98,7 @@ export function LeaderboardScreen() {
       <PageHeading
         title="Leaderboard"
         action={
-          <div className="rewards-tabs">
+          <div className="rewards-tabs m-0 flex-none [&_.tabs]:inline-flex [&_.tabs]:w-auto [&_.tabs]:p-1 [&_.tabs]:gap-[2px] [&_.tabs]:border-0 [&_.tabs]:rounded-full [&_.tabs]:bg-[#F1F5F9] [&_.tabs]:overflow-visible max-[639px]:[&_.tabs]:p-[3px] [&_.tabs_button]:h-9 [&_.tabs_button]:px-[18px] [&_.tabs_button]:border-0 [&_.tabs_button]:rounded-full [&_.tabs_button]:bg-transparent [&_.tabs_button]:text-[#475569] [&_.tabs_button]:text-[14px] [&_.tabs_button]:font-medium max-[767px]:[&_.tabs_button]:h-[34px] max-[767px]:[&_.tabs_button]:px-4 max-[767px]:[&_.tabs_button]:text-[14px] max-[767px]:[&_.tabs_button]:flex-none max-[639px]:[&_.tabs_button]:h-7 max-[639px]:[&_.tabs_button]:px-[10px] max-[639px]:[&_.tabs_button]:text-[12px] max-[639px]:[&_.tabs_button]:whitespace-nowrap [&_.tabs_button.active]:bg-[#fff] [&_.tabs_button.active]:text-[#2563EB] [&_.tabs_button.active]:font-semibold [&_.tabs_button.active]:shadow-[0_1px_2px_rgba(15,23,42,0.08),0_1px_3px_rgba(15,23,42,0.06)] [&_.tabs_button.active]:border-b-0">
             <Tabs
               tabs={['This Month', 'All Time']}
               active={period}

@@ -27,6 +27,9 @@
   button { cursor: pointer; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(37, 99, 235, .24); outline-offset: 2px; }
   h1, h2, h3, p { margin-top: 0; } /* becomes a Preflight duplicate only if/when Preflight is adopted — see design.md Decision 2 */
+  @media (max-width: 767px) {
+    html, body, #root { width: 100%; max-width: 100%; overflow-x: hidden; }
+  }
   @keyframes skeleton-wave {
     to {
       background-position: -200% 0;

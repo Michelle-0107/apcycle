@@ -4,7 +4,8 @@ import { ChevronLeft } from 'lucide-react'
 export type PageHeadingVariant = 'default' | 'admin' | 'collector' | 'technician'
 
 const WRAPPER_CLASSES: Record<PageHeadingVariant, string> = {
-  default: 'page-heading',
+  default:
+    'page-heading has-[.rewards-tabs]:flex has-[.rewards-tabs]:flex-row has-[.rewards-tabs]:flex-nowrap has-[.rewards-tabs]:items-center has-[.rewards-tabs]:justify-between has-[.rewards-tabs]:gap-2 has-[.rewards-tabs]:mb-5 max-[639px]:has-[.rewards-tabs]:mb-4 has-[.rewards-tabs]:[&>div:first-child]:min-w-0 has-[.rewards-tabs]:[&_h2]:whitespace-nowrap has-[.rewards-tabs]:[&_h2]:m-0',
   admin:
     'admin-heading flex items-end justify-between gap-5 mb-[23px] max-[760px]:items-stretch max-[760px]:flex-col [&_h2]:m-0 [&_h2]:mb-[5px] [&_h2]:text-[25px] [&_h2]:tracking-[-0.7px] max-[760px]:[&_h2]:text-[21px] [&_p]:m-0 [&_p]:text-[var(--muted)] [&_p]:text-[14px]',
   collector: 'collector-page-heading',
