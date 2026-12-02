@@ -45,7 +45,7 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
     champion: 'bg-[#38BDF8]',
   }
   return <AppShell<CampusPage>
-    shellClass="campus-shell" mainClass="campus-content"
+    shellClass="campus-shell" mainClass="campus-content max-w-[1320px]"
     user={{ name: 'Michelle Lee', caption: <><i className={`tier-dot tier-dot--${tierKey} inline-block w-[7px] h-[7px] mr-[6px] rounded-full align-[1px] shadow-[0_0_0_2px_rgba(203,213,225,0.25)] ${tierDotColor[tierKey] || ''}`} />{tier.name} tier</> }}
     navItems={NAV} footerItems={FOOTER} active={page} onNavigate={navigate} onSignOut={onSignOut}
     onProfileToggle={() => setNotificationMenu(false)}
@@ -56,10 +56,10 @@ export function CampusUserApp({ onSignOut }: { onSignOut: () => void }) {
     overlays={<>
       <JoinQueueFlow open={joinFlow} onClose={() => setJoinFlow(false)} onComplete={handleJoinComplete} />
       <Modal open={leaveConfirm} title="Leave this queue?" onClose={() => setLeaveConfirm(false)} actions={<><Button variant="secondary" onClick={() => setLeaveConfirm(false)}>Stay in queue</Button><Button variant="danger" onClick={() => { setInQueue(false); setLeaveConfirm(false) }}>Leave queue</Button></>}>
-        <p className="confirm-copy">You’ll lose your current position and will need to scan the booth QR again to rejoin.</p>
+        <p className="confirm-copy text-[var(--muted)] leading-[1.6] text-[14px] m-0">You’ll lose your current position and will need to scan the booth QR again to rejoin.</p>
       </Modal>
       <Modal open={resetOpen} title="Reset demo data?" onClose={() => { if (!pending) setResetOpen(false) }} actions={<><Button variant="secondary" disabled={pending} onClick={() => setResetOpen(false)}>Cancel</Button><Button loading={pending} disabled={pending} onClick={async () => { await resetDemo(); setResetOpen(false); notify('Demo data reset to the starting state') }}>Reset demo data</Button></>}>
-        <p className="confirm-copy">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
+        <p className="confirm-copy text-[var(--muted)] leading-[1.6] text-[14px] m-0">Points, reward stock, redemptions, points history and notifications go back to their starting values. This only affects this browser.</p>
       </Modal>
       <Modal open={showQr} title="My QR" onClose={() => setShowQr(false)} className="bg-[var(--primary-light)] border border-[#BFDBFE] [&_.modal-head]:bg-transparent [&_.modal-head]:border-b-[rgba(37,99,235,0.16)] [&_.modal-head_h2]:text-[var(--primary-hover)] [&_.icon-button:hover]:bg-[rgba(37,99,235,0.1)]">
         <div className="flex flex-col items-center text-center pt-1 pb-2 [&_h3]:text-[20px] [&_h3]:font-bold [&_h3]:tracking-[-0.1px] [&_h3]:m-0 [&_h3]:mb-1 [&_h3]:text-[var(--text)] [&>p]:m-0 [&>p]:mb-[18px] [&>p]:text-[var(--primary)] [&>p]:text-[14px] [&>p]:font-semibold [&>p]:tracking-[0.03em] [&>p]:[font-variant-numeric:tabular-nums]">

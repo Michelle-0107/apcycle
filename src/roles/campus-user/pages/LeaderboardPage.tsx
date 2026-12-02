@@ -55,7 +55,7 @@ export function LeaderboardScreen() {
   }
 
   const podiumBase =
-    'podium-person [&_.avatar]:shadow-[0_0_0_3px_#fff,0_0_0_5px_var(--ring,#E2E8F0)] [&>i]:text-[#fff] [&>i]:bg-[linear-gradient(135deg,var(--metal-from),var(--metal-to))] [&>i]:shadow-[0_2px_6px_rgba(15,23,42,0.12)] [&>span:not(.avatar):not(.crown)]:text-[var(--muted)] [&>span:not(.avatar):not(.crown)]:font-semibold'
+    'podium-person w-[31%] min-h-[150px] pt-[35px] px-3 pb-[15px] flex items-center flex-col relative max-[767px]:w-[33%] max-[767px]:min-h-[128px] max-[767px]:pt-[30px] max-[767px]:px-[6px] max-[767px]:pb-3 max-[460px]:min-h-[135px] [&_.avatar]:w-[54px] [&_.avatar]:h-[54px] [&_.avatar]:absolute [&_.avatar]:top-[-28px] max-[767px]:[&_.avatar]:w-11 max-[767px]:[&_.avatar]:h-11 max-[767px]:[&_.avatar]:top-[-22px] max-[460px]:[&_.avatar]:top-[-23px] [&_.avatar]:shadow-[0_0_0_3px_#fff,0_0_0_5px_var(--ring,#E2E8F0)] [&_strong]:text-[14px] max-[767px]:[&_strong]:text-[13px] max-[767px]:[&_strong]:text-center [&>i]:w-[31px] [&>i]:h-[31px] [&>i]:grid [&>i]:place-items-center [&>i]:rounded-full [&>i]:not-italic [&>i]:font-bold [&>i]:text-[#fff] [&>i]:bg-[linear-gradient(135deg,var(--metal-from),var(--metal-to))] [&>i]:shadow-[0_2px_6px_rgba(15,23,42,0.12)] [&>span:not(.avatar):not(.crown)]:text-[13px] [&>span:not(.avatar):not(.crown)]:mt-[5px] [&>span:not(.avatar):not(.crown)]:mb-3 [&>span:not(.avatar):not(.crown)]:text-[var(--muted)] [&>span:not(.avatar):not(.crown)]:font-semibold'
 
   const renderRow = (person: LeaderboardPerson) => {
     const isMe = person.name === currentUserName
@@ -108,7 +108,7 @@ export function LeaderboardScreen() {
         }
       />
 
-      <div className="podium">
+      <div className="podium flex items-end justify-center gap-[14px] mt-[62px] mx-auto mb-6 max-w-[710px] max-[767px]:gap-2 max-[767px]:mx-0 max-[767px]:mb-4 max-[460px]:mt-[55px]">
         <Card className={`${podiumBase} second [--ring:#94A3B8] [--metal-from:#94A3B8] [--metal-to:#64748B] [--metal-dark:#475569] [--metal-light:#E2E8F0] [&_.avatar]:!bg-[#F1F5F9] [&_.avatar]:!text-[#475569]`}>
           <Avatar name="Nur Aina" />
           <Medal className="w-[22px] h-[22px] mt-1 mb-2 text-[var(--metal-dark,#64748B)] fill-[var(--metal-light,#E2E8F0)]" />
@@ -117,8 +117,8 @@ export function LeaderboardScreen() {
           <i>2</i>
         </Card>
 
-        <Card className={`${podiumBase} first [--ring:#F59E0B] [--metal-from:#FBBF24] [--metal-to:#D97706] [--metal-dark:#B45309] [--metal-light:#FDE68A] bg-[linear-gradient(#FFFBEB,#FFFFFF)] border-[#F59E0B] [&_.avatar]:!bg-[#FEF3C7] [&_.avatar]:!text-[#92400E]`}>
-          <span className="crown text-[#F59E0B] [&_svg]:fill-[#FDE68A]"><Crown /></span>
+        <Card className={`${podiumBase} first min-h-[183px] max-[767px]:min-h-[150px] max-[460px]:min-h-[165px] [--ring:#F59E0B] [--metal-from:#FBBF24] [--metal-to:#D97706] [--metal-dark:#B45309] [--metal-light:#FDE68A] bg-[linear-gradient(#FFFBEB,#FFFFFF)] border-[#F59E0B] [&_.avatar]:!bg-[#FEF3C7] [&_.avatar]:!text-[#92400E]`}>
+          <span className="crown absolute top-[-57px] [&_svg]:w-[25px] text-[#F59E0B] [&_svg]:fill-[#FDE68A]"><Crown /></span>
           <Avatar name="Daniel Tan" />
           <Medal className="w-[22px] h-[22px] mt-1 mb-2 text-[var(--metal-dark,#64748B)] fill-[var(--metal-light,#E2E8F0)]" />
           <strong>Daniel Tan</strong>
@@ -135,7 +135,7 @@ export function LeaderboardScreen() {
         </Card>
       </div>
 
-      <Card className="rank-table [font-variant-numeric:proportional-nums] mb-4 [&>div>b]:text-[15px] [&>div>b]:text-[var(--solder)]">
+      <Card className="rank-table overflow-hidden max-[767px]:overflow-hidden [font-variant-numeric:proportional-nums] mb-4 [&>div]:grid [&>div]:items-center [&>div]:px-[18px] max-[767px]:[&>div]:px-4 max-[767px]:[&>div]:gap-2 [&_.rank-head]:h-9 [&_.rank-head]:text-[var(--muted)] [&_.rank-head]:bg-[#f8faf9] [&_.rank-head]:text-[13px] [&_.rank-head]:uppercase [&_.rank-head]:tracking-[0.5px] [&>div:not(.rank-head)]:min-h-[58px] [&>div:not(.rank-head)]:border-t [&>div:not(.rank-head)]:border-[var(--border)] [&>div:not(.rank-head)]:text-[13px] [&>div>span:nth-child(2)]:flex [&>div>span:nth-child(2)]:items-center [&>div>span:nth-child(2)]:gap-[9px] max-[767px]:[&>div>span:nth-child(3)]:hidden max-[767px]:[&>div>span:nth-child(5)]:hidden max-[767px]:[&>div>span:nth-child(2)_b]:overflow-hidden max-[767px]:[&>div>span:nth-child(2)_b]:text-ellipsis max-[767px]:[&>div>span:nth-child(2)_b]:whitespace-nowrap [&>div>b]:text-[15px] [&>div>b]:text-[var(--solder)]">
         <div className="rank-head">
           <span>Rank</span>
           <span>Member</span>

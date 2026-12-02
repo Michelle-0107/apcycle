@@ -46,7 +46,7 @@ export function CollectorApp({ onSignOut }: { onSignOut: () => void }) {
       <button className="h-[34px] px-3 inline-flex items-center gap-[6px] border-0 rounded-full text-[var(--muted)] bg-[#F1F5F9] text-[13px] font-semibold whitespace-nowrap hover:text-[var(--primary)] hover:bg-[var(--primary-light)]" aria-label="Open collector guide" onClick={() => setGuideOpen(true)}><CircleHelp size={15} /> Guide</button>
       <div className="dropdown-wrap">
       <button className={`h-[34px] px-[11px] max-[700px]:px-[9px] inline-flex items-center gap-[9px] max-[700px]:gap-[5px] rounded-[99px] text-[13px] max-[700px]:text-[0px] font-semibold whitespace-nowrap border-0 cursor-pointer max-[700px]:[&_svg]:w-[13px] ${boothStatusClass}`} onClick={() => setBoothMenuOpen(!boothMenuOpen)}>
-        <span className="live-dot" /> Booth A · {boothStatus} <ChevronDown size={14} />
+        <span className="live-dot w-2 h-2 rounded-full bg-[#31a443] shadow-[0_0_0_5px_rgba(49,164,67,0.13)] animate-[pulse-live_1.8s_infinite] flex-none" /> Booth A · {boothStatus} <ChevronDown size={14} />
       </button>
       {boothMenuOpen && <div className="dropdown top-[calc(100%+6px)] right-0 w-[150px] p-1 border border-[rgba(226,232,240,0.8)] rounded-[12px] shadow-[0_10px_25px_-5px_rgba(15,23,42,0.08),0_4px_10px_-2px_rgba(15,23,42,0.04)]">
         {(['Open', 'Paused', 'Closed'] as BoothStatus[]).map((status) => <button key={status} className={`w-full min-h-[32px] py-[7px] px-[10px] my-[1px] flex items-center gap-[7px] border-0 outline-0 rounded-[8px] text-left text-[14px] font-medium text-[var(--text)] hover:bg-[#F8FAFC] ${boothStatus === status ? 'bg-[#F1F5F9]' : 'bg-transparent'}`} onClick={() => chooseBoothStatus(status)}>

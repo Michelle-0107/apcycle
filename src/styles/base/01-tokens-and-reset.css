@@ -35,6 +35,11 @@
       background-position: -200% 0;
     }
   }
+  @keyframes pulse-live {
+    50% {
+      box-shadow: 0 0 0 8px rgba(49,164,67,0);
+    }
+  }
 }
 
 .logo { display: flex; align-items: center; gap: 10px; font-size: 21px; }

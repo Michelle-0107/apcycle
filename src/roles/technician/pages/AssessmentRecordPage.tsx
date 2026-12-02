@@ -77,7 +77,7 @@ export function AssessmentRecord({ onBack, notify }: { onBack: () => void; notif
       <div className="assessment-layout grid grid-cols-[minmax(300px,0.72fr)_minmax(540px,1.28fr)] max-[1120px]:grid-cols-1 gap-[18px] items-start">
         <div className="flex flex-col gap-4 max-[1120px]:grid max-[1120px]:grid-cols-2 max-[700px]:grid-cols-1">
           <Card className="overflow-hidden">
-            <div className="section-heading"><div><h3>Item information</h3><p>Submission and custody details</p></div><div className="mini-qr"><QRArt /></div></div>
+            <div className="section-heading"><div><h3>Item information</h3><p>Submission and custody details</p></div><div className="mini-qr w-[58px] h-[58px] p-[5px] border border-[var(--border)] rounded-[6px]"><QRArt /></div></div>
             <div className="grid grid-cols-2 border-t border-[var(--border)]">
               {[['Item ID', 'APC-2026-00125'], ['Category', 'Laptop'], ['Submitted by', 'Michelle Lee · TP089491'], ['Collected by', 'Ahmad · Booth A'], ['Submitted at', '12 Nov · 4:34 PM'], ['Handed over', '12 Nov · 4:42 PM']].map(([label, value]) => (
                 <div className="min-h-[62px] py-[13px] px-[18px] flex flex-col gap-[5px] border-r border-b border-[var(--border)] [&:nth-child(2n)]:border-r-0" key={label}>
@@ -89,7 +89,7 @@ export function AssessmentRecord({ onBack, notify }: { onBack: () => void; notif
           </Card>
           <Card className="record-timeline overflow-hidden pb-[14px]">
             <div className="section-heading"><div><h3>Item history</h3><p>Complete chain of custody</p></div></div>
-            <div className="timeline">
+            <div className="timeline [&>div]:grid [&>div]:relative [&>div]:before:content-[''] [&>div]:before:absolute [&>div:last-child]:before:hidden [&_i]:z-[1] [&>div>span]:flex [&>div>span]:flex-col">
               {['Registered by Collector Ahmad', 'User acknowledged non-returnable policy', 'Handed over to Technician Lim', 'Assessment started'].map((event, index) => (
                 <div className={index === 3 ? 'current' : ''} key={event}>
                   <i>{index < 3 ? <Check size={14} strokeWidth={3} /> : <Wrench />}</i>

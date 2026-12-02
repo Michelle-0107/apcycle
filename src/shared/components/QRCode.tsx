@@ -38,7 +38,7 @@ export function QRArt({ value = 'APCYCLE:TP089491' }: { value?: string }) {
   const size = N + quiet * 2
   let d = ''
   modules.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + quiet} ${y + quiet}h1v1h-1z` }))
-  return <svg className="qr-art" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
+  return <svg className="qr-art block w-full h-full gap-0" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
     <rect width={size} height={size} fill="#fff" />
     <path d={d} fill="#0F172A" />
   </svg>
