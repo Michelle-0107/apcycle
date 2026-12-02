@@ -80,15 +80,15 @@ export function GuideScreen() {
   const DetailIcon = detail?.icon
   return <>
     <PageHeading title="Disposal Guide" />
-    <div className="policy-banner"><AlertTriangle /><div><strong>Non-returnable drop-off policy</strong><p>Once your item is accepted by a collector, it cannot be returned under any circumstances. Back up your data before handover.</p></div></div>
+    <div className="policy-banner bg-[rgba(255,251,235,0.8)] border border-[rgba(253,230,138,0.8)]"><AlertTriangle className="text-[#D97706]" /><div><strong className="text-[#92400E]">Non-returnable drop-off policy</strong><p className="text-[#78350F]">Once your item is accepted by a collector, it cannot be returned under any circumstances. Back up your data before handover.</p></div></div>
     <div className="guide-grid">
       <div>
         <h3 className="content-title">Accepted items</h3>
-        <div className="accepted-grid">{accepted.map(({ n, i: Icon, t }) => <Card key={n} className={`accepted-card ${t ? '' : 'accepted--bare'}`}>
-          <button type="button" className="accepted-card-trigger" onClick={() => setActiveCategory(n)} aria-haspopup="dialog">
-            <span><Icon /></span>
-            <div><strong>{n}</strong>{t && <small>{t}</small>}</div>
-            <ChevronRight className="accepted-card-chevron" size={18} />
+        <div className="accepted-grid">{accepted.map(({ n, i: Icon, t }) => <Card key={n} className="group flex flex-row items-center gap-3 p-0 min-h-0 overflow-hidden transition-[border-color,box-shadow] duration-[180ms] ease-in-out hover:border-[#93C5FD] hover:shadow-[0_1px_6px_rgba(15,23,42,0.08)]">
+          <button type="button" className="w-full flex flex-row items-center gap-3 py-[14px] px-4 max-[767px]:py-3 max-[767px]:px-[14px] min-h-0 border-0 bg-transparent cursor-pointer text-left rounded-[inherit] transition-colors duration-[180ms] ease-in-out hover:bg-[#F8FAFF]" onClick={() => setActiveCategory(n)} aria-haspopup="dialog">
+            <span className="flex-none m-0"><Icon /></span>
+            <div className="flex flex-col gap-[2px] min-w-0 flex-auto"><strong className="m-0">{n}</strong>{t && <small className="text-[13px] text-[var(--muted)]">{t}</small>}</div>
+            <ChevronRight className="flex-none text-[#94A3B8] transition-[color,transform] duration-[180ms] ease-in-out group-hover:text-[#2563EB] group-hover:translate-x-[2px]" size={18} />
           </button>
         </Card>)}</div>
       </div>
@@ -96,7 +96,7 @@ export function GuideScreen() {
     </div>
     <div className="guide-lower">
       <div><h3 className="content-title">Prepare for drop-off</h3><div className="accordion">{Object.entries(accordions).map(([title, content]) => <div className={open === title ? 'open' : ''} key={title}><button onClick={() => setOpen(open === title ? '' : title)}><span>{title}</span>{open === title ? <ChevronUp /> : <ChevronDown />}</button>{open === title && <div className="accordion-content">{content}</div>}</div>)}</div></div>
-      <div><h3 className="content-title">Booths & opening hours</h3><div className="booth-list">{booths.map(([name, hours, days]) => <Card key={name} className={days.includes(today) ? '' : 'booth--closed'}><span><MapPin /></span><div><strong>{name}</strong><small>{hours}</small></div>{days.includes(today) ? <StatusBadge>Open</StatusBadge> : <span className="booth-closed-pill">Closed</span>}</Card>)}</div></div>
+      <div><h3 className="content-title">Booths & opening hours</h3><div className="booth-list">{booths.map(([name, hours, days]) => <Card key={name}><span className={days.includes(today) ? undefined : 'bg-[#F1F5F9] text-[#94A3B8]'}><MapPin /></span><div><strong>{name}</strong><small>{hours}</small></div>{days.includes(today) ? <StatusBadge>Open</StatusBadge> : <span className="py-[3px] px-[9px] rounded-[6px] bg-[#F1F5F9] text-[#64748B] text-[13px] font-semibold">Closed</span>}</Card>)}</div></div>
     </div>
     <Modal
       open={!!activeCategory}
@@ -104,25 +104,25 @@ export function GuideScreen() {
       onClose={() => setActiveCategory(null)}
       actions={<Button onClick={() => setActiveCategory(null)}>Got it</Button>}
     >
-      {detail && DetailIcon && <div className="category-detail">
-        <div className="category-detail-head">
-          <span className="category-detail-icon"><DetailIcon /></span>
-          <strong>{activeCategory}</strong>
+      {detail && DetailIcon && <div className="flex flex-col gap-[18px] max-[767px]:gap-[14px]">
+        <div className="flex items-center gap-3">
+          <span className="w-[42px] h-[42px] rounded-full grid place-items-center flex-none text-[var(--primary)] bg-[var(--primary-light)]"><DetailIcon /></span>
+          <strong className="text-[17px]">{activeCategory}</strong>
         </div>
-        <div className="category-detail-section">
-          <h4>What's included</h4>
-          <ul className="category-detail-tags">{detail.included.map((item) => <li key={item}>{item}</li>)}</ul>
+        <div>
+          <h4 className="m-0 mb-[10px] text-[14px] font-bold text-[var(--solder)]">What's included</h4>
+          <ul className="list-none m-0 p-0 flex flex-wrap gap-2">{detail.included.map((item) => <li key={item} className="text-[13px] font-medium text-[#1E3A8A] bg-[#EFF6FF] border border-[#DBEAFE] rounded-[99px] py-[6px] px-3">{item}</li>)}</ul>
         </div>
-        <div className="category-detail-callout">
-          <AlertTriangle size={18} />
+        <div className="flex gap-[10px] py-[14px] px-4 rounded-[10px] bg-[rgba(255,251,235,0.8)] border border-[rgba(253,230,138,0.8)] text-[#78350F]">
+          <AlertTriangle size={18} className="flex-none text-[#D97706] mt-[2px]" />
           <div>
-            <strong>Not accepted / safety notes</strong>
-            <ul>{detail.excluded.map((item) => <li key={item}>{item}</li>)}</ul>
+            <strong className="block mb-[6px] text-[#92400E] text-[13px]">Not accepted / safety notes</strong>
+            <ul className="m-0 pl-[18px] flex flex-col gap-1 text-[13px] leading-[1.5]">{detail.excluded.map((item) => <li key={item}>{item}</li>)}</ul>
           </div>
         </div>
-        <div className="category-detail-section">
-          <h4>Prep before drop-off</h4>
-          <ol className="category-detail-prep">{detail.prep.map((item) => <li key={item}>{item}</li>)}</ol>
+        <div>
+          <h4 className="m-0 mb-[10px] text-[14px] font-bold text-[var(--solder)]">Prep before drop-off</h4>
+          <ol className="m-0 pl-5 flex flex-col gap-[6px] text-[14px] leading-[1.5] text-[var(--text)]">{detail.prep.map((item) => <li key={item}>{item}</li>)}</ol>
         </div>
       </div>}
     </Modal>

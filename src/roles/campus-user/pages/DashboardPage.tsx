@@ -28,7 +28,7 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
     <div className="welcome-stack">
       <div className="welcome-row campus-welcome">
         <div className="welcome-greeting"><h2>{greeting}, Michelle 👋</h2></div>
-        {!inQueue && <div className="welcome-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button></div>}
+        {!inQueue && <div className="welcome-actions"><Button variant="secondary" className="qr-entry hover:border-[var(--board)]" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button></div>}
       </div>
       {inQueue && <div className="queue-banner">
         <button className="queue-banner-main" onClick={() => navigate('My QR')}>
@@ -39,7 +39,7 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
           </span>
           <span className="queue-link">View queue <ChevronRight size={16} /></span>
         </button>
-        <div className="queue-banner-actions"><Button variant="secondary" className="qr-entry" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button variant="danger" icon={<Users size={17} />} onClick={startLeave}>Leave queue</Button></div>
+        <div className="queue-banner-actions"><Button variant="secondary" className="qr-entry hover:border-[var(--board)]" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button variant="danger" icon={<Users size={17} />} onClick={startLeave}>Leave queue</Button></div>
       </div>}
     </div>
 
@@ -47,9 +47,9 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
       <div className="tier-strip-top">
         <span className={`tier-medal tier-medal--${tier.name.toLowerCase()}`}><Medal size={26} /></span>
         <div className="tier-strip-main">
-          <p><span className="tier-headline">You’re a <strong className={`tier-word tier-word--${tier.name.toLowerCase()}`}>{tier.name}</strong> recycler</span> <span className="tier-gain">+60 points this month</span></p>
-          <div className="tier-strip-progress"><div className="tier-bar"><ProgressBar value={tier.progress} />{tier.next && <span className="tier-bar-goal" title={`${tier.next} at ${tier.nextAt?.toLocaleString()} points`}><Crown size={11} /></span>}</div><span><b>{data.user.lifetimePoints.toLocaleString()}</b>{tier.nextAt ? ` / ${tier.nextAt.toLocaleString()} points` : ' points'}</span></div>
-          <small>{tier.next ? <>{tier.remaining.toLocaleString()} points to <b className={`tier-word tier-word--${tier.next.toLowerCase()}`}>{tier.next}</b>, about {Math.max(1, Math.ceil(tier.remaining / 60))} more items.</> : 'You’ve reached the top tier. Thank you!'}</small>
+          <p><span className="tier-headline">You’re a <strong className={`font-bold tier-word tier-word--${tier.name.toLowerCase()}`}>{tier.name}</strong> recycler</span> <span className="tier-gain">+60 points this month</span></p>
+          <div className="tier-strip-progress"><div className="tier-bar relative flex-1 min-w-0 flex items-center [&>.progress]:flex-1"><ProgressBar value={tier.progress} />{tier.next && <span className="tier-bar-goal absolute right-[-4px] top-1/2 -translate-y-1/2 w-5 h-5 rounded-full grid place-items-center bg-[#FEF3C7] text-[#B45309] shadow-[0_0_0_2px_#fff,0_0_0_3px_#FDE68A]" title={`${tier.next} at ${tier.nextAt?.toLocaleString()} points`}><Crown size={11} /></span>}</div><span className="ml-[10px]"><b>{data.user.lifetimePoints.toLocaleString()}</b>{tier.nextAt ? ` / ${tier.nextAt.toLocaleString()} points` : ' points'}</span></div>
+          <small className="font-medium">{tier.next ? <>{tier.remaining.toLocaleString()} points to <b className={`font-bold tier-word tier-word--${tier.next.toLowerCase()}`}>{tier.next}</b>, about {Math.max(1, Math.ceil(tier.remaining / 60))} more items.</> : 'You’ve reached the top tier. Thank you!'}</small>
         </div>
       </div>
         <div className="tier-strip-footer">
@@ -66,7 +66,7 @@ export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, show
         </div>
     </section>
 
-    <div className="stats-grid stats-grid--three stats-bento">
+    <div className="stats-grid stats-grid--three stats-bento [&>.stat-card:nth-child(1)_small]:text-[#047857] [&>.stat-card:nth-child(2)_small]:text-[#1D4ED8] [&>.stat-card:nth-child(3)_small]:text-[#15803D]">
       <StatCard icon={<PackageCheck />} value="14 items" label="Total handed in" trend="3 still being checked" tone="items" />
       <StatCard icon={<Recycle />} value="8.6 kg" label="E-waste kept from landfill" trend="+1.3 kg this month" tone="waste" />
       <StatCard icon={<Leaf />} value="12.4 kg" label="CO₂ saved" trend="Like planting 1 tree" tone="carbon" />
