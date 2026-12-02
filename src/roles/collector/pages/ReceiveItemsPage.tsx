@@ -18,7 +18,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Avatar } from '@/shared/components/Avatar'
 import { Modal } from '@/shared/components/Modal'
 import { QRArt } from '@/shared/components/QRCode'
-import { CollectorPageHeading } from '../components/CollectorPageHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import type { ReceiveRow, QueuePerson } from '../types'
 import { QuantityStepper } from '../components/QuantityStepper'
 
@@ -45,7 +45,7 @@ export function ReceivingForm({
   const hasIncompleteRow = rows.some((row) => row.category === '')
   const update = (id: number, patch: Partial<ReceiveRow>) => setRows(rows.map((row) => row.id === id ? { ...row, ...patch } : row))
   return <>
-    <CollectorPageHeading title="Receive Items" description="Add each item they're handing over." onBack={onBack} />
+    <PageHeading variant="collector" title="Receive Items" description="Add each item they're handing over." onBack={onBack} backLabel="Back to Live Queue" />
     <div className="receiving-layout">
       <div>
         <Card className="user-summary-strip">

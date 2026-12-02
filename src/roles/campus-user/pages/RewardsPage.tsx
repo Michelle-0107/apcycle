@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppState } from '@/state/AppContext'
 import { ApiError } from '@/services/mockApi'
-import type { Redemption, RewardIconKey } from '@/data/types'
+import type { Redemption, RewardIconKey } from '@/types'
 import { formatDate, formatPoints } from '@/lib/format'
 import {
   Award,

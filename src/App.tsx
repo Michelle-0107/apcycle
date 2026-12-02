@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { AppProvider } from './state/AppContext'
-import type { Role, AuthView } from './types/index'
+import type { Role, AuthView } from './types'
 import { AuthLayout } from './features/auth/AuthLayout'
 import { Login } from './features/auth/Login'
 import { Register } from './features/auth/Register'

@@ -3,7 +3,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import type { Role, AuthView } from '@/types/index'
+import type { Role, AuthView } from '@/types'
 import { roleDetails } from '@/shared/config/roleDetails'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'

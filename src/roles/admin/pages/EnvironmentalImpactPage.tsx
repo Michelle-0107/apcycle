@@ -4,13 +4,13 @@ import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { ProgressBar } from '@/shared/components/ProgressBar'
 import { monthlyData, categoryData, outcomeData, CHART_COLORS } from '../data'
-import { AdminHeading } from '../components/AdminHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import { ChartCard } from '../components/ChartCard'
 
 export function EnvironmentalImpact() {
   const breakdown = categoryData.map((item, index) => ({ category: item.name, items: item.value, weight: [64, 218, 91, 52, 98, 119][index], co2: [168, 382, 74, 39, 86, 142][index] }))
   return <>
-    <AdminHeading title="Environmental Impact" description="The real difference campus recycling is making." action={<Button variant="secondary" icon={<FileDown />}>Download impact report</Button>} />
+    <PageHeading variant="admin" title="Environmental Impact" description="The real difference campus recycling is making." action={<Button variant="secondary" icon={<FileDown />}>Download impact report</Button>} />
     <div className="impact-hero-grid">
       <Card className="impact-hero primary"><span><Leaf /></span><p>CO₂ emissions avoided</p><h2>891 kg</h2><small>↑ 14.2% from last year</small></Card>
       <Card className="impact-hero"><span><Recycle /></span><p>Diverted from landfill</p><h2>642 kg</h2><small>Across 1,284 items</small></Card>

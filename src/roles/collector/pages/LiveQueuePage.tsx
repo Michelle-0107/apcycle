@@ -6,7 +6,7 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Modal } from '@/shared/components/Modal'
 import { Field } from '@/shared/components/Field'
 import { queuePeople as initialQueue } from '../data'
-import { CollectorPageHeading } from '../components/CollectorPageHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import type { QueuePerson } from '../types'
 
 export function LiveQueueBoard({
@@ -33,7 +33,7 @@ export function LiveQueueBoard({
 
   if (!current) {
     return <>
-      <CollectorPageHeading title="Live Queue" description="Who's waiting at your booth right now." />
+      <PageHeading variant="collector" title="Live Queue" description="Who's waiting at your booth right now." />
       <Card className="now-serving"><p style={{ margin: 0, padding: '24px 0', textAlign: 'center', color: 'var(--muted)' }}>No one is waiting right now.</p></Card>
       <WalkInButton onClick={() => setWalkInOpen(true)} />
       <WalkInModal open={walkInOpen} onClose={() => setWalkInOpen(false)} onSubmit={addWalkIn} />
@@ -41,7 +41,7 @@ export function LiveQueueBoard({
   }
 
   return <>
-    <CollectorPageHeading title="Live Queue" description="Who's waiting at your booth right now." />
+    <PageHeading variant="collector" title="Live Queue" description="Who's waiting at your booth right now." />
     <Card className="queue-overview">
       <div><span className="live-dot" /><small>Live now</small></div>
       <strong>{queue.length}</strong><h3>people waiting</h3><p>Average wait time: 7 minutes</p>

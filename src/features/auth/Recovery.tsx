@@ -3,7 +3,7 @@ import {
   ChevronLeft,
   ShieldCheck,
 } from 'lucide-react'
-import type { AuthView } from '@/types/index'
+import type { AuthView } from '@/types'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 

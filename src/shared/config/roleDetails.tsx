@@ -4,7 +4,7 @@ import {
   User,
   Wrench,
 } from 'lucide-react'
-import type { Role } from '../../types/index'
+import type { Role } from '@/types'
 
 export const roleDetails: Record<Role, { caption: string; icon: typeof User }> = {
   'Campus User': {

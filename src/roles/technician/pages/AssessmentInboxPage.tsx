@@ -13,14 +13,14 @@ import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Avatar } from '@/shared/components/Avatar'
 import { StatCard } from '@/shared/components/StatCard'
 import { assessmentItems } from '../data'
-import { TechnicianHeading } from '../components/TechnicianHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 
 export function AssessmentInbox({ onAssess, onScan }: { onAssess: (item?: typeof assessmentItems[number]) => void; onScan: () => void }) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All categories')
   const filtered = assessmentItems.filter((item) => (category === 'All categories' || item.category === category) && `${item.id} ${item.name}`.toLowerCase().includes(search.toLowerCase()))
   return <>
-    <TechnicianHeading title="Assessment Inbox" description="Items from the collection team, waiting for your check." action={<Button size="lg" icon={<ScanLine />} onClick={onScan}>Scan item QR</Button>} />
+    <PageHeading variant="technician" title="Assessment Inbox" description="Items from the collection team, waiting for your check." action={<Button size="lg" icon={<ScanLine />} onClick={onScan}>Scan item QR</Button>} />
     <div className="tech-stats">
       <StatCard icon={<ClipboardList />} value="12" label="Awaiting assessment" trend="3 added today" tone="amber" />
       <StatCard icon={<Wrench />} value="4" label="In repair" trend="2 due this week" tone="teal" />

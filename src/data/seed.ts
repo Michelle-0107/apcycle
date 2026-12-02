@@ -1,4 +1,4 @@
-import type { AppData } from './types'
+import type { AppData } from '@/types'
 
 export const SCHEMA_VERSION = 2
 const USER_ID = 'TP089491'

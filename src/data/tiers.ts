@@ -1,4 +1,4 @@
-import type { TierName } from './types'
+import type { TierName } from '@/types'
 
 export const TIERS: { name: TierName; min: number }[] = [
   { name: 'Bronze', min: 0 },

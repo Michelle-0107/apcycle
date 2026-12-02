@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppState } from '@/state/AppContext'
-import type { NotificationType } from '@/data/types'
+import type { NotificationType } from '@/types'
 import { timeAgo } from '@/lib/format'
 import {
   AlertTriangle,

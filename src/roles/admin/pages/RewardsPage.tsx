@@ -16,7 +16,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Avatar } from '@/shared/components/Avatar'
 import { Modal } from '@/shared/components/Modal'
 import { Tabs } from '@/shared/components/Tabs'
-import { AdminHeading } from '../components/AdminHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import { AdminRedemptions } from '../components/AdminRedemptions'
 
 export function RewardsAdmin({ notify }: { notify: (message: string) => void }) {
@@ -24,7 +24,7 @@ export function RewardsAdmin({ notify }: { notify: (message: string) => void }) 
   const [confirmReset, setConfirmReset] = useState(false)
   const rules = [['Reusable', '30'], ['Repairable', '20'], ['Recyclable', '10'], ['Not Accepted', '0'], ['Per kg bonus', '5']]
   return <>
-    <AdminHeading title="Rewards Management" description="Configure incentives, tiers, catalogue stock, and redemptions." />
+    <PageHeading variant="admin" title="Rewards Management" description="Configure incentives, tiers, catalogue stock, and redemptions." />
     <Tabs tabs={['Point Rules', 'Tiers & Badges', 'Rewards Catalogue', 'Redemptions', 'Leaderboard']} active={tab} onChange={setTab} />
     {tab === 'Point Rules' && <Card className="reward-admin-table"><div className="admin-card-head"><div><h3>Points configuration</h3><p>Changes apply to future assessments only.</p></div><Button onClick={() => notify('Point rules saved')}>Save changes</Button></div>{rules.map(([name, points]) => <div key={name}><span className={`outcome-dot ${name.toLowerCase().replaceAll(' ', '-')}`} /><p><strong>{name}</strong><small>{name === 'Per kg bonus' ? 'Additional points per kilogram' : `Base points for ${name.toLowerCase()} items`}</small></p><label><input type="number" defaultValue={points} /><span>points</span></label></div>)}</Card>}
     {tab === 'Tiers & Badges' && <div className="tier-admin-grid">{[['Bronze', '0', Award], ['Silver', '750', Medal], ['Gold', '1,500', Trophy], ['Champion', '3,000', Crown]].map(([tier, points, icon]) => { const Icon = icon as typeof Award; return <Card key={String(tier)}><span className={String(tier).toLowerCase()}><Icon /></span><h3>{String(tier)}</h3><p>Minimum points</p><strong>{String(points)}</strong><Button size="sm" variant="secondary" icon={<Edit3 />}>Edit tier</Button></Card> })}</div>}

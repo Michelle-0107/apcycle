@@ -28,15 +28,15 @@ These screens demonstrate frontend workflows with sample data; they do not repre
 
 ```text
 src/
-├── data/          # Shared data types, seed data, and reward tiers
+├── data/          # Mock seed data and reward tiers
 ├── features/      # Authentication and registration screens
 ├── lib/           # Formatting and other small utilities
 ├── roles/         # Campus User, Collector, Technician, and Admin experiences
 ├── services/      # Mock API and browser persistence
-├── shared/        # Components, configuration, and shared utilities
+├── shared/        # Shared UI components and configuration
 ├── state/         # Shared application state and context
 ├── styles/        # Base, shared, and role-specific stylesheets
-├── types/         # Application-level navigation and role types
+├── types/         # Application-level navigation, role, and shared domain types
 ├── App.tsx        # Sign-in view and role selection
 ├── index.css      # Stylesheet entry point
 └── main.tsx       # React entry point

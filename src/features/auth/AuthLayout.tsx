@@ -5,7 +5,7 @@ import {
   Recycle,
   ShieldCheck,
 } from 'lucide-react'
-import type { AuthView } from '@/types/index'
+import type { AuthView } from '@/types'
 import { Logo } from '@/shared/components/Logo'
 
 // Default to the approved Retro Blue theme; ?loginTheme=v2 or v3 previews the alternatives.

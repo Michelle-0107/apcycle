@@ -2,7 +2,7 @@ import { ChevronRight, ClipboardList, Clock } from 'lucide-react'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { ItemIcon } from '@/shared/components/ItemIcon'
-import { TechnicianHeading } from '../components/TechnicianHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 
 export function RepairsBoard({ onOpen }: { onOpen: () => void }) {
   const columns = [
@@ -11,7 +11,7 @@ export function RepairsBoard({ onOpen }: { onOpen: () => void }) {
     { title: 'Failed', status: '2 this month', items: [['APC-00061', 'Acer monitor', 'Panel unavailable', '9 days'], ['APC-00055', 'Power bank', 'Unsafe cell damage', '4 days']] },
   ]
   return <>
-    <TechnicianHeading title="Repairs" description="Keep track of repairs and get fixed items ready for a new owner." action={<Button variant="secondary" icon={<ClipboardList />}>Export repair log</Button>} />
+    <PageHeading variant="technician" title="Repairs" description="Keep track of repairs and get fixed items ready for a new owner." action={<Button variant="secondary" icon={<ClipboardList />}>Export repair log</Button>} />
     <div className="repair-board">{columns.map((column) => <div className={`repair-column ${column.title.toLowerCase().replace(' ', '-')}`} key={column.title}><div className="repair-column-head"><span><i />{column.title}</span><small>{column.status}</small></div><div>{column.items.map(([id, name, note, days]) => <Card className="repair-item" key={id}><div><ItemIcon category={name.includes('laptop') || name.includes('XPS') || name.includes('Elite') ? 'Laptop' : name.includes('tablet') ? 'Tablet' : 'Mobile phone'} /><button className="icon-button" onClick={onOpen}><ChevronRight /></button></div><small>{id}</small><h3>{name}</h3><p>{note}</p><span><Clock /> {days} in repair</span></Card>)}</div></div>)}</div>
   </>
 }

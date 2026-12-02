@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AppData, Redemption } from '../data/types'
+import type { AppData, Redemption } from '@/types'
 import { getTier, type TierInfo } from '../data/tiers'
 import * as api from '../services/mockApi'
 

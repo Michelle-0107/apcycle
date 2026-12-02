@@ -15,9 +15,9 @@ import { Card } from '@/shared/components/Card'
 import { StatusBadge } from '@/shared/components/StatusBadge'
 import { ProgressBar } from '@/shared/components/ProgressBar'
 import { StatCard } from '@/shared/components/StatCard'
-import type { CampusPage } from '@/types/index'
+import type { CampusPage } from '@/types'
 import { campusItems } from '../data'
-import { itemTone } from '@/shared/utils/itemTone'
+import { itemTone } from '@/lib/itemTone'
 import { ItemIcon } from '@/shared/components/ItemIcon'
 
 export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, showQr, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; startLeave: () => void; showQr: () => void; openItem?: (id: string) => void }) {

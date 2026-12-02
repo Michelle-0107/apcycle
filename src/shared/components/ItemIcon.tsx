@@ -5,7 +5,7 @@ import {
   Tablet,
   Zap,
 } from 'lucide-react'
-import { itemTone } from '../utils/itemTone'
+import { itemTone } from '@/lib/itemTone'
 
 export function ItemIcon({ category, status }: { category: string; status?: string }) {
   const Icon = category === 'Laptop' ? Laptop : category === 'Mobile phone' ? Smartphone : category === 'Tablet' ? Tablet : category === 'Battery' ? Zap : MousePointer2

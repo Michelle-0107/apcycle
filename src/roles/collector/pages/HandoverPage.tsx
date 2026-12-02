@@ -5,7 +5,7 @@ import { Checkbox } from '@/shared/components/Checkbox'
 import { Card } from '@/shared/components/Card'
 import { Avatar } from '@/shared/components/Avatar'
 import { ItemIcon } from '@/shared/components/ItemIcon'
-import { CollectorPageHeading } from '../components/CollectorPageHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import { handoverItems } from '../data'
 
 export function HandoverScreen({ notify }: { notify: (message: string) => void }) {
@@ -14,7 +14,7 @@ export function HandoverScreen({ notify }: { notify: (message: string) => void }
   const filtered = handoverItems.filter((item) => `${item.id} ${item.item}`.toLowerCase().includes(search.toLowerCase()))
   const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
   return <>
-    <CollectorPageHeading title="Handover to Technician" description="Bundle registered items and record custody transfer." />
+    <PageHeading variant="collector" title="Handover to Technician" description="Bundle registered items and record custody transfer." />
     <div className="handover-layout">
       <Card className="overflow-hidden">
         <div className="handover-toolbar"><label className="search-box"><Search /><input placeholder="Search item ID or name..." value={search} onChange={(e) => setSearch(e.target.value)} /></label><Button size="lg" variant="secondary" icon={<ScanLine />}>Scan item QR to select</Button></div>

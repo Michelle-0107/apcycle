@@ -1,4 +1,4 @@
-import type { ISODateString } from '../data/types'
+import type { ISODateString } from '@/types'
 
 export const formatDate = (iso: ISODateString) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

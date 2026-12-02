@@ -18,7 +18,7 @@ import { Card } from '@/shared/components/Card'
 import { StatusBadge } from '@/shared/components/StatusBadge'
 import { StatCard } from '@/shared/components/StatCard'
 import { monthlyData, categoryData, outcomeData, boothData, CHART_COLORS } from '../data'
-import { AdminHeading } from '../components/AdminHeading'
+import { PageHeading } from '@/shared/components/PageHeading'
 import { ChartCard } from '../components/ChartCard'
 
 export function AdminDashboard({ notify }: { notify: (message: string) => void }) {
@@ -29,7 +29,7 @@ export function AdminDashboard({ notify }: { notify: (message: string) => void }
     ['58%', 'Recycling Rate', '+2.8%', Recycle, 'teal'], ['436', 'Active Users', '+9.4%', Users, 'green'],
   ] as const
   return <>
-    <AdminHeading title="Analytics Dashboard" description="How APCycle is doing across campus this period." action={<div className="admin-heading-actions"><select value={range} onChange={(e) => setRange(e.target.value)}><option>This month</option><option>Last 3 months</option><option>This year</option><option>Custom</option></select><Button variant="secondary" icon={<FileDown />} onClick={() => notify('Dashboard export prepared')}>Export</Button></div>} />
+    <PageHeading variant="admin" title="Analytics Dashboard" description="How APCycle is doing across campus this period." action={<div className="admin-heading-actions"><select value={range} onChange={(e) => setRange(e.target.value)}><option>This month</option><option>Last 3 months</option><option>This year</option><option>Custom</option></select><Button variant="secondary" icon={<FileDown />} onClick={() => notify('Dashboard export prepared')}>Export</Button></div>} />
     <div className="admin-kpis">{kpis.map(([value, label, trend, Icon, tone]) => <StatCard key={label} icon={<Icon />} value={value} label={label} trend={`↑ ${trend} vs previous period`} tone={tone} />)}</div>
     <div className="admin-charts-grid">
       <ChartCard title="Items by category" subtitle="Total quantity collected"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoryData}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><Tooltip /><Bar dataKey="value" fill="var(--primary)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></ChartCard>

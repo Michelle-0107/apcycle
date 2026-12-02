@@ -5,7 +5,7 @@
  * would do. To connect a real backend, keep these signatures and swap the bodies
  * for fetch calls (e.g. GET /me/state, POST /rewards/:id/redeem).
  */
-import type { AppData, AppNotification, PointsEntry, Redemption } from '../data/types'
+import type { AppData, AppNotification, PointsEntry, Redemption } from '@/types'
 import { createSeedData, SCHEMA_VERSION } from '../data/seed'
 
 const STORAGE_KEY = 'apcycle.demo.state'
