@@ -29,7 +29,7 @@ export function PageHeading({
     <div className={`${WRAPPER_CLASSES[variant]} page-heading--bare`} data-description={description}>
       <div>
         {onBack && (
-          <button className="page-back-link" onClick={onBack}>
+          <button className="inline-flex items-center gap-1 mt-0 mr-0 mb-2 -ml-1 p-1 border-0 bg-transparent text-[var(--muted)] text-[13px] font-semibold hover:text-[var(--primary)] [&_svg]:w-[15px] [&_svg]:h-[15px]" onClick={onBack}>
             <ChevronLeft size={16} /> {backLabel}
           </button>
         )}

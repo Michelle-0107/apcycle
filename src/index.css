@@ -7,7 +7,6 @@
 /* Cascade order matters: files are imported in their original order. */
 @import './styles/base/01-tokens-and-reset.css' layer(base);
 @import './styles/roles/campus-user/02-base.css' layer(legacy);
-@import './styles/roles/collector/03-base.css' layer(legacy);
 @import './styles/roles/technician/04-base.css' layer(legacy);
 @import './styles/roles/admin/05-base.css' layer(legacy);
 @import './styles/shared/06-design-system.css' layer(legacy);
@@ -27,7 +26,6 @@
 @import './styles/roles/campus-user/24-rewards-heading.css' layer(legacy);
 @import './styles/shared/25-app-shell.css' layer(legacy);
 @import './styles/shared/26-disabled-buttons.css' layer(legacy);
-@import './styles/roles/collector/27-mobile.css' layer(legacy);
 @import './styles/shared/28-dark-surfaces.css' layer(legacy);
 @import './styles/shared/29-mobile-audit.css' layer(legacy);
 @import './styles/roles/campus-user/30-bottom-nav-persistent.css' layer(legacy);
