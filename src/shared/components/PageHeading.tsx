@@ -5,7 +5,8 @@ export type PageHeadingVariant = 'default' | 'admin' | 'collector' | 'technician
 
 const WRAPPER_CLASSES: Record<PageHeadingVariant, string> = {
   default: 'page-heading',
-  admin: 'admin-heading',
+  admin:
+    'admin-heading flex items-end justify-between gap-5 mb-[23px] max-[760px]:items-stretch max-[760px]:flex-col [&_h2]:m-0 [&_h2]:mb-[5px] [&_h2]:text-[25px] [&_h2]:tracking-[-0.7px] max-[760px]:[&_h2]:text-[21px] [&_p]:m-0 [&_p]:text-[var(--muted)] [&_p]:text-[14px]',
   collector: 'collector-page-heading',
   technician: 'technician-heading',
 }

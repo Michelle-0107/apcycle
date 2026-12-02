@@ -63,7 +63,7 @@ export function AssessmentRecord({ onBack, notify }: { onBack: () => void; notif
 
   return (
     <>
-      <button className="back-link detail-back" onClick={onBack}><ChevronLeft /> Back to inbox</button>
+      <button className="back-link mb-6" onClick={onBack}><ChevronLeft /> Back to inbox</button>
       <div className="flex items-center justify-between mb-[18px] max-[430px]:[&_.item-icon]:hidden">
         <div className="flex items-center gap-3">
           <span className="item-icon"><Laptop /></span>

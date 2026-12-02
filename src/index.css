@@ -7,14 +7,11 @@
 /* Cascade order matters: files are imported in their original order. */
 @import './styles/base/01-tokens-and-reset.css' layer(base);
 @import './styles/roles/campus-user/02-base.css' layer(legacy);
-@import './styles/roles/admin/05-base.css' layer(legacy);
 @import './styles/shared/06-design-system.css' layer(legacy);
 @import './styles/shared/07-layout-consistency.css' layer(legacy);
 @import './styles/roles/campus-user/08-dashboard.css' layer(legacy);
 @import './styles/roles/campus-user/09-mobile.css' layer(legacy);
-@import './styles/roles/campus-user/10-items.css' layer(legacy);
 @import './styles/roles/campus-user/11-rewards.css' layer(legacy);
-@import './styles/roles/campus-user/12-leaderboard.css' layer(legacy);
 @import './styles/shared/14-theme-cobalt.css' layer(legacy);
 @import './styles/shared/16-shell-sidebar.css' layer(legacy);
 @import './styles/roles/campus-user/17-rewards-buttons.css' layer(legacy);

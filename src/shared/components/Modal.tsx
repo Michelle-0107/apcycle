@@ -9,17 +9,19 @@ export function Modal({
   children,
   onClose,
   actions,
+  className = '',
 }: {
   open: boolean
   title: string
   children: ReactNode
   onClose: () => void
   actions?: ReactNode
+  className?: string
 }) {
   if (!open) return null
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(e) => e.stopPropagation()}>
+      <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2 id="modal-title">{title}</h2>
           <button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button>
