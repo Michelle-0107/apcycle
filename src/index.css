@@ -1,40 +1,40 @@
+@layer theme, base, legacy, components, utilities;
+
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;1,400&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 
-/* Cascade order matters: files are imported in their original order. Add new rules to the matching file, or to the last file for global overrides. */
-@import './styles/base/01-tokens-and-reset.css';
-@import './styles/roles/campus-user/02-base.css';
-@import './styles/roles/collector/03-base.css';
-@import './styles/roles/technician/04-base.css';
-@import './styles/roles/admin/05-base.css';
-@import './styles/shared/06-design-system.css';
-@import './styles/shared/07-layout-consistency.css';
-@import './styles/roles/campus-user/08-dashboard.css';
-@import './styles/roles/campus-user/09-mobile.css';
-@import './styles/roles/campus-user/10-items.css';
-@import './styles/roles/campus-user/11-rewards.css';
-@import './styles/roles/campus-user/12-leaderboard.css';
-@import './styles/roles/campus-user/13-tier.css';
-@import './styles/shared/14-theme-cobalt.css';
-@import './styles/roles/campus-user/15-profile.css';
-@import './styles/shared/16-shell-sidebar.css';
-@import './styles/roles/campus-user/17-rewards-buttons.css';
-@import './styles/shared/18-shell-mobile.css';
-@import './styles/roles/campus-user/19-rewards-toolbar.css';
-@import './styles/shared/20-shell-topbar-final.css';
-@import './styles/roles/campus-user/21-dashboard-bento.css';
-@import './styles/roles/campus-user/22-join-queue.css';
-@import './styles/roles/campus-user/23-guide.css';
-@import './styles/roles/campus-user/24-rewards-heading.css';
-@import './styles/shared/25-app-shell.css';
-@import './styles/shared/26-disabled-buttons.css';
-@import './styles/roles/collector/27-mobile.css';
-@import './styles/shared/28-dark-surfaces.css';
-@import './styles/shared/29-mobile-audit.css';
-@import './styles/roles/campus-user/30-bottom-nav-persistent.css';
-@import './styles/shared/31-topbar-title-all-roles.css';
-
-@import './styles/shared/32-figma-final-theme.css';
-
-@import './styles/shared/33-public-landing.css';
+/* Cascade order matters: files are imported in their original order. */
+@import './styles/base/01-tokens-and-reset.css' layer(base);
+@import './styles/roles/campus-user/02-base.css' layer(legacy);
+@import './styles/roles/collector/03-base.css' layer(legacy);
+@import './styles/roles/technician/04-base.css' layer(legacy);
+@import './styles/roles/admin/05-base.css' layer(legacy);
+@import './styles/shared/06-design-system.css' layer(legacy);
+@import './styles/shared/07-layout-consistency.css' layer(legacy);
+@import './styles/roles/campus-user/08-dashboard.css' layer(legacy);
+@import './styles/roles/campus-user/09-mobile.css' layer(legacy);
+@import './styles/roles/campus-user/10-items.css' layer(legacy);
+@import './styles/roles/campus-user/11-rewards.css' layer(legacy);
+@import './styles/roles/campus-user/12-leaderboard.css' layer(legacy);
+@import './styles/roles/campus-user/13-tier.css' layer(legacy);
+@import './styles/shared/14-theme-cobalt.css' layer(legacy);
+@import './styles/roles/campus-user/15-profile.css' layer(legacy);
+@import './styles/shared/16-shell-sidebar.css' layer(legacy);
+@import './styles/roles/campus-user/17-rewards-buttons.css' layer(legacy);
+@import './styles/shared/18-shell-mobile.css' layer(legacy);
+@import './styles/roles/campus-user/19-rewards-toolbar.css' layer(legacy);
+@import './styles/shared/20-shell-topbar-final.css' layer(legacy);
+@import './styles/roles/campus-user/21-dashboard-bento.css' layer(legacy);
+@import './styles/roles/campus-user/22-join-queue.css' layer(legacy);
+@import './styles/roles/campus-user/23-guide.css' layer(legacy);
+@import './styles/roles/campus-user/24-rewards-heading.css' layer(legacy);
+@import './styles/shared/25-app-shell.css' layer(legacy);
+@import './styles/shared/26-disabled-buttons.css' layer(legacy);
+@import './styles/roles/collector/27-mobile.css' layer(legacy);
+@import './styles/shared/28-dark-surfaces.css' layer(legacy);
+@import './styles/shared/29-mobile-audit.css' layer(legacy);
+@import './styles/roles/campus-user/30-bottom-nav-persistent.css' layer(legacy);
+@import './styles/shared/31-topbar-title-all-roles.css' layer(legacy);
+@import './styles/shared/32-figma-final-theme.css' layer(legacy);
+@import './styles/shared/33-public-landing.css' layer(legacy);
