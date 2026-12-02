@@ -7,7 +7,6 @@
 /* Cascade order matters: files are imported in their original order. */
 @import './styles/base/01-tokens-and-reset.css' layer(base);
 @import './styles/roles/campus-user/02-base.css' layer(legacy);
-@import './styles/roles/technician/04-base.css' layer(legacy);
 @import './styles/roles/admin/05-base.css' layer(legacy);
 @import './styles/shared/06-design-system.css' layer(legacy);
 @import './styles/shared/07-layout-consistency.css' layer(legacy);

@@ -20,7 +20,7 @@ export function TechnicianApp({ onSignOut }: { onSignOut: () => void }) {
   const navigate = (next: TechKey) => { if (next === 'Assessment rules' || next === 'Preferences') return; setPage(next); setRecord(false); window.scrollTo({ top: 0 }) }
   const openRecord = () => { setLoading(true); setRecord(false); window.setTimeout(() => { setLoading(false); setRecord(true) }, 650) }
   return <AppShell<TechKey>
-    shellClass="technician-shell" mainClass="technician-content"
+    shellClass="technician-shell min-[768px]:max-[900px]:[&_.bottom-nav]:h-[70px] min-[768px]:max-[900px]:[&_.bottom-nav]:border-t min-[768px]:max-[900px]:[&_.bottom-nav]:border-[var(--border)] min-[768px]:max-[900px]:[&_.bottom-nav_button]:flex-1 min-[768px]:max-[900px]:[&_.bottom-nav_button]:border-0 min-[768px]:max-[900px]:[&_.bottom-nav_button]:text-[var(--muted)] min-[768px]:max-[900px]:[&_.bottom-nav_button]:flex min-[768px]:max-[900px]:[&_.bottom-nav_button]:items-center min-[768px]:max-[900px]:[&_.bottom-nav_button]:justify-center min-[768px]:max-[900px]:[&_.bottom-nav_button]:flex-col min-[768px]:max-[900px]:[&_.bottom-nav_button]:gap-1 min-[768px]:max-[900px]:[&_.bottom-nav_button]:text-[13px] min-[768px]:max-[900px]:[&_.bottom-nav_button.active]:text-[var(--primary)]" mainClass="max-w-[1400px] max-[900px]:pb-[90px]"
     user={{ name: 'Lim', caption: 'Assessment Technician' }}
     navItems={NAV} footerItems={[{ key: 'Assessment rules', label: 'Assessment rules', icon: CircleHelp, navigable: false }, { key: 'Preferences', label: 'Preferences', icon: Settings, navigable: false }]}
     active={page} onNavigate={navigate} onSignOut={onSignOut}
