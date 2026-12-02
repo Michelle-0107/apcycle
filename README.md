@@ -20,7 +20,7 @@ These screens demonstrate frontend workflows with sample data; they do not repre
 
 - React 19 and TypeScript
 - Vite 8
-- Tailwind CSS 4 through the Vite plugin, alongside project CSS stylesheets
+- Tailwind CSS 4 through the Vite plugin, alongside base tokens and reset styles in `src/styles/base/01-tokens-and-reset.css`
 - Recharts for charts and Lucide React for icons
 - npm
 
@@ -29,15 +29,15 @@ These screens demonstrate frontend workflows with sample data; they do not repre
 ```text
 src/
 ├── data/          # Mock seed data and reward tiers
-├── features/      # Authentication and registration screens
+├── features/      # Public landing/queue flow and authentication/registration screens
 ├── lib/           # Formatting and other small utilities
 ├── roles/         # Campus User, Collector, Technician, and Admin experiences
 ├── services/      # Mock API and browser persistence
 ├── shared/        # Shared UI components and configuration
 ├── state/         # Shared application state and context
-├── styles/        # Base, shared, and role-specific stylesheets
+├── styles/        # Base tokens and reset stylesheet (base/01-tokens-and-reset.css); shared and role-specific styles use Tailwind utilities
 ├── types/         # Application-level navigation, role, and shared domain types
-├── App.tsx        # Sign-in view and role selection
+├── App.tsx        # Public landing/queue flow, sign-in view, and role selection
 ├── index.css      # Stylesheet entry point
 └── main.tsx       # React entry point
 public/            # Static public assets

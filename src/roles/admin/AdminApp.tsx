@@ -1,15 +1,20 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Bell, CircleHelp, FileText, Gift, Home, Layers, Leaf, LogOut, MapPin, Settings, User, Users } from 'lucide-react'
 import { AppShell, useToast, type ShellNavItem } from '@/shared/components/AppShell'
 import { type AdminPage } from './types'
-import { AdminDashboard } from './pages/DashboardPage'
-import { EnvironmentalImpact } from './pages/EnvironmentalImpactPage'
 import { UsersStaff } from './pages/UsersStaffPage'
 import { BoothsAdmin } from './pages/BoothsPage'
 import { AdminBatches } from './pages/RecyclingBatchesPage'
 import { RewardsAdmin } from './pages/RewardsPage'
 import { ReportsAdmin } from './pages/ReportsPage'
 import { AdminGuideModal, AdminSettingsModal } from './components/AdminUtilityModals'
+
+const AdminDashboard = lazy(() =>
+  import('./pages/DashboardPage').then(({ AdminDashboard }) => ({ default: AdminDashboard })),
+)
+const EnvironmentalImpact = lazy(() =>
+  import('./pages/EnvironmentalImpactPage').then(({ EnvironmentalImpact }) => ({ default: EnvironmentalImpact })),
+)
 
 type AdminKey = AdminPage | 'Admin guide' | 'System settings'
 const NAV: ShellNavItem<AdminKey>[] = [
@@ -32,12 +37,14 @@ export function AdminApp({ onSignOut }: { onSignOut: () => void }) {
     bottomNav={{ keys: ['Dashboard', 'Users & Staff', 'Recycling Batches', 'Reports'], more: true, moreKeys: ['Environmental Impact', 'Booths', 'Rewards'] }}
     overlays={<><AdminGuideModal open={utility === 'guide'} onClose={() => setUtility(null)} />{utility === 'settings' && <AdminSettingsModal onClose={() => setUtility(null)} notify={notify} />}</>}
     toast={toast} onToastClose={clear}>
-    {page === 'Dashboard' && <AdminDashboard notify={notify} />}
-    {page === 'Environmental Impact' && <EnvironmentalImpact />}
-    {page === 'Users & Staff' && <UsersStaff notify={notify} />}
-    {page === 'Booths' && <BoothsAdmin notify={notify} />}
-    {page === 'Recycling Batches' && <AdminBatches notify={notify} />}
-    {page === 'Rewards' && <RewardsAdmin notify={notify} />}
-    {page === 'Reports' && <ReportsAdmin notify={notify} />}
+    <Suspense fallback={<div role="status">Loading page…</div>}>
+      {page === 'Dashboard' && <AdminDashboard notify={notify} />}
+      {page === 'Environmental Impact' && <EnvironmentalImpact />}
+      {page === 'Users & Staff' && <UsersStaff notify={notify} />}
+      {page === 'Booths' && <BoothsAdmin notify={notify} />}
+      {page === 'Recycling Batches' && <AdminBatches notify={notify} />}
+      {page === 'Rewards' && <RewardsAdmin notify={notify} />}
+      {page === 'Reports' && <ReportsAdmin notify={notify} />}
+    </Suspense>
   </AppShell>
 }

@@ -7,7 +7,7 @@ React + Vite + Tailwind CSS project.
 This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
 
 - `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
-- `src/App.tsx` - Primary application component; chooses between the auth flow (`src/features/auth`) and one of the four role apps (`src/roles/*`) based on signed-in role state
+- `src/App.tsx` - Primary application component; routes between the public landing/queue flow (`src/features/public`), the auth flow (`src/features/auth`), and one of the four role apps (`src/roles/*`) based on signed-in role state
 - `src/index.css` - Global CSS entrypoint; declares `@layer theme, base, components, utilities;`, imports Tailwind's `theme.css`/`utilities.css` layers and `src/styles/base/01-tokens-and-reset.css` into `layer(base)`
 - `src/types/` - Navigation/role types (`index.ts`, e.g. `Role`, `AuthView`, `CampusPage`) and shared domain types (`domain.ts`), re-exported via `@/types`
 - `src/data/` - Mock seed data backing the mock API (`seed.ts`, `tiers.ts`)
@@ -15,6 +15,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `src/state/` - App-wide React context (`AppContext.tsx`)
 - `src/lib/` - Small framework-agnostic helpers (`format.ts`, `itemTone.ts`)
 - `src/features/auth/` - Sign-in/sign-up flow shown before a role is chosen (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `Recovery.tsx`, `SuccessScreen.tsx`)
+- `src/features/public/` - Public landing page, guest QR scanner, and guest queue ticket flow (`PublicPages.tsx`, `PublicChrome.tsx`, `LandingSection.tsx`, `GuestScanner.tsx`, `GuestQueueTicket.tsx`, `booths.ts`, `publicStyles.ts`)
 - `src/roles/<role>/` - One folder per role (`admin`, `campus-user`, `collector`, `technician`), each with its own `*App.tsx` entry point, `components/`, `pages/`, and a role-scoped `data.ts`; `admin`, `collector`, and `technician` also have their own `types.ts` (`campus-user` imports its types from `@/types` instead)
 - `src/shared/components/` - Reusable UI building blocks used across features and roles (`Button.tsx`, `Card.tsx`, `Modal.tsx`, `PageHeading.tsx`, etc.)
 - `src/shared/config/` - Shared static configuration (`roleDetails.tsx`)

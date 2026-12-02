@@ -6,8 +6,6 @@ import { QueueTicket } from './GuestQueueTicket'
 
 export type PublicView = 'landing' | 'scanner' | 'ticket'
 
-export { PublicFooter } from './PublicChrome'
-
 export function PublicPages({
   view,
   booth,

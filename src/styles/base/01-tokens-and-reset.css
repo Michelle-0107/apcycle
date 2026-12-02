@@ -383,11 +383,9 @@ td small { font-size: 13px; color: #64748B; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
 
-@layer base {
-  @media (prefers-reduced-motion: no-preference) {
-    html:has(.public-site) {
-      scroll-behavior: smooth;
-    }
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.public-site) {
+    scroll-behavior: smooth;
   }
 }
 

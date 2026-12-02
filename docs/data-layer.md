@@ -10,7 +10,7 @@ changes survive a page refresh.
 
 | File | What it does |
 |---|---|
-| `src/data/types.ts` | Data shapes (`User`, `Reward`, `Redemption`, `PointsEntry`, `AppNotification`). Written to match what a backend API would return. |
+| `src/types/domain.ts` (re-exported via `@/types`) | Data shapes (`User`, `Reward`, `Redemption`, `PointsEntry`, `AppNotification`). Written to match what a backend API would return. |
 | `src/data/seed.ts` | Starting data for the demo. |
 | `src/data/tiers.ts` | Tier thresholds. `getTier()` works out the tier from `lifetimePoints`. |
 | `src/services/mockApi.ts` | Fake API. Every function is `async`, reads and writes `localStorage` (key `apcycle.demo.state`), and waits about 300 ms to feel like a network call. |

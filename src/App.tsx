@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { AppProvider } from './state/AppContext'
 import type { Role, AuthView } from './types'
 import { AuthLayout } from './features/auth/AuthLayout'
@@ -6,12 +6,21 @@ import { Login } from './features/auth/Login'
 import { Register } from './features/auth/Register'
 import { SuccessScreen } from './features/auth/SuccessScreen'
 import { Recovery } from './features/auth/Recovery'
-import { CampusUserApp } from './roles/campus-user/CampusUserApp'
-import { CollectorApp } from './roles/collector/CollectorApp'
-import { TechnicianApp } from './roles/technician/TechnicianApp'
-import { AdminApp } from './roles/admin/AdminApp'
 import { PublicPages, type PublicView } from './features/public/PublicPages'
 import type { PublicBooth } from './features/public/booths'
+
+const CampusUserApp = lazy(() =>
+  import('./roles/campus-user/CampusUserApp').then(({ CampusUserApp }) => ({ default: CampusUserApp })),
+)
+const CollectorApp = lazy(() =>
+  import('./roles/collector/CollectorApp').then(({ CollectorApp }) => ({ default: CollectorApp })),
+)
+const TechnicianApp = lazy(() =>
+  import('./roles/technician/TechnicianApp').then(({ TechnicianApp }) => ({ default: TechnicianApp })),
+)
+const AdminApp = lazy(() =>
+  import('./roles/admin/AdminApp').then(({ AdminApp }) => ({ default: AdminApp })),
+)
 
 export default function App() {
   const [publicView, setPublicView] = useState<PublicView | null>('landing')
@@ -22,10 +31,19 @@ export default function App() {
   const home = () => setPublicView('landing')
   const login = () => { setView('login'); setPublicView(null) }
   if (!role && publicView) return <PublicPages view={publicView} booth={guestBooth} onHome={home} onLogin={login} onScanner={() => setPublicView(guestBooth ? 'ticket' : 'scanner')} onJoin={b => { setGuestBooth(b); setPublicView('ticket') }} onLeave={() => { setGuestBooth(null); home() }} />
-  if (role === 'Campus User') return <AppProvider><CampusUserApp onSignOut={() => { setRole(null); setView('login'); setPublicView('landing') }} /></AppProvider>
-  if (role === 'Collector') return <AppProvider><CollectorApp onSignOut={() => { setRole(null); setView('login'); setPublicView('landing') }} /></AppProvider>
-  if (role === 'Technician') return <AppProvider><TechnicianApp onSignOut={() => { setRole(null); setView('login'); setPublicView('landing') }} /></AppProvider>
-  if (role === 'Admin') return <AppProvider><AdminApp onSignOut={() => { setRole(null); setView('login'); setPublicView('landing') }} /></AppProvider>
+  if (role) {
+    const RoleApp = role === 'Campus User' ? CampusUserApp
+      : role === 'Collector' ? CollectorApp
+      : role === 'Technician' ? TechnicianApp
+      : AdminApp
+    return (
+      <AppProvider>
+        <Suspense fallback={<main className="min-h-screen grid place-items-center" role="status">Loading dashboard…</main>}>
+          <RoleApp onSignOut={() => { setRole(null); setView('login'); setPublicView('landing') }} />
+        </Suspense>
+      </AppProvider>
+    )
+  }
   return (
     <AuthLayout view={view} onHome={home}>
       {view === 'login' && <Login onNavigate={setView} onLogin={setRole} />}
