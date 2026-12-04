@@ -30,7 +30,8 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0) }, [publicView, view, role])
   const home = () => setPublicView('landing')
   const login = () => { setView('login'); setPublicView(null) }
-  if (!role && publicView) return <PublicPages view={publicView} booth={guestBooth} onHome={home} onLogin={login} onScanner={() => setPublicView(guestBooth ? 'ticket' : 'scanner')} onJoin={b => { setGuestBooth(b); setPublicView('ticket') }} onLeave={() => { setGuestBooth(null); home() }} />
+  const createAccount = () => { setView('register'); setPublicView(null) }
+  if (!role && publicView) return <PublicPages view={publicView} booth={guestBooth} onHome={home} onLogin={login} onCreateAccount={createAccount} onScanner={() => setPublicView(guestBooth ? 'ticket' : 'scanner')} onJoin={b => { setGuestBooth(b); setPublicView('ticket') }} onLeave={() => { setGuestBooth(null); home() }} />
   if (role) {
     const RoleApp = role === 'Campus User' ? CampusUserApp
       : role === 'Collector' ? CollectorApp

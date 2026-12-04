@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, Leaf, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X, type LucideIcon } from 'lucide-react'
 import { Logo } from './Logo'
 import { Avatar } from './Avatar'
 
@@ -59,7 +59,7 @@ export function AppShell<K extends string>(p: AppShellProps<K>) {
 
   return <div className={`app-shell unified-shell min-h-screen flex bg-[var(--background)] ${p.shellClass}`}>
     <aside
-      className={`sidebar fixed inset-y-0 left-0 z-30 flex flex-col bg-[#111C33] text-[#fff] border-r-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pt-[18px] pb-3 transition-[transform,margin-left,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [&_.logo]:text-[#fff] [&_.logo>span:last-child_span]:text-[#fff] [&_.logo-mark]:!bg-[linear-gradient(145deg,#2563EB,#0EA5E9)] [&_.logo-mark]:!text-[#fff] ${
+      className={`sidebar fixed inset-y-0 left-0 z-30 flex flex-col bg-[#111C33] text-[#fff] border-r-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pt-[18px] pb-3 transition-[transform,margin-left,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [&_.logo]:text-[#fff] ${
         isCampus
           ? `${collapsed ? 'min-[1024px]:w-[76px] min-[1024px]:px-3' : 'min-[1024px]:w-[256px] min-[1024px]:px-4'} max-[1023px]:w-[260px] max-[1023px]:px-[15px] max-[1023px]:shadow-[12px_0_30px_rgba(0,0,0,0.12)] ${mobileMenu ? 'sidebar--mobile-open translate-x-0' : 'max-[1023px]:-translate-x-full'}`
           : `${collapsed ? 'min-[1001px]:w-[76px] min-[1001px]:px-3' : 'min-[1001px]:w-[256px] min-[1001px]:px-4'} max-[1000px]:w-[260px] max-[1000px]:px-[15px] max-[1000px]:shadow-[12px_0_30px_rgba(0,0,0,0.12)] ${mobileMenu ? 'sidebar--mobile-open translate-x-0' : 'max-[1000px]:-translate-x-full'}`
@@ -68,8 +68,8 @@ export function AppShell<K extends string>(p: AppShellProps<K>) {
       <div className={`sidebar-head flex items-center justify-between gap-2 pt-[2px] px-[6px] pb-4 ${collapsed ? 'justify-center gap-0' : ''}`}>
         {collapsed
           ? <button className="logo-expand block mx-auto p-0 border-0 bg-transparent cursor-pointer rounded-[10px] focus-visible:outline-2 focus-visible:outline-[#60A5FA] focus-visible:outline-offset-2 group" aria-label="Expand sidebar" onClick={() => setCollapsed(false)}>
-              <span className="logo-mark w-9 h-9 grid place-items-center rounded-[var(--r-control)] text-[#fff] bg-[linear-gradient(145deg,#2563EB,#0EA5E9)]">
-                <Leaf size={20} fill="currentColor" className="logo-expand-leaf col-start-1 row-start-1 transition-[opacity,transform] duration-150 group-hover:opacity-0 group-hover:scale-[0.8]" />
+              <span className="logo-mark relative w-9 h-9 grid place-items-center">
+                <img className="w-9 h-9 rounded-[8px] object-contain transition-[opacity,transform] duration-150 group-hover:opacity-0 group-hover:scale-[0.8]" src={`${import.meta.env.BASE_URL}images/apcycle-logo.png`} alt="" aria-hidden="true" />
                 <PanelLeftOpen size={18} className="logo-expand-icon col-start-1 row-start-1 opacity-0 scale-[0.8] transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:scale-100" />
               </span>
             </button>
@@ -116,7 +116,7 @@ export function AppShell<K extends string>(p: AppShellProps<K>) {
       <header className="topbar sticky top-0 z-20 flex items-center justify-between w-full h-[56px] px-6 sm:px-8 max-[767px]:px-4 bg-[rgba(255,255,255,0.88)] max-[1000px]:bg-[#fff] backdrop-blur-[16px] border-b border-[rgba(226,232,240,0.8)]">
         <div className="topbar-title flex items-center gap-[10px]">
           <button className={`icon-button menu-button hidden ${isCampus ? 'max-[1023px]:grid' : 'max-[1000px]:grid'} max-[767px]:hidden`} onClick={() => setMobileMenu(true)}><Menu /></button>
-          <span className="topbar-logo hidden max-[767px]:flex [&_.logo]:text-[18px] [&_.logo]:gap-2 [&_.logo-mark]:w-[30px] [&_.logo-mark]:h-[30px] [&_.logo-mark_svg]:w-4 [&_.logo-mark_svg]:h-4"><Logo /></span>
+          <span className="topbar-logo hidden max-[767px]:flex [&_.logo]:text-[18px] [&_.logo]:gap-2 [&_.logo-mark]:w-[30px] [&_.logo-mark]:h-[30px]"><Logo /></span>
           <div className={`${topbarTitleShowCls} flex-col justify-center`}>
             <p className="hidden">APCycle</p>
             <h1 className="text-[20px] font-bold text-[#0F172A] m-0 leading-[1.3] tracking-[-0.02em]">{labelFor(p.active)}</h1>

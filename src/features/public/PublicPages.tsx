@@ -11,6 +11,7 @@ export function PublicPages({
   booth,
   onHome,
   onLogin,
+  onCreateAccount,
   onScanner,
   onJoin,
   onLeave,
@@ -19,6 +20,7 @@ export function PublicPages({
   booth: PublicBooth | null
   onHome: () => void
   onLogin: () => void
+  onCreateAccount: () => void
   onScanner: () => void
   onJoin: (b: PublicBooth) => void
   onLeave: () => void
@@ -29,14 +31,13 @@ export function PublicPages({
         landing={view === 'landing'}
         onHome={onHome}
         onLogin={onLogin}
-        onJoin={onScanner}
       />
       {view === 'scanner' ? (
         <Scanner onJoin={onJoin} onHome={onHome} />
       ) : view === 'ticket' && booth ? (
         <QueueTicket booth={booth} onLeave={onLeave} onHome={onHome} />
       ) : (
-        <LandingPage />
+        <LandingPage onLogin={onLogin} onCreateAccount={onCreateAccount} onJoinQueue={onScanner} />
       )}
       <PublicFooter />
     </div>

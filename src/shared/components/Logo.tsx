@@ -1,12 +1,17 @@
-import {
-  Leaf,
-} from 'lucide-react'
-
 export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
-    <div className={`logo flex items-center gap-[10px] text-[21px] font-extrabold tracking-[-0.02em] ${light ? 'logo--light text-[#fff] [&>span:last-child_span]:text-[#fff]' : 'text-[var(--solder)]'}`}>
-      <span className={`logo-mark w-9 h-9 grid place-items-center rounded-[var(--r-control)] shadow-none ${light ? 'bg-[#fff] text-[var(--solder)]' : ''}`}><Leaf size={20} fill="currentColor" /></span>
-      {!compact && <span>AP<span>Cycle</span></span>}
+    <div
+      className={`logo flex items-center gap-[10px] text-[21px] font-extrabold leading-none tracking-[-0.02em] ${
+        light ? 'logo--light text-[#fff]' : 'text-[var(--solder)]'
+      }`}
+    >
+      <img
+        className="logo-mark block w-9 h-9 flex-none rounded-[8px] object-contain"
+        src={`${import.meta.env.BASE_URL}images/apcycle-logo.png`}
+        alt=""
+        aria-hidden="true"
+      />
+      {!compact && <span className="inline-flex items-center leading-none">APCycle</span>}
     </div>
   )
 }
