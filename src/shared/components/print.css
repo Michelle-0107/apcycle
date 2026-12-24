@@ -1,0 +1,8 @@
+@layer components {
+ @media print {
+   body:has(.apc-print-label) * {visibility:hidden}
+   body:has(.apc-print-label) .apc-print-label {visibility:visible;position:fixed;inset:0 auto auto 0}
+   dialog:has(.apc-print-label)::backdrop {background:transparent}
+   main section {break-inside:avoid}
+ }
+}

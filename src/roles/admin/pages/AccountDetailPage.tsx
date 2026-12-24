@@ -1,0 +1,820 @@
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  History,
+  Info,
+  Lock,
+  RotateCcw,
+  Unlock,
+  UserCheck,
+  UserX,
+} from 'lucide-react'
+import { api } from '@/services'
+import { useWorkspace } from '@/state/AppContext'
+import { myt } from '@/lib/format'
+import type { Account } from '@/types'
+import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
+import { AdminDrawer } from '../components/AdminDrawer'
+import { formatSlotWindow } from '../components/adminMetrics'
+import type { AdminNavPayload } from './DashboardPage'
+
+function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned: boolean }) {
+  const nodes = [
+    { v: 0, l: 'Clear' },
+    { v: 2, l: 'Warning' },
+    { v: 3, l: 'Suspended' },
+    { v: 4, l: 'Re-Susp.' },
+    { v: 5, l: 'Perm. Ban' },
+  ]
+  const idx = isBanned
+    ? 4
+    : strikeCount >= 5
+      ? 4
+      : strikeCount === 4
+        ? 3
+        : strikeCount === 3
+          ? 2
+          : strikeCount >= 1
+            ? 1
+            : 0
+  const pct = (idx / (nodes.length - 1)) * 100
+  const lineCls = idx >= 2 ? 'bg-[#B91C1C]' : idx === 1 ? 'bg-[#D97706]' : 'bg-transparent'
+
+  return (
+    <div className="rounded-[10px] border border-[#E2E8F0] bg-white px-5 py-4">
+      <div className="text-[12px] font-medium text-[#475569] mb-4">Strike Escalation Track</div>
+      <div className="relative px-1">
+        <div className="absolute left-7 right-7 top-[14px] h-[3px] rounded-full bg-[#E2E8F0]" />
+        <div
+          className={`absolute left-7 top-[14px] h-[3px] rounded-full transition-all ${lineCls}`}
+          style={{ width: idx === 0 ? '0%' : `calc(${pct}% - ${(pct / 100) * 56}px)` }}
+        />
+        <div className="relative z-10 flex items-start justify-between">
+          {nodes.map((n, i) => {
+            const cur = i === idx
+            const done = i < idx
+            let circ = 'bg-white border-slate-300 text-[#64748B]'
+            let lblCls = 'text-[#64748B] font-medium'
+            if (idx === 0 && i === 0) {
+              circ = 'bg-[#15803D] border-[#15803D] text-white ring-4 ring-emerald-100'
+              lblCls = 'text-[#15803D] font-semibold'
+            } else if (i <= 1 && (cur || done)) {
+              circ = `bg-[#D97706] border-[#D97706] text-white${cur ? ' ring-4 ring-amber-100' : ''}`
+              if (cur) lblCls = 'text-[#A16207] font-semibold'
+            } else if (i >= 2 && (cur || done)) {
+              circ = `bg-[#B91C1C] border-[#B91C1C] text-white${cur ? ' ring-4 ring-red-100' : ''}`
+              if (cur) lblCls = 'text-[#B91C1C] font-bold'
+            }
+            return (
+              <div key={n.v} className="flex flex-col items-center gap-2 min-w-[44px]">
+                <div
+                  className={`w-[30px] h-[30px] text-[12px] rounded-full border-2 flex items-center justify-center font-bold tabular-nums ${circ}`}
+                >
+                  {n.v}
+                </div>
+                <span className={`text-[11px] sm:text-[12px] whitespace-nowrap ${lblCls}`}>
+                  {n.l}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function AccountDetailPage({
+  account,
+  onBack,
+  go,
+}: {
+  account: Account
+  onBack: () => void
+  go?: (page: string, payload?: AdminNavPayload) => void
+}) {
+  const { data, run, pending } = useWorkspace()
+  const [auditOpen, setAuditOpen] = useState(false)
+  const [techStageTab, setTechStageTab] = useState<string | null>(null)
+  const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
+
+  const isOps = account.role === 'TECHNICIAN' || account.role === 'COLLECTOR'
+  const isTech = account.role === 'TECHNICIAN'
+  const isCollector = account.role === 'COLLECTOR'
+  const isInvited = account.status === 'INVITED'
+  const isInactive = account.status === 'DEACTIVATED'
+  const isSuspended = account.status === 'SUSPENDED'
+  const isBanned = account.status === 'BANNED'
+
+  // Live role-scoped guards matching mockApi.ts
+  const activeTechs = data.accounts.filter((a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE')
+  const techHasBackup = activeTechs.filter((t) => t.id !== account.id).length >= 1
+  const techOpenItems = data.items.filter(
+    (i) =>
+      i.ownerTechId === account.id &&
+      ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+  )
+  const techPendingBatches = data.batches.filter(
+    (b) => b.techId === account.id && b.status === 'PENDING_ADMIN',
+  )
+  const techAwaitingHandovers = data.handovers.filter(
+    (h) => h.status === 'AWAITING' && h.assignedTechId === account.id,
+  )
+  const techCanDeactivate =
+    techHasBackup &&
+    techOpenItems.length === 0 &&
+    techPendingBatches.length === 0 &&
+    techAwaitingHandovers.length === 0
+  const techGuardsDone =
+    (techHasBackup ? 1 : 0) +
+    (techOpenItems.length === 0 ? 1 : 0) +
+    (techPendingBatches.length === 0 ? 1 : 0) +
+    (techAwaitingHandovers.length === 0 ? 1 : 0)
+
+  const collectorSlots = data.slots.filter(
+    (s) =>
+      s.collectorId === account.id &&
+      !['COMPLETED', 'TEMPORARILY_CLOSED'].includes(s.status),
+  )
+  const collectorHandovers = data.handovers.filter(
+    (h) => h.status === 'AWAITING' && h.collectorId === account.id,
+  )
+  const collectorCanDeactivate =
+    collectorSlots.length === 0 && collectorHandovers.length === 0
+
+  const isProtectedTech = isTech && account.status === 'ACTIVE' && !techCanDeactivate
+
+  const auditTrail = data.auditLogs.filter(
+    (l) =>
+      l.actor === account.id || l.ref === account.id || l.beneficiary === account.id,
+  )
+
+  const stageItems = (status: string) => techOpenItems.filter((i) => i.status === status)
+
+  return (
+    <div className="space-y-6 max-w-[1156px]">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Back to Accounts &amp; Moderation
+      </button>
+
+      {/* Header */}
+      <section className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+              {account.name}
+            </h1>
+            <StandingBadge account={account} isProtectedTech={isProtectedTech} />
+            <span className="px-2.5 py-0.5 rounded-[6px] bg-[#F1F5F9] text-[#475569] text-[12px] font-semibold">
+              {RoleLabel(account.role)}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#475569] tabular-nums">
+            <span className="font-semibold text-[#0F172A]">{account.id}</span>
+            <span className="text-slate-300">•</span>
+            <span>{account.email}</span>
+            <span className="text-slate-300">•</span>
+            <span>Joined {myt(account.createdAt)}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isCollector && account.status === 'ACTIVE' && account.depositStakePts < 25 && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => api.admin.account({ id: account.id, action: 'RESET' }),
+                  `${account.name}'s deposit stake reset to 75 pts`,
+                )
+              }
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Reset Stake (→ 75)
+            </button>
+          )}
+
+          {isOps && isInvited && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await api.admin.account({ id: account.id, action: 'REVOKE' })
+                  onBack()
+                }, `Invitation revoked for ${account.name}`)
+              }
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              <UserX className="w-4 h-4" />
+              Revoke Invite
+            </button>
+          )}
+
+          {isOps && isInactive && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => api.admin.account({ id: account.id, action: 'REACTIVATE' }),
+                  `${account.name} reactivated`,
+                )
+              }
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              <UserCheck className="w-4 h-4" />
+              Reactivate Account
+            </button>
+          )}
+
+          {isOps && account.status === 'ACTIVE' && (
+            <button
+              type="button"
+              disabled={pending || !(isTech ? techCanDeactivate : collectorCanDeactivate)}
+              onClick={() =>
+                run(
+                  () => api.admin.account({ id: account.id, action: 'DEACTIVATE' }),
+                  `${account.name} deactivated`,
+                )
+              }
+              className={`inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] text-[13.5px] font-semibold ${
+                (isTech ? techCanDeactivate : collectorCanDeactivate)
+                  ? 'bg-[#B91C1C] hover:bg-[#991B1B] text-white'
+                  : 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] cursor-not-allowed'
+              }`}
+            >
+              {(isTech ? techCanDeactivate : collectorCanDeactivate) ? (
+                <UserX className="w-4 h-4" />
+              ) : (
+                <Lock className="w-4 h-4" />
+              )}
+              Deactivate Account
+            </button>
+          )}
+
+          {!isOps && isSuspended && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => api.admin.account({ id: account.id, action: 'UNSUSPEND' }),
+                  `${account.name} unsuspended (strikes retained)`,
+                )
+              }
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              <Unlock className="w-4 h-4" />
+              Unsuspend Account
+            </button>
+          )}
+
+          {!isOps && isBanned && (
+            <button
+              type="button"
+              disabled
+              className="h-[42px] px-4 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[13.5px] font-semibold cursor-not-allowed"
+            >
+              Permanently Banned (5/5)
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Main 2-column content */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div className="space-y-5 min-w-0">
+          {isCollector && (
+            <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-[18px] font-bold text-[#0F172A]">
+                    Booth Attendance &amp; Deposit Stake
+                  </h2>
+                  <p className="text-[13px] text-[#64748B] mt-0.5">
+                    Claimed upcoming shifts, stake lock status, and pending handovers
+                  </p>
+                </div>
+                <AdminBadge
+                  value={account.depositStakePts < 25 ? 'BANNED' : 'ACTIVE'}
+                  label={account.depositStakePts < 25 ? 'Stake Locked (< 25)' : 'Stake Healthy'}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div
+                  className={`rounded-[10px] border p-4 ${
+                    account.depositStakePts < 25
+                      ? 'border-[#FCA5A5] bg-[#FEF2F2]'
+                      : 'border-[#E2E8F0] bg-white'
+                  }`}
+                >
+                  <div className="text-[12.5px] font-medium text-[#64748B]">Deposit Stake</div>
+                  <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                    {account.depositStakePts} / 75
+                  </div>
+                  <div
+                    className={`text-[12px] font-medium mt-1 ${
+                      account.depositStakePts < 25 ? 'text-[#B91C1C]' : 'text-[#15803D]'
+                    }`}
+                  >
+                    {account.depositStakePts < 25
+                      ? 'Reset required to claim'
+                      : 'Eligible to claim slots'}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCollectorTab(collectorTab === 'slots' ? null : 'slots')}
+                  className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                    collectorTab === 'slots'
+                      ? 'border-[#2563EB] bg-[#EFF6FF]'
+                      : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="text-[12.5px] font-medium text-[#64748B]">Upcoming Slots</div>
+                    <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                      {collectorSlots.length}
+                    </div>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-[#475569]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollectorTab(collectorTab === 'handovers' ? null : 'handovers')
+                  }
+                  className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                    collectorTab === 'handovers'
+                      ? 'border-[#2563EB] bg-[#EFF6FF]'
+                      : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="text-[12.5px] font-medium text-[#64748B]">Open Handovers</div>
+                    <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                      {collectorHandovers.length}
+                    </div>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-[#475569]" />
+                </button>
+              </div>
+
+              {collectorTab === 'slots' && (
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                  <div className="text-[13.5px] font-bold text-[#0F172A]">
+                    Upcoming Duty Slots ({collectorSlots.length})
+                  </div>
+                  {collectorSlots.length === 0 ? (
+                    <p className="text-[13px] text-[#64748B]">
+                      No upcoming duty slots assigned.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                      {collectorSlots.map((s) => {
+                        const win = formatSlotWindow(s.start)
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => go?.('Schedule Oversight', { slotId: s.id })}
+                            className="w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#F8FAFC]"
+                          >
+                            <div>
+                              <div className="text-[13.5px] font-semibold text-[#0F172A]">
+                                Atrium Booth A · {win.dayDate}
+                              </div>
+                              <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                                {s.id} · {win.time}
+                              </div>
+                            </div>
+                            <AdminBadge value={s.status} />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {collectorTab === 'handovers' && (
+                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                  <div className="text-[13.5px] font-bold text-[#0F172A]">
+                    Awaiting Handovers ({collectorHandovers.length})
+                  </div>
+                  {collectorHandovers.length === 0 ? (
+                    <p className="text-[13px] text-[#64748B]">All handovers are confirmed.</p>
+                  ) : (
+                    <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                      {collectorHandovers.map((h) => (
+                        <div
+                          key={h.id}
+                          className="px-4 py-3 flex items-center justify-between gap-2 text-[13px]"
+                        >
+                          <div>
+                            <div className="font-semibold text-[#0F172A] tabular-nums">
+                              {h.id} · {h.items.length} item(s)
+                            </div>
+                            <div className="text-[12px] text-[#64748B]">{myt(h.submittedAt)}</div>
+                          </div>
+                          <AdminBadge value="HANDOVER_SUBMITTED" label="Awaiting Tech" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                <span className="text-[#64748B]">
+                  Staff operations role · Exempt from campus user strikes.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAuditOpen(true)}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
+                >
+                  <History className="w-4 h-4" />
+                  Audit History ({auditTrail.length})
+                </button>
+              </div>
+            </section>
+          )}
+
+          {isTech && (
+            <>
+              <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[18px] font-bold text-[#0F172A]">
+                      Workbench Custody Summary ({account.opsPointsBalance} Ops Pts)
+                    </h2>
+                    <p className="text-[13px] text-[#64748B] mt-0.5">
+                      Open items held across active inspection and repair stages
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => go?.('Operations & Audits', { opsTab: 'Tech Workload' })}
+                    className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                  >
+                    Inspect Workload →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      ['INSPECTING', 'Inspecting'],
+                      ['UNDER_REPAIR', 'Under Repair'],
+                      ['AWAITING_BATCH', 'Awaiting Batch'],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const count = stageItems(key).length
+                    const active = techStageTab === key
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setTechStageTab(active ? null : key)}
+                        className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                          active
+                            ? 'border-[#2563EB] bg-[#EFF6FF]'
+                            : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div>
+                          <div
+                            className={`text-[12.5px] font-medium ${
+                              active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
+                            }`}
+                          >
+                            {label}
+                          </div>
+                          <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                            {count}
+                          </div>
+                        </div>
+                        <ChevronDown className="w-4 h-4 text-[#475569]" />
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {techStageTab && (
+                  <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                    <div className="text-[13.5px] font-bold text-[#0F172A]">
+                      {techStageTab.replace(/_/g, ' ')} ({stageItems(techStageTab).length})
+                    </div>
+                    {stageItems(techStageTab).length === 0 ? (
+                      <p className="text-[13px] text-[#64748B]">No items in this stage.</p>
+                    ) : (
+                      <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                        {stageItems(techStageTab).map((it) => (
+                          <div
+                            key={it.id}
+                            className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[#0F172A] tabular-nums">
+                                {it.id} · {it.model}
+                              </div>
+                              <div className="text-[12px] text-[#64748B]">
+                                {it.category}
+                                {it.batchId ? ` · Locked in ${it.batchId}` : ''}
+                              </div>
+                            </div>
+                            {it.isHazardous && <AdminBadge value="Hazardous" />}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-[#E2E8F0] flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setAuditOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline tabular-nums"
+                  >
+                    <History className="w-4 h-4" />
+                    Audit History ({auditTrail.length})
+                  </button>
+                </div>
+              </section>
+
+              {account.status === 'ACTIVE' && (
+                <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
+                  <div className="space-y-2.5">
+                    <div>
+                      <h2 className="text-[18px] font-bold text-[#0F172A]">
+                        4-Guard Removal Checklist
+                      </h2>
+                      <p className="text-[13px] text-[#64748B] mt-0.5 tabular-nums">
+                        {techGuardsDone} / 4 guards passed
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[
+                        techHasBackup,
+                        techOpenItems.length === 0,
+                        techPendingBatches.length === 0,
+                        techAwaitingHandovers.length === 0,
+                      ].map((ok, i) => (
+                        <div
+                          key={i}
+                          className={`h-1 rounded-full ${ok ? 'bg-[#15803D]' : 'bg-[#CBD5E1]'}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {[
+                      {
+                        ok: techHasBackup,
+                        title: '1. Active Technician Floor (> 1)',
+                        desc: techHasBackup
+                          ? `${activeTechs.length} active technicians available.`
+                          : 'Cannot deactivate the last active technician.',
+                      },
+                      {
+                        ok: techOpenItems.length === 0,
+                        title: '2. Zero Open Workbench Items',
+                        desc: `${techOpenItems.length} open item(s) currently held.`,
+                      },
+                      {
+                        ok: techPendingBatches.length === 0,
+                        title: '3. Zero Pending Recycling Batches',
+                        desc: `${techPendingBatches.length} batch(es) awaiting admin confirmation.`,
+                      },
+                      {
+                        ok: techAwaitingHandovers.length === 0,
+                        title: '4. Zero Awaiting Handovers',
+                        desc: `${techAwaitingHandovers.length} handover(s) awaiting intake.`,
+                      },
+                    ].map((g) => (
+                      <div key={g.title} className="py-3.5 flex items-start gap-3">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-[12px] font-bold ${
+                            g.ok
+                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                              : 'bg-[#FEF3C7] text-[#A16207]'
+                          }`}
+                        >
+                          {g.ok ? <Check className="w-3.5 h-3.5" /> : '!'}
+                        </span>
+                        <div>
+                          <div className="text-[14px] font-bold text-[#0F172A]">{g.title}</div>
+                          <p className="text-[12.5px] text-[#475569] mt-0.5">{g.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {!isOps && (
+            <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <div className="p-5 sm:p-6 space-y-4">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[18px] font-bold text-[#0F172A]">
+                    Rolling 6-Month Strike Ledger
+                  </h2>
+                  <span title="Strikes auto-expire after 6 months" className="text-[#64748B]">
+                    <Info className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[14px] tabular-nums">
+                    <strong
+                      className={
+                        isBanned || isSuspended
+                          ? 'text-[#B91C1C]'
+                          : (account.strikeCount ?? 0) >= 1
+                            ? 'text-[#C2410C]'
+                            : 'text-[#15803D]'
+                      }
+                    >
+                      {account.strikeCount ?? 0}
+                    </strong>{' '}
+                    <span className="text-[#64748B]">/ 5 active</span>
+                  </div>
+                  <AdminBadge
+                    value={isBanned ? 'BANNED' : isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+                    label={isBanned ? 'Permanent Ban' : isSuspended ? 'Frozen' : 'Running'}
+                  />
+                </div>
+                <StrikeTrack strikeCount={account.strikeCount ?? 0} isBanned={isBanned} />
+                {account.strikes.length === 0 ? (
+                  <div className="py-8 text-center space-y-1">
+                    <div className="text-[14px] font-semibold text-[#0F172A]">
+                      No active strikes recorded
+                    </div>
+                    <p className="text-[13px] text-[#64748B]">
+                      This account currently has 0 / 5 strikes in the rolling 6-month window.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {account.strikes.map((ts, i) => (
+                      <div key={ts + i} className="py-3.5 flex items-center justify-between gap-4">
+                        <div>
+                          <div className="text-[14px] font-semibold text-[#0F172A]">
+                            Strike {i + 1} · Read-only record
+                          </div>
+                          <div className="text-[12.5px] text-[#64748B] tabular-nums mt-0.5">
+                            {myt(ts)}
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[12.5px] font-bold tabular-nums ${
+                            isBanned ? 'text-[#B91C1C]' : 'text-[#334155]'
+                          }`}
+                        >
+                          {isBanned ? 'Archived' : 'Active'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="px-6 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => setAuditOpen(true)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
+                >
+                  Audit History ({auditTrail.length})
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Right Summary Rail */}
+        <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-3">
+          <h2 className="text-[17px] font-bold text-[#0F172A]">
+            {isOps ? 'Account & Standing Summary' : 'Points & Rewards'}
+          </h2>
+          {isOps ? (
+            <dl className="divide-y divide-[#E2E8F0] text-[13px]">
+              <div className="py-3 flex items-center justify-between gap-2">
+                <dt className="text-[#64748B]">Ops Points Balance</dt>
+                <dd className="font-bold text-[#0F172A] tabular-nums">
+                  {account.opsPointsBalance} pts
+                </dd>
+              </div>
+              {isCollector && (
+                <div className="py-3 flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B]">Deposit Stake</dt>
+                  <dd className="font-bold text-[#0F172A] tabular-nums">
+                    {account.depositStakePts} / 75 pts
+                  </dd>
+                </div>
+              )}
+              <div className="py-3 flex items-center justify-between gap-2">
+                <dt className="text-[#64748B]">Role</dt>
+                <dd className="font-semibold text-[#0F172A]">{RoleLabel(account.role)}</dd>
+              </div>
+              <div className="py-3 flex items-center justify-between gap-2">
+                <dt className="text-[#64748B]">Email Verification</dt>
+                <dd
+                  className={`font-semibold ${
+                    account.verified ? 'text-[#15803D]' : 'text-[#A16207]'
+                  }`}
+                >
+                  {account.verified ? 'Verified' : 'Awaiting Activation'}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <>
+              <div>
+                <div className="text-[12.5px] font-medium text-[#64748B]">Current Balance</div>
+                <div
+                  className={`text-[28px] font-bold tabular-nums mt-0.5 ${
+                    isBanned ? 'text-[#64748B] line-through decoration-2' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {account.ecoPoints} pts
+                </div>
+                <div className="text-[12px] text-[#64748B] mt-1 tabular-nums">
+                  Lifetime earned: {account.lifetimePoints} pts
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => go?.('Rewards & Ledger')}
+                className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+              >
+                View Rewards Ledger
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+
+      {/* Vertical Timeline Audit History Drawer */}
+      <AdminDrawer
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+        title="Account Audit History"
+        subtitle={`${account.name} · ${account.id}`}
+        footer={
+          <button
+            type="button"
+            onClick={() => setAuditOpen(false)}
+            className="w-full h-[44px] rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[14px] font-semibold text-[#0F172A]"
+          >
+            Close History
+          </button>
+        }
+      >
+        {auditTrail.length === 0 ? (
+          <p className="text-[13.5px] text-[#64748B]">
+            No immutable audit entries reference this account yet.
+          </p>
+        ) : (
+          <div className="relative pl-6">
+            <div className="absolute left-[5px] top-2 bottom-2 w-[2px] bg-[#E2E8F0]" />
+            <div className="space-y-6">
+              {auditTrail.map((log, i) => (
+                <div key={log.at + log.ref + i} className="relative space-y-1">
+                  <span className="absolute -left-[24px] top-1 w-3 h-3 rounded-full bg-[#475569] ring-4 ring-white" />
+                  <div className="text-[12px] text-[#64748B] tabular-nums">
+                    {myt(log.at)} · {log.actor}
+                  </div>
+                  <div className="text-[14px] font-bold text-[#0F172A]">
+                    {log.action.replace(/_/g, ' ')}
+                  </div>
+                  <p className="text-[13px] text-[#475569] leading-relaxed">
+                    {log.detail || log.ref}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </AdminDrawer>
+    </div>
+  )
+}

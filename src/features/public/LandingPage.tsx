@@ -43,9 +43,6 @@ const dropOffOptions = {
 
 const boothIcons = {
   A: { location: 'booth-a-location', schedule: 'booth-a-schedule' },
-  B: { location: 'booth-b-location', schedule: 'booth-b-schedule' },
-  C: { location: 'booth-c-location', schedule: 'booth-c-schedule' },
-  D: { location: 'booth-d-location', schedule: 'booth-a-schedule' },
 }
 
 function LandingIcon({ icon, mobile, className = '' }: { icon: string; mobile: string; className?: string }) {
@@ -63,13 +60,13 @@ function DropOffOption({ option, recommended = false, onChoose }: {
   onChoose: () => void
 }) {
   return (
-    <article className={`relative min-w-0 rounded-[14px] border-2 px-4 pt-5 pb-[18px] font-['Inter',system-ui,sans-serif] text-[#202830] shadow-[0_3px_3px_rgba(13,23,28,0.09)] motion-safe:transition-shadow hover:shadow-[0_4px_12px_rgba(13,23,28,0.16)] max-[767px]:rounded-[12px] ${
+    <article className={`relative min-w-0 rounded-[14px] border-2 px-4 pt-5 pb-[18px] font-[inherit] text-[#202830] shadow-[0_3px_3px_rgba(13,23,28,0.09)] motion-safe:transition-shadow hover:shadow-[0_4px_12px_rgba(13,23,28,0.16)] max-[767px]:rounded-[12px] ${
       recommended
         ? 'border-[#7FB2B0] bg-[#E0EEFA] max-[767px]:min-h-[250px]'
         : 'border-transparent bg-white max-[767px]:min-h-[258px]'
     }`}>
       {recommended && (
-        <span className="absolute -top-px right-[10px] inline-flex min-h-8 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-[#327F86] px-4 font-['Schibsted_Grotesk',sans-serif] text-[14px] leading-5 font-bold text-white max-[767px]:min-h-7 max-[767px]:px-3.5 max-[767px]:text-[12px]">
+        <span className="absolute -top-px right-[10px] inline-flex min-h-8 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-[#327F86] px-4 font-[inherit] text-[14px] leading-5 font-bold text-white max-[767px]:min-h-7 max-[767px]:px-3.5 max-[767px]:text-[12px]">
           Recommended
         </span>
       )}
@@ -130,12 +127,7 @@ const faqItems = [
   },
 ]
 
-const boothDays: Record<string, string[]> = {
-  A: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-  B: ['Tue', 'Thu'],
-  C: ['Wed'],
-  D: ['Mon', 'Fri'],
-}
+const boothDays:Record<string,string[]>={A:['Mon','Wed','Fri']}
 
 function getCampusWeekday() {
   return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date())

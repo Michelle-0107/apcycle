@@ -1,0 +1,554 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
+import { api } from '@/services'
+import { useWorkspace } from '@/state/AppContext'
+import { day, myt } from '@/lib/format'
+import type { Slot } from '@/types'
+import { AdminBadge } from '../components/AdminBadges'
+import { AdminDrawer } from '../components/AdminDrawer'
+import { formatSlotWindow, formatWeekRange } from '../components/adminMetrics'
+import type { AdminNavPayload } from './DashboardPage'
+
+type DrawerState =
+  | { kind: 'review-drop'; slot: Slot }
+  | { kind: 'manage-slot'; slot: Slot }
+  | { kind: 'assign-slot'; slot: Slot }
+  | { kind: 'closure-log'; slot: Slot }
+  | null
+
+export function Schedule({
+  initialSlotId,
+  go,
+}: {
+  initialSlotId?: string
+  go?: (page: string, payload?: AdminNavPayload) => void
+}) {
+  const { data, run, pending } = useWorkspace()
+  const weeks = useMemo(
+    () => Array.from(new Set(data.slots.map((s) => s.week))).sort(),
+    [data.slots],
+  )
+  const [weekIdx, setWeekIdx] = useState(() => Math.max(0, weeks.length - 1))
+  const [filter, setFilter] = useState<'all' | 'pending' | 'claimed' | 'unclaimed' | 'closed'>('all')
+  const [search, setSearch] = useState('')
+  const [drawer, setDrawer] = useState<DrawerState>(null)
+  const [decision, setDecision] = useState<'ASSIGN' | 'RELEASE' | 'REJECT'>('ASSIGN')
+  const [replacementId, setReplacementId] = useState('')
+
+  useEffect(() => {
+    if (!initialSlotId) return
+    const target = data.slots.find((s) => s.id === initialSlotId)
+    if (!target) return
+    const idx = weeks.indexOf(target.week)
+    if (idx >= 0) setWeekIdx(idx)
+    if (target.status === 'DROP_REQUESTED') setDrawer({ kind: 'review-drop', slot: target })
+    else if (target.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: target })
+    else if (target.status === 'TEMPORARILY_CLOSED')
+      setDrawer({ kind: 'closure-log', slot: target })
+    else setDrawer({ kind: 'manage-slot', slot: target })
+  }, [initialSlotId, data.slots, weeks])
+
+  const activeWeek = weeks[Math.min(weekIdx, weeks.length - 1)]
+  const weekSlots = data.slots.filter((s) => s.week === activeWeek)
+  const locked = activeWeek ? Date.now() >= Date.parse(activeWeek) - day : false
+
+  const covered = weekSlots.filter((s) =>
+    ['CLAIMED', 'OPENING_CONFIRMED', 'OPEN', 'DROP_REQUESTED', 'COMPLETED'].includes(s.status),
+  ).length
+  const unclaimed = weekSlots.filter((s) => s.status === 'UNCLAIMED').length
+  const pendingDrops = weekSlots.filter((s) => s.status === 'DROP_REQUESTED').length
+  const closed = weekSlots.filter((s) => s.status === 'TEMPORARILY_CLOSED').length
+
+  const collectors = data.accounts.filter((a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE')
+  const colName = (id: string | null) =>
+    data.accounts.find((a) => a.id === id)?.name ?? 'Unassigned'
+
+  const q = search.trim().toLowerCase()
+  const filtered = weekSlots.filter((s) => {
+    if (filter === 'pending' && s.status !== 'DROP_REQUESTED') return false
+    if (
+      filter === 'claimed' &&
+      !['CLAIMED', 'OPENING_CONFIRMED', 'OPEN'].includes(s.status)
+    )
+      return false
+    if (filter === 'unclaimed' && s.status !== 'UNCLAIMED') return false
+    if (filter === 'closed' && s.status !== 'TEMPORARILY_CLOSED') return false
+    if (q) {
+      const win = formatSlotWindow(s.start)
+      const hay = `${s.id} ${win.dayDate} ${win.time} ${colName(s.collectorId)} ${s.status}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+
+  const openSlotDrawer = (s: Slot) => {
+    setReplacementId(collectors.find((c) => c.id !== s.collectorId)?.id ?? collectors[0]?.id ?? '')
+    setDecision('ASSIGN')
+    if (s.status === 'DROP_REQUESTED') setDrawer({ kind: 'review-drop', slot: s })
+    else if (s.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: s })
+    else if (s.status === 'TEMPORARILY_CLOSED') setDrawer({ kind: 'closure-log', slot: s })
+    else setDrawer({ kind: 'manage-slot', slot: s })
+  }
+
+  return (
+    <div className="space-y-5 max-w-[1156px]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+            Schedule Oversight
+          </h1>
+          <p className="text-[13px] text-[#64748B] mt-0.5">
+            Atrium Booth A · Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {locked ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-semibold whitespace-nowrap">
+              <Lock className="w-3.5 h-3.5" />
+              Sunday Lock Active
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] text-[12px] font-semibold whitespace-nowrap">
+              <Unlock className="w-3.5 h-3.5" />
+              Open Pre-Lock Window
+            </span>
+          )}
+          <div className="inline-flex items-center h-[42px] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+            <button
+              type="button"
+              disabled={weekIdx <= 0}
+              onClick={() => setWeekIdx((w) => Math.max(0, w - 1))}
+              aria-label="Previous week"
+              className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="px-3 text-[13px] font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+              {activeWeek ? formatWeekRange(activeWeek) : '—'}
+            </span>
+            <button
+              type="button"
+              disabled={weekIdx >= weeks.length - 1}
+              onClick={() => setWeekIdx((w) => Math.min(weeks.length - 1, w + 1))}
+              aria-label="Next week"
+              className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
+          <div className="text-[12px] font-medium text-[#64748B]">Covered Slots</div>
+          <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-1">
+            {covered} / 6
+          </div>
+        </div>
+        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
+          <div className="text-[12px] font-medium text-[#64748B]">Unclaimed</div>
+          <div
+            className={`text-[24px] font-bold tabular-nums mt-1 ${
+              unclaimed > 0 ? 'text-[#B91C1C]' : 'text-[#0F172A]'
+            }`}
+          >
+            {unclaimed}
+          </div>
+        </div>
+        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
+          <div className="text-[12px] font-medium text-[#64748B]">Pending Drops</div>
+          <div
+            className={`text-[24px] font-bold tabular-nums mt-1 ${
+              pendingDrops > 0 ? 'text-[#A16207]' : 'text-[#0F172A]'
+            }`}
+          >
+            {pendingDrops}
+          </div>
+        </div>
+        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
+          <div className="text-[12px] font-medium text-[#64748B]">Closed</div>
+          <div className="text-[24px] font-bold text-[#475569] tabular-nums mt-1">{closed}</div>
+        </div>
+      </div>
+
+      {/* Filter Pills & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              ['all', `All (${weekSlots.length})`, 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8]'],
+              ['pending', 'Pending Drops', 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E]'],
+              ['claimed', 'Claimed', 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'],
+              ['unclaimed', 'Unclaimed', 'bg-[#FEE2E2] border-[#FCA5A5] text-[#B91C1C]'],
+              ['closed', 'Temp. Closed', 'bg-slate-200 border-slate-300 text-slate-800'],
+            ] as const
+          ).map(([k, lbl, onCls]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setFilter(k)}
+              className={`px-3 py-1.5 rounded-[8px] border text-[12.5px] font-semibold tabular-nums whitespace-nowrap transition ${
+                filter === k
+                  ? onCls
+                  : 'bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-[228px] shrink-0">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search slot or collector..."
+            className="w-full h-[38px] pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Table */}
+      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
+                <th className="py-3.5 pl-6 pr-4">Slot &amp; Time (MYT)</th>
+                <th className="py-3.5 px-4">Booth</th>
+                <th className="py-3.5 px-4">Assigned Collector</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 pl-4 pr-6 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+              {filtered.map((s) => {
+                const win = formatSlotWindow(s.start)
+                return (
+                  <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
+                    <td className="py-4 pl-6 pr-4">
+                      <div className="font-semibold text-[#0F172A]">
+                        {win.dayDate} · {win.period}
+                      </div>
+                      <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                        {s.id} · {win.time}
+                      </div>
+                    </td>
+                    <td className="py-4 px-4 text-[#334155]">Atrium Booth A</td>
+                    <td className="py-4 px-4">
+                      {s.collectorId ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            go?.('Accounts & Moderation', { accountId: s.collectorId! })
+                          }
+                          className="font-semibold text-[#1D4ED8] hover:underline"
+                        >
+                          {colName(s.collectorId)}
+                        </button>
+                      ) : (
+                        <span className="text-[#64748B]">Unassigned</span>
+                      )}
+                      {s.status === 'DROP_REQUESTED' && (
+                        <div className="text-[12px] font-medium text-[#A16207] mt-0.5">
+                          Drop requested
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-4 px-4">
+                      <AdminBadge value={s.status} />
+                    </td>
+                    <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
+                      {s.status === 'DROP_REQUESTED' ? (
+                        <button
+                          type="button"
+                          onClick={() => openSlotDrawer(s)}
+                          className="min-w-[82px] h-[36px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold"
+                        >
+                          Review Drop
+                        </button>
+                      ) : s.status === 'COMPLETED' ? (
+                        <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openSlotDrawer(s)}
+                          className="min-w-[82px] h-[36px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A] text-[13px] font-semibold"
+                        >
+                          {s.status === 'UNCLAIMED'
+                            ? 'Assign'
+                            : s.status === 'TEMPORARILY_CLOSED'
+                              ? 'View Log'
+                              : 'Manage'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Review Drop / Manage / Assign / Closure Log Drawers */}
+      <AdminDrawer
+        open={drawer !== null}
+        onClose={() => setDrawer(null)}
+        title={
+          drawer?.kind === 'review-drop'
+            ? 'Review Drop Request'
+            : drawer?.kind === 'assign-slot'
+              ? 'Assign Collector'
+              : drawer?.kind === 'closure-log'
+                ? 'Slot Closure Log'
+                : 'Manage Slot'
+        }
+        subtitle={
+          drawer
+            ? `${drawer.slot.id} · ${formatSlotWindow(drawer.slot.start).dayDate} ${formatSlotWindow(drawer.slot.start).time} · Atrium Booth A`
+            : undefined
+        }
+        badge={drawer ? <AdminBadge value={drawer.slot.status} /> : undefined}
+        footer={
+          drawer?.kind === 'closure-log' ? (
+            <button
+              type="button"
+              onClick={() => setDrawer(null)}
+              className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
+            >
+              Close
+            </button>
+          ) : drawer?.kind === 'review-drop' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setDrawer(null)}
+                className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending || (decision === 'ASSIGN' && !replacementId)}
+                onClick={() =>
+                  run(async () => {
+                    await api.admin.schedule({
+                      id: drawer.slot.id,
+                      action: decision,
+                      collectorId: decision === 'ASSIGN' ? replacementId : undefined,
+                    })
+                    setDrawer(null)
+                  }, `Drop request updated (${decision})`)
+                }
+                className={`h-[42px] px-5 rounded-[8px] text-white text-[13.5px] font-semibold disabled:opacity-50 ${
+                  decision === 'REJECT'
+                    ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                    : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                }`}
+              >
+                {decision === 'ASSIGN'
+                  ? 'Approve & Reassign'
+                  : decision === 'RELEASE'
+                    ? 'Approve & Release'
+                    : 'Reject Request'}
+              </button>
+            </>
+          ) : drawer ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setDrawer(null)}
+                className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending || !replacementId || !locked}
+                onClick={() =>
+                  run(async () => {
+                    await api.admin.schedule({
+                      id: drawer.slot.id,
+                      action: 'ASSIGN',
+                      collectorId: replacementId,
+                    })
+                    setDrawer(null)
+                  }, 'Collector assigned to slot')
+                }
+                className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              >
+                Save Assignment
+              </button>
+            </>
+          ) : null
+        }
+      >
+        {drawer?.kind === 'review-drop' && (
+          <div className="space-y-4">
+            <div className="rounded-[10px] bg-[#FEF9C3] border border-[#FACC15] p-4 space-y-1 text-[13px]">
+              <div className="font-bold text-[#854D0E]">
+                Drop Request by {colName(drawer.slot.collectorId)}
+              </div>
+              <div className="text-[#92400E]">
+                Pre-lock release request submitted for {formatSlotWindow(drawer.slot.start).dayDate}{' '}
+                ({formatSlotWindow(drawer.slot.start).time}).
+              </div>
+            </div>
+            <fieldset className="space-y-2.5">
+              <legend className="text-[13px] font-bold text-[#0F172A] mb-1">Admin Decision</legend>
+              {(
+                [
+                  ['ASSIGN', 'Approve & Reassign Collector', 'Transfer coverage immediately to another active collector.'],
+                  ['RELEASE', 'Approve & Release to Pool', 'Return slot to UNCLAIMED pool for claiming before Sunday lock.'],
+                  ['REJECT', 'Reject Request', 'Current collector remains assigned to this slot.'],
+                ] as const
+              ).map(([val, title, desc]) => (
+                <label
+                  key={val}
+                  className={`flex items-start gap-3 p-3.5 rounded-[10px] border cursor-pointer transition ${
+                    decision === val
+                      ? val === 'REJECT'
+                        ? 'border-[#DC2626] bg-[#FEF2F2]'
+                        : 'border-[#2563EB] bg-[#EFF6FF]'
+                      : 'border-[#E2E8F0] bg-white'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="drop-dec"
+                    checked={decision === val}
+                    onChange={() => setDecision(val)}
+                    className="mt-1"
+                  />
+                  <div>
+                    <div className="text-[13.5px] font-bold text-[#0F172A]">{title}</div>
+                    <div className="text-[12.5px] text-[#64748B] mt-0.5">{desc}</div>
+                  </div>
+                </label>
+              ))}
+            </fieldset>
+            {decision === 'ASSIGN' && (
+              <div>
+                <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
+                  Replacement Collector
+                </label>
+                <select
+                  value={replacementId}
+                  onChange={(e) => setReplacementId(e.target.value)}
+                  className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
+                >
+                  {collectors.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.depositStakePts}/75 stake)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(drawer?.kind === 'manage-slot' || drawer?.kind === 'assign-slot') && (
+          <div className="space-y-4">
+            <dl className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] divide-y divide-[#E2E8F0] text-[13px]">
+              <div className="px-4 py-3 flex justify-between gap-3">
+                <dt className="text-[#64748B]">Booth</dt>
+                <dd className="font-semibold text-[#0F172A]">Atrium Booth A</dd>
+              </div>
+              <div className="px-4 py-3 flex justify-between gap-3">
+                <dt className="text-[#64748B]">Current Collector</dt>
+                <dd className="font-semibold text-[#0F172A]">
+                  {colName(drawer.slot.collectorId)}
+                </dd>
+              </div>
+              <div className="px-4 py-3 flex justify-between gap-3">
+                <dt className="text-[#64748B]">Start Time</dt>
+                <dd className="font-semibold text-[#0F172A] tabular-nums">
+                  {myt(drawer.slot.start)}
+                </dd>
+              </div>
+            </dl>
+            {!locked && (
+              <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
+                Direct admin slot assignment and closure apply after the Sunday 00:00 MYT lock.
+              </div>
+            )}
+            <div>
+              <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
+                Assign Collector
+              </label>
+              <select
+                value={replacementId}
+                onChange={(e) => setReplacementId(e.target.value)}
+                className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
+              >
+                {collectors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.depositStakePts}/75 stake)
+                  </option>
+                ))}
+              </select>
+            </div>
+            {locked && (
+              <div className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-[13px] font-bold text-[#B91C1C]">
+                    Zero-Strike Closure
+                  </div>
+                  <div className="text-[12px] text-[#991B1B]">
+                    Closes slot temporarily and cancels active bookings with 0 strike.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    run(async () => {
+                      await api.admin.schedule({ id: drawer.slot.id, action: 'CLOSE' })
+                      setDrawer(null)
+                    }, 'Slot temporarily closed (0 strikes issued)')
+                  }
+                  className="h-[36px] px-3.5 rounded-[8px] bg-white border border-[#FCA5A5] hover:bg-red-50 text-[#B91C1C] text-[12.5px] font-semibold"
+                >
+                  Close Slot
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {drawer?.kind === 'closure-log' && (
+          <dl className="divide-y divide-[#E2E8F0] rounded-[10px] border border-[#E2E8F0] bg-white text-[13.5px]">
+            <div className="px-4 py-3 flex justify-between gap-3">
+              <dt className="text-[#64748B]">Status</dt>
+              <dd>
+                <AdminBadge value="TEMPORARILY_CLOSED" />
+              </dd>
+            </div>
+            <div className="px-4 py-3 flex justify-between gap-3">
+              <dt className="text-[#64748B]">Slot Window</dt>
+              <dd className="font-semibold text-[#0F172A] tabular-nums">
+                {formatSlotWindow(drawer.slot.start).dayDate}{' '}
+                {formatSlotWindow(drawer.slot.start).time}
+              </dd>
+            </div>
+            <div className="px-4 py-3 flex justify-between gap-3">
+              <dt className="text-[#64748B]">Strike Impact</dt>
+              <dd className="font-semibold text-[#15803D]">0 User Strikes Issued</dd>
+            </div>
+            <div className="px-4 py-3 space-y-1">
+              <dt className="text-[#64748B]">Empty Slots at Lock</dt>
+              <dd className="font-semibold text-[#0F172A] tabular-nums">
+                {drawer.slot.emptySlotsAtLock ?? 0}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </AdminDrawer>
+    </div>
+  )
+}

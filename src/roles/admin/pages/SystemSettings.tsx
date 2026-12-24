@@ -1,0 +1,369 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, CalendarCheck, Lock, User, Wrench, X } from 'lucide-react'
+import { api } from '@/services'
+import { useWorkspace } from '@/state/AppContext'
+import type { Settings } from '@/types'
+import { CO2_FACTOR } from '../components/adminMetrics'
+
+export function SystemSettings({ go }: { go?: (page: string) => void }) {
+  const { data, run, pending } = useWorkspace()
+  const [draft, setDraft] = useState<Settings>(() => structuredClone(data.settings))
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  useEffect(() => {
+    setDraft(structuredClone(data.settings))
+  }, [data.settings])
+
+  const diffs: { label: string; before: string; after: string }[] = []
+  const pub = data.settings
+  const checkNum = (label: string, b: number, a: number, unit: string) => {
+    if (b !== a) diffs.push({ label, before: `${b} ${unit}`, after: `${a} ${unit}` })
+  }
+  checkNum('Eco · Repaired to Reuse', pub.eco[0], draft.eco[0], 'pts')
+  checkNum('Eco · Direct Reuse', pub.eco[1], draft.eco[1], 'pts')
+  checkNum('Eco · Recycle', pub.eco[2], draft.eco[2], 'pts')
+  checkNum('Collector · First Slot', pub.first, draft.first, 'pts')
+  checkNum('Collector · Extra Slot', pub.extra, draft.extra, 'pts')
+  checkNum('Collector · Weekly Cap', pub.cap, draft.cap, 'slots')
+  checkNum('Collector · No-Show Loss', pub.stakeLoss, draft.stakeLoss, 'pts')
+  checkNum('Collector · Weekly Miss', pub.miss, draft.miss, 'pts')
+  checkNum('Tech · Repaired to Reuse', pub.tech[0], draft.tech[0], 'pts')
+  checkNum('Tech · Direct Reuse', pub.tech[1], draft.tech[1], 'pts')
+  checkNum('Tech · Recycle', pub.tech[2], draft.tech[2], 'pts')
+  checkNum('SLA · Normal Hours', pub.normalHours, draft.normalHours, 'h')
+  checkNum('SLA · Hazardous Hours', pub.hazardHours, draft.hazardHours, 'h')
+  for (const k of Object.keys(pub.recyclers)) {
+    if (pub.recyclers[k] !== draft.recyclers[k]) {
+      diffs.push({
+        label: `Recycler · ${k}`,
+        before: pub.recyclers[k],
+        after: draft.recyclers[k],
+      })
+    }
+  }
+
+  const dirty = diffs.length > 0
+
+  return (
+    <div className="max-w-[1156px] space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+            System Settings &amp; Rates
+          </h1>
+          {dirty && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[11.5px] font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+              {diffs.length} unsaved
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {dirty && (
+            <button
+              type="button"
+              onClick={() => setDraft(structuredClone(data.settings))}
+              className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] text-[13px] font-medium"
+            >
+              Discard
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!dirty || pending}
+            onClick={() => setConfirmOpen(true)}
+            className={`h-10 px-5 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
+              dirty
+                ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
+                : 'bg-[#E2E8F0]/80 text-[#94A3B8] cursor-not-allowed'
+            }`}
+          >
+            <ArrowRight className="w-4 h-4" />
+            Publish Rates
+          </button>
+        </div>
+      </div>
+
+      {/* CO2 Factor Reference Strip */}
+      <aside className="rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9]/70 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#475569]">
+            <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
+            CO₂ factor
+          </span>
+          <span className="inline-flex items-baseline gap-1 tabular-nums">
+            <span className="text-[15px] font-semibold text-[#0F172A]">{CO2_FACTOR}</span>
+            <span className="text-[12px] text-[#64748B]">kg CO₂/kg</span>
+          </span>
+          <span className="hidden sm:inline text-slate-300">|</span>
+          <span className="text-[12px] text-[#64748B] tabular-nums">
+            5 kg ={' '}
+            <span className="font-semibold text-[#047857]">
+              {(5 * CO2_FACTOR).toFixed(2)} kg CO₂
+            </span>
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => go?.('Environmental Impact')}
+          className="self-start sm:self-auto inline-flex items-center gap-1 text-[12px] font-medium text-[#1D4ED8] hover:underline shrink-0"
+        >
+          <span>Environmental Impact</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </aside>
+
+      {/* CARD 1: USER ECO-POINT RATES */}
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#ECFDF5] border border-[#D1FAE5] flex items-center justify-center text-[#059669] shrink-0">
+            <User className="w-[18px] h-[18px]" />
+          </div>
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">User Eco-Point Rates</h2>
+        </div>
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {[
+            { label: 'Repaired to Reuse', idx: 0, dot: 'bg-[#10B981]' },
+            { label: 'Direct Reuse', idx: 1, dot: 'bg-[#2563EB]' },
+            { label: 'Recycled', idx: 2, dot: 'bg-[#F59E0B]' },
+          ].map(({ label, idx, dot }) => (
+            <div key={label}>
+              <label className="flex items-center text-[12.5px] font-medium text-[#334155] mb-1.5">
+                <span className={`w-2 h-2 rounded-full ${dot} mr-2`} />
+                {label}
+              </label>
+              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+                <input
+                  type="number"
+                  min={0}
+                  value={draft.eco[idx]}
+                  onChange={(e) => {
+                    const next = [...draft.eco] as [number, number, number]
+                    next[idx] = Math.max(0, parseInt(e.target.value, 10) || 0)
+                    setDraft({ ...draft, eco: next })
+                  }}
+                  className="w-full px-3.5 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                />
+                <span className="pr-3.5 text-[11.5px] font-medium text-[#94A3B8]">pts/item</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CARD 2: COLLECTOR DUTY RULES */}
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center text-[#2563EB] shrink-0">
+            <CalendarCheck className="w-[18px] h-[18px]" />
+          </div>
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">Collector Duty Rules</h2>
+        </div>
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          {[
+            { label: 'First Slot', key: 'first' as const, unit: 'pts' },
+            { label: 'Extra Slot', key: 'extra' as const, unit: 'pts' },
+            { label: 'Weekly Cap', key: 'cap' as const, unit: 'slots' },
+            { label: 'No-Show Stake Loss', key: 'stakeLoss' as const, unit: 'pts' },
+            { label: 'Weekly Miss Penalty', key: 'miss' as const, unit: 'pts' },
+          ].map(({ label, key, unit }) => (
+            <div key={key}>
+              <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+                {label}
+              </label>
+              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+                <input
+                  type="number"
+                  min={key === 'cap' ? 1 : 0}
+                  max={key === 'cap' ? 3 : undefined}
+                  value={draft[key]}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10) || 0
+                    setDraft({
+                      ...draft,
+                      [key]: key === 'cap' ? Math.min(3, Math.max(1, v)) : Math.max(0, v),
+                    })
+                  }}
+                  className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                />
+                <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">{unit}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CARD 3: TECHNICIAN OPS RATES & SLA HOURS */}
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-center text-[#B45309] shrink-0">
+            <Wrench className="w-[18px] h-[18px]" />
+          </div>
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">
+            Technician Ops Rates &amp; SLA Hours
+          </h2>
+        </div>
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          {[
+            { label: 'Repaired to Reuse', idx: 0 },
+            { label: 'Direct Reuse', idx: 1 },
+            { label: 'Recycle Split', idx: 2 },
+          ].map(({ label, idx }) => (
+            <div key={label}>
+              <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+                {label}
+              </label>
+              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+                <input
+                  type="number"
+                  min={0}
+                  value={draft.tech[idx]}
+                  onChange={(e) => {
+                    const next = [...draft.tech] as [number, number, number]
+                    next[idx] = Math.max(0, parseInt(e.target.value, 10) || 0)
+                    setDraft({ ...draft, tech: next })
+                  }}
+                  className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                />
+                <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">pts</span>
+              </div>
+            </div>
+          ))}
+          <div>
+            <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+              Normal SLA
+            </label>
+            <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+              <input
+                type="number"
+                min={1}
+                value={draft.normalHours}
+                onChange={(e) =>
+                  setDraft({ ...draft, normalHours: Math.max(1, parseInt(e.target.value, 10) || 1) })
+                }
+                className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+              />
+              <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">hrs</span>
+            </div>
+          </div>
+          <div>
+            <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+              Hazardous SLA
+            </label>
+            <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+              <input
+                type="number"
+                min={1}
+                value={draft.hazardHours}
+                onChange={(e) =>
+                  setDraft({ ...draft, hazardHours: Math.max(1, parseInt(e.target.value, 10) || 1) })
+                }
+                className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+              />
+              <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">hrs</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CARD 4: APPROVED 3RD-PARTY RECYCLERS */}
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9]">
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">
+            Certified 3rd-Party Recyclers (4 Active Slots)
+          </h2>
+        </div>
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {Object.entries(draft.recyclers).map(([k, v]) => (
+            <div key={k}>
+              <label className="block text-[12px] font-semibold text-[#64748B] mb-1 tabular-nums">
+                {k}
+              </label>
+              <input
+                type="text"
+                value={v}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    recyclers: { ...draft.recyclers, [k]: e.target.value },
+                  })
+                }
+                className="w-full h-10 px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] text-[13.5px] font-medium text-[#0F172A] outline-none"
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Publish Diff Confirmation Modal */}
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4"
+          onClick={() => setConfirmOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-[520px] overflow-hidden"
+          >
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-[17px] font-bold text-[#0F172A]">
+                Publish System Settings ({diffs.length} change{diffs.length === 1 ? '' : 's'})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="w-8 h-8 rounded-lg hover:bg-[#F1F5F9] flex items-center justify-center text-[#475569]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-6 py-4 space-y-2.5 max-h-[55vh] overflow-y-auto nice-scroll">
+              <p className="text-[13px] text-[#475569]">
+                New rates apply strictly to future outcomes without mutating historical ledgers.
+              </p>
+              <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+                {diffs.map((d) => (
+                  <div
+                    key={d.label}
+                    className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
+                  >
+                    <span className="font-medium text-[#0F172A]">{d.label}</span>
+                    <span className="tabular-nums whitespace-nowrap">
+                      <span className="text-[#64748B] line-through mr-1.5">{d.before}</span>
+                      <span className="font-bold text-[#1D4ED8]">→ {d.after}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-[#F8FAFC] border-t border-[#E2E8F0] flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="h-10 px-4 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-semibold text-[#0F172A]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    await api.admin.settings({ settings: draft })
+                    setConfirmOpen(false)
+                  }, 'System settings published')
+                }
+                className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold disabled:opacity-50"
+              >
+                Confirm &amp; Publish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

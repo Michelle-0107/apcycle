@@ -1,94 +1,573 @@
-import { useAppState } from '@/state/AppContext'
 import {
+  Award,
+  CalendarDays,
   ChevronRight,
-  Crown,
   Leaf,
-  Medal,
-  PackageCheck,
-  QrCode,
   Recycle,
-  Users,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
   Zap,
 } from 'lucide-react'
-import { Button } from '@/shared/components/Button'
-import { Card } from '@/shared/components/Card'
-import { StatusBadge } from '@/shared/components/StatusBadge'
-import { ProgressBar } from '@/shared/components/ProgressBar'
-import { StatCard } from '@/shared/components/StatCard'
-import type { CampusPage } from '@/types'
-import { campusItems } from '../data'
-import { itemTone } from '@/lib/itemTone'
-import { ItemIcon } from '@/shared/components/ItemIcon'
+import { useWorkspace } from '@/state/AppContext'
+import { kg, myt, units } from '@/lib/format'
+import { getTier } from '@/data/tiers'
+import { Pill } from '@/shared/components/Pill'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
 
-export function CampusDashboard({ navigate, inQueue, startJoin, startLeave, showQr, openItem }: { navigate: (page: CampusPage) => void; inQueue: boolean; startJoin: () => void; startLeave: () => void; showQr: () => void; openItem?: (id: string) => void }) {
-  const { data, tier } = useAppState()
-  const hour = new Date().getHours()
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  return <>
-    <div className="welcome-stack flex flex-col gap-4 mb-[25px] max-[767px]:gap-[14px] max-[767px]:mb-[18px]">
-      <div className="welcome-row campus-welcome flex flex-col items-start gap-[14px] sm:flex-row sm:items-center sm:justify-between sm:flex-nowrap sm:gap-4 min-[1024px]:max-[1280px]:gap-3 mb-0 max-[767px]:contents max-[767px]:text-left">
-        <div className="welcome-greeting max-[767px]:order-1 max-[767px]:text-left"><h2 className="m-0 whitespace-nowrap text-[22px] min-[1024px]:max-[1280px]:text-[20px] max-[767px]:mb-1 max-[767px]:text-left">{greeting}, Michelle 👋</h2></div>
-        {!inQueue && <div className="welcome-actions flex gap-[10px] items-center flex-nowrap whitespace-nowrap shrink-0 min-[1024px]:max-[1280px]:gap-2 min-[1024px]:max-[1280px]:[&_.button]:px-3 min-[1024px]:max-[1280px]:[&_.button]:text-[13px] min-[1024px]:max-[1280px]:[&_.button]:h-[38px] max-[767px]:order-3 max-[767px]:grid max-[767px]:grid-cols-2 max-[767px]:gap-[10px] max-[767px]:w-full max-[380px]:grid-cols-1 max-[767px]:[&_.button]:w-full max-[767px]:[&_.button]:h-11 max-[767px]:[&_.button]:px-3 max-[767px]:[&_.button]:text-[14px]"><Button variant="secondary" className="qr-entry bg-[#fff] border-[#CBD5E1] hover:border-[var(--board)] [&_svg]:text-[#2563EB]" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button icon={<Users size={17} />} onClick={startJoin}>Join the queue</Button></div>}
-      </div>
-      {inQueue && <div className="queue-banner w-full flex flex-col border border-[#BFDBFE] rounded-[10px] text-[14px] overflow-hidden max-[767px]:order-2 max-[767px]:mt-0 max-[767px]:mx-0 max-[767px]:mb-[14px]">
-        <button className="queue-banner-main w-full min-h-[48px] m-0 py-3 px-4 flex items-center gap-[10px] border-0 bg-transparent text-left max-[767px]:py-[10px] max-[767px]:px-[13px] max-[767px]:items-start" onClick={() => navigate('My QR')}>
-          <span className="live-dot w-2 h-2 rounded-full bg-[#31a443] shadow-[0_0_0_5px_rgba(49,164,67,0.13)] animate-[pulse-live_1.8s_infinite] flex-none max-[767px]:mt-[5px]" />
-          <span className="flex flex-col gap-[3px] min-w-0">
-            <span className="queue-banner-line1 flex items-baseline gap-2 flex-wrap [&_strong]:text-[18px] [&_strong]:font-bold [&_strong]:text-[var(--solder)] [&>span:not(.live-dot)]:text-[15px] [&>span:not(.live-dot)]:font-medium [&>span:not(.live-dot)]:text-[var(--muted)] max-[767px]:flex-row max-[767px]:flex-wrap max-[767px]:items-baseline max-[767px]:gap-x-2 max-[767px]:gap-y-[5px]"><strong>You’re #3 in the queue</strong><span>at Booth A, Block E</span></span>
-            <small className="text-[var(--muted)] text-[14px] font-medium">About 6–8 min · 2 ahead of you</small>
-          </span>
-          <span className="queue-link ml-auto flex items-center gap-[3px] text-[14px] font-semibold whitespace-nowrap max-[767px]:self-center">View queue <ChevronRight size={16} /></span>
-        </button>
-        <div className="queue-banner-actions flex gap-[10px] py-3 px-4 border-t border-[#BFDBFE] bg-[#EFF6FF] max-[767px]:flex-col max-[767px]:py-[10px] max-[767px]:px-[13px] [&_.button]:flex-1 [&_.button]:w-full [&_.button]:h-[52px] [&_.button]:min-h-[52px] [&_.button]:text-[clamp(14px,3.8vw,16px)] [&_.button]:font-bold [&_.button]:rounded-[10px]"><Button variant="secondary" className="qr-entry hover:border-[var(--board)]" icon={<QrCode size={17} />} onClick={showQr}>Show my QR</Button><Button variant="danger" icon={<Users size={17} />} onClick={startLeave}>Leave queue</Button></div>
-      </div>}
-    </div>
+const TIER_STYLES = {
+  Bronze: {
+    title: 'Bronze Recycler',
+    pill: 'Bronze Tier',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(251, 240, 228) 100%)',
+    cardBorder: '#E5BA9E',
+    avatarBorder: '#E5BA9E',
+    pillBg: '#FBF0E4',
+    pillColor: '#6E3900',
+    pillBorder: '#E5BA9E',
+    trackBg: 'rgba(229, 186, 158, 0.5)',
+    barBg: 'linear-gradient(to right, #C27848, #E5BA9E)',
+    divider: '#E5BA9E',
+    emptyBadgeBorder: '#E5BA9E',
+    linkColor: '#6E3900',
+    dotColor: '#C27848',
+  },
+  Silver: {
+    title: 'Silver Recycler',
+    pill: 'Silver Tier',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(237, 242, 247) 100%)',
+    cardBorder: '#CBD5E1',
+    avatarBorder: '#CBD5E1',
+    pillBg: '#EDF2F7',
+    pillColor: '#1A1B23',
+    pillBorder: '#CBD5E1',
+    trackBg: 'rgba(203, 213, 225, 0.6)',
+    barBg: 'linear-gradient(to right, #C27848, #64748B, #CBD5E1)',
+    divider: '#CBD5E1',
+    emptyBadgeBorder: '#CBD5E1',
+    linkColor: '#1D4ED8',
+    dotColor: '#64748B',
+  },
+  Gold: {
+    title: 'Gold Recycler',
+    pill: 'Gold Tier',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(255, 243, 199) 100%)',
+    cardBorder: '#FCD34D',
+    avatarBorder: '#FCD34D',
+    pillBg: '#FFF3C7',
+    pillColor: '#92400E',
+    pillBorder: '#FCD34D',
+    trackBg: 'rgba(252, 211, 77, 0.6)',
+    barBg: 'linear-gradient(to right, #C27848, #D97706, #FCD34D)',
+    divider: '#FCD34D',
+    emptyBadgeBorder: '#FCD34D',
+    linkColor: '#92400E',
+    dotColor: '#D97706',
+  },
+  Champion: {
+    title: 'Champion Recycler',
+    pill: 'Champion Tier',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(255, 243, 199) 100%)',
+    cardBorder: '#FCD34D',
+    avatarBorder: '#FCD34D',
+    pillBg: '#FFF3C7',
+    pillColor: '#92400E',
+    pillBorder: '#FCD34D',
+    trackBg: 'rgba(252, 211, 77, 0.6)',
+    barBg: 'linear-gradient(to right, #C27848, #D97706, #FCD34D)',
+    divider: '#FCD34D',
+    emptyBadgeBorder: '#FCD34D',
+    linkColor: '#92400E',
+    dotColor: '#D97706',
+  },
+}
 
-    <section
-      className="tier-strip relative overflow-hidden border-0 rounded-[var(--r-panel)] bg-[image:var(--apc-gradient)] text-[#fff] mb-5 py-[22px] px-6 max-[900px]:p-[18px] flex flex-col gap-4 items-stretch max-[767px]:mb-[14px] before:content-[''] before:absolute before:inset-0 before:pointer-events-none before:opacity-50 before:[background-image:radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] before:[background-size:18px_18px] before:[mask-image:linear-gradient(90deg,transparent_35%,#000)] after:content-[''] after:absolute after:right-[-80px] after:top-[-100px] after:w-[320px] after:h-[320px] after:rounded-full after:[background:radial-gradient(circle,rgba(96,165,250,0.25),transparent_65%)] after:pointer-events-none [&>*]:relative [&>*]:z-[1]"
-      aria-label="Your reward tier"
-    >
-      <div className="tier-strip-top flex items-start gap-4 w-full">
-        <span className={`tier-medal tier-medal--${tier.name.toLowerCase()} flex-none m-0 w-14 h-14 max-[900px]:w-10 max-[900px]:h-10 rounded-full grid place-items-center bg-[rgba(255,255,255,0.1)] text-[#E2E8F0] shadow-[0_0_0_1px_rgba(255,255,255,0.2)] border-0 [&_svg]:w-[26px] [&_svg]:h-[26px] max-[900px]:[&_svg]:w-[18px] max-[900px]:[&_svg]:h-[18px]`}><Medal size={26} /></span>
-        <div className="tier-strip-main flex flex-col gap-[10px] flex-1 min-w-0 w-auto max-w-none">
-          <p className="m-0 text-[16px] flex items-center flex-wrap gap-x-[10px] gap-y-[6px] max-[639px]:gap-[6px] w-full text-[#fff]">
-            <span className="tier-headline whitespace-nowrap flex-[0_1_auto] min-w-0">You’re a <strong className={`font-bold ${tier.name === 'Silver' ? 'inline-block py-[1px] px-[10px] rounded-full bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.22)] text-[#fff]' : `tier-word tier-word--${tier.name.toLowerCase()} text-[#fff]`}`}>{tier.name}</strong> recycler</span>
-            <span className="tier-gain inline-flex w-fit max-w-max items-center whitespace-nowrap flex-none m-0 py-[2px] px-[10px] max-[639px]:py-[2px] max-[639px]:px-2 rounded-full text-[14px] max-[639px]:text-[11px] font-semibold leading-[1.5] bg-[rgba(59,130,246,0.2)] text-[#BFDBFE] border border-[rgba(96,165,250,0.3)]">+60 points this month</span>
-          </p>
-          <div className="tier-strip-progress flex items-center gap-3 w-full">
-            <div className="tier-bar relative flex-1 min-w-0 flex items-center [&>.progress]:flex-1 [&>.progress]:h-2 [&>.progress]:rounded-full [&>.progress]:bg-[rgba(255,255,255,0.15)] [&_.progress>span]:!bg-[linear-gradient(90deg,#94A3B8_0%,#CBD5E1_35%,#F59E0B_100%)] [&_.progress>span]:rounded-full">
-              <ProgressBar value={tier.progress} />
-              {tier.next && <span className="tier-bar-goal absolute right-[-4px] top-1/2 -translate-y-1/2 w-5 h-5 rounded-full grid place-items-center bg-[#1E293B] text-[#FBBF24] border border-[rgba(251,191,36,0.5)] shadow-[0_0_0_2px_#fff,0_0_0_3px_#FDE68A]" title={`${tier.next} at ${tier.nextAt?.toLocaleString()} points`}><Crown size={11} /></span>}
-            </div>
-            <span className="flex-none text-[14px] font-semibold whitespace-nowrap text-[#CBD5E1] [&_b]:text-[#fff]"><b>{data.user.lifetimePoints.toLocaleString()}</b>{tier.nextAt ? ` / ${tier.nextAt.toLocaleString()} points` : ' points'}</span>
-          </div>
-          <small className="block w-full m-0 text-[14px] font-medium text-[#CBD5E1]">{tier.next ? <>{tier.remaining.toLocaleString()} points to <b className={`font-bold tier-word tier-word--${tier.next.toLowerCase()} ${tier.next === 'Gold' ? 'text-[#FBBF24]' : ''}`}>{tier.next}</b>, about {Math.max(1, Math.ceil(tier.remaining / 60))} more items.</> : 'You’ve reached the top tier. Thank you!'}</small>
+const BADGES = [
+  { icon: Leaf, bg: '#DCFCE7', color: '#15803D', border: '#86EFAC', label: 'First Drop-Off' },
+  { icon: Recycle, bg: '#DBEAFE', color: '#1D4ED8', border: '#93C5FD', label: 'Waste Diverter' },
+  { icon: ShieldCheck, bg: '#EDE9FE', color: '#6D28D9', border: '#C4B5FD', label: 'Zero-Strike' },
+  { icon: Zap, bg: '#FEF3C7', color: '#B45309', border: '#FCD34D', label: 'Fast Starter' },
+  { icon: Trophy, bg: '#FFE4E6', color: '#BE123C', border: '#FDA4AF', label: 'Eco Leader' },
+]
+
+export function DashboardPage({ go }: { go: (v: string) => void }) {
+  const {
+    data: { me, items, bookings, slots, tickets, leaderboard },
+  } = useWorkspace()
+
+  const tier = getTier(me.lifetimePoints)
+  const t = TIER_STYLES[tier.name]
+  const activeBooking = bookings.find((b) => b.status === 'BOOKED' || b.status === 'JOINED')
+  const activeTicket = tickets.find((tk) => !['DONE', 'REMOVED'].includes(tk.status))
+  const openSlot = slots.find((x) => x.status === 'OPEN')
+  const nextSlot = activeBooking ? slots.find((x) => x.id === activeBooking.slotId) : undefined
+
+  const completedItems = items.filter((i) => i.status === 'REUSED' || i.status === 'RECYCLED')
+  const reusedCount = items.filter((i) => i.status === 'REUSED').length
+  const recycledCount = items.filter((i) => i.status === 'RECYCLED').length
+  const inspectingCount = items.length - completedItems.length
+  const divertedUnits = completedItems.reduce((n, i) => n + units(i.actualWeightKg ?? 0), 0)
+  const divertedKg = divertedUnits / 100
+  const co2Saved = (divertedKg * 1.44).toFixed(1)
+  const monthPts = leaderboard.find((a) => a.mine)?.monthly ?? 0
+  const initials = me.name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  // Compute badge count dynamically from real state
+  const earnedBadges = Math.min(
+    5,
+    (items.length > 0 ? 1 : 0) +
+      (divertedUnits > 0 ? 1 : 0) +
+      ((me.strikeCount ?? 0) === 0 ? 1 : 0) +
+      (me.lifetimePoints >= 1000 ? 1 : 0) +
+      (me.lifetimePoints >= 1500 ? 1 : 0),
+  )
+
+  // Compute 3-node bar fill percentage (Bronze 0..1000 -> 50%, Silver 1000..1500 -> 100%)
+  const barPct =
+    tier.name === 'Bronze'
+      ? Math.max(8, Math.min(48, Math.round((me.lifetimePoints / 1000) * 50)))
+      : tier.name === 'Silver'
+        ? Math.max(52, Math.min(96, 50 + Math.round(((me.lifetimePoints - 1000) / 500) * 50)))
+        : 100
+
+  const divertedPct = Math.min(100, Math.round((completedItems.length / Math.max(1, items.length)) * 100))
+
+  const impactDots = [
+    ...Array(Math.min(12, inspectingCount)).fill('bg-amber-400'),
+    ...Array(Math.min(12, reusedCount)).fill('bg-emerald-500'),
+    ...Array(Math.min(12, recycledCount)).fill('bg-blue-500'),
+  ].slice(0, 18)
+
+  return (
+    <div className="space-y-5">
+      {/* Contextual Left-Accent Banner */}
+      <section
+        className={`flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200/90 border-l-[3px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(15,30,54,0.05)] ${
+          activeTicket
+            ? 'border-l-emerald-500'
+            : activeBooking
+              ? 'border-l-[#1D4ED8]'
+              : openSlot
+                ? 'border-l-amber-500'
+                : 'border-l-[#1D4ED8]'
+        }`}
+      >
+        <div
+          className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
+            activeTicket
+              ? 'bg-emerald-50 text-emerald-700'
+              : 'bg-blue-50 text-[#1D4ED8]'
+          }`}
+        >
+          {activeTicket ? <Sparkles className="w-5 h-5" /> : <CalendarDays className="w-5 h-5" />}
         </div>
-      </div>
-        <div className="tier-strip-footer flex items-center justify-between gap-4 w-full pt-[14px] border-t border-[rgba(255,255,255,0.1)] [&>.button]:flex-none [&>.button]:py-2 [&>.button]:px-[14px] [&>.button]:text-[13px] [&>.button]:font-medium [&>.button]:whitespace-nowrap max-[900px]:[&>.button]:py-[7px] max-[900px]:[&>.button]:px-3 max-[900px]:[&>.button]:text-[12.5px] [&>.button]:bg-[rgba(255,255,255,0.1)] [&>.button]:text-[#fff] [&>.button]:border [&>.button]:border-[rgba(255,255,255,0.2)] [&>.button]:shadow-none [&>.button]:hover:bg-[rgba(255,255,255,0.2)]">
-          <div className="tier-strip-badges flex-none flex flex-row items-center pl-0 border-l-0 gap-3">
-            <p className="m-0 text-[12px] text-[#CBD5E1] whitespace-nowrap flex-none max-[639px]:inline max-[639px]:text-[11px]">Badges earned</p>
-            <div className="flex items-center gap-2">
-              <span className="earned badge--leaf w-9 h-9 max-[900px]:w-8 max-[900px]:h-8 max-[639px]:w-[30px] max-[639px]:h-[30px] rounded-full grid place-items-center bg-[rgba(16,185,129,0.2)] text-[#6EE7B7] [&_svg]:w-[15px] [&_svg]:h-[15px]" title="First drop-off"><Leaf /></span>
-              <span className="earned badge--recycle w-9 h-9 max-[900px]:w-8 max-[900px]:h-8 max-[639px]:w-[30px] max-[639px]:h-[30px] rounded-full grid place-items-center bg-[rgba(14,165,233,0.2)] text-[#7DD3FC] [&_svg]:w-[15px] [&_svg]:h-[15px]" title="10 items recycled"><Recycle /></span>
-              <span className="earned badge--energy w-9 h-9 max-[900px]:w-8 max-[900px]:h-8 max-[639px]:w-[30px] max-[639px]:h-[30px] rounded-full grid place-items-center bg-[rgba(245,158,11,0.2)] text-[#FCD34D] [&_svg]:w-[15px] [&_svg]:h-[15px]" title="Fast handover"><Zap /></span>
-              <span className="w-9 h-9 max-[900px]:w-8 max-[900px]:h-8 max-[639px]:w-[30px] max-[639px]:h-[30px] rounded-full grid place-items-center bg-transparent border-[1.5px] border-dashed border-[rgba(255,255,255,0.25)] text-[#94A3B8] [&_svg]:w-[15px] [&_svg]:h-[15px]" title="Reach Gold to unlock"><Crown /></span>
-            </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[14px] font-bold text-[#0F172A]">
+            {activeTicket
+              ? `Live Queue Ticket · ${activeTicket.number} (${activeTicket.status})`
+              : activeBooking
+                ? `Upcoming Priority Drop-Off · ${activeBooking.number}`
+                : openSlot
+                  ? 'Atrium Booth A is LIVE now — Ready to drop off e-waste?'
+                  : 'Atrium Booth A · Drop-Off Schedule'}
           </div>
-          <Button variant="secondary" onClick={() => navigate('Rewards')}>See rewards</Button>
+          <div className="text-[12.5px] text-[#64748B] mt-0.5 tabular-nums">
+            {activeTicket
+              ? activeTicket.status === 'CALLED'
+                ? 'Proceed to the Atrium Booth A counter now.'
+                : `Queue skips used: ${activeTicket.skips}/${activeTicket.bookingId ? 3 : 2}`
+              : activeBooking && nextSlot
+                ? `${myt(nextSlot.start)} MYT · ${activeBooking.items.length} declared item${activeBooking.items.length === 1 ? '' : 's'}`
+                : 'Mon, Wed & Fri · 09:00–11:00 and 15:00–17:00 MYT'}
+          </div>
         </div>
-    </section>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => go('Live Queue')}
+            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#334155] transition-colors"
+          >
+            Live Queue
+          </button>
+          <button
+            type="button"
+            onClick={() => go('Book Slot')}
+            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold transition-colors"
+          >
+            {activeBooking ? 'View Booking' : 'Book Slot'}
+          </button>
+        </div>
+      </section>
 
-    <div className="stats-grid stats-grid--three stats-bento grid grid-cols-3 gap-5 mb-5 max-[767px]:grid-cols-2 max-[767px]:gap-[10px] max-[767px]:mb-[14px] [&>.stat-card]:min-w-0 [&>.stat-card:nth-child(1)]:bg-[#ECFDF5] [&>.stat-card:nth-child(1)]:border-[#A7F3D0] [&>.stat-card:nth-child(1)_.stat-icon]:!bg-[#D1FAE5] [&>.stat-card:nth-child(1)_.stat-icon]:!text-[#059669] [&>.stat-card:nth-child(1)_small]:text-[#047857] [&>.stat-card:nth-child(2)]:bg-[#EFF6FF] [&>.stat-card:nth-child(2)]:border-[#BFDBFE] [&>.stat-card:nth-child(2)_.stat-icon]:!bg-[#DBEAFE] [&>.stat-card:nth-child(2)_.stat-icon]:!text-[#2563EB] [&>.stat-card:nth-child(2)_strong]:text-[#1E3A8A] [&>.stat-card:nth-child(2)_small]:text-[#1D4ED8] [&>.stat-card:nth-child(3)]:bg-[#FFFBEB] [&>.stat-card:nth-child(3)]:border-[#FDE68A] [&>.stat-card:nth-child(3)_.stat-icon]:!bg-[#FEF3C7] [&>.stat-card:nth-child(3)_.stat-icon]:!text-[#D97706] [&>.stat-card:nth-child(3)_small]:text-[#15803D] max-[767px]:[&>.stat-card:nth-child(2)]:order-[-1] max-[767px]:[&>.stat-card:nth-child(2)]:col-span-full max-[767px]:[&>.stat-card:nth-child(2)]:flex max-[767px]:[&>.stat-card:nth-child(2)]:flex-row max-[767px]:[&>.stat-card:nth-child(2)]:items-center max-[767px]:[&>.stat-card:nth-child(2)]:gap-[14px] max-[767px]:[&>.stat-card:nth-child(2)]:py-3 max-[767px]:[&>.stat-card:nth-child(2)]:px-4 max-[767px]:[&>.stat-card:nth-child(2)_.stat-icon]:w-10 max-[767px]:[&>.stat-card:nth-child(2)_.stat-icon]:h-10 max-[767px]:[&>.stat-card:nth-child(2)_.stat-icon]:flex-none max-[767px]:[&>.stat-card:nth-child(2)_.stat-icon]:m-0 max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:flex-1 max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:min-w-0 max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:grid max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:grid-cols-[minmax(0,1fr)_auto] max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:gap-x-2 max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:gap-y-[2px] max-[767px]:[&>.stat-card:nth-child(2)>div:last-child]:items-center max-[767px]:[&>.stat-card:nth-child(2)_strong]:col-start-1 max-[767px]:[&>.stat-card:nth-child(2)_strong]:row-start-1 max-[767px]:[&>.stat-card:nth-child(2)_strong]:text-[24px] max-[767px]:[&>.stat-card:nth-child(2)_strong]:font-bold max-[767px]:[&>.stat-card:nth-child(2)_strong]:leading-[1.15] max-[767px]:[&>.stat-card:nth-child(2)_strong]:m-0 max-[767px]:[&>.stat-card:nth-child(2)_small]:col-start-2 max-[767px]:[&>.stat-card:nth-child(2)_small]:row-start-1 max-[767px]:[&>.stat-card:nth-child(2)_small]:self-center max-[767px]:[&>.stat-card:nth-child(2)_small]:m-0 max-[767px]:[&>.stat-card:nth-child(2)_small]:py-[3px] max-[767px]:[&>.stat-card:nth-child(2)_small]:px-[10px] max-[767px]:[&>.stat-card:nth-child(2)_small]:rounded-full max-[767px]:[&>.stat-card:nth-child(2)_small]:bg-[#DBEAFE] max-[767px]:[&>.stat-card:nth-child(2)_small]:text-[13px] max-[767px]:[&>.stat-card:nth-child(2)_small]:font-semibold max-[767px]:[&>.stat-card:nth-child(2)_small]:whitespace-nowrap max-[767px]:[&>.stat-card:nth-child(2)_span]:col-span-full max-[767px]:[&>.stat-card:nth-child(2)_span]:row-start-2 max-[767px]:[&>.stat-card:nth-child(2)_span]:text-[14px] max-[767px]:[&>.stat-card:nth-child(2)_span]:text-[#64748B] max-[767px]:[&>.stat-card:nth-child(2)_span]:m-0 max-[767px]:[&>.stat-card:not(:nth-child(2))]:flex max-[767px]:[&>.stat-card:not(:nth-child(2))]:flex-row max-[767px]:[&>.stat-card:not(:nth-child(2))]:flex-nowrap max-[767px]:[&>.stat-card:not(:nth-child(2))]:items-center max-[767px]:[&>.stat-card:not(:nth-child(2))]:justify-start max-[767px]:[&>.stat-card:not(:nth-child(2))]:gap-[10px] max-[767px]:[&>.stat-card:not(:nth-child(2))]:p-3 max-[767px]:[&>.stat-card:not(:nth-child(2))]:text-left max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon]:flex-[0_0_40px] max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon]:w-10 max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon]:h-10 max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon]:m-0 max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon_svg]:w-5 max-[767px]:[&>.stat-card:not(:nth-child(2))_.stat-icon_svg]:h-5 max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:flex max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:flex-col max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:items-start max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:flex-1 max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:min-w-0 max-[767px]:[&>.stat-card:not(:nth-child(2))>div:last-child]:gap-[2px] max-[767px]:[&>.stat-card:not(:nth-child(2))_strong]:text-[20px] max-[767px]:[&>.stat-card:not(:nth-child(2))_strong]:font-bold max-[767px]:[&>.stat-card:not(:nth-child(2))_strong]:leading-[1.15] max-[767px]:[&>.stat-card:not(:nth-child(2))_strong]:m-0 max-[767px]:[&>.stat-card:not(:nth-child(2))_span]:text-[14px] max-[767px]:[&>.stat-card:not(:nth-child(2))_span]:text-[#64748B] max-[767px]:[&>.stat-card:not(:nth-child(2))_span]:m-0 max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:text-[13px] max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:font-medium max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:mt-[2px] max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:mb-0 max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:whitespace-nowrap max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:overflow-hidden max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:text-ellipsis max-[767px]:[&>.stat-card:not(:nth-child(2))_small]:max-w-full">
-      <StatCard icon={<PackageCheck />} value="14 items" label="Total handed in" trend="3 still being checked" tone="items" />
-      <StatCard icon={<Recycle />} value="8.6 kg" label="E-waste kept from landfill" trend="+1.3 kg this month" tone="waste" />
-      <StatCard icon={<Leaf />} value="12.4 kg" label="CO₂ saved" trend="Like planting 1 tree" tone="carbon" />
-    </div>
+      {/* Main 2-Column Dashboard Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 flex flex-col gap-5">
+          {/* Metallic Recycler Level & Progress Card */}
+          <section
+            className="rounded-xl border p-5 shadow-[0_1px_3px_rgba(15,30,54,0.05)]"
+            style={{ background: t.cardBg, borderColor: t.cardBorder }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[14.5px] font-bold text-[#0F172A]">
+                Recycler Level &amp; Progress
+              </h2>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums border"
+                style={{
+                  background: t.pillBg,
+                  color: t.pillColor,
+                  borderColor: t.pillBorder,
+                }}
+              >
+                +{monthPts} pts this month
+              </span>
+            </div>
 
-    <div className="campus-dashboard-grid grid grid-cols-1 gap-[17px] items-start max-[767px]:gap-3">
-      <Card className="recent-list-card overflow-hidden">
-        <div className="section-heading flex items-center justify-between gap-3 max-[767px]:py-[14px] max-[767px]:px-4 max-[767px]:items-center max-[767px]:[&>div:first-child]:min-w-0 max-[767px]:[&_p]:hidden max-[767px]:[&_.button]:flex-none max-[767px]:[&_.button]:h-8 max-[767px]:[&_.button]:px-[6px]"><div><h3 className="m-0">Recent items</h3></div><Button variant="ghost" size="sm" onClick={() => navigate('My Items')}>View all <ChevronRight size={16} /></Button></div>
-        <div className="recent-list !pt-0 [&>button]:w-full [&>button]:min-h-[62px] [&>button]:py-[9px] [&>button]:px-[18px] [&>button]:border-0 [&>button]:border-t [&>button]:border-[#F1F5F9] [&>button]:first:border-t-0 [&>button]:!bg-[#fff] [&>button]:hover:!bg-[#F8FAFC] [&>button]:grid [&>button]:items-center [&>button]:grid-cols-[auto_1fr_auto_auto] [&>button]:gap-3 [&>button]:text-left [&>button]:text-[var(--text)] [&>button>span:nth-child(2)]:flex [&>button>span:nth-child(2)]:flex-col [&>button>span:nth-child(2)]:gap-1 [&_strong]:text-[14px] [&_small]:text-[13px] [&_small]:text-[var(--muted)] [&_small]:whitespace-nowrap [&_small]:overflow-hidden [&_small]:text-ellipsis [&>button>svg]:text-[#a3aaa6] [&_.item-icon]:w-[39px] [&_.item-icon]:h-[39px] [&_.item-icon]:grid [&_.item-icon]:place-items-center [&_.item-icon]:rounded-[10px] [&_.item-icon]:flex-none [&_.item-icon--good]:!bg-[#DCFCE7] [&_.item-icon--good]:!text-[#16A34A] [&_.item-icon--danger]:!bg-[#FEE2E2] [&_.item-icon--danger]:!text-[#DC2626] [&_.item-icon--progress]:!bg-[#DBEAFE] [&_.item-icon--progress]:!text-[#2563EB] max-[767px]:[&>button]:grid-cols-[auto_minmax(0,1fr)_auto] max-[767px]:[&>button]:py-3 max-[767px]:[&>button]:px-4 max-[767px]:[&>button]:min-h-[64px] max-[767px]:[&>button>svg]:hidden max-[767px]:[&_.status]:col-start-3 max-[767px]:[&_.status]:text-[12px] max-[767px]:[&_.status]:py-[3px] max-[767px]:[&_.status]:px-2 max-[767px]:[&_strong]:overflow-hidden max-[767px]:[&_strong]:text-ellipsis max-[767px]:[&_strong]:whitespace-nowrap max-[767px]:[&_.item-id]:hidden">{campusItems.map((item) => <button key={item.id} className={`row--${itemTone(item.status)}`} onClick={() => (openItem ? openItem(item.id) : navigate('My Items'))}><ItemIcon category={item.category} status={item.status} /><span><strong>{item.name}</strong><small><span className="item-id">{item.id} · </span>{item.date}</small></span><StatusBadge>{item.status}</StatusBadge><ChevronRight size={17} /></button>)}</div>
-      </Card>
+            <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative shrink-0">
+                  <div
+                    className="w-11 h-11 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white font-bold text-xs flex items-center justify-center shadow-sm"
+                    style={{ border: `2px solid ${t.avatarBorder}` }}
+                  >
+                    {initials}
+                  </div>
+                  <span
+                    className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center shadow-sm border"
+                    style={{
+                      background: t.pillBg,
+                      color: t.pillColor,
+                      borderColor: t.pillBorder,
+                    }}
+                  >
+                    <Award className="w-3 h-3" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[14.5px] font-bold text-[#0F172A] truncate">{me.name}</div>
+                  <div className="text-[12px] text-[#475569]">
+                    {t.title} ·{' '}
+                    <span className="tabular-nums font-semibold">
+                      {me.lifetimePoints.toLocaleString()} lifetime pts
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => go('Profile')}
+                className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 border hover:opacity-90 transition-opacity"
+                style={{
+                  background: t.pillBg,
+                  color: t.pillColor,
+                  borderColor: t.pillBorder,
+                }}
+              >
+                <Award className="w-3.5 h-3.5" />
+                {t.pill}
+              </button>
+            </div>
+
+            {/* 3-Tier Metallic Progress Track */}
+            <div className="mt-6">
+              <div className="relative flex items-start justify-between">
+                <div
+                  className="absolute left-[14px] right-[14px] top-[12px] h-[8px] rounded-full overflow-hidden"
+                  style={{ background: t.trackBg }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${barPct}%`, background: t.barBg }}
+                  />
+                </div>
+
+                {/* Bronze Node */}
+                <div className="relative z-10 flex flex-col items-start">
+                  <div className="h-[32px] flex items-center justify-center">
+                    <div
+                      className="rounded-full flex items-center justify-center"
+                      style={{
+                        width: tier.name === 'Bronze' ? 32 : 28,
+                        height: tier.name === 'Bronze' ? 32 : 28,
+                        border: '2px solid #C27848',
+                        background:
+                          'linear-gradient(135deg, rgb(251,240,228) 0%, rgb(194,120,72) 100%)',
+                        boxShadow:
+                          tier.name === 'Bronze'
+                            ? '0 0 0 4px #FBF0E4, 0 4px 6px -1px rgba(0,0,0,0.1)'
+                            : '0 1px 1px rgba(0,0,0,0.05)',
+                      }}
+                    >
+                      <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
+                    </div>
+                  </div>
+                  <div className="pt-1.5 text-[11.5px] leading-[15px]">
+                    <div style={{ color: '#6E3900', fontWeight: tier.name === 'Bronze' ? 700 : 500 }}>
+                      Bronze
+                    </div>
+                    <div className="font-semibold text-[#475569] tabular-nums">0 pts</div>
+                  </div>
+                </div>
+
+                {/* Silver Node */}
+                <div className="relative z-10 flex flex-col items-center">
+                  <div className="h-[32px] flex items-center justify-center">
+                    {tier.name === 'Bronze' ? (
+                      <div
+                        className="w-[28px] h-[28px] rounded-full shadow-sm"
+                        style={{ background: '#EDF2F7', border: '2px solid #94A3B8' }}
+                      />
+                    ) : (
+                      <div
+                        className="rounded-full flex items-center justify-center"
+                        style={{
+                          width: tier.name === 'Silver' ? 32 : 28,
+                          height: tier.name === 'Silver' ? 32 : 28,
+                          border: '2px solid #64748B',
+                          background:
+                            'linear-gradient(135deg, rgb(255,255,255) 0%, rgb(100,116,139) 100%)',
+                          boxShadow:
+                            tier.name === 'Silver'
+                              ? '0 0 0 4px #EDF2F7, 0 4px 6px -1px rgba(0,0,0,0.1)'
+                              : '0 1px 1px rgba(0,0,0,0.05)',
+                        }}
+                      >
+                        <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-1.5 text-[11.5px] leading-[15px] text-center">
+                    <div
+                      style={{
+                        color: tier.name === 'Silver' ? '#1A1B23' : '#475569',
+                        fontWeight: tier.name === 'Silver' ? 700 : 500,
+                      }}
+                    >
+                      Silver
+                    </div>
+                    <div className="font-semibold text-[#475569] tabular-nums">1,000 pts</div>
+                  </div>
+                </div>
+
+                {/* Gold Node */}
+                <div className="relative z-10 flex flex-col items-end">
+                  <div className="h-[32px] flex items-center justify-center">
+                    {tier.name === 'Gold' || tier.name === 'Champion' ? (
+                      <div
+                        className="w-[32px] h-[32px] rounded-full flex items-center justify-center"
+                        style={{
+                          border: '2px solid #D97706',
+                          background:
+                            'linear-gradient(135deg, rgb(255,243,199) 0%, rgb(217,119,6) 100%)',
+                          boxShadow: '0 0 0 4px #FFF3C7, 0 4px 6px -1px rgba(0,0,0,0.1)',
+                        }}
+                      >
+                        <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
+                      </div>
+                    ) : (
+                      <div
+                        className="w-[28px] h-[28px] rounded-full shadow-sm"
+                        style={{ background: '#FFFBEB', border: '2px solid #F59E0B' }}
+                      />
+                    )}
+                  </div>
+                  <div className="pt-1.5 text-[11.5px] leading-[15px] text-right">
+                    <div
+                      style={{
+                        color: '#92400E',
+                        fontWeight: tier.name === 'Gold' || tier.name === 'Champion' ? 700 : 500,
+                      }}
+                    >
+                      Gold
+                    </div>
+                    <div className="font-semibold text-[#475569] tabular-nums">1,500 pts</div>
+                  </div>
+                </div>
+              </div>
+              {tier.next && (
+                <p className="text-[12px] text-[#475569] mt-3 tabular-nums">
+                  <strong>{tier.remaining.toLocaleString()} pts</strong> more to reach{' '}
+                  <strong>{tier.next}</strong>.
+                </p>
+              )}
+            </div>
+
+            {/* Colored Earned Badges Strip */}
+            <div
+              className="mt-4 pt-3.5 flex flex-wrap items-center justify-between gap-2 border-t"
+              style={{ borderColor: t.divider }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] text-[#64748B]">Badges earned:</span>
+                <div className="flex items-center gap-1.5">
+                  {BADGES.map((b, i) => {
+                    const Icon = b.icon
+                    return i < earnedBadges ? (
+                      <span
+                        key={b.label}
+                        title={b.label}
+                        className="w-6 h-6 rounded-full flex items-center justify-center border"
+                        style={{
+                          background: b.bg,
+                          color: b.color,
+                          borderColor: b.border,
+                        }}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <span
+                        key={b.label}
+                        title={`${b.label} (locked)`}
+                        className="w-6 h-6 rounded-full bg-white/50 border border-dashed"
+                        style={{ borderColor: t.emptyBadgeBorder }}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => go('Rewards')}
+                style={{ color: t.linkColor }}
+                className="text-[12.5px] font-semibold hover:underline inline-flex items-center gap-0.5"
+              >
+                See Rewards
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </section>
+
+          {/* Your Recycling Impact Card */}
+          <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5 flex-1 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[14.5px] font-bold text-[#0F172A]">Your Recycling Impact</h2>
+              <Pill tone="emerald">{divertedPct}% diverted</Pill>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-6">
+              <div className="flex flex-col items-center shrink-0">
+                <div className="relative w-[108px] h-[108px] grid place-items-center">
+                  <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="10" />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="none"
+                      stroke="#10B981"
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      pathLength="100"
+                      strokeDasharray={`${divertedPct} 100`}
+                    />
+                  </svg>
+                  <Leaf className="w-7 h-7 text-emerald-700 absolute" />
+                </div>
+                <span className="mt-2 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#14532D] text-[12px] font-bold tabular-nums">
+                  {co2Saved} kg CO₂
+                </span>
+                <span className="mt-1 text-[11.5px] font-medium text-[#059669]">
+                  {Math.max(1, Math.round(Number(co2Saved) / 12))} tree saved equiv.
+                </span>
+              </div>
+
+              <div className="flex-1 min-w-[180px] space-y-4">
+                <div>
+                  <div className="text-[12px] text-[#64748B]">E-waste diverted</div>
+                  <div className="text-[15px] font-extrabold text-[#0F172A] mt-0.5 tabular-nums">
+                    {kg(divertedKg)} <span className="text-[12px] text-slate-400 font-normal">(You)</span>
+                  </div>
+                  <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full bg-[#10B981] rounded-full transition-all duration-500"
+                      style={{ width: `${Math.max(items.length ? 8 : 0, divertedPct)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-semibold text-[#0F172A]">Items handed in</span>
+                    <span className="text-[#64748B] tabular-nums">{items.length} total</span>
+                  </div>
+                  {impactDots.length > 0 && (
+                    <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                      {impactDots.map((cls, i) => (
+                        <span key={i} className={`w-2.5 h-2.5 rounded-full ${cls}`} />
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <Pill tone="amber">{inspectingCount} in progress</Pill>
+                    <Pill tone="emerald">{reusedCount} reused</Pill>
+                    <Pill tone="blue">{recycledCount} recycled</Pill>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Recent Items */}
+        <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden flex flex-col">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Recent Items</h2>
+            <button
+              type="button"
+              onClick={() => go('My Items')}
+              className="text-[12.5px] font-semibold text-[#1D4ED8] hover:underline inline-flex items-center gap-0.5"
+            >
+              View all
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {items.length === 0 ? (
+            <div className="flex-1 grid place-items-center py-12 px-5 text-center text-[13px] text-slate-500">
+              No e-waste items handed in yet. Book a slot at Atrium Booth A to start earning
+              Eco-Points!
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 flex-1">
+              {items
+                .slice(-6)
+                .reverse()
+                .map((i) => (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => go('My Items')}
+                    className="w-full text-left px-5 py-3.5 flex items-center gap-3 hover:bg-slate-50/75 transition-colors"
+                  >
+                    {i.photo ? (
+                      <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
+                    ) : (
+                      <ItemThumbnail item={i} size="sm" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                        {i.model}
+                      </div>
+                      <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums">
+                        <span>{i.id}</span>
+                        <CopyIdButton value={i.id} label="Item ID" />
+                        <span>·</span>
+                        <span className="truncate">{i.category}</span>
+                      </div>
+                    </div>
+                    <Pill value={i.status} />
+                  </button>
+                ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
-  </>
+  )
 }

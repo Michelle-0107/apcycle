@@ -1,0 +1,436 @@
+import { useMemo, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import type { Handover, Item } from '@/types'
+import { SearchBox } from '@/shared/components/SearchBox'
+import { Pill } from '@/shared/components/Pill'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { OverlaySheet } from '@/shared/components/OverlaySheet'
+import {
+  DrawerConfirmLayer,
+  ItemPhoto,
+  ItemThumbnail,
+  openFromRow,
+} from '@/shared/components/uiHelpers'
+import { formatMYTShort } from '@/shared/components/BatchArtifacts'
+
+export function ReceiveHandover() {
+  const { data, run, pending } = useWorkspace()
+  const [search, setSearch] = useState('')
+  const [tab, setTab] = useState<'AWAITING' | 'CONFIRMED'>('AWAITING')
+  const [reviewId, setReviewId] = useState('')
+
+  const allMapped = useMemo(
+    () =>
+      data.handovers.map((h) => ({
+        h,
+        items: data.items.filter((i) => h.items.includes(i.id)),
+        collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorId,
+      })),
+    [data.handovers, data.items, data.accounts],
+  )
+
+  const tabRows = allMapped.filter((x) => x.h.status === tab)
+  const q = search.trim().toLowerCase()
+  const filtered = tabRows.filter(({ h, items, collector }) => {
+    if (!q) return true
+    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.visitor}`).join(' ')}`.toLowerCase()
+    return hay.includes(q)
+  })
+  const totalItemCount = tabRows.reduce((s, r) => s + r.items.length, 0)
+  const hasFilters = q !== ''
+  const reviewRow = allMapped.find((r) => r.h.id === reviewId)
+
+  const renderSafety = (items: Item[]) => {
+    const hazardCount = items.filter((it) => it.isHazardous).length
+    return hazardCount ? (
+      <Pill tone="red">
+        Hazardous{hazardCount < items.length ? ` (${hazardCount}/${items.length})` : ''} ·{' '}
+        {data.settings.hazardHours}h
+      </Pill>
+    ) : (
+      <span className="text-slate-500 whitespace-nowrap tabular-nums">
+        Standard · {data.settings.normalHours}h
+      </span>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+          Receive Handover
+        </h1>
+        {allMapped.some((x) => x.h.status === 'CONFIRMED') && (
+          <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+            {(['AWAITING', 'CONFIRMED'] as const).map((k) => {
+              const count = allMapped.filter((x) => x.h.status === k).length
+              const active = tab === k
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTab(k)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-white text-[#1D4ED8] shadow-sm'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {k === 'AWAITING' ? 'Awaiting' : 'Confirmed'}
+                  <span className="px-1.5 rounded-full bg-slate-200/80 text-[11px] font-bold tabular-nums text-slate-700">
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              placeholder="Search handover ID, item ID, model, or collector"
+              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px]"
+            />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-3 text-[12px]">
+              <span className="text-[#64748B] tabular-nums">
+                Showing {filtered.length} of {tabRows.length} handover checklists ({totalItemCount}{' '}
+                item{totalItemCount === 1 ? '' : 's'})
+              </span>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="text-[#1D4ED8] hover:underline font-semibold"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {!filtered.length ? (
+          <p className="py-12 text-center text-[13.5px] text-slate-500">
+            {tabRows.length ? 'No handovers match your filter.' : 'No pending handovers.'}
+          </p>
+        ) : (
+          <>
+            {/* Mobile Cards */}
+            <div className="md:hidden p-3 space-y-3 bg-slate-50">
+              {filtered.map(({ h, items, collector }) => (
+                <div
+                  key={h.id}
+                  onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
+                  className="group cursor-pointer rounded-lg bg-white border border-slate-200 p-3.5 space-y-3 text-[12px]"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1 font-bold text-slate-900 group-hover:text-[#1D4ED8] tabular-nums">
+                      <button type="button" data-row-action>
+                        {h.id}
+                      </button>
+                      <CopyIdButton value={h.id} label="Handover ID" />
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8]" />
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex gap-1">
+                      {items.slice(0, 2).map((it) => (
+                        <ItemThumbnail key={it.id} size="xs" item={it} />
+                      ))}
+                      {items.length > 2 && (
+                        <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
+                          +{items.length - 2}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-slate-600">
+                      <strong className="text-slate-900">
+                        {items.length} item{items.length === 1 ? '' : 's'}
+                      </strong>{' '}
+                      · {items.slice(0, 2).map((it) => it.model).join(', ')}
+                      {items.length > 2 ? ` +${items.length - 2} more` : ''}
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-100 pt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-slate-800">{collector}</div>
+                      <div className="text-slate-500 text-[12px] tabular-nums">
+                        {formatMYTShort(h.submittedAt)} MYT
+                      </div>
+                    </div>
+                    {renderSafety(items)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[660px] text-left text-[13.5px]">
+                <thead className="bg-slate-50 text-[12px] uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                  <tr>
+                    {['Handover ID', 'Items', 'Collector', 'SLA / Safety', 'Submitted (MYT)', ''].map(
+                      (label) => (
+                        <th key={label} className="px-4 py-3 font-semibold">
+                          {label}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map(({ h, items, collector }) => (
+                    <tr
+                      key={h.id}
+                      onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
+                      className="group cursor-pointer hover:bg-blue-50/40 transition-colors"
+                    >
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1 font-bold text-slate-900 group-hover:text-[#1D4ED8] tabular-nums">
+                          <button type="button" data-row-action>
+                            {h.id}
+                          </button>
+                          <CopyIdButton value={h.id} label="Handover ID" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="ap-handover-items flex items-center gap-2.5">
+                          <div className="flex gap-1">
+                            {items.slice(0, 2).map((it) => (
+                              <ItemThumbnail key={it.id} size="xs" item={it} />
+                            ))}
+                            {items.length > 2 && (
+                              <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
+                                +{items.length - 2}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-slate-600">
+                            <strong className="text-slate-900">
+                              {items.length} item{items.length === 1 ? '' : 's'}
+                            </strong>{' '}
+                            · {items.slice(0, 2).map((it) => it.model).join(', ')}
+                            {items.length > 2 ? ` +${items.length - 2} more` : ''}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-slate-700">{collector}</td>
+                      <td className="px-4 py-4">{renderSafety(items)}</td>
+                      <td className="px-4 py-4 whitespace-nowrap text-slate-600 tabular-nums text-[12.5px]">
+                        {formatMYTShort(h.submittedAt)}
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        {h.status === 'AWAITING' ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-blue-50/80 text-[#1D4ED8] hover:bg-blue-100 font-semibold text-[12px] transition-colors"
+                          >
+                            Review
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <Pill tone="emerald">Confirmed</Pill>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
+      {reviewRow && (
+        <HandoverReviewDrawer
+          handover={reviewRow.h}
+          items={reviewRow.items}
+          collector={reviewRow.collector}
+          normalHours={data.settings.normalHours}
+          hazardHours={data.settings.hazardHours}
+          pending={pending}
+          onClose={() => setReviewId('')}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.tech.receive({ id: reviewRow.h.id }),
+              `Handover ${reviewRow.h.id} confirmed — SLA started`,
+            )
+            if (ok) setReviewId('')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function HandoverReviewDrawer({
+  handover: h,
+  items,
+  collector,
+  normalHours,
+  hazardHours,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  handover: Handover
+  items: Item[]
+  collector: string
+  normalHours: number
+  hazardHours: number
+  pending: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  const [checked, setChecked] = useState<string[]>([])
+  const [discard, setDiscard] = useState(false)
+  const isAwaiting = h.status === 'AWAITING'
+  const allChecked = items.length > 0 && items.every((it) => checked.includes(it.id))
+  const requestClose = () => (isAwaiting && checked.length ? setDiscard(true) : onClose())
+
+  return (
+    <OverlaySheet
+      title={h.id}
+      idCopyValue={h.id}
+      idCopyLabel="Handover ID"
+      subtitle={`Collector: ${collector} · Submitted ${formatMYTShort(h.submittedAt)} MYT`}
+      headerBadge={
+        <Pill tone={isAwaiting ? 'amber' : 'emerald'}>
+          {isAwaiting ? 'Awaiting Receipt' : 'Confirmed'}
+        </Pill>
+      }
+      onRequestClose={requestClose}
+      wide
+      confirmOverlay={
+        discard && (
+          <DrawerConfirmLayer
+            tone="danger"
+            title="Discard verification progress?"
+            subtitle="Closing clears the items you checked."
+            cancelLabel="Keep checking"
+            confirmLabel="Discard & close"
+            onCancel={() => setDiscard(false)}
+            onConfirm={onClose}
+          />
+        )
+      }
+      footer={
+        isAwaiting ? (
+          <div className="flex gap-2 text-[13.5px] font-bold">
+            <button
+              type="button"
+              onClick={requestClose}
+              className="h-11 px-4 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#334155]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!allChecked || pending}
+              onClick={onConfirm}
+              className="h-11 flex-1 rounded-lg bg-[#1D4ED8] enabled:hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white transition-colors"
+            >
+              Confirm Receipt ({items.length} item{items.length === 1 ? '' : 's'})
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[#334155]"
+          >
+            Close
+          </button>
+        )
+      }
+    >
+      {isAwaiting ? (
+        <>
+          <p className="text-[13px] text-slate-600 leading-relaxed">
+            Check each item before confirming. Receipt starts each SLA and transfers custody to you.
+            No weight is passed from the Collector.
+          </p>
+          <label className="flex gap-3 items-center cursor-pointer text-[13.5px] font-bold py-1 text-[#0F172A]">
+            <input
+              type="checkbox"
+              className="w-4 h-4"
+              checked={allChecked}
+              ref={(el) => {
+                if (el) el.indeterminate = checked.length > 0 && !allChecked
+              }}
+              onChange={(e) =>
+                setChecked(e.target.checked ? items.map((it) => it.id) : [])
+              }
+            />
+            Mark all checked
+            <span className="ml-auto tabular-nums text-slate-500">
+              {checked.length} / {items.length}
+            </span>
+          </label>
+        </>
+      ) : (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[12.5px] text-emerald-900">
+          Confirmed on <strong>{formatMYTShort(h.confirmedAt)} MYT</strong>. Custody transferred to
+          Workbench.
+        </div>
+      )}
+
+      <div className="space-y-2.5">
+        {items.map((it) => {
+          const isChecked = checked.includes(it.id)
+          return (
+            <label
+              key={it.id}
+              className={`flex items-center gap-3 p-3 rounded-lg border text-[12px] text-slate-600 transition-colors ${
+                isAwaiting ? 'cursor-pointer' : ''
+              } ${isChecked ? 'bg-blue-50/70 border-blue-200' : 'border-slate-200 bg-white'}`}
+            >
+              {isAwaiting && (
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 shrink-0"
+                  checked={isChecked}
+                  aria-label={`Verify ${it.id} ${it.model}`}
+                  onChange={(e) =>
+                    setChecked((prev) =>
+                      e.target.checked
+                        ? [...prev, it.id]
+                        : prev.filter((id) => id !== it.id),
+                    )
+                  }
+                />
+              )}
+              <ItemPhoto size="sm" imageUrl={it.photo} alt={it.model} />
+              <span className="min-w-0 flex-1">
+                <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
+                <span className="tabular-nums">
+                  {it.id} · {it.category} · {it.visitor || '—'}
+                </span>
+              </span>
+              <span className="flex flex-col shrink-0 items-end gap-1">
+                {it.isHazardous && <Pill tone="red">Hazardous</Pill>}
+                <span className="tabular-nums">
+                  {it.isHazardous ? hazardHours : normalHours}h SLA
+                </span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+
+      {isAwaiting && (
+        <p className="text-[12px] text-slate-500">
+          Physical mismatch or missing item? Do not confirm — ask the Collector to cancel or
+          contact Admin to reassign.
+        </p>
+      )}
+    </OverlaySheet>
+  )
+}

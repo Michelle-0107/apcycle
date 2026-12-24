@@ -1,39 +1,136 @@
 import { useState } from 'react'
-import { useAppState } from '@/state/AppContext'
-import type { NotificationType } from '@/types'
-import { timeAgo } from '@/lib/format'
-import {
-  AlertTriangle,
-  Bell,
-  Gift,
-  Users,
-  Wrench,
-} from 'lucide-react'
-import { Button } from '@/shared/components/Button'
-import { Card } from '@/shared/components/Card'
-import { PageHeading } from '@/shared/components/PageHeading'
-import { Tabs } from '@/shared/components/Tabs'
+import { Bell, CheckCheck } from 'lucide-react'
+import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import { myt } from '@/lib/format'
+import { CenteredModal } from '@/shared/components/CenteredModal'
+import { Pill } from '@/shared/components/Pill'
 
-export const NOTIFICATION_ICONS: Record<NotificationType, typeof Bell> = { items: Wrench, queue: Users, rewards: Gift }
+export function NotificationsPage() {
+  const { data, run, unread, pending } = useWorkspace()
+  const [filter, setFilter] = useState<'All' | 'Unread'>('All')
+  const [selected, setSelected] = useState<{ message: string; at: string; read: boolean } | null>(
+    null,
+  )
 
-export function NotificationsScreen() {
-  const { data, markAllNotificationsRead, markNotificationRead } = useAppState()
-  const [filter, setFilter] = useState('All')
-  const list = data.notifications.filter((n) => filter === 'All' || n.type === filter.toLowerCase())
-  const typeTone: Record<NotificationType, string> = {
-    items: 'text-[#1E40AF] bg-[#EEF2F7]',
-    queue: 'text-[var(--accent)] bg-[#e3f5f3]',
-    rewards: 'text-[var(--primary)] bg-[var(--primary-light)]',
-  }
-  return <>
-    <PageHeading title="Notifications" description="Everything that's happened with your items, queue and rewards." action={<Button variant="ghost" onClick={() => markAllNotificationsRead()}>Mark all as read</Button>} />
-    <Tabs tabs={['All', 'Items', 'Queue', 'Rewards']} active={filter} onChange={setFilter} />
-    <Card className="notification-page mt-[17px] overflow-hidden [&>div]:min-h-[82px] [&>div]:py-[14px] [&>div]:px-[18px] [&>div]:flex [&>div]:items-start [&>div]:gap-[13px] [&>div]:border-b [&>div]:border-[var(--border)] [&>div:last-child]:border-b-0 [&>div]:relative max-[767px]:[&>div]:py-[14px] max-[767px]:[&>div]:px-4 max-[767px]:[&>div]:min-h-0 [&_p]:m-0 [&_p]:flex [&_p]:flex-col [&_p]:gap-[5px] [&_p]:pr-5 [&_strong]:text-[14px] [&_p_span]:text-[var(--muted)] [&_p_span]:text-[13px] [&_small]:text-[#64748B] [&_small]:text-[13px]">
-      {list.map((n) => {
-        const Icon = n.severity === 'warning' ? AlertTriangle : NOTIFICATION_ICONS[n.type]
-        return <div className={n.read ? 'cursor-default' : 'unread cursor-pointer bg-[#f9fcf9]'} key={n.id} onClick={() => { if (!n.read) markNotificationRead(n.id) }}><span className={`notification-type ${n.type} w-[39px] h-[39px] flex-none grid place-items-center rounded-[9px] [&_svg]:w-[18px] ${typeTone[n.type]}`}><Icon /></span><p><strong>{n.title}</strong><span>{n.body}</span><small>{timeAgo(n.createdAt)}</small></p>{!n.read && <i className="w-[7px] h-[7px] rounded-full bg-[var(--primary)] absolute right-[17px] top-5" />}</div>
-      })}
-      {!list.length && <div className="empty-state"><Bell size={28} /><strong>You’re all caught up</strong><span>New updates will appear here.</span></div>}
-    </Card>
-  </>
+  const list = data.notifications.filter((n) => filter === 'All' || !n.read)
+  const todayKey = myt(Date.now()).slice(0, -5)
+
+  return (
+    <div className="max-w-[820px] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+          Notifications
+        </h1>
+        <button
+          type="button"
+          disabled={!unread || data.me.status !== 'ACTIVE' || pending}
+          onClick={() => run(api.shared.read, 'All notifications marked as read')}
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155]"
+        >
+          <CheckCheck className="w-4 h-4 text-[#1D4ED8]" />
+          Mark all as read
+        </button>
+      </div>
+
+      <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+        {(['All', 'Unread'] as const).map((f) => {
+          const count = f === 'All' ? data.notifications.length : unread
+          return (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all ${
+                filter === f
+                  ? 'bg-white text-[#1D4ED8] shadow-sm'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              {f}
+              <span className="px-1.5 rounded-full bg-slate-200/80 text-[11px] font-bold tabular-nums text-slate-700">
+                {count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {list.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200/90 py-12 text-center text-[13px] text-slate-500">
+          No notifications match this filter.
+        </div>
+      ) : (
+        (['Today', 'Earlier'] as const).map((label) => {
+          const group = list.filter((n) => (myt(n.at).slice(0, -5) === todayKey) === (label === 'Today'))
+          if (!group.length) return null
+          return (
+            <section key={label} className="space-y-2">
+              <h2 className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
+                {label}
+              </h2>
+              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
+                {group.map((n, i) => {
+                  const [head, ...rest] = n.message.split(' · ')
+                  return (
+                    <button
+                      key={`${n.at}-${i}`}
+                      type="button"
+                      onClick={() => setSelected(n)}
+                      className={`w-full text-left flex gap-3 px-4 py-3.5 hover:bg-slate-50/75 transition-colors ${
+                        !n.read ? 'border-l-[3px] border-l-[#1D4ED8] bg-blue-50/30' : ''
+                      }`}
+                    >
+                      <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-50 text-[#1D4ED8] flex items-center justify-center mt-0.5">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div className="grow min-w-0">
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <span
+                            className={`text-[13px] ${
+                              !n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'
+                            }`}
+                          >
+                            {head}
+                          </span>
+                          <span className="text-[11.5px] text-slate-500 tabular-nums">
+                            {myt(n.at)}
+                          </span>
+                        </div>
+                        {rest.length > 0 && (
+                          <p className="mt-0.5 text-[12.5px] text-[#64748B] truncate">
+                            {rest.join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })
+      )}
+
+      {selected && (
+        <CenteredModal
+          title={selected.message.split(' · ')[0]}
+          subtitle={`${myt(selected.at)} MYT`}
+          headerBadge={<Pill tone={selected.read ? 'slate' : 'blue'}>{selected.read ? 'Read' : 'New'}</Pill>}
+          onRequestClose={() => setSelected(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[13.5px] text-[#334155]"
+            >
+              Close
+            </button>
+          }
+        >
+          <p className="text-[13.5px] text-[#334155] leading-relaxed">{selected.message}</p>
+        </CenteredModal>
+      )}
+    </div>
+  )
 }

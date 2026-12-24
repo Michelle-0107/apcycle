@@ -1,5 +1,5 @@
 :root {
-  --primary: #5379D8;
+  --primary: #1D4ED8;
   --primary-hover: #4266B5;
   --primary-light: #E8EFFA;
   --accent: #0EA5E9;
@@ -16,9 +16,11 @@
   --text: #25344B;
   --muted: #64748B;
   --border: #DFE6F0;
-  --background: #F2F6FB;
+  --background: #F2F4F5;
   --surface: #fff;
   --apc-navy: #111C33;
+  --nav-active: #203C6A;
+  --nav-text: #BAC6D8;
   --apc-gradient: linear-gradient(90deg, #4E76C0, #7BA0D6);
   --shadow: none;
   --shadow-lg: 0 16px 40px rgba(37, 52, 75, .14);
@@ -26,7 +28,7 @@
   --r-control: 8px;
   --r-tag: 6px;
   --radius: var(--r-panel);
-  font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--background);

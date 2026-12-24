@@ -1,0 +1,360 @@
+import { useEffect, useState } from 'react'
+import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react'
+import { api } from '@/services'
+import { useWorkspace } from '@/state/AppContext'
+import { RoleLabel, StandingBadge } from '../components/AdminBadges'
+import { AdminDrawer } from '../components/AdminDrawer'
+import { AccountDetailPage } from './AccountDetailPage'
+import type { AdminNavPayload } from './DashboardPage'
+
+const STATUS_TABS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'ACTIVE', label: 'Active' },
+  { key: 'INVITED', label: 'Invited' },
+  { key: 'DEACTIVATED', label: 'Inactive' },
+  { key: 'SUSPENDED', label: 'Suspended' },
+  { key: 'BANNED', label: 'Banned' },
+] as const
+
+export function Accounts({
+  initialAccountId,
+  go,
+}: {
+  initialAccountId?: string
+  go?: (page: string, payload?: AdminNavPayload) => void
+}) {
+  const { data, run, pending } = useWorkspace()
+  const [statusTab, setStatusTab] = useState<string>('ALL')
+  const [roleFilter, setRoleFilter] = useState<string>('ALL')
+  const [search, setSearch] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(initialAccountId ?? null)
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteRole, setInviteRole] = useState<'TECHNICIAN' | 'COLLECTOR'>('TECHNICIAN')
+  const [inviteName, setInviteName] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
+
+  useEffect(() => {
+    if (initialAccountId) setSelectedId(initialAccountId)
+  }, [initialAccountId])
+
+  const selectedAccount = data.accounts.find((a) => a.id === selectedId)
+  if (selectedAccount) {
+    return (
+      <AccountDetailPage
+        account={selectedAccount}
+        onBack={() => setSelectedId(null)}
+        go={go}
+      />
+    )
+  }
+
+  const activeTechCount = data.accounts.filter(
+    (a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE',
+  ).length
+
+  const counts: Record<string, number> = {
+    ALL: data.accounts.length,
+    ACTIVE: 0,
+    INVITED: 0,
+    DEACTIVATED: 0,
+    SUSPENDED: 0,
+    BANNED: 0,
+  }
+  for (const a of data.accounts) {
+    counts[a.status] = (counts[a.status] ?? 0) + 1
+  }
+
+  const q = search.trim().toLowerCase()
+  const filtered = data.accounts.filter((a) => {
+    if (statusTab !== 'ALL' && a.status !== statusTab) return false
+    if (roleFilter !== 'ALL' && a.role !== roleFilter) return false
+    if (q) {
+      const hay = `${a.name} ${a.email} ${a.id} ${RoleLabel(a.role)}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+
+  const workloadText = (id: string, role: string, status: string) => {
+    if (status === 'INVITED' || status === 'DEACTIVATED') return '—'
+    if (role === 'TECHNICIAN') {
+      const n = data.items.filter(
+        (i) =>
+          i.ownerTechId === id &&
+          ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+      ).length
+      return `${n} Open ${n === 1 ? 'Item' : 'Items'}`
+    }
+    if (role === 'COLLECTOR') {
+      const n = data.slots.filter(
+        (s) =>
+          s.collectorId === id &&
+          !['COMPLETED', 'TEMPORARILY_CLOSED'].includes(s.status),
+      ).length
+      return n > 0 ? `${n} Upcoming Slots` : 'No Upcoming Slots'
+    }
+    return '—'
+  }
+
+  return (
+    <div className="space-y-5 max-w-[1156px]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+          Accounts &amp; Moderation
+        </h1>
+        <button
+          type="button"
+          onClick={() => setInviteOpen(true)}
+          className="inline-flex items-center justify-center gap-2 h-[44px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[14px] font-semibold transition shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Invite Staff
+        </button>
+      </div>
+
+      {/* Status Underline Tabs */}
+      <div className="overflow-x-auto no-scrollbar border-b border-[#E2E8F0]">
+        <div role="tablist" aria-label="Filter accounts by status" className="flex items-center gap-6 min-w-max">
+          {STATUS_TABS.map((t) => {
+            const active = statusTab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatusTab(t.key)}
+                className={`relative pb-2.5 text-[14px] inline-flex items-center gap-2 whitespace-nowrap ${
+                  active
+                    ? 'font-semibold text-[#0F172A]'
+                    : 'font-medium text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                <span>{t.label}</span>
+                <span
+                  className={`inline-flex items-center justify-center min-w-[24px] h-[20px] px-1.5 rounded-[6px] text-[12px] font-semibold tabular-nums ${
+                    active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#475569]'
+                  }`}
+                >
+                  {counts[t.key] ?? 0}
+                </span>
+                {active && (
+                  <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#1D4ED8]" />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Search & Role Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, email, or ID..."
+            className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
+          />
+        </div>
+        <div className="relative w-full sm:w-[172px] shrink-0">
+          <select
+            aria-label="Filter by role"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="w-full h-[42px] pl-3.5 pr-8 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-medium text-[#0F172A] appearance-none cursor-pointer"
+          >
+            <option value="ALL">All roles</option>
+            <option value="ADMIN">Admin</option>
+            <option value="TECHNICIAN">Unified Technician</option>
+            <option value="COLLECTOR">Collector</option>
+            <option value="CAMPUS_USER">Campus User</option>
+          </select>
+          <ChevronDown className="w-4 h-4 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-10 text-center space-y-1.5">
+          <h3 className="text-[16px] font-semibold text-[#0F172A]">No matching accounts found</h3>
+          <p className="text-[14px] text-[#64748B]">Try adjusting your search or filters.</p>
+        </section>
+      ) : (
+        <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
+                  <th className="py-3.5 pl-6 pr-4">User</th>
+                  <th className="py-3.5 px-4">Role &amp; Account ID</th>
+                  <th className="py-3.5 px-4">Standing</th>
+                  <th className="py-3.5 px-4">Strikes</th>
+                  <th className="py-3.5 px-4">Workload</th>
+                  <th className="py-3.5 px-4">Points</th>
+                  <th className="py-3.5 pl-4 pr-6 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+                {filtered.map((u) => {
+                  const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
+                  const isProtectedTech =
+                    u.role === 'TECHNICIAN' &&
+                    u.status === 'ACTIVE' &&
+                    (activeTechCount <= 1 ||
+                      data.items.some(
+                        (i) =>
+                          i.ownerTechId === u.id &&
+                          ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+                      ))
+                  return (
+                    <tr
+                      key={u.id}
+                      onClick={() => setSelectedId(u.id)}
+                      className="hover:bg-[#F8FAFC] cursor-pointer transition"
+                    >
+                      <td className="py-4 pl-6 pr-4">
+                        <div className="font-semibold text-[#0F172A]">{u.name}</div>
+                        <div className="text-[12.5px] text-[#64748B] mt-0.5">{u.email}</div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="font-medium text-[#0F172A]">{RoleLabel(u.role)}</div>
+                        <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                          {u.id}
+                        </div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <StandingBadge account={u} isProtectedTech={isProtectedTech} />
+                      </td>
+                      <td className="py-4 px-4 tabular-nums font-semibold">
+                        {u.role !== 'CAMPUS_USER' ? (
+                          <span className="text-[#94A3B8] font-normal">—</span>
+                        ) : (
+                          <span
+                            className={
+                              (u.strikeCount ?? 0) >= 3 ? 'text-[#B91C1C]' : 'text-[#C2410C]'
+                            }
+                          >
+                            {u.strikeCount ?? 0} / 5
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4 text-[13px] font-medium text-[#334155]">
+                        {workloadText(u.id, u.role, u.status)}
+                      </td>
+                      <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                        {isOps
+                          ? `${u.opsPointsBalance} Ops pts`
+                          : u.role === 'ADMIN'
+                            ? '—'
+                            : u.status === 'BANNED'
+                              ? 'Voided'
+                              : `${u.ecoPoints} pts`}
+                      </td>
+                      <td
+                        className="py-4 pl-4 pr-6 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(u.id)}
+                          aria-label={`View ${u.name}`}
+                          className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+                        >
+                          {u.status === 'DEACTIVATED'
+                            ? 'Reactivate'
+                            : u.status === 'INVITED'
+                              ? 'Manage'
+                              : 'Details'}
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Invite Staff Drawer (v1.2: Collector / Technician only, self-activation) */}
+      <AdminDrawer
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title="Invite Staff Account"
+        subtitle="Creates an INVITED account awaiting self-activation"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setInviteOpen(false)}
+              className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={pending || !inviteName.trim() || !inviteEmail.trim()}
+              onClick={() =>
+                run(async () => {
+                  const res = await api.admin.invite({
+                    name: inviteName.trim(),
+                    email: inviteEmail.trim(),
+                    role: inviteRole,
+                  })
+                  setInviteName('')
+                  setInviteEmail('')
+                  setInviteOpen(false)
+                  return res
+                }, 'Staff invitation created')
+              }
+              className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              Send Invite
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Role</label>
+            <select
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value as 'TECHNICIAN' | 'COLLECTOR')}
+              className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
+            >
+              <option value="TECHNICIAN">Unified Technician</option>
+              <option value="COLLECTOR">Collector</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Full Name</label>
+            <input
+              type="text"
+              value={inviteName}
+              onChange={(e) => setInviteName(e.target.value)}
+              placeholder="e.g. Amir Hakim"
+              className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] text-[#0F172A]"
+            />
+          </div>
+          <div>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">APU Email</label>
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="amir.hakim@apu.edu.my"
+              className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] text-[#0F172A]"
+            />
+          </div>
+          <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
+            Staff accounts activate themselves via the invitation token link (no admin password
+            creation). Collectors begin with 75 / 75 Deposit Stake points.
+          </div>
+        </div>
+      </AdminDrawer>
+    </div>
+  )
+}

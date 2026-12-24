@@ -1,62 +1,135 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AppData, Redemption } from '@/types'
-import { getTier, type TierInfo } from '../data/tiers'
-import * as api from '../services/mockApi'
-
-interface AppContextValue {
-  data: AppData
-  tier: TierInfo
-  unreadCount: number
-  /** True while a write request is in flight. */
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+  useCallback,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { api } from '@/services'
+import type { Dashboard, Account } from '@/types'
+import { Loading, Failure } from '@/shared/components/EmptyErrorLoading'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
+interface WorkspaceState {
+  data: Dashboard
   pending: boolean
-  redeem: (rewardId: string) => Promise<Redemption>
-  markNotificationRead: (id: string) => Promise<void>
-  markAllNotificationsRead: () => Promise<void>
-  claim: (redemptionId: string) => Promise<void>
-  resetDemo: () => Promise<void>
+  unread: number
+  run: (job: () => Promise<unknown>, message?: string) => Promise<boolean>
+  ask: (title: string, detail: string, job: () => Promise<unknown>) => void
+  switchUser: (id: string) => void
+  signOut: () => void
 }
-
-const AppContext = createContext<AppContextValue | null>(null)
-
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(() => api.getSnapshot())
-  const [pending, setPending] = useState(false)
-
-  useEffect(() => api.subscribe(setData), [])
-
-  const run = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
-    setPending(true)
-    try { return await request() } finally { setPending(false) }
+const Context = createContext<WorkspaceState | null>(null)
+export const useWorkspace = () => useContext(Context)!
+export function Workspace({
+  children,
+  onSession,
+}: {
+  children: ReactNode
+  onSession: (a: Account | null) => void
+}) {
+  const [data, set] = useState<Dashboard>(),
+    [error, fail] = useState(''),
+    [pending, busy] = useState(false),
+    [toast, tell] = useState(''),
+    [dialog, show] = useState<{ title: string; detail: string; job: () => Promise<unknown> }>()
+  const serial = useRef(0),
+    lock = useRef(false)
+  const refresh = useCallback(async () => {
+    const n = ++serial.current
+    try {
+      const d = await api.shared.dashboard()
+      if (serial.current === n) {
+        set(d)
+        fail('')
+      }
+    } catch (e) {
+      if (serial.current === n) fail((e as Error).message)
+    }
   }, [])
-
-  const redeem = useCallback((rewardId: string) => run(async () => {
-    const result = await api.redeemReward(rewardId)
-    setData(result.data)
-    return result.redemption
-  }), [run])
-
-  const markNotificationRead = useCallback(async (id: string) => { setData(await api.markNotificationRead(id)) }, [])
-  const markAllNotificationsRead = useCallback(async () => { setData(await api.markAllNotificationsRead()) }, [])
-  const claim = useCallback((redemptionId: string) => run(async () => { setData(await api.claimRedemption(redemptionId)) }), [run])
-  const resetDemo = useCallback(() => run(async () => { setData(await api.resetDemoData()) }), [run])
-
-  const value = useMemo<AppContextValue>(() => ({
-    data,
-    tier: getTier(data.user.lifetimePoints),
-    unreadCount: data.notifications.filter((n) => !n.read).length,
-    pending,
-    redeem,
-    markNotificationRead,
-    markAllNotificationsRead,
-    claim,
-    resetDemo,
-  }), [data, pending, redeem, markNotificationRead, markAllNotificationsRead, claim, resetDemo])
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
-}
-
-export function useAppState(): AppContextValue {
-  const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useAppState must be used inside <AppProvider>')
-  return ctx
+  useEffect(() => {
+    void refresh()
+    const timer = setInterval(refresh, 5000)
+    window.addEventListener('storage', refresh)
+    window.addEventListener('apcycle-clock', refresh)
+    window.addEventListener('apcycle-demo', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('apcycle-clock', refresh)
+      window.removeEventListener('apcycle-demo', refresh)
+    }
+  }, [refresh])
+  useEffect(() => {
+    const t = setTimeout(() => tell(''), 4200)
+    return () => clearTimeout(t)
+  }, [toast])
+  async function run(job: () => Promise<unknown>, message = 'Saved') {
+    if (lock.current) return false
+    lock.current = true
+    busy(true)
+    try {
+      await job()
+      await refresh()
+      tell(message)
+      return true
+    } catch (e) {
+      tell((e as Error).message)
+      return false
+    } finally {
+      lock.current = false
+      busy(false)
+    }
+  }
+  const signOut = () =>
+    void run(async () => {
+      await api.auth.logout()
+      onSession(null)
+    })
+  if (error)
+    return (
+      <>
+        <Failure message={error} retry={refresh} />
+        <button onClick={signOut}>Sign out</button>
+      </>
+    )
+  if (!data) return <Loading />
+  return (
+    <Context.Provider
+      value={{
+        data,
+        run,
+        pending,
+        unread: data.notifications.filter((n) => !n.read).length,
+        ask: (title, detail, job) => show({ title, detail, job }),
+        signOut,
+        switchUser: (id) => void run(async () => onSession(await api.auth.demo({ id }))),
+      }}
+    >
+      {children}
+      {dialog && (
+        <ConfirmDialog
+          title={dialog.title}
+          detail={dialog.detail}
+          close={() => show(undefined)}
+          confirm={() => {
+            show(undefined)
+            void run(dialog.job)
+          }}
+        />
+      )}
+      {toast &&
+        createPortal(
+          <div
+            role="status"
+            className="apcycle-app fixed bottom-24 left-1/2 z-[90] -translate-x-1/2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white shadow-xl ap-pop-in"
+          >
+            {toast}
+          </div>,
+          document.body,
+        )}
+    </Context.Provider>
+  )
 }

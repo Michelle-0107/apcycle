@@ -1,3 +1,4 @@
+import {Monitor,Computer,Headphones,Recycle} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react'
 import { Card } from '@/shared/components/Card'
 import { StatusBadge } from '@/shared/components/StatusBadge'
-import { PageHeading } from '@/shared/components/PageHeading'
+
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
 
@@ -68,27 +69,37 @@ const CATEGORY_DETAILS: Record<string, CategoryDetail> = {
 export function GuideScreen() {
   const [open, setOpen] = useState('How to prepare your device')
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
-  const accepted = [{ n: 'Phones', i: Smartphone, t: 'Wipe data first' }, { n: 'Laptops', i: Laptop, t: 'Include charger if any' }, { n: 'Batteries', i: Zap, t: 'Tape terminals' }, { n: 'Chargers & cables', i: Cable, t: '' }, { n: 'Accessories', i: MousePointer2, t: '' }, { n: 'Tablets', i: Tablet, t: 'Wipe data first' }]
-  const today = new Date().getDay()
-  const booths: [string, string, number[]][] = [['Booth A – Block E', 'Mon–Fri · 10:00–17:00', [1, 2, 3, 4, 5]], ['Booth B – Atrium', 'Tue & Thu · 11:00–16:00', [2, 4]], ['Booth C – Library', 'Wed · 12:00–18:00', [3]]]
+  const accepted=[{n:'Laptop',i:Laptop,t:'Sign out & wipe drive'},{n:'Phone / Tablet',i:Smartphone,t:'Remove SIM & reset'},{n:'Battery / Powerbank',i:Zap,t:'Swollen OK (Fireproof Box)'},{n:'Charger / Cable',i:Cable,t:'Coil neatly, no loose ends'},{n:'Audio / Accessory',i:Headphones,t:'Earbuds, watches'},{n:'Peripheral',i:MousePointer2,t:'Keyboards & mice'},{n:'Monitor',i:Monitor,t:'Protect the screen'},{n:'Desktop',i:Computer,t:'Back up your data'},{n:'E-Waste / Metal',i:Recycle,t:'Other electronics'}]
+ const today = new Date(Date.now()+8*3600000).getUTCDay()
+  const booths: [string,string,number[]][]=[['Atrium Booth A','Mon, Wed, Fri · 09:00–11:00 / 15:00–17:00 MYT',[1,3,5]]]
   const accordions: Record<string, ReactNode> = {
     'How to prepare your device': <ol><li>Back up and securely wipe all personal data.</li><li>Remove your SIM and memory cards.</li><li>Tape exposed battery terminals before drop-off.</li></ol>,
     'Battery safety': <p>Place loose batteries in a clear bag and tape both terminals. Tell a collector immediately if a battery is hot, leaking, or swollen.</p>,
     'What happens to my item': <div className="lifecycle flex items-center gap-[6px] flex-wrap [&>span]:py-[6px] [&>span]:px-2 [&>span]:rounded-[var(--r-tag)] [&>span]:text-[var(--solder)] [&>span]:bg-[var(--primary-light)] [&>svg]:w-3"><span>Drop off</span><ChevronRight /><span>Assess</span><ChevronRight /><span>Repair / Reuse</span><ChevronRight /><span>Recycle</span></div>,
   }
-  const detail = activeCategory ? CATEGORY_DETAILS[activeCategory] : null
+const categories:Record<string,CategoryDetail>={
+ Laptop:CATEGORY_DETAILS.Laptops,
+ 'Phone / Tablet':{...CATEGORY_DETAILS.Phones,included:[...CATEGORY_DETAILS.Phones.included,...CATEGORY_DETAILS.Tablets.included]},
+ 'Battery / Powerbank':CATEGORY_DETAILS.Batteries,
+ 'Charger / Cable':CATEGORY_DETAILS['Chargers & cables'],
+ 'Audio / Accessory':{...CATEGORY_DETAILS.Accessories,icon:Headphones,included:['Earbuds','Watches']},
+ Peripheral:{...CATEGORY_DETAILS.Accessories,included:['Keyboards','Mice']},
+ Monitor:{icon:Monitor,included:['Monitor'],excluded:['Large appliances and white goods'],prep:['Protect the screen']},
+ Desktop:{icon:Computer,included:['Desktop computer'],excluded:['Medical equipment or contaminated devices'],prep:['Back up your data']},
+ 'E-Waste / Metal':{icon:Recycle,included:['Other electronics'],excluded:['Non-electronic household items'],prep:['Check with a collector before handover']}}
+ const detail=activeCategory?categories[activeCategory]:null
   const DetailIcon = detail?.icon
   return <>
-    <PageHeading title="Disposal Guide" />
-    <div className="policy-banner flex gap-[13px] py-4 px-[18px] mb-[23px] rounded-[10px] bg-[rgba(255,251,235,0.8)] border border-[rgba(253,230,138,0.8)] [&_svg]:flex-none [&_strong]:text-[14px] [&_p]:text-[13px] [&_p]:leading-[1.5] [&_p]:mt-1 [&_p]:mb-0"><AlertTriangle className="text-[#D97706]" /><div><strong className="text-[#92400E]">Non-returnable drop-off policy</strong><p className="text-[#78350F]">Once your item is accepted by a collector, it cannot be returned under any circumstances. Back up your data before handover.</p></div></div>
-    <div className="grid grid-cols-[1.8fr_0.7fr] gap-[19px] max-[1050px]:grid-cols-1 max-[767px]:gap-[14px]">
+    
+    <div className="policy-banner flex gap-[13px] py-4 px-[18px]  rounded-[10px] bg-[rgba(255,251,235,0.8)] border border-[rgba(253,230,138,0.8)] [&_svg]:flex-none [&_strong]:text-[14px] [&_p]:text-[13px] [&_p]:leading-[1.5] [&_p]:mt-1 [&_p]:mb-0"><AlertTriangle className="text-[#D97706]" /><div><strong className="text-[#92400E]">Non-returnable drop-off policy</strong><p className="text-[#78350F]">Once your item is accepted by a collector, it cannot be returned under any circumstances. Back up your data before handover.</p></div></div>
+    <div className="grid grid-cols-[2fr_1fr] gap-[19px] max-[1050px]:grid-cols-1 max-[767px]:gap-[14px]">
       <div>
-        <h3 className="text-[15px] m-0 mb-3">Accepted items</h3>
+        <h3 className="text-[15px] m-0 mb-3">Accepted e-waste categories</h3>
         <div className="grid grid-cols-3 gap-[11px] max-[767px]:grid-cols-2 max-[767px]:gap-[10px]">{accepted.map(({ n, i: Icon, t }) => <Card key={n} className="group flex flex-row items-center gap-3 p-0 min-h-0 overflow-hidden transition-[border-color,box-shadow] duration-[180ms] ease-in-out hover:border-[#93C5FD] hover:shadow-[0_1px_6px_rgba(15,23,42,0.08)]">
-          <button type="button" className="w-full flex flex-row items-center gap-3 py-[14px] px-4 max-[767px]:py-3 max-[767px]:px-[14px] min-h-0 border-0 bg-transparent cursor-pointer text-left rounded-[inherit] transition-colors duration-[180ms] ease-in-out hover:bg-[#F8FAFF]" onClick={() => setActiveCategory(n)} aria-haspopup="dialog">
+          <button type="button" className="relative w-full flex flex-col items-start gap-2 py-[14px] px-4 max-[767px]:py-3 max-[767px]:px-[14px] min-h-0 border-0 bg-transparent cursor-pointer text-left rounded-[inherit] transition-colors duration-[180ms] ease-in-out hover:bg-[#F8FAFF]" onClick={() => setActiveCategory(n)} aria-haspopup="dialog">
             <span className="w-[39px] h-[39px] rounded-[9px] grid place-items-center text-[var(--primary)] bg-[var(--primary-light)] flex-none m-0 [&_svg]:w-[19px]"><Icon /></span>
-            <div className="flex flex-col gap-[2px] min-w-0 flex-auto"><strong className="m-0 text-[14px]">{n}</strong>{t && <small className="text-[13px] text-[var(--muted)]">{t}</small>}</div>
-            <ChevronRight className="flex-none text-[#94A3B8] transition-[color,transform] duration-[180ms] ease-in-out group-hover:text-[#2563EB] group-hover:translate-x-[2px]" size={18} />
+            <div className="flex flex-col gap-[2px] min-w-0 flex-auto"><strong className="m-0 text-[13px]">{n}</strong>{t && <small className="text-xs text-[var(--muted)]">{t}</small>}</div>
+            <ChevronRight className="absolute right-3 top-5 text-[#94A3B8] transition-[color,transform] duration-[180ms] ease-in-out group-hover:text-[#2563EB] group-hover:translate-x-[2px]" size={18} />
           </button>
         </Card>)}</div>
       </div>

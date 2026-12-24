@@ -1,6 +1,355 @@
 @layer theme, base, components, utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;1,400&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap');
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 @import './styles/base/foundation.css' layer(base);
+@import './shared/components/print.css';
+
+/* Scoped Preflight-compatible baseline for the 4 role consoles (.apcycle-app).
+   Runs in @layer base AFTER foundation.css so legacy table/heading rules do not
+   pollute Tailwind-first prototype ports, while @layer utilities always wins.
+   Global Preflight remains intentionally disabled to preserve native ul/ol lists. */
+@layer base {
+  .apcycle-app,
+  .apcycle-app *,
+  .apcycle-app *::before,
+  .apcycle-app *::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: #E2E8F0;
+    font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  .apcycle-app h1,
+  .apcycle-app h2,
+  .apcycle-app h3,
+  .apcycle-app h4,
+  .apcycle-app h5,
+  .apcycle-app h6,
+  .apcycle-app p,
+  .apcycle-app dl,
+  .apcycle-app dd,
+  .apcycle-app dt,
+  .apcycle-app figure,
+  .apcycle-app blockquote {
+    margin: 0;
+    color: inherit;
+    letter-spacing: inherit;
+    font-weight: inherit;
+  }
+
+  .apcycle-app button,
+  .apcycle-app input,
+  .apcycle-app optgroup,
+  .apcycle-app select,
+  .apcycle-app textarea {
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background-color: transparent;
+  }
+
+  .apcycle-app table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+
+  .apcycle-app th {
+    height: auto;
+    padding: 0;
+    border-top: 0;
+    background-color: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .apcycle-app td {
+    height: auto;
+    padding: 0;
+    border-top: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .apcycle-app tbody tr:hover {
+    background-color: transparent;
+  }
+
+  .apcycle-app td strong,
+  .apcycle-app td small {
+    display: inline;
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .apcycle-app svg,
+  .apcycle-app img {
+    display: block;
+    max-width: 100%;
+  }
+
+  .apcycle-app .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes apFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes apSlideUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes apSlideRight {
+  from { transform: translateX(28px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes apPopIn {
+  from { transform: scale(0.97) translateY(6px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes apScanLine {
+  0% { top: 12%; opacity: 0.2; }
+  50% { top: 84%; opacity: 1; }
+  100% { top: 12%; opacity: 0.2; }
+}
+@keyframes apPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.88); }
+}
+@keyframes rpt-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes rpt-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@layer components {
+  .apcycle-app .ap-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+  .apcycle-app .ap-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .apcycle-app .ap-scroll::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+  }
+  .apcycle-app .ap-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .apcycle-app .ap-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Admin console helpers ported 1:1 from admin.html */
+  .apcycle-app .nice-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+  .apcycle-app .nice-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .apcycle-app .nice-scroll::-webkit-scrollbar-thumb {
+    background-color: #CBD5E1;
+    border-radius: 9999px;
+  }
+  .apcycle-app .nice-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .apcycle-app .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .apcycle-app .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .apcycle-app .shadow-card {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  .apcycle-app .shadow-popover {
+    box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+  }
+  .apcycle-app .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .apcycle-app .rpt-skeleton {
+    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+    background-size: 200% 100%;
+    animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+  .apcycle-app .rpt-spin-slow {
+    animation: rpt-spin-slow 0.9s linear infinite;
+  }
+
+  .apcycle-app .ap-fade-in { animation: apFadeIn 150ms ease-out; }
+  .apcycle-app .ap-slide-up { animation: apSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .apcycle-app .ap-pop-in { animation: apPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .apcycle-app .ap-pulse-dot { animation: apPulseDot 1.8s ease-in-out infinite; }
+  .apcycle-app .ap-scan-line { animation: apScanLine 1.5s ease-in-out infinite; }
+  .apcycle-app .ap-sheet-or-drawer { animation: apSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @media (min-width: 640px) {
+    .apcycle-app .ap-sheet-or-drawer { animation: apSlideRight 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  }
+
+  .apcycle-app input[type="number"]::-webkit-outer-spin-button,
+  .apcycle-app input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .apcycle-app input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .apcycle-app select,
+  .apcycle-app select.appearance-none {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+  }
+  .apcycle-app select::-ms-expand { display: none; }
+
+  .apcycle-app :is(main, [aria-modal="true"]) input[type="checkbox"] {
+    accent-color: #1D4ED8;
+  }
+  .apcycle-app :is(main, [aria-modal="true"]) :is(button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid #1D4ED8;
+    outline-offset: 2px;
+  }
+  .apcycle-app [role="button"]:focus-visible {
+    outline: 2px solid #1D4ED8;
+    outline-offset: -2px;
+  }
+
+  .apcycle-app main .ap-copy,
+  .apcycle-app [aria-modal="true"] .ap-copy { opacity: 0.7; }
+  .apcycle-app main .ap-copy:is(:hover, :focus-visible),
+  .apcycle-app [aria-modal="true"] .ap-copy:is(:hover, :focus-visible) { opacity: 1; }
+  @media (hover: none) {
+    .apcycle-app .ap-copy { opacity: 1; }
+  }
+
+  .apcycle-app .ap-fit > :is(img, svg) {
+    max-height: 75vh;
+    object-fit: contain;
+  }
+  @supports (height: 100cqh) {
+    .apcycle-app .ap-fit > :is(img, svg) { max-height: 100cqh; }
+  }
+  .apcycle-app .ap-sheet-body {
+    overscroll-behavior: contain;
+  }
+
+  /* Responsive tuning for Technician/Collector tables at 1024-1279px */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .apcycle-app main table :is(td, th) { padding-inline: 7px; }
+    .apcycle-app main table th { letter-spacing: 0; }
+    .apcycle-app main .ap-stages button { padding-inline: 4px; gap: 3px; }
+    .apcycle-app main.ap-desktop { padding-inline: 16px; }
+    .apcycle-app main.ap-desktop .ap-stages { gap: 2px; }
+    .apcycle-app main.ap-desktop .ap-summary { padding: 12px; }
+    .apcycle-app main.ap-desktop .ap-summary dl { column-gap: 8px; }
+    .apcycle-app main.ap-desktop .ap-summary dd { font-size: 12px; }
+    .apcycle-app main.ap-desktop .ap-summary .ap-copy { flex-shrink: 1; min-width: 17px; }
+    .apcycle-app main.ap-desktop .ap-summary dd .inline-flex { max-width: 100%; white-space: nowrap; }
+    .apcycle-app main.ap-desktop .ap-summary dt { min-height: 2.5em; }
+    .apcycle-app main .ap-stages button span:last-child { padding-inline: 3px; }
+    .apcycle-app main .ap-quick button { padding-inline: 6px; gap: 4px; }
+    .apcycle-app main .ap-handover-items { flex-direction: column; align-items: start; gap: 4px; }
+    .apcycle-app main table .ap-identity { gap: 6px; }
+    .apcycle-app main table .ap-identity > div { width: clamp(124px, calc(100vw - 902px), 205px); }
+    .apcycle-app main table .ap-identity button[data-row-action] {
+      display: block;
+      max-width: 100%;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .apcycle-app main table .ap-identity .ap-category {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .apcycle-app main table .ap-category-dot { display: none; }
+    .apcycle-app main .ap-ledger th:not(:first-child) { width: auto; }
+    .apcycle-app main .ap-ledger td:first-child { width: 30%; }
+    .apcycle-app main .ap-history th { width: auto; }
+    .apcycle-app main .ap-history td:nth-child(2) { width: 25%; }
+  }
+
+  /* Campus User Strike Escalation Scale */
+  .apcycle-app .strike-panel { container-type: inline-size; }
+  .apcycle-app .strike-scale { position: relative; margin: 0 34px; height: 52px; }
+  .apcycle-app .strike-rail { position: absolute; inset: 14px 0 auto; height: 4px; background: #e2e8f0; border-radius: 2px; overflow: hidden; }
+  .apcycle-app .strike-mark { position: absolute; top: 4px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; width: 72px; }
+  .apcycle-app .strike-dot { width: 24px; height: 24px; }
+  .apcycle-app .strike-label { font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .apcycle-app .ap-sheet-or-drawer,
+    .apcycle-app .ap-slide-up,
+    .apcycle-app .ap-pop-in,
+    .apcycle-app .ap-fade-in,
+    .apcycle-app .ap-pulse-dot,
+    .apcycle-app .ap-scan-line {
+      animation: none;
+    }
+  }
+
+  /* Print tag styles for plain-text APC item labels (zero QR) */
+  @media print {
+    body:has(#apcycle-print-tag-root) * { visibility: hidden !important; }
+    .apcycle-no-print { display: none !important; }
+    #apcycle-print-tag-root,
+    #apcycle-print-tag-root * { visibility: visible !important; }
+    #apcycle-print-tag-root {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: auto !important;
+      margin: 0 !important;
+      padding: 24px !important;
+      background: #FFFFFF !important;
+      display: flex !important;
+      align-items: flex-start !important;
+      justify-content: center !important;
+      overflow: visible !important;
+      transform: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      z-index: 999999 !important;
+    }
+    #apcycle-print-tag-shell {
+      position: static !important;
+      width: 100% !important;
+      max-width: 420px !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      background: #FFFFFF !important;
+    }
+    #apcycle-print-tag-card {
+      border: 2px solid #0F172A !important;
+      box-shadow: none !important;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+  }
+}

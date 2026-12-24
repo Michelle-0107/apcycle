@@ -1,160 +1,334 @@
-import { useEffect, useState } from 'react'
-import { useAppState } from '@/state/AppContext'
-import { ApiError } from '@/services/mockApi'
-import type { Redemption, RewardIconKey } from '@/types'
-import {
-  ArrowUpRight,
-  Award,
-  Box,
-  CircleDollarSign,
-  Gift,
-  Leaf,
-} from 'lucide-react'
-import { PageHeading } from '@/shared/components/PageHeading'
-import { Tabs } from '@/shared/components/Tabs'
-import { RewardsCatalogue } from '../components/rewards/RewardsCatalogue'
-import { PointsHistoryView, RedemptionsView } from '../components/rewards/ActivityViews'
-import { ClaimTicketModal, RedeemConfirmModal } from '../components/rewards/RewardModals'
+import { useState } from 'react'
+import { Award, ChevronDown, Coins, Gift, QrCode, ShoppingBag } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { getTier } from '@/data/tiers'
+import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import { formatPoints, myt } from '@/lib/format'
+import type { CatalogReward, Pickup } from '@/types'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { Pill } from '@/shared/components/Pill'
+import { CenteredModal } from '@/shared/components/CenteredModal'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
-function useIsMobile(query = '(max-width: 767px)') {
-  const [match, setMatch] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia(query)
-    const on = () => setMatch(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [query])
-  return match
-}
+export function RewardsPage() {
+  const { data, run, pending } = useWorkspace()
+  const [view, setView] = useState<'Catalogue' | 'Redemptions' | 'History'>('Catalogue')
+  const [stockFilter, setStockFilter] = useState<'All' | 'In stock' | 'Low'>('All')
+  const [sortBy, setSortBy] = useState<'Recommended' | 'Low to high' | 'High to low'>('Recommended')
+  const [redeemTarget, setRedeemTarget] = useState<CatalogReward | null>(null)
+  const [qrPickup, setQrPickup] = useState<Pickup | null>(null)
 
-export const REWARD_ICONS: Record<RewardIconKey, typeof Gift> = {
-  tumbler: CircleDollarSign,
-  tote: Gift,
-  voucher: Award,
-  organizer: Box,
-}
+  const tier = getTier(data.me.lifetimePoints)
+  const visible = data.rewards
+    .filter((r) => {
+      if (stockFilter === 'All') return true
+      if (stockFilter === 'In stock') return r.stock > 0
+      return r.stock > 0 && r.stock <= 5
+    })
+    .sort((a, b) =>
+      sortBy === 'Recommended' ? 0 : sortBy === 'Low to high' ? a.cost - b.cost : b.cost - a.cost,
+    )
 
-export function RewardsScreen({ notify: _notify }: { notify: (message: string) => void }) {
-  const { data, redeem, pending } = useAppState()
-  const [tab, setTab] = useState('Catalogue')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const [claim, setClaim] = useState<Redemption | null>(null)
-  const [sort, setSort] = useState('Recommended')
-  const [category, setCategory] = useState('All')
-  const [stockFilter, setStockFilter] = useState('All Items')
-  const mobile = useIsMobile()
-  const balance = data.user.availablePoints
-  const selected = data.rewards.find((r) => r.id === selectedId) ?? null
-  const close = () => {
-    if (!pending) {
-      setSelectedId(null)
-      setError('')
-    }
-  }
-  const confirm = async () => {
-    if (!selected) return
-    setError('')
-    try {
-      const redemption = await redeem(selected.id)
-      setSelectedId(null)
-      setClaim(redemption)
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
-    }
-  }
+  const ecoLogs = data.auditLogs.filter((l) => l.delta !== undefined && l.delta !== 0)
 
   return (
-    <>
-      <PageHeading
-        title="Rewards"
-        action={
-          <div className="rewards-tabs m-0 flex-none [&_.tabs]:inline-flex [&_.tabs]:w-auto [&_.tabs]:p-1 [&_.tabs]:gap-[2px] [&_.tabs]:border-0 [&_.tabs]:rounded-full [&_.tabs]:bg-[#F1F5F9] [&_.tabs]:overflow-visible max-[639px]:[&_.tabs]:p-[3px] [&_.tabs_button]:h-9 [&_.tabs_button]:px-[18px] [&_.tabs_button]:border-0 [&_.tabs_button]:rounded-full [&_.tabs_button]:bg-transparent [&_.tabs_button]:text-[#475569] [&_.tabs_button]:text-[14px] [&_.tabs_button]:font-medium max-[767px]:[&_.tabs_button]:h-[34px] max-[767px]:[&_.tabs_button]:px-4 max-[767px]:[&_.tabs_button]:text-[14px] max-[767px]:[&_.tabs_button]:flex-none max-[639px]:[&_.tabs_button]:h-7 max-[639px]:[&_.tabs_button]:px-[10px] max-[639px]:[&_.tabs_button]:text-[12px] max-[639px]:[&_.tabs_button]:whitespace-nowrap [&_.tabs_button.active]:bg-[#fff] [&_.tabs_button.active]:text-[#2563EB] [&_.tabs_button.active]:font-semibold [&_.tabs_button.active]:shadow-[0_1px_2px_rgba(15,23,42,0.08),0_1px_3px_rgba(15,23,42,0.06)] [&_.tabs_button.active]:border-b-0">
-            <Tabs
-              tabs={['Catalogue', 'My Redemptions']}
-              active={tab === 'Points History' ? '' : tab}
-              onChange={setTab}
-            />
-          </div>
-        }
-      />
-      {tab !== 'My Redemptions' && (
-        <div className="points-hero relative overflow-hidden flex items-center justify-between gap-5 min-h-0 rounded-[var(--r-panel)] bg-[image:var(--apc-gradient)] text-[#fff] py-6 px-8 mb-0 [&>*]:relative [&>*]:z-[1] [&_::selection]:bg-[rgba(147,197,253,0.35)] [&_::selection]:text-[#fff] before:content-[''] before:absolute before:inset-0 before:pointer-events-none before:opacity-50 before:[background-image:radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] before:[background-size:18px_18px] before:[mask-image:linear-gradient(90deg,transparent_40%,#000)] after:content-[''] after:absolute after:right-[-60px] after:top-[-80px] after:w-[340px] after:h-[340px] after:rounded-full after:[background:radial-gradient(circle,rgba(96,165,250,0.28),transparent_65%)] after:pointer-events-none max-[767px]:flex-row max-[767px]:items-center max-[767px]:justify-between max-[767px]:min-h-[116px] max-[767px]:p-[18px] max-[767px]:rounded-[16px] max-[767px]:gap-3 [&_p]:text-[#F3F7FB] [&_small]:text-[#F3F7FB]">
-          <div className="points-hero-main min-w-0 flex-1">
-            <p className="flex items-center gap-2 m-0 mb-[6px] text-[14px] max-[767px]:text-[13px] whitespace-nowrap overflow-hidden text-ellipsis">
-              <Leaf size={16} />{' '}
-              <span className="hero-label-full max-[360px]:hidden">Available Green Points</span>
-              <span className="hero-label-short hidden max-[360px]:inline">Green Points</span>
-            </p>
-            <h2 className="text-[#FFFFFF] text-[40px] max-[767px]:text-[30px] font-extrabold leading-[1.05] tracking-[-0.02em] m-0 bg-none tabular-nums">
-              {balance.toLocaleString()}
-            </h2>
-          </div>
-          {tab === 'Points History' ? (
-            <button
-              className="points-hero-cta shrink-0 whitespace-nowrap inline-flex items-center text-[#fff] cursor-pointer rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.1)] h-auto py-[7px] px-[14px] text-[14px] font-medium gap-1 hover:bg-[rgba(255,255,255,0.18)] max-[767px]:py-[6px] max-[767px]:px-[14px] max-[767px]:text-[12px] max-[380px]:h-8 max-[380px]:px-[10px]"
-              onClick={() => setTab('Catalogue')}
-            >
-              Back to catalogue
-            </button>
-          ) : (
-            <button
-              className="points-hero-cta shrink-0 whitespace-nowrap inline-flex items-center text-[#fff] cursor-pointer rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.1)] h-auto py-[7px] px-[14px] text-[14px] font-medium gap-1 hover:bg-[rgba(255,255,255,0.18)] max-[767px]:py-[6px] max-[767px]:px-[14px] max-[767px]:text-[12px] max-[380px]:h-8 max-[380px]:px-[10px]"
-              onClick={() => setTab('Points History')}
-            >
-              Points history <ArrowUpRight size={14} />
-            </button>
-          )}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+            Rewards
+          </h1>
+          <p className="text-[12.5px] text-[#64748B] mt-0.5">
+            Redeem Eco-Points for campus merchandise &amp; vouchers. Present pickup QR to Admin.
+          </p>
         </div>
+        <div className="flex items-center gap-3 bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
+          <span>
+            Available: <strong className="text-[#1D4ED8]">{data.me.ecoPoints} pts</strong>
+          </span>
+          <span className="text-slate-200">|</span>
+          <Pill tone="slate" icon={Award}>
+            {tier.name} Tier
+          </Pill>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+        {(
+          [
+            { key: 'Catalogue', label: 'Catalogue' },
+            { key: 'Redemptions', label: `My Redemptions (${data.pickups.length})` },
+            { key: 'History', label: 'Points History' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setView(t.key)}
+            className={`px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+              view === t.key
+                ? 'bg-white text-[#1D4ED8] shadow-sm'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'Catalogue' && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="text-[12.5px] text-[#64748B] tabular-nums">
+              Showing {visible.length} of {data.rewards.length} rewards
+            </span>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <select
+                  aria-label="Filter stock"
+                  value={stockFilter}
+                  onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
+                  className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-[#334155]"
+                >
+                  <option value="All">Stock: All</option>
+                  <option value="In stock">Stock: In stock</option>
+                  <option value="Low">Stock: Low (≤ 5)</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+              <div className="relative">
+                <select
+                  aria-label="Sort rewards"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-[#334155]"
+                >
+                  <option value="Recommended">Sort: Recommended</option>
+                  <option value="Low to high">Sort: Low to high</option>
+                  <option value="High to low">Sort: High to low</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          {visible.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 py-12 text-center text-[13px] text-slate-500">
+              No rewards match this filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {visible.map((r, i) => {
+                const affordable = data.me.ecoPoints >= r.cost
+                const outOfStock = r.stock <= 0
+                return (
+                  <article
+                    key={r.id}
+                    className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,30,54,0.04)] flex flex-col"
+                  >
+                    <div
+                      className={`relative grid h-32 place-items-center ${
+                        i % 2 ? 'bg-indigo-50/80' : 'bg-blue-50/80'
+                      }`}
+                    >
+                      <div className="absolute inset-x-3 top-3 flex justify-between text-[11px] font-semibold">
+                        <span className="rounded-md bg-white/95 px-2 py-0.5 border border-slate-200/60 text-slate-700">
+                          Campus Pickup
+                        </span>
+                        <span
+                          className={`rounded-md bg-white/95 px-2 py-0.5 border tabular-nums ${
+                            outOfStock
+                              ? 'border-red-200 text-[#B91C1C]'
+                              : r.stock <= 5
+                                ? 'border-amber-200 text-amber-800'
+                                : 'border-emerald-200 text-emerald-700'
+                          }`}
+                        >
+                          {outOfStock ? 'Out of stock' : `${r.stock} left`}
+                        </span>
+                      </div>
+                      <div className="grid size-14 place-items-center rounded-full bg-white text-[#1D4ED8] shadow-sm">
+                        {i % 2 ? <Gift className="w-6 h-6" /> : <ShoppingBag className="w-6 h-6" />}
+                      </div>
+                    </div>
+                    <div className="p-4 flex-1 flex flex-col gap-3">
+                      <h2 className="text-[14.5px] font-bold text-[#0F172A] leading-snug flex-1">
+                        {r.name}
+                      </h2>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 font-extrabold text-[15px] text-[#1D4ED8] tabular-nums">
+                          <Coins className="w-4 h-4" />
+                          {r.cost} pts
+                        </span>
+                        {!affordable && !outOfStock && (
+                          <span className="text-[11px] text-slate-500 tabular-nums">
+                            Need {r.cost - data.me.ecoPoints} more
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={outOfStock || !affordable || data.me.status !== 'ACTIVE' || pending}
+                        onClick={() => setRedeemTarget(r)}
+                        className="w-full h-9 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors"
+                      >
+                        {outOfStock ? 'Out of Stock' : 'Redeem'}
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
-      {tab === 'Catalogue' && (
-        <RewardsCatalogue
-          rewards={data.rewards}
-          balance={balance}
-          mobile={mobile}
-          category={category}
-          onCategoryChange={setCategory}
-          stockFilter={stockFilter}
-          onStockFilterChange={setStockFilter}
-          sort={sort}
-          onSortChange={setSort}
-          onClearFilters={() => {
-            setCategory('All')
-            setStockFilter('All Items')
-          }}
-          rewardIcons={REWARD_ICONS}
-          onSelectReward={(id) => {
-            setError('')
-            setSelectedId(id)
+
+      {view === 'Redemptions' && (
+        <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100">
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">
+              My Redemptions &amp; Pickup QR
+            </h2>
+            <p className="text-[12px] text-[#64748B]">
+              Show your pickup QR to an Administrator at Atrium Booth A to claim your reward.
+            </p>
+          </div>
+          {data.pickups.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-slate-500">
+              No rewards redeemed yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {data.pickups.map((p) => (
+                <div
+                  key={p.id}
+                  className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[14px] text-[#0F172A]">{p.name}</div>
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                      <span>{p.id}</span>
+                      <CopyIdButton value={p.id} label="Redemption ID" />
+                      <span>· {p.cost} pts</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Pill tone={p.status === 'COLLECTED' ? 'emerald' : 'amber'}>
+                      {p.status === 'COLLECTED' ? 'Collected' : 'Ready for Pickup'}
+                    </Pill>
+                    {p.status === 'READY_FOR_PICKUP' && (
+                      <button
+                        type="button"
+                        onClick={() => setQrPickup(p)}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        Show QR
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === 'History' && (
+        <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100">
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Eco-Points History</h2>
+          </div>
+          {ecoLogs.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-slate-500">
+              No points activity recorded yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {ecoLogs.map((l, i) => (
+                <div
+                  key={`${l.at}-${i}`}
+                  className="px-5 py-3.5 flex items-center justify-between gap-3 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#0F172A] capitalize">
+                      {l.action.replaceAll('_', ' ').toLowerCase()}
+                    </div>
+                    <div className="text-[12px] text-[#64748B] tabular-nums">
+                      {l.ref} · {myt(l.at)} MYT
+                    </div>
+                  </div>
+                  <strong
+                    className={`font-bold tabular-nums ${
+                      (l.delta ?? 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {formatPoints(l.delta ?? 0)} pts
+                  </strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {redeemTarget && (
+        <ConfirmDialog
+          title="Confirm Reward Redemption"
+          tone="primary"
+          icon={Gift}
+          description={`Spend ${redeemTarget.cost} Eco-Points to redeem "${redeemTarget.name}"? Remaining balance will be ${data.me.ecoPoints - redeemTarget.cost} pts.`}
+          cancelLabel="Cancel"
+          confirmLabel={`Redeem (${redeemTarget.cost} pts)`}
+          confirmDisabled={pending}
+          onCancel={() => setRedeemTarget(null)}
+          onConfirm={async () => {
+            const ok = await run(async () => {
+              const p = await api.campus.redeem({ id: redeemTarget.id })
+              setRedeemTarget(null)
+              setView('Redemptions')
+              setQrPickup(p)
+            }, 'Reward redeemed! Show pickup QR to Admin.')
+            if (!ok) setRedeemTarget(null)
           }}
         />
       )}
-      {tab === 'My Redemptions' && (
-        <RedemptionsView
-          redemptions={data.redemptions}
-          mobile={mobile}
-          onShowClaim={setClaim}
-        />
+
+      {qrPickup && (
+        <CenteredModal
+          title="Reward Pickup QR"
+          subtitle={`${qrPickup.name} · ${qrPickup.id}`}
+          maxWidthCls="sm:max-w-[380px]"
+          onRequestClose={() => setQrPickup(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setQrPickup(null)}
+              className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[13.5px] text-[#334155]"
+            >
+              Close
+            </button>
+          }
+        >
+          <div className="text-center space-y-4 py-2">
+            <div className="mx-auto w-[212px] p-3 rounded-xl border border-slate-200 bg-white shadow-sm grid place-items-center">
+              <QRCodeSVG value={qrPickup.id} size={184} marginSize={2} />
+            </div>
+            <div className="bg-[#F2F4F5] border border-slate-200 rounded-lg py-2.5 px-4 flex items-center justify-center gap-2">
+              <span className="font-mono text-[18px] font-extrabold text-[#0F172A] tabular-nums">
+                {qrPickup.id}
+              </span>
+              <CopyIdButton value={qrPickup.id} label="Pickup code" />
+            </div>
+            <p className="text-[12px] text-[#64748B]">
+              Present this QR code to an Administrator to collect your reward. Each code can only be
+              redeemed once.
+            </p>
+          </div>
+        </CenteredModal>
       )}
-      {tab === 'Points History' && <PointsHistoryView entries={data.pointsHistory} />}
-      <RedeemConfirmModal
-        selected={selected}
-        balance={balance}
-        pending={pending}
-        error={error}
-        onClose={close}
-        onConfirm={confirm}
-      />
-      <ClaimTicketModal
-        claim={claim}
-        onClose={() => setClaim(null)}
-        onViewRedemptions={() => {
-          setClaim(null)
-          setTab('My Redemptions')
-        }}
-      />
-    </>
+    </div>
   )
 }

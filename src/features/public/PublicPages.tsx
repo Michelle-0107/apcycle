@@ -27,15 +27,11 @@ export function PublicPages({
 }) {
   return (
     <div className="public-site text-[#202830] bg-[#F2F6FB] min-h-[100dvh] flex flex-col">
-      <PublicTopbar
-        landing={view === 'landing'}
-        onHome={onHome}
-        onLogin={onLogin}
-      />
+      <PublicTopbar landing={view === 'landing'} onHome={onHome} onLogin={onLogin} />
       {view === 'scanner' ? (
         <Scanner onJoin={onJoin} onHome={onHome} />
       ) : view === 'ticket' && booth ? (
-        <QueueTicket booth={booth} onLeave={onLeave} onHome={onHome} />
+        <QueueTicket onRegister={onCreateAccount} booth={booth} onLeave={onLeave} onHome={onHome} />
       ) : (
         <LandingPage onLogin={onLogin} onCreateAccount={onCreateAccount} onJoinQueue={onScanner} />
       )}

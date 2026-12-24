@@ -1,99 +1,522 @@
 import { useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import {
-  Bell,
-  CheckCircle2,
-  ChevronRight,
-  FileDown,
-  Gift,
-  Layers,
-  PackageCheck,
-  Recycle,
-  Users,
-  Wrench,
-  Weight,
-} from 'lucide-react'
-import { Button } from '@/shared/components/Button'
-import { Card } from '@/shared/components/Card'
-import { StatusBadge } from '@/shared/components/StatusBadge'
-import { StatCard } from '@/shared/components/StatCard'
-import { monthlyData, categoryData, outcomeData, boothData, CHART_COLORS } from '../data'
-import { PageHeading } from '@/shared/components/PageHeading'
-import { ChartCard } from '../components/ChartCard'
+import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucide-react'
+import { useWorkspace } from '@/state/AppContext'
+import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 
-export function AdminDashboard({ notify }: { notify: (message: string) => void }) {
-  const [range, setRange] = useState('This year')
-  const kpis = [
-    ['1,284', 'Total Items', '+12.4%', PackageCheck, 'green'], ['642 kg', 'Total Weight', '+8.2%', Weight, 'teal'],
-    ['28%', 'Reuse Rate', '+3.1%', CheckCircle2, 'blue'], ['61%', 'Repair Success', '+5.6%', Wrench, 'amber'],
-    ['58%', 'Recycling Rate', '+2.8%', Recycle, 'teal'], ['436', 'Active Users', '+9.4%', Users, 'green'],
-  ] as const
-  const cardHeadCls =
-    'admin-card-head min-h-[61px] py-[14px] px-[17px] flex items-center justify-between gap-3 border-b border-[var(--border)] [&_h3]:text-[14px] [&_h3]:m-0 [&_h3]:mb-1 [&_p]:text-[var(--muted)] [&_p]:text-[13px] [&_p]:m-0 [&_.icon-button_svg]:w-4'
-  return <>
-    <PageHeading
-      variant="admin"
-      title="Analytics Dashboard"
-      description="How APCycle is doing across campus this period."
-      action={
-        <div className="admin-heading-actions flex gap-2 max-[760px]:w-full max-[760px]:[&_.button]:flex-1">
-          <select
-            className="h-[40px] min-w-[145px] px-[11px] border border-[var(--border)] rounded-[8px] text-[var(--text)] bg-[#fff] text-[14px] max-[760px]:flex-1"
-            value={range}
-            onChange={(e) => setRange(e.target.value)}
-          >
-            <option>This month</option>
-            <option>Last 3 months</option>
-            <option>This year</option>
-            <option>Custom</option>
-          </select>
-          <Button variant="secondary" icon={<FileDown />} onClick={() => notify('Dashboard export prepared')}>Export</Button>
+export interface AdminNavPayload {
+  opsTab?: 'Tech Workload' | '3rd-Party Batches' | 'Audit Logs'
+  accountId?: string
+  slotId?: string
+  batchId?: string
+}
+
+function Sparkline({ color, points }: { color: string; points: number[] }) {
+  const w = 52
+  const h = 20
+  const max = Math.max(...points, 1)
+  const min = Math.min(...points, 0)
+  const span = Math.max(max - min, 1)
+  const d = points
+    .map((p, i) => {
+      const x = ((i / Math.max(points.length - 1, 1)) * w).toFixed(1)
+      const y = (h - 2 - ((p - min) / span) * (h - 5)).toFixed(1)
+      return `${i === 0 ? 'M' : 'L'}${x},${y}`
+    })
+    .join(' ')
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d={d} stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+interface AlertRow {
+  id: string
+  tab: 'Urgent' | 'Review' | 'Pending'
+  type: string
+  record: string
+  owner: string
+  severity: 'Urgent' | 'Review' | 'Pending' | 'Hazardous'
+  sevCls: string
+  icoCls: string
+  icon: 'alert' | 'calendar' | 'hazard' | 'batch' | 'user'
+  cta: string
+  ctaPrimary: boolean
+  onAction: () => void
+}
+
+export function DashboardPage({
+  go,
+}: {
+  go: (page: string, payload?: AdminNavPayload) => void
+}) {
+  const { data } = useWorkspace()
+  const [alertTab, setAlertTab] = useState<'All' | 'Urgent' | 'Review' | 'Pending'>('All')
+
+  const m = computeDashboardMetrics(data)
+  const accName = (id: string | null) =>
+    data.accounts.find((a) => a.id === id)?.name ?? (id || 'Unassigned')
+
+  // Strictly v1.2 live alerts from mockDb (zero DOE / Handover Discrepancy / Weight Variance)
+  const alerts: AlertRow[] = []
+
+  for (const h of m.overdueHazardous) {
+    alerts.push({
+      id: `haz-${h.id}`,
+      tab: 'Urgent',
+      type: 'Overdue Hazardous Item',
+      record: `${h.id} · ${h.model}`,
+      owner: `${accName(h.ownerTechId)} · SLA breached`,
+      severity: 'Hazardous',
+      sevCls: 'bg-[#FEE2E2] text-[#DC2626]',
+      icoCls: 'text-[#DC2626]',
+      icon: 'hazard',
+      cta: 'Inspect →',
+      ctaPrimary: true,
+      onAction: () => go('Operations & Audits', { opsTab: 'Tech Workload' }),
+    })
+  }
+
+  for (const b of m.pendingBatches) {
+    const bItems = data.items.filter((i) => b.items.includes(i.id))
+    const weight = bItems.reduce((s, i) => s + (i.actualWeightKg ?? 0), 0)
+    const recycler = data.settings.recyclers[b.recyclerId] ?? b.recyclerId
+    alerts.push({
+      id: `batch-${b.id}`,
+      tab: 'Review',
+      type: 'Pending Recycling Batch',
+      record: `${b.id} · ${bItems.length} items · ${weight.toFixed(2)} kg`,
+      owner: recycler,
+      severity: 'Review',
+      sevCls: 'bg-[#FEF3C7] text-[#B45309]',
+      icoCls: 'text-[#D97706]',
+      icon: 'batch',
+      cta: 'Review Batch →',
+      ctaPrimary: true,
+      onAction: () => go('Operations & Audits', { opsTab: '3rd-Party Batches', batchId: b.id }),
+    })
+  }
+
+  for (const s of m.awaitingDrops) {
+    const win = formatSlotWindow(s.start)
+    alerts.push({
+      id: `drop-${s.id}`,
+      tab: 'Pending',
+      type: 'Collector Drop Request',
+      record: `${s.id} · ${win.dayDate} ${win.shortTime} MYT`,
+      owner: `${accName(s.collectorId)} · Reassign or release`,
+      severity: 'Pending',
+      sevCls: 'bg-[#DBEAFE] text-[#1D4ED8]',
+      icoCls: 'text-[#1D4ED8]',
+      icon: 'calendar',
+      cta: 'Assign →',
+      ctaPrimary: false,
+      onAction: () => go('Schedule Oversight', { slotId: s.id }),
+    })
+  }
+
+  for (const c of m.lockedCollectors) {
+    alerts.push({
+      id: `stake-${c.id}`,
+      tab: 'Urgent',
+      type: 'Collector Stake Locked',
+      record: `${c.name} (${c.id}) · ${c.depositStakePts} / 75 pts`,
+      owner: 'Deposit < 25 pts · Claiming blocked',
+      severity: 'Urgent',
+      sevCls: 'bg-[#FEE2E2] text-[#DC2626]',
+      icoCls: 'text-[#DC2626]',
+      icon: 'user',
+      cta: 'Reset Stake →',
+      ctaPrimary: false,
+      onAction: () => go('Accounts & Moderation', { accountId: c.id }),
+    })
+  }
+
+  for (const u of m.suspendedUsers) {
+    alerts.push({
+      id: `sus-${u.id}`,
+      tab: 'Review',
+      type: 'Suspended User Account',
+      record: `${u.name} (${u.id}) · ${u.strikeCount ?? 0}/5 strikes`,
+      owner: 'Eco-Points frozen · Review status',
+      severity: 'Review',
+      sevCls: 'bg-[#FEF3C7] text-[#B45309]',
+      icoCls: 'text-[#D97706]',
+      icon: 'alert',
+      cta: 'Review →',
+      ctaPrimary: false,
+      onAction: () => go('Accounts & Moderation', { accountId: u.id }),
+    })
+  }
+
+  const counts = {
+    All: alerts.length,
+    Urgent: alerts.filter((a) => a.tab === 'Urgent').length,
+    Review: alerts.filter((a) => a.tab === 'Review').length,
+    Pending: alerts.filter((a) => a.tab === 'Pending').length,
+  }
+  const filtered = alertTab === 'All' ? alerts : alerts.filter((a) => a.tab === alertTab)
+
+  // Live Operational Summary metrics
+  const totalSlots = data.slots.filter((s) => s.status !== 'TEMPORARILY_CLOSED').length || 1
+  const itemsPerSlot = data.items.length / totalSlots
+  const reusedCount = m.reused.length
+  const recycledCount = m.recycled.length
+  const finalizedTotal = Math.max(reusedCount + recycledCount, 1)
+  const reusePct = Math.round((reusedCount / finalizedTotal) * 100)
+  const recyclePct = 100 - reusePct
+  const activeStrikes = data.accounts.reduce(
+    (s, a) => s + (a.role === 'CAMPUS_USER' ? (a.strikeCount ?? 0) : 0),
+    0,
+  )
+  const completedShifts = data.slots.filter((s) => s.status === 'COMPLETED').length
+  const missedShifts = data.slots.filter((s) => s.missed).length
+  const attendancePct =
+    completedShifts + missedShifts > 0
+      ? Math.round((completedShifts / (completedShifts + missedShifts)) * 100)
+      : 100
+  const openTechItems = data.items.filter((i) =>
+    ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+  )
+  const overdueCount = openTechItems.filter(
+    (i) => i.slaDueAt && Date.parse(i.slaDueAt) < Date.now(),
+  ).length
+  const slaPct =
+    openTechItems.length > 0
+      ? Math.round(((openTechItems.length - overdueCount) / openTechItems.length) * 100)
+      : 100
+  const confirmedBatchesCount = m.confirmedBatches.length
+  const batchRatePct =
+    data.batches.length > 0
+      ? Math.round((confirmedBatchesCount / data.batches.length) * 100)
+      : 100
+
+  const renderIcon = (kind: AlertRow['icon']) => {
+    if (kind === 'calendar') return <Calendar className="w-[15px] h-[15px]" />
+    if (kind === 'hazard') return <ShieldAlert className="w-[15px] h-[15px]" />
+    if (kind === 'batch') return <Package className="w-[15px] h-[15px]" />
+    if (kind === 'user') return <UserX className="w-[15px] h-[15px]" />
+    return <AlertTriangle className="w-[15px] h-[15px]" />
+  }
+
+  return (
+    <div className="space-y-[14px] max-w-[1156px]">
+      {/* PageHeader */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight leading-tight">
+            Executive Dashboard
+          </h1>
+          <p className="text-[13px] text-[#64748B] mt-[3px]">
+            Campus environmental summary, live operational health, and urgent escalations
+          </p>
         </div>
-      }
-    />
-    <div className="admin-kpis grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 mb-4 max-[1250px]:grid-cols-3 max-[767px]:grid-cols-2 max-[767px]:gap-[10px] max-[767px]:[&_.stat-card]:p-3 max-[767px]:[&_.stat-card_strong]:text-[18px] [&_.stat-card]:p-[14px] [&_.stat-card]:items-start [&_.stat-card]:flex-col [&_.stat-card]:gap-[9px] max-[1250px]:[&_.stat-card]:flex-row max-[1250px]:[&_.stat-card]:items-center max-[760px]:[&_.stat-card]:items-start max-[760px]:[&_.stat-card]:flex-col max-[520px]:[&_.stat-card]:flex-row max-[520px]:[&_.stat-card]:items-center [&_.stat-icon]:w-[37px] [&_.stat-icon]:h-[37px]">
-      {kpis.map(([value, label, trend, Icon, tone]) => <StatCard key={label} icon={<Icon />} value={value} label={label} trend={`↑ ${trend} vs previous period`} tone={tone} />)}
-    </div>
-    <div className="admin-charts-grid grid grid-cols-[1.1fr_0.8fr_0.9fr] gap-[15px] max-[1250px]:grid-cols-2 max-[760px]:grid-cols-1">
-      <ChartCard title="Items by category" subtitle="Total quantity collected"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoryData}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} /><Tooltip /><Bar dataKey="value" fill="var(--primary)" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Recovery outcomes" subtitle="Percentage of assessed items"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={outcomeData} dataKey="value" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={3}>{outcomeData.map((entry, index) => <Cell key={entry.name} fill={CHART_COLORS[index]} />)}</Pie><Tooltip /><Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} /></PieChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Monthly recovery trend" subtitle="Collected, recycled, and reused items" className="col-span-2 max-[1250px]:col-span-1"><ResponsiveContainer width="100%" height="100%"><LineChart data={monthlyData}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="month" tick={{ fontSize: 12 }} axisLine={false} /><YAxis tick={{ fontSize: 12 }} axisLine={false} /><Tooltip /><Legend wrapperStyle={{ fontSize: 12 }} /><Line type="monotone" dataKey="collected" stroke="var(--info)" strokeWidth={2} dot={false} /><Line type="monotone" dataKey="recycled" stroke="var(--accent)" strokeWidth={2} dot={false} /><Line type="monotone" dataKey="reused" stroke="var(--primary)" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Top collection booths" subtitle="Items received this year"><ResponsiveContainer width="100%" height="100%"><BarChart data={boothData} layout="vertical"><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" /><XAxis type="number" tick={{ fontSize: 12 }} axisLine={false} /><YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} width={65} axisLine={false} tickLine={false} /><Tooltip /><Bar dataKey="value" fill="var(--accent)" radius={[0, 5, 5, 0]} /></BarChart></ResponsiveContainer></ChartCard>
-    </div>
-    <div className="admin-bottom-grid grid grid-cols-[1.25fr_0.75fr] gap-[15px] mt-[15px] max-[760px]:grid-cols-1">
-      <Card className="activity-feed overflow-hidden">
-        <div className={cardHeadCls}><div><h3>Recent activity</h3><p>Latest updates across the system</p></div><Button size="sm" variant="ghost">View all</Button></div>
-        {[
-          ['Batch RB-2026-011 scheduled for pickup', 'Admin Sarah · 8 min ago', Layers],
-          ['Technician Lim assessed APC-2026-00125', 'Classified Repairable · 21 min ago', Wrench],
-          ['4 items registered at Booth A', 'Collector Ahmad · 34 min ago', PackageCheck],
-          ['Reward redemption approved', 'Michelle Lee · 1 hour ago', Gift],
-        ].map(([title, detail, icon]) => {
-          const Icon = icon as typeof Bell
-          return (
-            <div key={String(title)} className="min-h-[60px] py-[10px] px-4 flex items-center gap-[10px] border-b border-[var(--border)]">
-              <span className="grid place-items-center text-[var(--primary)] bg-[var(--primary-light)] rounded-[8px] [&_svg]:w-4"><Icon /></span>
-              <p className="flex flex-col gap-1 m-0">
-                <strong className="text-[13px]">{String(title)}</strong>
-                <small className="text-[var(--muted)] text-[13px]">{String(detail)}</small>
-              </p>
-            </div>
-          )
-        })}
-      </Card>
-      <Card className="awaiting-table overflow-hidden">
-        <div className={cardHeadCls}><div><h3>Items awaiting action</h3><p>These need someone to take a look</p></div><StatusBadge>12 Open</StatusBadge></div>
-        {[['Awaiting assessment', '12', 'Oldest: 18h'], ['Overdue repairs', '3', 'Oldest: 9d'], ['Unassigned recyclables', '8', '14.2 kg'], ['Pending redemptions', '6', '2 high priority']].map(([label, count, detail]) => (
-          <div key={label} className="min-h-[60px] py-[10px] px-[17px] flex items-center gap-3 border-b border-[var(--border)]">
-            <span className="flex-1 flex flex-col gap-1">
-              <strong className="text-[13px]">{label}</strong>
-              <small className="text-[var(--muted)] text-[13px]">{detail}</small>
+        <button
+          type="button"
+          onClick={() => go('Environmental Impact')}
+          className="inline-flex items-center px-[14px] py-[8px] rounded-[8px] bg-[#EFF6FF] border border-[#DBEAFE] hover:bg-[#DBEAFE]/70 text-[13px] font-semibold text-[#1D4ED8] transition whitespace-nowrap"
+        >
+          View Full Impact →
+        </button>
+      </div>
+
+      {/* EnvironmentalSummaryStrip (3-column integrated card) */}
+      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden grid grid-cols-1 md:grid-cols-3 md:divide-y-0 md:divide-x divide-y divide-[#E2E8F0]">
+        {/* KPI 1 */}
+        <div className="px-[22px] py-[16px] flex flex-col gap-[8px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475569]">Total Diverted Mass</span>
+            <span className="w-[26px] h-[26px] rounded-[6px] bg-[#EEF2FF] border border-[#C7D2FE] text-[#1D4ED8] flex items-center justify-center shrink-0">
+              <Box className="w-[13px] h-[13px]" strokeWidth={1.9} />
             </span>
-            <b className="min-w-[30px] text-[var(--primary)] text-[15px]">{count}</b>
-            <ChevronRight className="w-[15px] text-[var(--muted)]" />
           </div>
-        ))}
-      </Card>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-[8px] flex-wrap">
+              <span className="text-[24px] font-bold text-[#0F172A] leading-none tabular-nums">
+                {m.divertedKg.toFixed(2)} kg
+              </span>
+              <span className="px-[8px] py-[3px] rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-semibold whitespace-nowrap">
+                {m.divertedItems.length} finalized
+              </span>
+            </div>
+            <Sparkline color="#16A34A" points={[4, 7, 6, 11, 10, 15, 17]} />
+          </div>
+          <span className="text-[12px] text-[#64748B]">
+            {m.reused.length} reused · {m.recycled.length} recycled · Atrium Booth A
+          </span>
+        </div>
+
+        {/* KPI 2 */}
+        <div className="px-[22px] py-[16px] flex flex-col gap-[8px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475569]">Estimated CO₂ Saved</span>
+            <span className="w-[26px] h-[26px] rounded-[6px] bg-[#ECFDF5] border border-[#A7F3D0] text-[#15803D] text-[9px] font-bold flex items-center justify-center shrink-0">
+              CO₂
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-[8px] flex-wrap">
+              <span className="text-[24px] font-bold text-[#0F172A] leading-none tabular-nums">
+                {m.co2SavedKg.toFixed(1)} kg
+              </span>
+              <span className="px-[8px] py-[3px] rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold whitespace-nowrap">
+                Factor v3.4 · 1.39 kg/kg
+              </span>
+            </div>
+            <Sparkline color="#0D9488" points={[5, 8, 7, 12, 12, 15, 18]} />
+          </div>
+          <span className="text-[12px] text-[#64748B]">
+            Carbon offset equivalent · Confirmed batches only
+          </span>
+        </div>
+
+        {/* KPI 3 (v1.2 compliant, zero RM/money) */}
+        <div className="px-[22px] py-[16px] flex flex-col gap-[8px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[#475569]">
+              Confirmed Recycling Batches
+            </span>
+            <span className="w-[26px] h-[26px] rounded-[6px] bg-[#FEF9C3] border border-[#FDE047] text-[#A16207] flex items-center justify-center shrink-0">
+              <Package className="w-[13px] h-[13px]" strokeWidth={1.9} />
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-[8px] flex-wrap">
+              <span className="text-[24px] font-bold text-[#0F172A] leading-none tabular-nums">
+                {m.confirmedBatches.length} confirmed
+              </span>
+              <span className="px-[8px] py-[3px] rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-[11px] font-semibold whitespace-nowrap">
+                {m.pendingBatches.length} pending review
+              </span>
+            </div>
+            <Sparkline color="#D97706" points={[3, 6, 9, 8, 13, 14, 17]} />
+          </div>
+          <span className="text-[12px] text-[#64748B]">
+            {m.recycledKg.toFixed(2)} kg confirmed recycled · {m.inLab.length} in pipeline
+          </span>
+        </div>
+      </section>
+
+      {/* LiveOperationalAlertFeed */}
+      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        <div className="px-[20px] pt-[14px] pb-[12px] flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div className="space-y-[3px] min-w-0">
+            <div className="flex items-center gap-[8px] flex-wrap">
+              <h2 className="text-[15px] font-bold text-[#0F172A]">
+                Live Operational Alert Feed
+              </h2>
+              <span className="px-[8px] py-[2px] rounded-full bg-[#FEE2E2] text-[#DC2626] text-[11px] font-semibold tabular-nums">
+                {alerts.length} active
+              </span>
+            </div>
+            <p className="text-[12px] text-[#64748B]">
+              Direct links to review pending recycling batches, drop requests, stake locks,
+              suspensions, and overdue hazardous items.
+            </p>
+          </div>
+          <div className="flex items-center gap-[16px] overflow-x-auto no-scrollbar shrink-0">
+            {(['All', 'Urgent', 'Review', 'Pending'] as const).map((label) => {
+              const active = alertTab === label
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setAlertTab(label)}
+                  className={`inline-flex items-center gap-[5px] pb-[8px] pt-[4px] px-[2px] border-b-2 text-[13px] whitespace-nowrap transition ${
+                    active
+                      ? 'border-[#1D4ED8] text-[#1D4ED8] font-semibold'
+                      : 'border-transparent text-[#64748B] font-medium hover:text-[#0F172A]'
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={`px-[6px] py-[1px] rounded-full text-[11px] font-semibold tabular-nums ${
+                      active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#64748B]'
+                    }`}
+                  >
+                    {counts[label]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="p-6 border-t border-[#E2E8F0] space-y-2">
+            <span className="inline-flex h-[24px] items-center px-[8px] rounded-[6px] bg-[#E6F4EA] text-[#137333] text-[12px] font-semibold">
+              All Clear
+            </span>
+            <div className="text-[15px] font-semibold text-[#0F172A]">
+              No escalations in this filter
+            </div>
+            <p className="text-[13px] text-[#334155]">
+              All pending batches, collector drop requests, stake locks, and hazardous SLAs for
+              this category are currently resolved.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-t border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-[0.02em] text-[#64748B]">
+                  <th className="py-[9px] pl-[20px] pr-[12px]">ALERT TYPE</th>
+                  <th className="py-[9px] px-[12px]">AFFECTED RECORD</th>
+                  <th className="py-[9px] px-[12px]">OWNER / SLA</th>
+                  <th className="py-[9px] px-[12px]">SEVERITY</th>
+                  <th className="py-[9px] pl-[12px] pr-[20px] text-right">ACTION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {filtered.map((a) => (
+                  <tr key={a.id} className="hover:bg-[#F8FAFC]/80 transition">
+                    <td className="py-[12px] pl-[20px] pr-[12px] whitespace-nowrap">
+                      <div className="flex items-center gap-[8px]">
+                        <span className={`${a.icoCls} shrink-0`}>{renderIcon(a.icon)}</span>
+                        <span className="text-[13px] font-semibold text-[#0F172A]">{a.type}</span>
+                      </div>
+                    </td>
+                    <td className="py-[12px] px-[12px] text-[12.5px] text-[#0F172A] tabular-nums">
+                      {a.record}
+                    </td>
+                    <td className="py-[12px] px-[12px] text-[12.5px] text-[#475569]">
+                      {a.owner}
+                    </td>
+                    <td className="py-[12px] px-[12px] whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center px-[10px] py-[3px] rounded-full text-[11px] font-semibold ${a.sevCls}`}
+                      >
+                        {a.severity}
+                      </span>
+                    </td>
+                    <td className="py-[12px] pl-[12px] pr-[20px] text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={a.onAction}
+                        className={`text-[13px] font-semibold hover:underline ${
+                          a.ctaPrimary ? 'text-[#1D4ED8]' : 'text-[#0F172A]'
+                        }`}
+                      >
+                        {a.cta}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* OperationalSummary (2 columns) */}
+      <section className="bg-white border border-[#E2E8F0] rounded-[12px] px-[22px] pt-[16px] pb-[18px] space-y-[14px]">
+        <div className="space-y-[2px]">
+          <h2 className="text-[15px] font-bold text-[#0F172A]">Operational Summary</h2>
+          <p className="text-[12px] text-[#64748B]">
+            Platform queue throughput and fulfillment SLA metrics
+          </p>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-[44px] gap-y-5">
+          {/* Queue & Throughput */}
+          <div className="space-y-[11px]">
+            <h3 className="text-[13px] font-semibold text-[#0F172A]">Queue &amp; Throughput</h3>
+            <div className="grid grid-cols-[132px_1fr_92px] items-center gap-[12px]">
+              <span className="text-[12.5px] text-[#475569]">Avg Items / Slot</span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#2563EB]"
+                  style={{ width: `${Math.min(100, Math.round((itemsPerSlot / 4) * 100))}%` }}
+                />
+              </div>
+              <span className="text-[12.5px] font-bold text-[#0F172A] text-right tabular-nums whitespace-nowrap">
+                {itemsPerSlot.toFixed(1)} items
+              </span>
+            </div>
+            <div className="grid grid-cols-[132px_1fr_92px] items-center gap-[12px]">
+              <span className="text-[12.5px] text-[#475569]">Reuse vs Recycle</span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden flex gap-[2px]">
+                <div
+                  className="h-full rounded-l-full bg-[#2563EB]"
+                  style={{ width: `${reusePct}%` }}
+                />
+                <div
+                  className="h-full rounded-r-full bg-[#F59E0B]"
+                  style={{ width: `${recyclePct}%` }}
+                />
+              </div>
+              <span className="text-[12.5px] font-bold text-[#0F172A] text-right tabular-nums whitespace-nowrap">
+                {reusePct}% / {recyclePct}%
+              </span>
+            </div>
+            <div className="grid grid-cols-[132px_1fr_92px] items-center gap-[12px]">
+              <span className="text-[12.5px] text-[#475569]">Active User Strikes</span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#EF4444]"
+                  style={{ width: `${Math.min(100, activeStrikes * 6)}%` }}
+                />
+              </div>
+              <span className="text-[12.5px] font-bold text-[#0F172A] text-right tabular-nums whitespace-nowrap">
+                {activeStrikes} active
+              </span>
+            </div>
+          </div>
+
+          {/* Team & SLA Health */}
+          <div className="space-y-[11px]">
+            <h3 className="text-[13px] font-semibold text-[#0F172A]">Team &amp; SLA Health</h3>
+            <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
+              <span className="text-[12.5px] text-[#475569] truncate">Collector Attendance</span>
+              <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
+                {attendancePct}%
+              </span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#16A34A]"
+                  style={{ width: `${attendancePct}%` }}
+                />
+              </div>
+              <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">
+                {completedShifts} shifts done
+              </span>
+            </div>
+            <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
+              <span className="text-[12.5px] text-[#475569] truncate">Tech 5d / 3d SLA</span>
+              <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
+                {slaPct}%
+              </span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div className="h-full rounded-full bg-[#2563EB]" style={{ width: `${slaPct}%` }} />
+              </div>
+              <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">
+                {overdueCount} overdue
+              </span>
+            </div>
+            <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
+              <span className="text-[12.5px] text-[#475569] truncate">Batch Confirmation</span>
+              <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
+                {batchRatePct}%
+              </span>
+              <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0D9488]"
+                  style={{ width: `${batchRatePct}%` }}
+                />
+              </div>
+              <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">
+                {confirmedBatchesCount} / {data.batches.length} verified
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </>
+  )
 }

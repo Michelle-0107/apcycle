@@ -1,0 +1,785 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  ArrowLeft,
+  Boxes,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  Printer,
+  ShieldAlert,
+  Upload,
+  X,
+  XCircle,
+} from 'lucide-react'
+import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import { myt } from '@/lib/format'
+import { compressImage, simulateCameraPhoto } from '@/lib/image'
+import {
+  categories,
+  type Category,
+  type Device,
+  type Intake,
+  type Item,
+  type SizeTier,
+} from '@/types'
+import { Pill } from '@/shared/components/Pill'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
+import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { dataUrlBytes, formatKB } from '@/shared/components/BatchArtifacts'
+
+export function ItemTagLabelModal({
+  item,
+  onClose,
+}: {
+  item: Item
+  onClose: () => void
+}) {
+  const donorLabel = item.visitor.startsWith('G-') ? 'Guest' : item.visitor
+
+  return createPortal(
+    <div
+      id="apcycle-print-tag-root"
+      className="apcycle-app fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="apcycle-print-tag-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        id="apcycle-print-tag-shell"
+        className="w-full max-w-[420px] rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden ap-pop-in"
+      >
+        <div className="apcycle-no-print px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 id="apcycle-print-tag-title" className="text-[15px] font-extrabold text-[#0F172A]">
+              Plain-Text Item Tag Label
+            </h2>
+            <p className="text-[12px] text-[#64748B]">
+              Attach to item before cabinet handover · No QR code
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close tag preview"
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5">
+          <div
+            id="apcycle-print-tag-card"
+            className={`rounded-lg border-2 p-4 space-y-3 ${
+              item.isHazardous ? 'border-red-600 bg-white' : 'border-[#0F172A] bg-white'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-slate-500">
+                  APCycle · Campus E-Waste Tag
+                </div>
+                <div className="mt-1 text-[30px] leading-none font-black tracking-tight text-[#0F172A] tabular-nums">
+                  {item.id}
+                </div>
+              </div>
+              <span
+                className={`shrink-0 inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-extrabold uppercase tracking-wide ${
+                  item.isHazardous
+                    ? 'border-red-600 bg-red-50 text-red-900'
+                    : 'border-blue-200 bg-blue-50 text-[#1E3A8A]'
+                }`}
+              >
+                {item.isHazardous ? 'FIREPROOF · HAZARDOUS' : 'NORMAL BOX'}
+              </span>
+            </div>
+
+            <dl className="grid grid-cols-1 gap-2 text-[13px]">
+              {[
+                ['Model', item.model],
+                ['Category', item.category],
+                ['Size Tier', item.sizeTier],
+                ['Donor', donorLabel],
+                ['Logged (MYT)', `${myt(item.createdAt)} MYT`],
+              ].map(([k, v]) => (
+                <div
+                  key={k}
+                  className="flex items-baseline justify-between gap-3 border-b border-slate-100 last:border-0 pb-1.5 last:pb-0"
+                >
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
+                    {k}
+                  </dt>
+                  <dd className="font-bold text-[#0F172A] text-right tabular-nums">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+
+        <div className="apcycle-no-print px-5 py-3.5 border-t border-slate-200 bg-slate-50 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155]"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+          >
+            <Printer className="w-4 h-4" />
+            Print Label
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export function EvidencePhotoPanel({
+  photo,
+  photoName,
+  onChange,
+  label = 'Evidence Photo',
+  error,
+}: {
+  photo: string
+  photoName: string
+  onChange: (url: string, name: string) => void
+  label?: string
+  error?: string
+}) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [compressing, setCompressing] = useState(false)
+  const [localErr, setLocalErr] = useState('')
+
+  const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setCompressing(true)
+    setLocalErr('')
+    try {
+      const url = await compressImage(file)
+      onChange(url, file.name)
+    } catch (err) {
+      setLocalErr((err as Error).message)
+    } finally {
+      setCompressing(false)
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-[#334155]">
+          {label} <span className="text-red-500">*</span>
+        </span>
+        {!photo && !compressing && (
+          <button
+            type="button"
+            onClick={() =>
+              onChange(
+                simulateCameraPhoto(label, 'Counter Intake Verification'),
+                `intake_${Date.now().toString().slice(-4)}.jpg`,
+              )
+            }
+            className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D4ED8] hover:underline"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            Simulate camera photo
+          </button>
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleFile}
+      />
+      {photo ? (
+        <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
+          <img src={photo} alt={label} className="w-full h-[140px] object-contain bg-slate-100" />
+          <div className="px-3 py-2 bg-white border-t border-slate-200 flex items-center justify-between gap-2 text-[12px]">
+            <span className="text-slate-600 truncate tabular-nums">
+              {photoName} · {formatKB(dataUrlBytes(photo))}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="font-semibold text-[#1D4ED8] hover:underline"
+              >
+                Replace
+              </button>
+              <button
+                type="button"
+                onClick={() => onChange('', '')}
+                className="font-semibold text-[#B91C1C] hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={compressing}
+          onClick={() => fileRef.current?.click()}
+          className="w-full h-[96px] rounded-lg border border-dashed border-slate-300 bg-[#F8FAFC] hover:bg-slate-100/80 flex flex-col items-center justify-center gap-1 text-slate-600 transition-colors"
+        >
+          <Upload className="w-4 h-4" />
+          <span className="text-[12px] font-semibold">
+            {compressing ? 'Compressing photo...' : 'Upload JPEG / PNG / WebP (< 500 KB)'}
+          </span>
+        </button>
+      )}
+      {(localErr || error) && (
+        <p className="text-[12px] text-[#B91C1C] font-medium">{localErr || error}</p>
+      )}
+    </div>
+  )
+}
+
+export function CounterCollection({ go }: { go: (s: string) => void }) {
+  const { data, run, pending } = useWorkspace()
+  const ticket = data.tickets.find((x) => x.status === 'SERVING')
+  const booking = ticket?.bookingId
+    ? data.bookings.find((x) => x.id === ticket.bookingId)
+    : undefined
+  const accepted = ticket ? data.items.filter((i) => i.ticketId === ticket.id) : []
+  const atCap = Boolean(ticket && !ticket.override && accepted.length >= 5)
+
+  const [activeDec, setActiveDec] = useState<string | undefined>(undefined)
+  const [mode, setMode] = useState<'accept' | 'reject'>('accept')
+  const [category, setCategory] = useState<Category>('Laptop')
+  const [sizeTier, setSizeTier] = useState<SizeTier>('MEDIUM')
+  const [model, setModel] = useState('')
+  const [isHazardous, setIsHazardous] = useState(false)
+  const [reason, setReason] = useState('Non-e-waste / household item')
+  const [notes, setNotes] = useState('')
+  const [photo, setPhoto] = useState('')
+  const [photoName, setPhotoName] = useState('')
+  const [printItem, setPrintItem] = useState<Item | null>(null)
+  const [finishConfirm, setFinishConfirm] = useState(false)
+  const [missingDecId, setMissingDecId] = useState<string | null>(null)
+
+  const back = () => go('Live Booth & Queue')
+
+  const loadDeclared = (d: Device & { id: string }, targetMode: 'accept' | 'reject') => {
+    setActiveDec(d.id)
+    setMode(targetMode)
+    setCategory(d.category)
+    setSizeTier(d.sizeTier)
+    setModel(d.model)
+    setIsHazardous(d.category === 'Battery / Powerbank')
+    setPhoto('')
+    setPhotoName('')
+    setNotes('')
+  }
+
+  const resetForm = () => {
+    setActiveDec(undefined)
+    setModel('')
+    setPhoto('')
+    setPhotoName('')
+    setNotes('')
+    setIsHazardous(false)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ticket || !photo) return
+    if (mode === 'accept') {
+      const device: Intake = {
+        category,
+        sizeTier,
+        model: model.trim(),
+        isHazardous,
+        photo,
+      }
+      await run(async () => {
+        const created = await api.collector.accept({
+          id: ticket.id,
+          declaration: activeDec,
+          device,
+        })
+        setPrintItem(created)
+        resetForm()
+      }, 'Item accepted & plain-text tag generated')
+    } else {
+      await run(async () => {
+        await api.collector.reject({
+          id: ticket.id,
+          declaration: activeDec,
+          reason,
+          notes: notes.trim(),
+          photo,
+        })
+        resetForm()
+      }, 'Item rejected & logged')
+    }
+  }
+
+  const resolvedCount = booking?.items.filter((x) => Boolean(x.result)).length ?? 0
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={back}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-[#1D4ED8] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Live Booth &amp; Queue
+        </button>
+      </div>
+
+      <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+        Counter Collection
+      </h1>
+
+      {!ticket ? (
+        <div className="bg-white rounded-lg border border-slate-200/90 shadow-sm p-8 text-center space-y-3">
+          <h2 className="text-[16px] font-bold text-[#0F172A]">No Active Visitor at Counter</h2>
+          <p className="text-[13px] text-[#64748B]">
+            Call a visitor or start a Direct Walk-In session from Live Booth &amp; Queue.
+          </p>
+          <button
+            type="button"
+            onClick={back}
+            className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold"
+          >
+            Back to Live Booth
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Active Visitor Context Bar */}
+          <section className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Active Visitor
+            </span>
+            <strong className="text-[20px] font-extrabold text-[#0F172A] tabular-nums leading-none">
+              {ticket.number}
+            </strong>
+            <Pill tone={booking ? 'blue' : 'slate'}>{booking ? 'Priority' : 'Normal'}</Pill>
+            <span className="text-[13px] text-slate-600 grow tabular-nums">
+              {ticket.visitor.startsWith('G-') ? 'Anonymous Guest' : ticket.visitor} ·{' '}
+              {accepted.length} / {ticket.override ? '∞' : '5'} accepted
+            </span>
+            {booking && (
+              <Pill tone={resolvedCount === booking.items.length ? 'emerald' : 'amber'}>
+                Declared {resolvedCount} / {booking.items.length} resolved
+              </Pill>
+            )}
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setFinishConfirm(true)}
+              className="h-9 px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12.5px] font-semibold transition-colors"
+            >
+              Complete Visit
+            </button>
+          </section>
+
+          {/* Priority Declared Items List */}
+          {booking && (
+            <section className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+              <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h2 className="text-[14.5px] font-bold text-[#0F172A]">
+                  Declared Items ({booking.id})
+                </h2>
+                <span className="text-[12px] text-[#64748B]">Verify each pre-declared item</span>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {booking.items.map((d) => {
+                  const verifying = activeDec === d.id
+                  return (
+                    <div
+                      key={d.id}
+                      className={`px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                        verifying ? 'bg-blue-50/60 shadow-[inset_3px_0_0_#1D4ED8]' : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-[13.5px] font-bold text-[#0F172A]">
+                            {d.model}
+                          </strong>
+                          {verifying && <Pill tone="blue">Verifying</Pill>}
+                        </div>
+                        <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                          {d.id} · {d.category} · {d.sizeTier}
+                        </div>
+                      </div>
+                      {d.result ? (
+                        <Pill
+                          tone={
+                            /ACCEPT/i.test(d.result)
+                              ? 'emerald'
+                              : /REJECT/i.test(d.result)
+                                ? 'red'
+                                : 'slate'
+                          }
+                        >
+                          {d.result.replaceAll('_', ' ')}
+                        </Pill>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={atCap}
+                            onClick={() => loadDeclared(d, 'accept')}
+                            className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadDeclared(d, 'reject')}
+                            className="h-8 px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#B91C1C] text-[12px] font-semibold"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMissingDecId(d.id)}
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] text-[12px] font-semibold"
+                          >
+                            Mark Not Brought
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Segmented Accept / Reject Intake Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => setMode('accept')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+                    mode === 'accept'
+                      ? 'bg-white text-[#1D4ED8] shadow-sm'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Accept E-Waste Item (COL-16)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('reject')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+                    mode === 'reject'
+                      ? 'bg-white text-[#B91C1C] shadow-sm'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  Reject Non-E-Waste (COL-15)
+                </button>
+              </div>
+              {activeDec && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="text-[12px] font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Clear linked {activeDec}
+                </button>
+              )}
+            </div>
+
+            {mode === 'accept' ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <label className="block">
+                    <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                      Category <span className="text-red-500">*</span>
+                    </span>
+                    <div className="relative">
+                      <select
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value as Category)}
+                        className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
+                      >
+                        {categories.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                      Size Tier <span className="text-red-500">*</span>
+                    </span>
+                    <div className="relative">
+                      <select
+                        value={sizeTier}
+                        onChange={(e) => setSizeTier(e.target.value as SizeTier)}
+                        className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
+                      >
+                        <option value="SMALL">SMALL</option>
+                        <option value="MEDIUM">MEDIUM</option>
+                        <option value="LARGE">LARGE</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                    Brand / Model Description <span className="text-red-500">*</span>
+                  </span>
+                  <input
+                    required
+                    type="text"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="e.g. Dell Latitude 5420"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13.5px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
+                  />
+                </label>
+
+                {/* 2-Box Segregation Radio Cards */}
+                <div className="space-y-1.5">
+                  <span className="block text-[12px] font-semibold text-[#334155]">
+                    Storage Box &amp; Hazard Flag <span className="text-red-500">*</span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!isHazardous}
+                      onClick={() => setIsHazardous(false)}
+                      className={`p-3.5 rounded-lg border text-left transition-all ${
+                        !isHazardous
+                          ? 'bg-blue-50/70 border-blue-300 ring-1 ring-[#1D4ED8]'
+                          : 'bg-white border-slate-200 hover:border-blue-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-[13.5px] text-[#0F172A]">
+                        <Boxes className="w-4 h-4 text-[#1D4ED8]" />
+                        Normal Box
+                      </div>
+                      <p className="text-[12px] text-[#64748B] mt-1">
+                        Standard electronics · {data.settings.normalHours}h Technician SLA
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isHazardous}
+                      onClick={() => setIsHazardous(true)}
+                      className={`p-3.5 rounded-lg border text-left transition-all ${
+                        isHazardous
+                          ? 'bg-red-50/70 border-red-300 ring-1 ring-red-600'
+                          : 'bg-white border-slate-200 hover:border-red-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-[13.5px] text-[#B91C1C]">
+                        <ShieldAlert className="w-4 h-4" />
+                        Fireproof Box (Hazardous)
+                      </div>
+                      <p className="text-[12px] text-[#64748B] mt-1">
+                        Swollen / leaking batteries · {data.settings.hazardHours}h Technician SLA
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <label className="block">
+                  <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                    Rejection Reason <span className="text-red-500">*</span>
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
+                    >
+                      <option>Non-e-waste / household item</option>
+                      <option>Prohibited / leaking chemical</option>
+                      <option>Commercial bulk waste</option>
+                      <option>Other non-eligible item</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </label>
+                <label className="block">
+                  <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
+                    Notes <span className="text-red-500">*</span>
+                  </span>
+                  <input
+                    required
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Briefly describe why item was returned"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13.5px] text-[#0F172A]"
+                  />
+                </label>
+              </div>
+            )}
+
+            <EvidencePhotoPanel
+              photo={photo}
+              photoName={photoName}
+              onChange={(url, name) => {
+                setPhoto(url)
+                setPhotoName(name)
+              }}
+              label={mode === 'accept' ? 'Intake Evidence Photo' : 'Rejection Evidence Photo'}
+            />
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="submit"
+                disabled={
+                  pending ||
+                  !photo ||
+                  (mode === 'accept' && (atCap || !model.trim())) ||
+                  (mode === 'reject' && !notes.trim())
+                }
+                className={`h-10 px-5 rounded-lg text-white text-[13.5px] font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${
+                  mode === 'accept'
+                    ? 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                    : 'bg-[#B91C1C] hover:bg-red-800'
+                }`}
+              >
+                {mode === 'accept' ? 'Accept & Generate Tag' : 'Log Rejection'}
+              </button>
+            </div>
+          </form>
+
+          {/* Accepted Items in This Visit */}
+          {accepted.length > 0 && (
+            <section className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+              <div className="px-5 py-3 border-b border-slate-100">
+                <h2 className="text-[14.5px] font-bold text-[#0F172A]">
+                  Accepted in This Visit ({accepted.length})
+                </h2>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {accepted.map((item) => (
+                  <div
+                    key={item.id}
+                    className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {item.photo ? (
+                        <ItemPhoto imageUrl={item.photo} alt={item.model} size="sm" />
+                      ) : (
+                        <ItemThumbnail item={item} size="sm" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                          {item.model}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
+                          <span>{item.id}</span>
+                          <CopyIdButton value={item.id} label="Item ID" />
+                          <span>·</span>
+                          <span>{item.category}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Pill tone={item.isHazardous ? 'red' : 'blue'}>
+                        {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+                      </Pill>
+                      <button
+                        type="button"
+                        onClick={() => setPrintItem(item)}
+                        className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155]"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print Tag
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {printItem && <ItemTagLabelModal item={printItem} onClose={() => setPrintItem(null)} />}
+
+      {finishConfirm && ticket && (
+        <ConfirmDialog
+          title="Complete Visit?"
+          tone="emerald"
+          icon={CheckCircle2}
+          description={`Finish serving ${ticket.number} with ${accepted.length} accepted item${accepted.length === 1 ? '' : 's'}?`}
+          cancelLabel="Keep serving"
+          confirmLabel="Complete Visit"
+          confirmDisabled={pending}
+          onCancel={() => setFinishConfirm(false)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.collector.finish({ id: ticket.id }),
+              'Visit completed',
+            )
+            if (ok) {
+              setFinishConfirm(false)
+              back()
+            }
+          }}
+        />
+      )}
+
+      {missingDecId && ticket && (
+        <ConfirmDialog
+          title="Mark Not Brought?"
+          tone="amber"
+          icon={ShieldAlert}
+          description={`Mark pre-declared item ${missingDecId} as not brought by the visitor?`}
+          cancelLabel="Cancel"
+          confirmLabel="Mark Not Brought"
+          confirmDisabled={pending}
+          onCancel={() => setMissingDecId(null)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.collector.missing({ id: ticket.id, declaration: missingDecId }),
+              `${missingDecId} marked not brought`,
+            )
+            if (ok) setMissingDecId(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,628 @@
+import { useMemo, useState } from 'react'
+import {
+  Boxes,
+  ChevronDown,
+  Info,
+  Printer,
+  ShieldAlert,
+} from 'lucide-react'
+import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import { hour, myt } from '@/lib/format'
+import { categories, type Category, type Item, type SizeTier } from '@/types'
+import { SearchBox } from '@/shared/components/SearchBox'
+import { Pill } from '@/shared/components/Pill'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { CenteredModal } from '@/shared/components/CenteredModal'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
+import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { EvidencePhotoPanel, ItemTagLabelModal } from './CounterCollection'
+
+type FilterTab = 'All' | 'In Active Shift' | 'Pending Handover' | 'Awaiting Tech' | 'Handed Over'
+
+export function CollectedItems() {
+  const { data, run, pending } = useWorkspace()
+  const [search, setSearch] = useState('')
+  const [tab, setTab] = useState<FilterTab>('All')
+  const [editItem, setEditItem] = useState<Item | null>(null)
+  const [printItem, setPrintItem] = useState<Item | null>(null)
+  const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[] } | null>(null)
+  const [cancelHandoverId, setCancelHandoverId] = useState<string | null>(null)
+
+  const slotOf = (i: Item) => data.tickets.find((t) => t.id === i.ticketId)?.slotId ?? 'UNASSIGNED'
+
+  const q = search.trim().toLowerCase()
+  const visible = data.items.filter((i) => {
+    if (
+      q &&
+      !`${i.id} ${i.model} ${i.visitor} ${i.category} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
+        .toLowerCase()
+        .includes(q)
+    ) {
+      return false
+    }
+    if (tab === 'All') return true
+    if (tab === 'In Active Shift') {
+      return data.slots.some((x) => x.status === 'OPEN' && x.id === slotOf(i))
+    }
+    if (tab === 'Pending Handover') return i.status === 'RECEIVED'
+    if (tab === 'Awaiting Tech') return i.status === 'HANDOVER_SUBMITTED'
+    return !['RECEIVED', 'HANDOVER_SUBMITTED'].includes(i.status)
+  })
+
+  const groups = useMemo(() => Array.from(new Set(visible.map(slotOf))).reverse(), [visible])
+  const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
+
+  // Estimate least-loaded active tech for display inside HandoverModal
+  const nextTech = useMemo(() => {
+    const techs = data.accounts.filter((a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE')
+    if (!techs.length) return null
+    return techs
+      .map((t) => ({
+        tech: t,
+        load:
+          data.items.filter(
+            (i) =>
+              i.ownerTechId === t.id &&
+              ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+          ).length +
+          data.handovers
+            .filter((h) => h.assignedTechId === t.id && h.status === 'AWAITING')
+            .reduce((s, h) => s + h.items.length, 0),
+      }))
+      .sort((a, b) => a.load - b.load || a.tech.id.localeCompare(b.tech.id))[0].tech
+  }, [data.accounts, data.items, data.handovers])
+
+  const tabs: FilterTab[] = [
+    'All',
+    'In Active Shift',
+    'Pending Handover',
+    'Awaiting Tech',
+    'Handed Over',
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+          Collected Items
+        </h1>
+        <span className="text-[12.5px] text-[#64748B] tabular-nums">
+          {data.items.length} total logged
+        </span>
+      </div>
+
+      {/* Cancel Handover Banner if any AWAITING */}
+      {awaitingHandovers.map((h) => (
+        <div
+          key={h.id}
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px] text-amber-900"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Info className="w-4 h-4 shrink-0 text-amber-700" />
+            <span>
+              Handover <strong className="tabular-nums">{h.id}</strong> ({h.items.length} items) is
+              awaiting confirmation by <strong>{h.assignedTechId}</strong>. You may cancel before
+              receipt.
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setCancelHandoverId(h.id)}
+            className="h-8 px-3 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-[12px] font-semibold shrink-0"
+          >
+            Cancel Handover
+          </button>
+        </div>
+      ))}
+
+      {/* Filter Bar */}
+      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Search item ID, model, category, donor, or box"
+            className="w-full sm:flex-1 sm:min-w-[240px] sm:max-w-[420px]"
+          />
+          <span className="text-[12px] text-[#64748B] tabular-nums">
+            Showing {visible.length} of {data.items.length} items
+          </span>
+        </div>
+        <div className="overflow-x-auto ap-no-scrollbar">
+          <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+            {tabs.map((t) => {
+              const active = tab === t
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTab(t)}
+                  className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
+                    active
+                      ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {t}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Shift-Grouped Cards */}
+      {groups.length === 0 ? (
+        <div className="bg-white rounded-lg border border-slate-200/90 py-12 text-center text-[13.5px] text-slate-500">
+          No items match your search or filter.
+        </div>
+      ) : (
+        groups.map((slotId) => {
+          const slot = data.slots.find((x) => x.id === slotId)
+          const groupItems = visible.filter((i) => slotOf(i) === slotId)
+          const readyItems = data.items.filter(
+            (i) => slotOf(i) === slotId && i.status === 'RECEIVED',
+          )
+          const groupTone =
+            slot?.status === 'OPEN' ? 'blue' : readyItems.length ? 'amber' : 'emerald'
+          const groupLabel =
+            slot?.status === 'OPEN'
+              ? 'In Active Shift'
+              : readyItems.length
+                ? 'Pending Handover'
+                : 'Handed Over'
+
+          return (
+            <section
+              key={slotId}
+              className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden"
+            >
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-[15px] font-bold text-[#0F172A] tabular-nums">{slotId}</h2>
+                    <Pill tone={groupTone}>{groupLabel}</Pill>
+                    <span className="text-[12px] text-[#64748B] tabular-nums">
+                      {groupItems.length} item{groupItems.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  {slot && (
+                    <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
+                      {myt(slot.start)}–{myt(Date.parse(slot.start) + 2 * hour).slice(-5)} MYT ·
+                      Atrium Booth A
+                    </div>
+                  )}
+                </div>
+
+                {readyItems.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => setHandoverGroup({ slotId, items: readyItems })}
+                    className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Boxes className="w-4 h-4" />
+                    Submit Handover ({readyItems.length})
+                  </button>
+                )}
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {groupItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+                      item.isHazardous ? 'bg-red-50/35 shadow-[inset_3px_0_0_#DC2626]' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {item.photo ? (
+                        <ItemPhoto imageUrl={item.photo} alt={item.model} size="sm" />
+                      ) : (
+                        <ItemThumbnail item={item} size="sm" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                          {item.model}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
+                          <span>{item.id}</span>
+                          <CopyIdButton value={item.id} label="Item ID" />
+                          <span>·</span>
+                          <span>{item.category}</span>
+                          <span>·</span>
+                          <span>{item.sizeTier}</span>
+                          <span>·</span>
+                          <span>{item.visitor.startsWith('G-') ? 'Guest' : item.visitor}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Pill tone={item.isHazardous ? 'red' : 'blue'}>
+                        {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+                      </Pill>
+                      <Pill value={item.status} />
+                      <button
+                        type="button"
+                        onClick={() => setPrintItem(item)}
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155] inline-flex items-center gap-1"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Tag
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditItem(item)}
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#1D4ED8]"
+                      >
+                        {item.status === 'RECEIVED' ? 'Details / Edit' : 'Details'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )
+        })
+      )}
+
+      {/* HandoverModal (2-Box Collapsible Verification + Auto-Assigned Tech) */}
+      {handoverGroup && (
+        <HandoverModal
+          slotId={handoverGroup.slotId}
+          items={handoverGroup.items}
+          nextTechLabel={nextTech ? `${nextTech.name} (${nextTech.id})` : 'Auto-assigned'}
+          pending={pending}
+          onClose={() => setHandoverGroup(null)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.collector.handover({ ids: handoverGroup.items.map((i) => i.id) }),
+              `Handover submitted for ${handoverGroup.slotId}`,
+            )
+            if (ok) setHandoverGroup(null)
+          }}
+        />
+      )}
+
+      {/* ItemDetailModal (pre-handover edit + reason + Print Tag) */}
+      {editItem && (
+        <ItemDetailModal
+          item={editItem}
+          pending={pending}
+          onClose={() => setEditItem(null)}
+          onPrint={() => setPrintItem(editItem)}
+          onSave={async (device, reason) => {
+            const ok = await run(
+              () => api.collector.edit({ id: editItem.id, device, reason }),
+              `Updated ${editItem.id}`,
+            )
+            if (ok) setEditItem(null)
+          }}
+        />
+      )}
+
+      {printItem && <ItemTagLabelModal item={printItem} onClose={() => setPrintItem(null)} />}
+
+      {cancelHandoverId && (
+        <ConfirmDialog
+          title="Cancel Handover?"
+          tone="danger"
+          icon={ShieldAlert}
+          description={`Recall handover ${cancelHandoverId} back to Pending Handover? This is only possible before the Technician confirms receipt.`}
+          cancelLabel="Keep Submitted"
+          confirmLabel="Cancel Handover"
+          confirmDisabled={pending}
+          onCancel={() => setCancelHandoverId(null)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.collector.cancelHandover({ id: cancelHandoverId }),
+              `Cancelled handover ${cancelHandoverId}`,
+            )
+            if (ok) setCancelHandoverId(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function HandoverModal({
+  slotId,
+  items,
+  nextTechLabel,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  slotId: string
+  items: Item[]
+  nextTechLabel: string
+  pending: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  const [checked, setChecked] = useState(false)
+  const fireproofCount = items.filter((i) => i.isHazardous).length
+  const normalCount = items.length - fireproofCount
+
+  return (
+    <ConfirmDialog
+      maxWidthCls="sm:max-w-[640px]"
+      icon={Boxes}
+      tone="primary"
+      title={`Submit Handover · ${slotId}`}
+      description="Verify both segregated boxes before submitting the shift batch. Zero weights are passed to Technicians."
+      cancelLabel="Cancel"
+      confirmLabel={`Submit Handover (${items.length})`}
+      confirmDisabled={!checked || pending}
+      onCancel={onClose}
+      onConfirm={onConfirm}
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill tone="red" icon={ShieldAlert}>
+            Fireproof Box · {fireproofCount}
+          </Pill>
+          <Pill tone="blue" icon={Boxes}>
+            Normal Box · {normalCount}
+          </Pill>
+        </div>
+
+        <div className="max-h-[44vh] overflow-y-auto space-y-2.5 ap-scroll pr-1">
+          {[true, false].map((flag) => {
+            const group = items.filter((i) => i.isHazardous === flag)
+            if (!group.length) return null
+            return (
+              <details
+                key={String(flag)}
+                open
+                className="rounded-lg border border-slate-200 overflow-hidden bg-white"
+              >
+                <summary
+                  className={`px-3.5 py-2.5 text-[12.5px] font-bold flex items-center justify-between cursor-pointer select-none ${
+                    flag ? 'bg-red-50 text-[#B91C1C]' : 'bg-slate-50 text-[#0F172A]'
+                  }`}
+                >
+                  <span>
+                    {flag ? 'Fireproof Box (Hazardous)' : 'Normal Box (Standard)'}
+                  </span>
+                  <span className="tabular-nums">{group.length}</span>
+                </summary>
+                <div className="divide-y divide-slate-100">
+                  {group.map((it) => (
+                    <div key={it.id} className="px-3.5 py-2.5 flex items-center gap-2.5 text-[12px]">
+                      {it.photo ? (
+                        <ItemPhoto imageUrl={it.photo} alt={it.model} size="xs" />
+                      ) : (
+                        <ItemThumbnail item={it} size="xs" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
+                        <div className="text-[#64748B] tabular-nums">
+                          {it.id} · {it.category} · {it.sizeTier} ·{' '}
+                          {it.visitor.startsWith('G-') ? 'Guest' : it.visitor}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )
+          })}
+        </div>
+
+        <div className="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-[12px] text-[#1E40AF] flex items-center gap-2">
+          <Info className="w-4 h-4 shrink-0" />
+          <span>
+            Assigned Technician: <strong>{nextTechLabel}</strong> · Lowest active load
+          </span>
+        </div>
+
+        <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer text-[12.5px] text-[#334155]">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => setChecked(e.target.checked)}
+            className="w-4 h-4 mt-0.5 shrink-0"
+          />
+          <span>
+            I confirm both segregated boxes with attached plain-text tags are placed in the
+            Technician Room cabinets.
+          </span>
+        </label>
+      </div>
+    </ConfirmDialog>
+  )
+}
+
+function ItemDetailModal({
+  item,
+  pending,
+  onClose,
+  onPrint,
+  onSave,
+}: {
+  item: Item
+  pending: boolean
+  onClose: () => void
+  onPrint: () => void
+  onSave: (
+    device: {
+      category: Category
+      sizeTier: SizeTier
+      model: string
+      isHazardous: boolean
+      photo: string
+    },
+    reason: string,
+  ) => void
+}) {
+  const editable = item.status === 'RECEIVED'
+  const [category, setCategory] = useState<Category>(item.category)
+  const [sizeTier, setSizeTier] = useState<SizeTier>(item.sizeTier)
+  const [model, setModel] = useState(item.model)
+  const [isHazardous, setIsHazardous] = useState(item.isHazardous)
+  const [photo, setPhoto] = useState(item.photo)
+  const [photoName, setPhotoName] = useState('intake_photo.jpg')
+  const [reason, setReason] = useState('')
+
+  return (
+    <CenteredModal
+      title={item.id}
+      idCopyValue={item.id}
+      idCopyLabel="Item ID"
+      subtitle={`${item.category} · Logged ${myt(item.createdAt)} MYT`}
+      headerBadge={<Pill value={item.status} />}
+      onRequestClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onPrint}
+            className="h-10 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
+          >
+            <Printer className="w-4 h-4" />
+            Print Tag
+          </button>
+          {editable ? (
+            <button
+              type="button"
+              disabled={pending || !model.trim() || !reason.trim() || !photo}
+              onClick={() =>
+                onSave({ category, sizeTier, model: model.trim(), isHazardous, photo }, reason.trim())
+              }
+              className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold"
+            >
+              Save Changes
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 h-10 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155]"
+            >
+              Close
+            </button>
+          )}
+        </div>
+      }
+    >
+      {!editable ? (
+        <div className="space-y-3">
+          {item.photo && (
+            <img
+              src={item.photo}
+              alt={item.model}
+              className="w-full h-[180px] rounded-lg object-contain bg-slate-100 border border-slate-200"
+            />
+          )}
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-[12px] text-slate-600">
+            This item has already been submitted for handover and can no longer be edited.
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-[13px]">
+            <div>
+              <dt className="text-[11.5px] text-slate-500">Model</dt>
+              <dd className="font-bold text-[#0F172A]">{item.model}</dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] text-slate-500">Box / Hazard</dt>
+              <dd className="font-bold text-[#0F172A]">
+                {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] text-slate-500">Size Tier</dt>
+              <dd className="font-bold text-[#0F172A]">{item.sizeTier}</dd>
+            </div>
+            <div>
+              <dt className="text-[11.5px] text-slate-500">Donor</dt>
+              <dd className="font-bold text-[#0F172A]">{item.visitor}</dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="block text-[12px] font-semibold text-[#334155] mb-1">Category</span>
+              <div className="relative">
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as Category)}
+                  className="appearance-none w-full h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px]"
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </label>
+            <label className="block">
+              <span className="block text-[12px] font-semibold text-[#334155] mb-1">Size Tier</span>
+              <div className="relative">
+                <select
+                  value={sizeTier}
+                  onChange={(e) => setSizeTier(e.target.value as SizeTier)}
+                  className="appearance-none w-full h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px]"
+                >
+                  <option value="SMALL">SMALL</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="LARGE">LARGE</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </label>
+          </div>
+          <label className="block">
+            <span className="block text-[12px] font-semibold text-[#334155] mb-1">Model</span>
+            <input
+              type="text"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px]"
+            />
+          </label>
+          <label className="flex items-center gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer text-[13px]">
+            <input
+              type="checkbox"
+              checked={isHazardous}
+              onChange={(e) => setIsHazardous(e.target.checked)}
+              className="w-4 h-4"
+            />
+            <span className="font-semibold text-[#0F172A]">
+              Hazardous — Route to Fireproof Box (72h SLA)
+            </span>
+          </label>
+          <EvidencePhotoPanel
+            photo={photo}
+            photoName={photoName}
+            onChange={(url, name) => {
+              setPhoto(url)
+              setPhotoName(name)
+            }}
+            label="Evidence Photo"
+          />
+          <label className="block">
+            <span className="block text-[12px] font-semibold text-[#334155] mb-1">
+              Audit Reason for Edit <span className="text-red-500">*</span>
+            </span>
+            <input
+              required
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Corrected swollen battery hazard flag"
+              className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13px]"
+            />
+          </label>
+        </div>
+      )}
+    </CenteredModal>
+  )
+}
