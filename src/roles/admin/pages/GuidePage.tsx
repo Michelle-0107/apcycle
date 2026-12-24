@@ -11,8 +11,8 @@ const GUIDE_SECTIONS = [
     rules: [
       {
         label: 'Staff Invitations:',
-        text: 'Admin invites Collectors and Technicians only. Accounts start in INVITED status and complete self-activation via their token link (no admin password creation).',
-        chips: ['Self-Activation', 'Revoke Invite'],
+        text: 'Admin invites Collectors, Technicians, and Admins. Accounts start in INVITED status and complete self-activation via their 24-hour invite link (no admin password creation and no manual revoke button).',
+        chips: ['Self-Activation', '24h Invite Link'],
       },
       {
         label: 'Technician 4-Guard Removal:',
@@ -88,7 +88,7 @@ const GUIDE_SECTIONS = [
       },
       {
         label: 'Confirm Recycle Only:',
-        text: 'Admins verify the handover photo, E-Receipt (RCP-RB-xxx), and material totals, then Confirm Recycle (admin.id !== batch.techId). There is no Return Batch or RM sale tracking in v1.2.',
+        text: 'Admins verify the handover photo, E-Receipt (RCP-RB-xxx), and material totals, then Confirm Recycle (admin.id !== batch.techId). There is no Return Batch or RM sale tracking in APCycle v3.',
         chips: ['Confirm Recycle', 'E-Receipt'],
       },
     ],
@@ -96,14 +96,14 @@ const GUIDE_SECTIONS = [
   {
     id: 'sec-5',
     shortTitle: 'Rewards & Settings',
-    title: '5. Dual Ledgers, Pickup QR & Live Settings',
+    title: '5. Dual Ledgers, Digital Vouchers & Live Settings',
     badgeBg: 'bg-[#F1F5F9] text-[#334155]',
     icon: BookOpen,
     rules: [
       {
         label: 'Dual Points Ledgers:',
-        text: 'Campus User Eco-Points and Staff Ops Points are strictly separated. Admin verifies student reward collection via RDM-xxxxx pickup codes.',
-        chips: ['Eco vs Ops', 'QR Pickup'],
+        text: 'Campus User Eco-Points/Reward Points and Staff Ops Points are strictly separated. Rewards are digital vouchers & passes redeemed directly at campus outlets (no physical merch pickup QR scanning).',
+        chips: ['Eco vs Ops', 'Digital Vouchers'],
       },
       {
         label: 'Immutable Settings:',
@@ -148,7 +148,7 @@ export function GuidePage() {
             Admin Governance &amp; Operations Guide
           </h1>
           <span className="px-[10px] py-[4px] rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#334155]">
-            v1.2 Policy
+            v3 Policy
           </span>
         </div>
         <div className="h-[36px] w-full sm:w-[300px] rounded-[8px] bg-white border border-[#E2E8F0] px-[12px] flex items-center gap-[8px]">

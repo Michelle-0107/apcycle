@@ -1,5 +1,17 @@
 import { categories, type Device, type SizeTier, type Category } from '@/types'
 import { form, field, str } from '@/shared/components/Controls'
+export const SIZE_TIER_LABELS: Record<SizeTier, string> = {
+  SMALL: 'Small · ≤ 10 × 10 cm',
+  MEDIUM: 'Medium · ≤ 30 × 30 cm',
+  LARGE: 'Large · > 30 × 30 cm',
+}
+
+export const SIZE_TIER_OPTIONS: { value: SizeTier; label: string }[] = [
+  { value: 'SMALL', label: SIZE_TIER_LABELS.SMALL },
+  { value: 'MEDIUM', label: SIZE_TIER_LABELS.MEDIUM },
+  { value: 'LARGE', label: SIZE_TIER_LABELS.LARGE },
+]
+
 export function DeviceFields({ device, index = 0 }: { device?: Device; index?: number }) {
   return (
     <div className={form}>
@@ -26,9 +38,11 @@ export function DeviceFields({ device, index = 0 }: { device?: Device; index?: n
           defaultValue={device?.sizeTier ?? ''}
         >
           <option value="">Choose size</option>
-          <option value="SMALL">Small · ≤ 10 × 10 cm</option>
-          <option value="MEDIUM">Medium · ≤ 30 × 30 cm</option>
-          <option value="LARGE">Large · over 30 × 30 cm</option>
+          {SIZE_TIER_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
         </select>
       </label>
       <label>

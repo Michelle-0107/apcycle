@@ -50,7 +50,7 @@ export function NotificationsPage({
     const lower = n.message.toLowerCase()
     const isHazard = /hazard|overdue|swollen|locked/.test(lower)
     const isSchedule = /drop|slot|stake|shift/.test(lower)
-    const isAccount = /account|suspend|invite|reward|pickup/.test(lower)
+    const isAccount = /account|suspend|invite|reward|voucher/.test(lower)
 
     return {
       idx,
@@ -68,12 +68,12 @@ export function NotificationsPage({
       icon: isHazard ? 'hazard' : isSchedule ? 'drop' : 'batch',
       targetPage: isSchedule
         ? 'Schedule Oversight'
-        : /reward|pickup/.test(lower)
+        : /reward|voucher/.test(lower)
           ? 'Rewards & Ledger'
           : isAccount
             ? 'Accounts & Moderation'
             : 'Operations & Audits',
-      targetPayload: /batch/.test(lower) ? { opsTab: '3rd-Party Batches' } : undefined,
+      targetPayload: /batch/.test(lower) ? { opsTab: 'Recycling Batches' } : undefined,
     }
   })
 
@@ -336,7 +336,7 @@ export function NotificationsPage({
               >
                 <Info className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Open the target console page to take live v1.2 administrative action.
+                  Open the target console page to take live APCycle v3 administrative action.
                 </span>
               </div>
             </div>

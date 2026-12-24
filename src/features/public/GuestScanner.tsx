@@ -16,7 +16,15 @@ export function Scanner({
     api.guest
       .ticket()
       .then((t) => {
-        if (t && !['COMPLETED', 'LEFT'].includes(t.status)) onJoin(booths[0])
+        if (!t) return
+        if (['COMPLETED', 'LEFT'].includes(t.status)) return
+        if (['EVICTED', 'NO_SHOW'].includes(t.status)) {
+          const cooldownActive = Boolean(
+            t.cooldownUntil && Date.parse(t.cooldownUntil) > Date.now(),
+          )
+          if (!cooldownActive) return
+        }
+        onJoin(booths[0])
       })
       .catch((e) => fail(e.message))
   }, [onJoin])

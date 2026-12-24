@@ -489,7 +489,7 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                   {co2Saved} kg CO₂
                 </span>
                 <span className="mt-1 text-[11.5px] font-medium text-[#059669]">
-                  {Math.max(1, Math.round(Number(co2Saved) / 12))} tree saved equiv.
+                  {Number(co2Saved) > 0 ? Math.round(Number(co2Saved) / 12) : 0} tree saved equiv.
                 </span>
               </div>
 
@@ -556,30 +556,34 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                 .slice(-6)
                 .reverse()
                 .map((i) => (
-                  <button
+                  <div
                     key={i.id}
-                    type="button"
-                    onClick={() => go('My Items')}
-                    className="w-full text-left px-5 py-3.5 flex items-center gap-3 hover:bg-slate-50/75 transition-colors"
+                    className="w-full px-5 py-3.5 flex items-center gap-3 hover:bg-slate-50/75 transition-colors"
                   >
-                    {i.photo ? (
-                      <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                    ) : (
-                      <ItemThumbnail item={i} size="sm" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
-                        {i.model}
+                    <button
+                      type="button"
+                      onClick={() => go('My Items')}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                    >
+                      {i.photo ? (
+                        <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
+                      ) : (
+                        <ItemThumbnail item={i} size="sm" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                          {i.model}
+                        </div>
+                        <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums">
+                          <span>{i.id}</span>
+                          <span>·</span>
+                          <span className="truncate">{i.category}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums">
-                        <span>{i.id}</span>
-                        <CopyIdButton value={i.id} label="Item ID" />
-                        <span>·</span>
-                        <span className="truncate">{i.category}</span>
-                      </div>
-                    </div>
+                    </button>
+                    <CopyIdButton value={i.id} label="Item ID" />
                     <Pill value={i.status} />
-                  </button>
+                  </div>
                 ))}
             </div>
           )}

@@ -50,7 +50,7 @@ function writeState(next: DemoClockState) {
     // ignore storage errors
   }
   listeners.forEach((fn) => fn())
-  window.dispatchEvent(new Event('apcycle-clock'))
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-clock'))
 }
 
 export function getRealNow() {

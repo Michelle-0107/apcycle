@@ -46,7 +46,7 @@ export function BoothGuide() {
       .replace('deducts 25', `deducts ${s.stakeLoss}`)
       .replace('+30 pts', `+${s.first} pts`)
       .replace('+20 pts', `+${s.extra} pts`)
-      .replace('70 pts/wk', `${s.first + (s.cap - 1) * s.extra} pts/wk`)
+      .replace('70 pts/wk', `${s.first + 2 * s.extra} pts/wk`)
       .replace('Deducts 10', `Deducts ${s.miss}`)
 
   return (
@@ -59,6 +59,20 @@ export function BoothGuide() {
           Atrium Booth A operating procedures, segregation rules, and queue rotation policies.
         </p>
       </div>
+
+      {s.guideSop && s.guideSop.trim() && (
+        <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Admin Published Booth SOP</h2>
+            <span className="rounded-md bg-white border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+              Live Policy
+            </span>
+          </div>
+          <p className="m-0 whitespace-pre-wrap text-[13px] leading-relaxed text-[#1E3A8A]">
+            {s.guideSop}
+          </p>
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {sections.map(([heading, ...lines], i) => (

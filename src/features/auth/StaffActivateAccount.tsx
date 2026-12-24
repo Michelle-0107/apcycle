@@ -7,10 +7,14 @@ export function StaffActivateAccount({
   onLogin,
   back,
   challenge,
+  initialEmail,
+  initialToken,
 }: {
   onLogin: (a: Account) => void
   back: () => void
   challenge?: Challenge
+  initialEmail?: string
+  initialToken?: string
 }) {
   const [error, fail] = useState(''),
     [busy, set] = useState(false)
@@ -44,14 +48,14 @@ export function StaffActivateAccount({
           type="email"
           required
           name="email"
-          defaultValue={challenge?.email}
+          defaultValue={challenge?.email ?? initialEmail ?? ''}
           readOnly={!!challenge}
         />
       </label>
       {challenge?.demoToken && <strong>Mock email code · {challenge.demoToken}</strong>}
       <label>
         Verification code
-        <input required name="token" className={field} />
+        <input required name="token" defaultValue={initialToken ?? ''} className={field} />
       </label>
       {!challenge && (
         <label>

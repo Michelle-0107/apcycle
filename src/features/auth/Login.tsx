@@ -1,7 +1,8 @@
 import { api, mockMode } from '@/services'
+import { ApiError } from '@/services/contract'
 import type { Account } from '@/types'
 import React, { useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, ShieldAlert } from 'lucide-react'
 import type { Role, AuthView } from '@/types'
 import { roleDetails } from '@/shared/config/roleDetails'
 import { Button } from '@/shared/components/Button'
@@ -18,6 +19,7 @@ export function Login({
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
+  const [banned, setBanned] = useState(false)
   const [loading, setLoading] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -35,19 +37,19 @@ export function Login({
       })
       if (account.status === 'BANNED') {
         await api.auth.logout().catch(() => {})
-        setError(
-          'Your account has been permanently banned and can no longer access APCycle.',
-        )
+        setBanned(true)
+        setError('')
         return
       }
       onLogin(account)
     } catch (e) {
-      const msg = (e as Error).message
-      setError(
-        /unavailable/i.test(msg)
-          ? 'This account is unavailable or permanently banned. Please contact an administrator if you believe this is an error.'
-          : msg,
-      )
+      if (e instanceof ApiError && e.code === 'ACCOUNT_BANNED') {
+        setBanned(true)
+        setError('')
+      } else {
+        setBanned(false)
+        setError((e as Error).message)
+      }
     } finally {
       setLoading(false)
     }
@@ -58,13 +60,33 @@ export function Login({
         <h2>Welcome back</h2>
         <p>Sign in to continue to your APCycle account.</p>
       </div>
+      {banned && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#991B1B] flex items-start gap-2.5"
+        >
+          <ShieldAlert className="h-5 w-5 shrink-0 mt-0.5 text-[#B91C1C]" />
+          <div className="space-y-0.5">
+            <strong className="block font-bold text-[#7F1D1D]">
+              Account Permanently Banned
+            </strong>
+            <span>
+              This account has been permanently banned due to policy violations or reaching 5
+              strikes and can no longer sign in to APCycle. Bans do not auto-expire.
+            </span>
+          </div>
+        </div>
+      )}
       <form onSubmit={submit} className="auth-form">
         <Field
           label="Email or APU ID"
           name="identity"
           placeholder="e.g. APU email"
           error={error}
-          onChange={() => setError('')}
+          onChange={() => {
+            setError('')
+            setBanned(false)
+          }}
         />
         <Field
           label="Password"

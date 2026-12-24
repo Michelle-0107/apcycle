@@ -1,4 +1,18 @@
 export function itemTone(status: string) {
-  return status === 'Not Accepted' ? 'danger'
-    : ['In Repair', 'Under Assessment', 'Repairable', 'Handed Over', 'Registered'].includes(status) ? 'progress' : 'good'
+  return status === 'Rejected' || status === 'REJECTED'
+    ? 'danger'
+    : [
+        'RECEIVED',
+        'HANDOVER_SUBMITTED',
+        'INSPECTING',
+        'UNDER_REPAIR',
+        'AWAITING_BATCH',
+        'Received',
+        'Handed Over',
+        'Inspecting',
+        'Under Repair',
+        'Awaiting Batch',
+      ].includes(status)
+      ? 'progress'
+      : 'good'
 }

@@ -20,16 +20,27 @@ export function LiveQueue() {
     return () => clearInterval(t)
   }, [])
 
-  const openSlot = data.slots.find((x) => x.status === 'OPEN')
+  const openSlot = data.slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
   const myTicket = data.tickets.find(
     (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
   )
   const miss = data.bookings.find(
     (b) =>
       b.status === 'NO_SHOW' &&
-      data.slots.some((x) => x.id === b.slotId && x.status === 'OPEN') &&
+      data.slots.some((x) => x.id === b.slotId && (x.status === 'OPEN' || x.status === 'PAUSED')) &&
       !data.tickets.some((t) => t.slotId === b.slotId && !t.bookingId),
   )
+  useEffect(() => {
+    if (!miss) return
+    const key = `apcycle:optin-shown:${data.me.id}:${miss.id}:${miss.status}`
+    try {
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, '1')
+    } catch {
+      // ignore storage restrictions
+    }
+    setOptInOpen(true)
+  }, [data.me.id, miss?.id, miss?.status])
   const evictedTicket = data.tickets.find(
     (t) => t.status === 'EVICTED' && t.cooldownUntil && Date.parse(t.cooldownUntil) > now,
   )
@@ -40,12 +51,55 @@ export function LiveQueue() {
     ? Math.max(0, Math.ceil((Date.parse(cooldownTicket.cooldownUntil) - now) / 1000))
     : 0
 
+  const queueBoard = data.queueBoard
   const board = data.tickets.filter((t) => ['CALLED', 'SERVING', 'WAITING', 'SKIPPED'].includes(t.status))
-  const nowCalling = board.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
-  const upNext = board.filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
-  const myPosition = myTicket
-    ? board.findIndex((t) => t.id === myTicket.id) + 1
-    : 0
+  const nowCallingCode =
+    queueBoard !== undefined
+      ? queueBoard.nowCalling
+      : (board.find((t) => t.status === 'CALLED' || t.status === 'SERVING')?.ticketCode ??
+          board.find((t) => t.status === 'CALLED' || t.status === 'SERVING')?.number ??
+          null)
+  const upNextCodes =
+    queueBoard !== undefined
+      ? queueBoard.upNext
+      : board
+          .filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
+          .map((t) => t.ticketCode || t.number)
+  const myPosition =
+    queueBoard !== undefined && queueBoard.position !== null
+      ? queueBoard.position
+      : myTicket
+        ? upNextCodes.indexOf(myTicket.ticketCode || myTicket.number) + 1
+        : 0
+  const myPositionText = myTicket
+    ? myTicket.status === 'CALLED'
+      ? 'Now Calling'
+      : myTicket.status === 'SERVING'
+        ? 'Serving'
+        : myTicket.status === 'SKIPPED'
+          ? 'Skipped'
+          : myPosition > 0
+            ? `#${myPosition}`
+            : 'Waiting'
+    : 'Not queued'
+  const anonRows: { code: string; status: string; isMe: boolean; tier: string }[] = [
+    ...(nowCallingCode
+      ? [
+          {
+            code: nowCallingCode,
+            status: 'NOW CALLING',
+            isMe: Boolean(myTicket && (myTicket.ticketCode || myTicket.number) === nowCallingCode),
+            tier: nowCallingCode.startsWith('B') ? 'Priority' : 'Normal',
+          },
+        ]
+      : []),
+    ...upNextCodes.map((code) => ({
+      code,
+      status: 'WAITING',
+      isMe: Boolean(myTicket && (myTicket.ticketCode || myTicket.number) === code),
+      tier: code.startsWith('B') ? 'Priority' : 'Normal',
+    })),
+  ]
   const joinedCode = digits.join('').toUpperCase()
   const activeAccount = data.me.status === 'ACTIVE'
 
@@ -126,7 +180,7 @@ export function LiveQueue() {
               Now Calling
             </div>
             <div className="mt-1 text-2xl font-extrabold text-emerald-950 tabular-nums">
-              {nowCalling ? nowCalling.number : '—'}
+              {nowCallingCode ?? '—'}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -134,7 +188,7 @@ export function LiveQueue() {
               Up Next
             </div>
             <div className="mt-1 text-2xl font-extrabold text-[#0F172A] tabular-nums">
-              {upNext[0] ? upNext[0].number : '—'}
+              {upNextCodes[0] ?? '—'}
             </div>
           </div>
           <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
@@ -142,7 +196,7 @@ export function LiveQueue() {
               Your Position
             </div>
             <div className="mt-1 text-2xl font-extrabold text-[#0F172A] tabular-nums">
-              {myPosition > 0 ? `#${myPosition}` : 'Not queued'}
+              {myPositionText}
             </div>
           </div>
         </div>
@@ -161,7 +215,7 @@ export function LiveQueue() {
               </Pill>
             </div>
             <div className="text-[52px] font-black leading-none tracking-tight text-[#1D4ED8] tabular-nums">
-              {myTicket.number}
+              {myTicket.ticketCode || myTicket.number}
             </div>
             <div className="text-[13px] text-[#475569] tabular-nums">
               Skips used:{' '}
@@ -282,32 +336,32 @@ export function LiveQueue() {
           <h2 className="text-[14.5px] font-bold text-[#0F172A]">Live Queue Board</h2>
           <span className="text-[12px] text-[#64748B]">Ticket numbers only · Privacy-safe</span>
         </div>
-        {board.length === 0 ? (
+        {anonRows.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-slate-500">
             Queue board is currently empty.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {board.map((t) => (
+            {anonRows.map((row) => (
               <div
-                key={t.id}
+                key={`${row.status}-${row.code}`}
                 className={`px-5 py-3 flex items-center justify-between gap-3 ${
-                  myTicket?.id === t.id ? 'bg-blue-50/50' : ''
+                  row.isMe ? 'bg-blue-50/50' : ''
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <strong className="text-[16px] font-extrabold text-[#0F172A] tabular-nums">
-                    {t.number}
+                    {row.code}
                   </strong>
-                  <Pill tone={t.bookingId ? 'blue' : 'slate'}>
-                    {t.bookingId ? 'Priority' : 'Normal'}
+                  <Pill tone={row.tier === 'Priority' ? 'blue' : 'slate'}>
+                    {row.tier}
                   </Pill>
-                  {myTicket?.id === t.id && (
+                  {row.isMe && (
                     <span className="text-[11.5px] font-bold text-[#1D4ED8]">(You)</span>
                   )}
                 </div>
-                <Pill tone={t.status === 'CALLED' || t.status === 'SERVING' ? 'emerald' : 'slate'}>
-                  {t.status}
+                <Pill tone={row.status === 'NOW CALLING' ? 'emerald' : 'slate'}>
+                  {row.status}
                 </Pill>
               </div>
             ))}

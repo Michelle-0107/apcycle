@@ -10,17 +10,19 @@ type VerifyState = 'form' | 'success' | 'expired'
 
 export function VerifyEmail({
   challenge: initialChallenge,
+  initialEmail,
   initialToken,
   onLogin,
   back,
 }: {
   challenge?: Challenge
+  initialEmail?: string
   initialToken?: string
   onLogin: (a: Account) => void
   back: () => void
 }) {
   const [challenge, setChallenge] = useState<Challenge | undefined>(initialChallenge)
-  const [email, setEmail] = useState(initialChallenge?.email ?? '')
+  const [email, setEmail] = useState(initialChallenge?.email ?? initialEmail ?? '')
   const [token, setToken] = useState(initialToken ?? '')
   const [state, setState] = useState<VerifyState>('form')
   const [verifiedAccount, setVerifiedAccount] = useState<Account | null>(null)
@@ -33,8 +35,13 @@ export function VerifyEmail({
     if (initialChallenge) {
       setChallenge(initialChallenge)
       setEmail(initialChallenge.email)
+    } else if (initialEmail) {
+      setEmail(initialEmail)
     }
-  }, [initialChallenge])
+    if (initialToken) {
+      setToken(initialToken)
+    }
+  }, [initialChallenge, initialEmail, initialToken])
 
   async function handleVerify(e?: React.FormEvent) {
     e?.preventDefault()

@@ -4,10 +4,21 @@ const read = (name) => readFileSync('src/' + name + '.ts', 'utf8')
 const parse = (name) => ts.createSourceFile(name, read(name), ts.ScriptTarget.Latest, true)
 const contract = parse('services/contract'),
   http = parse('services/httpApi')
-const methods = contract.statements.find((s) => s.name?.text === 'ApcycleApi').members
-const routes = http.statements.find(
-  (s) => s.declarationList?.declarations[0].name.text === 'httpApi',
-).declarationList.declarations[0].initializer.properties
+const api = contract.statements.find(
+  (s) => ts.isInterfaceDeclaration(s) && s.name.text === 'ApcycleApi',
+)
+if (!api || !ts.isInterfaceDeclaration(api)) throw Error('Missing ApcycleApi')
+const methods = api.members
+function properties(node) {
+  if (!node || !ts.isObjectLiteralExpression(node)) throw Error('Missing HTTP route group')
+  return node.properties.filter(ts.isPropertyAssignment)
+}
+const routes = properties(
+  http.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((s) => [...s.declarationList.declarations])
+    .find((d) => d.name.getText() === 'httpApi')?.initializer,
+)
 const guards = {
   auth: 'Public',
   guest: 'Guest browser',
@@ -25,7 +36,7 @@ const lines = [
   '',
   'Generated with node scripts/api-contract.mjs from the TypeScript contract and fetch client.',
   '',
-  'Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON bodies. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.',
+  'Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON except for multipart uploads. GET parameters use the query string. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.',
   '',
   'Errors return JSON with a message string. 400 covers missing records or malformed requests, 403 covers permission and authentication failures, 409 covers concurrent writes or stale workflow state, and 422 covers invalid values.',
   '',
@@ -33,15 +44,40 @@ const lines = [
   '|---|---|---|---|---|---|---|',
 ]
 for (const group of methods) {
-  const g = group.name.text
-  const routeGroup = routes.find((x) => x.name.text === g).initializer.properties
+  if (!ts.isPropertySignature(group) || !ts.isTypeLiteralNode(group.type))
+    throw Error('Invalid API group')
+  const g = group.name.getText()
+  const routeGroup = properties(routes.find((x) => x.name.getText() === g)?.initializer)
   for (const fn of group.type.members) {
-    const name = fn.name.text
-    const body = routeGroup.find((x) => x.name.text === name).initializer.body
+    if (!ts.isMethodSignature(fn) || !ts.isTypeReferenceNode(fn.type))
+      throw Error('Invalid API method')
+    const name = fn.name.getText()
+    const handler = routeGroup.find((x) => x.name.getText() === name)?.initializer
     const demo = g === 'auth' && name === 'demo'
-    const route = demo ? '—' : '/api/v3/' + body.arguments[0].text
-    const verb = demo ? 'Local' : (body.arguments[2]?.text ?? 'POST')
-    const guard = demo ? 'Mock only' : name === 'read' ? 'Active account' : guards[g]
+    if (!handler || !ts.isArrowFunction(handler) || !ts.isCallExpression(handler.body))
+      throw Error('Missing route: ' + g + '.' + name)
+    const body = handler.body
+    if (
+      !demo &&
+      (body.expression.getText() !== 'request' ||
+        !ts.isStringLiteral(body.arguments[0]) ||
+        body.arguments[0].text !==
+          (name === 'uploadEvidence' ? 'uploads/evidence' : g + '/' + name))
+    )
+      throw Error('Invalid route: ' + g + '.' + name)
+    const route = demo
+      ? '—'
+      : name === 'uploadEvidence'
+        ? '/v3/uploads/evidence'
+        : '/api/v3/' + g + '/' + name
+    const verb = demo ? 'Local' : (body.arguments[2]?.getText().replace(/['"]/g, '') ?? 'POST')
+    const guard = demo
+      ? 'Mock only'
+      : name === 'uploadEvidence'
+        ? 'Active collector or technician'
+        : name === 'read'
+          ? 'Active account'
+          : guards[g]
     lines.push(
       '| ' +
         [
@@ -49,11 +85,17 @@ for (const group of methods) {
           verb,
           code(route),
           guard,
-          fn.parameters.length
-            ? code(printer.printNode(ts.EmitHint.Unspecified, fn.parameters[0].type, contract))
-            : '—',
+          name === 'uploadEvidence'
+            ? code('multipart/form-data (file: Blob | File)')
+            : fn.parameters.length
+              ? code(printer.printNode(ts.EmitHint.Unspecified, fn.parameters[0].type, contract))
+              : '—',
           code(fn.type.typeArguments[0].getText()),
-          demo ? '403' : '400, 403, 409, 422',
+          demo
+            ? '403'
+            : name === 'uploadEvidence'
+              ? '400, 403, 409, 422, 502'
+              : '400, 403, 409, 422',
         ].join(' | ') +
         ' |',
     )
@@ -65,16 +107,36 @@ lines.push(
   '',
   'Store ISO timestamps as TIMESTAMPTZ. Use Asia/Kuala_Lumpur for display, week boundaries and six-month strike expiry. Roster rows are unique by start time. Each booking owns 1–5 declarations. Each ticket belongs to one slot and optionally one booking. A declaration resolves once to an item ID, rejection ID or MISSING.',
   '',
-  'Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock or checking pickup codes. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.',
+  'Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.',
   '',
-  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each salvage part and material. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, represented as data URLs.',
+  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with maximum dimension 1600px. Preserve smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.',
+  '',
+  'Ticket.id is the unique visit ID referenced by ticketId. ticketCode and number are slot-local display codes. completeVisitAndCallNext resolves the serving visit and calls the next waiting ticket in one transaction. Publish queue_tickets changes as scoped invalidations only. watchQueue refreshes the authorized ticket/dashboard on changes or polls every 2500 ms when disconnected. Queue events do not create notifications. Login may return 403 with code ACCOUNT_BANNED.',
   '',
   'Lock unlocked AWAITING_BATCH items during batch creation. Only a different administrator may confirm a PENDING_ADMIN batch. Stamp its receipt and transition all included items to RECYCLED atomically. Omit private recycler information, receipts and batch evidence from campus responses. Deactivated operational staff have payout access only. Suspended campus accounts have read access.',
+  '',
+  'The HTTP client rejects an invalid evidence key or HTTPS object URL with 502. The mock returns a data URL instead.',
+  '',
+  '## Integration notes',
+  '',
+  'Use settings.eco.directReuse, settings.eco.repairedToReuse and settings.eco.recycled. Compute claimLimit(depositStakePts) from the current stake. Settings have no editable cap. beforeBookingCutoff uses the strict 23:59 MYT boundary. Pass ticket.id to queue commands and display ticket.ticketCode. Sum accepts and rejections per ticketId. The fifth stays SERVING until finish. Only empty-queue direct visits may override the limit. Priority requires completeVisitAndCallNext after every declaration resolves, including when nobody waits.',
+  '',
+  'Send expectedLate from the cancellation prompt. On 409 CUTOFF_CHANGED, refresh and ask again. Only waiting tickets have a one-based position. Pass slot.id to pause/resume. Emergency backups at T-30 through before T+15 have CLAIMED plus emergencyReady and may open from T until before T+15.',
+  '',
+  'Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Read version 0 initially. Send expectedVersion on upload, clear, accept, reject and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.',
+  '',
+  'Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.',
+  '',
+  'Use mytWindow(firstDay, lastDay) and environmentalReport(items, window) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.',
+  '',
+  'Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Use the itemSnapshots on each batch for historical values and notes. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.',
   '',
   '## DTO definitions',
   '',
   '```ts',
-  contract.statements.find((s) => s.name?.text === 'Challenge').getText(),
+  ...contract.statements
+    .filter((s) => !ts.isImportDeclaration(s) && s !== api)
+    .map((s) => s.getText()),
   read('types/domain').trim(),
   '```',
   '',

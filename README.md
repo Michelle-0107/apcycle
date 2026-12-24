@@ -1,93 +1,75 @@
-# APCycle Frontend
+# APCycle v3 Frontend
 
-APCycle is a frontend prototype for an e-waste collection and management system at Asia Pacific University (APU). It demonstrates how campus users and staff can register and track e-waste, manage collection queues, assess items, and explore recycling rewards and environmental impact.
+APCycle v3 is the React + Vite + Tailwind CSS v4 frontend for Asia Pacific University's (APU) campus e-waste collection, repair, and certified recycling platform.
 
-This repository contains the React frontend. It is a capstone project prototype and is not connected to a production backend or authentication service.
+It operates as a single-booth campus system (**Atrium Booth A · Level 3 Atrium**, Mon/Wed/Fri, `09:00–11:00` & `15:00–17:00 MYT`) across 4 isolated staff/campus roles plus an anonymous guest walk-in queue.
 
-## Features
+## Key v3 Scope & Features
 
-- Role-specific experiences for Campus Users, Collectors, Technicians, and Admins.
-- Campus User dashboard, item list and details, QR queue flow, notifications, rewards, and leaderboard.
-- Expandable leaderboard ranks, including ranks 4–6, skipped ranks, and the current user's position.
-- Collector queue, item receiving, handover, and history screens.
-- Technician assessment inbox, item scanning, assessment records, repairs, and recycling batches.
-- Admin dashboard, environmental impact, user and staff, collection booth, rewards, recycling batch, and report screens.
-- Demo sign-in and registration flows.
+- **Campus User & Anonymous Guest:**
+  - Self-registration with 24-hour APU email verification, password reset, and permanent-ban login notice (`ACCOUNT_BANNED`).
+  - Priority pre-booking (`B001`–`B005`, 1–5 declared `DEC-xxx` items, strict `< 23:59 MYT` cutoff) and anonymized live queue board (`Now Calling`, `Up Next`, position) with 45-second rotating booth codes.
+  - Item tracking (`Received` → `Handed Over` → `Inspecting` / `Under Repair` → `Reused` / `Awaiting Batch` → `Recycled`, plus `REJ-xxxx` rejections) showing both Eco-Points and Reward Points credited 1:1.
+  - **Digital vouchers & passes only** (`VCH-XXXXX`, vendor-scanned QR codes valid until `expires_at`, disabled once `EXPIRED`). No physical merchandise pickup scanning.
+  - Collective rolling 6-month strike window (resets from latest strike or unsuspension, paused while suspended; Strike 3/4 suspend, Strike 5 permanent ban).
+- **Collector:**
+  - Dynamic weekly claim cap derived from Virtual Deposit Stake (`min(3, floor(deposit_stake_pts / 25))`, starts at `75 pts`).
+  - Live booth controls (`Pause` / `Resume` keyed by slot `SLT-XXXX`, `WAITING` + `SKIPPED` unified queue order, empty-queue direct walk-in).
+  - Counter intake (`COL-16` acceptance with plain-text `APC-XXXXXX` tag label + `COL-15` rejection), same-account `pending_photos` 2-second polling sync, Priority resolved summary kept visible until `Complete Visit & Call Next`.
+  - Two-box handover (`Normal Box` / `Fireproof Box`) auto-assigned to the least-loaded active Technician.
+- **Technician:**
+  - Handover review drawer with checklist confirmation (**no item QR/barcode scanning**).
+  - Single-point bench weighing (2-decimal precision, `initial_weight_kg` preserved after first weigh), read-only `category` / `size_tier` / `is_hazardous`, data wipe compliance, dual-track repair (`SOFTWARE` / `HARDWARE`, max once each), and explicit 5-material sorting (`Metals`, `Plastics`, `PCB`, `Batteries`, `Other` + mandatory `otherNote` when `> 0`).
+  - No salvage parts harvesting.
+  - Irreversible recycling batches (`RB-xxx`) with mandatory `handoverPhoto` and auto-generated E-Receipt (`RCP-RB-xxx`, private to Technician & Admin).
+- **Admin:**
+  - Staff invitation (Collector, Technician, Admin) with 24-hour self-activation and `Resend Invite` support for all `INVITED` staff roles.
+  - System settings with named Eco rates (`directReuse`, `repairedToReuse`, `recycled` in `pts/kg`), fixed stake-based claim cap, editable `guideSop` (rendered in Collector `Booth Guide`), and soft-deleted Authorized Recyclers.
+  - Schedule oversight with emergency backup reassignment on closed slots, 3-tier reassignment (including Tier 1 `HANDOVER_SUBMITTED` whole-handover reassignment), filterable immutable Audit Logs + `COL-15` Rejections photo viewer, and maker-checker `Confirm Recycle` only (no DOE filings or monetary sale metrics).
+  - Live Environmental Impact & Reports powered by shared `environmentalReport()` aggregation (`REUSED` [with `Direct Reuse` + `Repaired`] vs `RECYCLED`, `1.39 kg CO₂/kg`, 9 categories, 3 size tiers, hazardous count, 5 materials) with CSV and printable PDF exports.
+- **Staff Payouts:** Self-service `1 pt = RM 1.00` cash withdrawals (`PAY-xxxx`, up to 2 decimal places) available to both active and deactivated Collectors/Technicians.
 
-These screens demonstrate frontend workflows with sample data; they do not represent a live collection service.
+## Tech Stack
 
-## Tech stack
+- React 19, TypeScript 5.7, Vite 8
+- Tailwind CSS v4 (`@tailwindcss/vite`, Preflight intentionally disabled)
+- Lucide React icons
 
-- React 19 and TypeScript
-- Vite 8
-- Tailwind CSS 4 through the Vite plugin, alongside base tokens and reset styles in `src/styles/base/foundation.css`
-- Recharts for charts and Lucide React for icons
-- npm
-
-## Project structure
+## Project Structure
 
 ```text
 src/
-├── data/          # Mock seed data and reward tiers
-├── features/      # Public landing/queue flow and authentication/registration screens
-├── lib/           # Formatting and other small utilities
-├── roles/         # Campus User, Collector, Technician, and Admin experiences
-├── services/      # Mock API and browser persistence
-├── shared/        # Shared UI components and configuration
-├── state/         # Shared application state and context
-├── styles/        # Base tokens and reset stylesheet (base/foundation.css); shared and role-specific styles use Tailwind utilities
-├── types/         # Application-level navigation, role, and shared domain types
-├── App.tsx        # Public landing/queue flow, sign-in view, and role selection
-├── index.css      # Stylesheet entry point
-└── main.tsx       # React entry point
-public/            # Static public assets
+├── data/          # Seed data (mock mode) and tier thresholds
+├── features/      # Auth (login, register, verify, activate, recovery) & public landing/guest queue
+├── lib/           # Formatters, shared cutoff/cap/settlement/report helpers, image compression, demoClock
+├── roles/         # campus-user, collector, technician, admin apps
+├── services/      # Typed API contract (contract.ts), mockApi.ts, httpApi.ts, watchQueue
+├── shared/        # Shared AppShell, modals, OpsPoints, BatchArtifacts, DeviceFields, ItemTagPrint
+├── state/         # AppContext (Workspace provider wired to watchQueue)
+├── styles/        # base/foundation.css (tokens and resets)
+├── types/         # Canonical v3 domain and navigation types
+├── App.tsx        # Deep-link parser, public/auth/role router
+└── index.css      # Tailwind layer imports
+docs/
+├── api-contract.md   # Generated REST contract matching src/services/contract.ts
+└── data-layer.md     # Frontend data layer and mock/API switching overview
 ```
 
-## Prerequisites
-
-- Node.js 22
-- npm
-
-## Install and run locally
+## Running Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Vite prints the local development URL in the terminal.
-
-To create and serve a production build:
+Build and typecheck:
 
 ```bash
+npx tsc --noEmit
 npm run build
-npm run preview
 ```
 
-To format the project with the configured formatter:
+## Data Modes (`mock` vs `api`)
 
-```bash
-npm run format
-```
-
-See `docs/` for styling, formatting, and code conventions (the Tailwind vs. hand-written CSS decision gate, the `@` path-alias rule, and the current state of `oxfmt`).
-
-## Demo roles and data
-
-On the sign-in screen, choose one of the four demo roles and enter any non-empty APU ID or email address. The current sign-in form does not validate credentials or authenticate against a server.
-
-Shared campus-user rewards, redemptions, points history, and notifications are seeded in `src/data/seed.ts` and managed by the mock service in `src/services/mockApi.ts`. Changes to that state are stored in the browser's `localStorage` under `apcycle.demo.state`; use **Reset demo data** in the Campus User profile menu to restore the seed. Other role screens and the QR queue flow use frontend sample or in-memory state and do not persist as a shared backend record.
-
-The demo data exists to make the prototype's screens and interactions explorable. It is not live APU data and should not be treated as a source of operational records.
-
-## Development status and next steps
-
-The current repository is a frontend prototype. Role screens and demo interactions are available, but authentication, shared persistence for collection and assessment workflows, and production backend integration are not implemented. The next integration step is to define backend API contracts for identity and role access, collection queues, registered items, technician assessments, status history, rewards, and environmental impact, then replace the relevant mock data flows with API-backed services.
-
-## Retro Blue public flow (Figma update)
-
-- Public landing opens first. Desktop: sticky topbar, How it works / Booth slots smooth anchors, Sign in. Mobile: Sign in and Join Queue.
-- Desktop login keeps the brand panel; mobile login shows only logo, form, and footer. Retro Blue (`v2`) is default. Earlier themes remain available through `?loginTheme=v1` or `?loginTheme=v3` for login only.
-- Guest scanner uses browser `BarcodeDetector` and camera permission on HTTPS/localhost where supported. No network camera uploads. The local demo accepts QR text `APCYCLE:BOOTH:A` (or B/C/D); unsupported browsers may use the explicitly labelled demo controls. Queue #06, people ahead and wait time are sample data, not live. No guest queue backend or collector synchronisation is implemented; replace the mock payload and join/leave logic with backend services. Existing admin schedule data is static seed data; admin edits are not synchronised to the public page.
-- Original four role apps and their existing mock data/functions are retained. The local illustration is included in `public/images/` (no temporary Figma URLs). Existing auth is a demo, not real authentication.
-- Requires Node.js 22 compatible with Vite 8 (22.12+). Run `npm install` and `npm run dev` from this directory, then open the address Vite prints.
+- Default (`VITE_DATA_MODE !== 'api'`): runs against `src/services/mockApi.ts` with `localStorage` persistence and demo-only helpers (such as the simulated camera button and demo account switcher).
+- API mode (`VITE_DATA_MODE=api`): calls the REST endpoints defined in `docs/api-contract.md` via `src/services/httpApi.ts`. Simulated camera controls and demo-only UI are automatically hidden.

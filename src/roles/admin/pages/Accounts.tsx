@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { AccountDetailPage } from './AccountDetailPage'
@@ -32,9 +33,16 @@ export function Accounts({
   const [inviteRole, setInviteRole] = useState<'TECHNICIAN' | 'COLLECTOR' | 'ADMIN'>('TECHNICIAN')
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
+  const [lastInvite, setLastInvite] = useState<{ email: string; token: string; url: string } | null>(
+    null,
+  )
+
+  const consumedAccountRef = useRef<string>('')
 
   useEffect(() => {
-    if (initialAccountId) setSelectedId(initialAccountId)
+    if (!initialAccountId || consumedAccountRef.current === initialAccountId) return
+    consumedAccountRef.current = initialAccountId
+    setSelectedId(initialAccountId)
   }, [initialAccountId])
 
   const selectedAccount = data.accounts.find((a) => a.id === selectedId)
@@ -111,6 +119,32 @@ export function Accounts({
           Invite Staff
         </button>
       </div>
+
+      {mockMode && lastInvite && (
+        <div
+          role="status"
+          className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-950 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-bold text-[#1D4ED8]">
+              Mock Staff Invite Created · {lastInvite.email}
+            </div>
+            <div className="text-[12px] text-slate-700 font-mono break-all">
+              Token: <strong>{lastInvite.token}</strong> · Link: {lastInvite.url}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <CopyIdButton value={lastInvite.url} label="Invite link" />
+            <button
+              type="button"
+              onClick={() => setLastInvite(null)}
+              className="h-8 px-3 rounded-lg border border-blue-200 bg-white hover:bg-blue-100 text-[12px] font-semibold text-[#1D4ED8]"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Status Underline Tabs */}
       <div className="overflow-x-auto no-scrollbar border-b border-[#E2E8F0]">
@@ -279,7 +313,7 @@ export function Accounts({
         </section>
       )}
 
-      {/* Invite Staff Drawer (v1.2: Collector / Technician only, self-activation) */}
+      {/* Invite Staff Drawer (v3: Collector / Technician / Admin, self-activation) */}
       <AdminDrawer
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
@@ -299,11 +333,16 @@ export function Accounts({
               disabled={pending || !inviteName.trim() || !inviteEmail.trim()}
               onClick={() =>
                 run(async () => {
+                  const email = inviteEmail.trim()
                   const res = await api.admin.invite({
                     name: inviteName.trim(),
-                    email: inviteEmail.trim(),
+                    email,
                     role: inviteRole,
                   })
+                  if (res.demoToken) {
+                    const url = `${window.location.origin}/?view=activate&email=${encodeURIComponent(res.email)}&token=${encodeURIComponent(res.demoToken)}`
+                    setLastInvite({ email: res.email, token: res.demoToken, url })
+                  }
                   setInviteName('')
                   setInviteEmail('')
                   setInviteOpen(false)

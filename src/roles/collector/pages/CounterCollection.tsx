@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
@@ -13,7 +13,8 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
+import { ApiError } from '@/services/contract'
 import { compressImage, simulateCameraPhoto } from '@/lib/image'
 import {
   categories,
@@ -27,6 +28,7 @@ import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
 import { ItemTagPrint } from '@/shared/components/ItemTagPrint'
 import { dataUrlBytes, formatKB } from '@/shared/components/BatchArtifacts'
 
@@ -129,8 +131,9 @@ export function EvidencePhotoPanel({
     setCompressing(true)
     setLocalErr('')
     try {
-      const url = await compressImage(file)
-      onChange(url, file.name)
+      const blob = await compressImage(file)
+      const uploaded = await api.shared.uploadEvidence(blob)
+      onChange(uploaded.url, file.name)
     } catch (err) {
       setLocalErr((err as Error).message)
     } finally {
@@ -144,7 +147,7 @@ export function EvidencePhotoPanel({
         <span className="text-[12px] font-semibold text-[#334155]">
           {label} <span className="text-red-500">*</span>
         </span>
-        {!photo && !compressing && (
+        {mockMode && !photo && !compressing && (
           <button
             type="button"
             onClick={() =>
@@ -172,7 +175,8 @@ export function EvidencePhotoPanel({
           <img src={photo} alt={label} className="w-full h-[140px] object-contain bg-slate-100" />
           <div className="px-3 py-2 bg-white border-t border-slate-200 flex items-center justify-between gap-2 text-[12px]">
             <span className="text-slate-600 truncate tabular-nums">
-              {photoName} · {formatKB(dataUrlBytes(photo))}
+              {photoName} ·{' '}
+              {photo.startsWith('data:') ? formatKB(dataUrlBytes(photo)) : 'Verified upload'}
             </span>
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -236,6 +240,107 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const [printItem, setPrintItem] = useState<Item | null>(null)
   const [finishConfirm, setFinishConfirm] = useState(false)
   const [missingDecId, setMissingDecId] = useState<string | null>(null)
+  const formId = ticket ? (activeDec ?? ticket.id) : ''
+  const photoVersionRef = useRef<number>(0)
+  const hasSyncedVersionRef = useRef<boolean>(false)
+  const activeFormIdRef = useRef<string>(formId)
+  activeFormIdRef.current = formId
+
+  useEffect(() => {
+    photoVersionRef.current = 0
+    hasSyncedVersionRef.current = false
+    if (!formId) return
+    let cancelled = false
+    const syncPending = async () => {
+      try {
+        const synced = await api.collector.getPendingPhoto({ formId })
+        if (cancelled || activeFormIdRef.current !== formId) return
+        if (
+          synced.version < photoVersionRef.current ||
+          (hasSyncedVersionRef.current && synced.version === photoVersionRef.current)
+        ) {
+          return
+        }
+        hasSyncedVersionRef.current = true
+        photoVersionRef.current = synced.version
+        if (synced.url) {
+          setPhoto(synced.url)
+          setPhotoName(
+            synced.updatedAt
+              ? `phone_sync_${synced.updatedAt.slice(11, 16)}.jpg`
+              : 'phone_sync.jpg',
+          )
+        } else {
+          setPhoto('')
+          setPhotoName('')
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    }
+    void syncPending()
+    const timer = setInterval(() => void syncPending(), 2000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [formId])
+
+  const handlePhotoChange = async (url: string, name: string) => {
+    if (!formId) {
+      setPhoto(url)
+      setPhotoName(name)
+      return
+    }
+    const targetFormId = formId
+    const expectedVersion = photoVersionRef.current
+    try {
+      if (url) {
+        const next = await api.collector.uploadPendingPhoto({
+          formId: targetFormId,
+          photo: url,
+          expectedVersion,
+        })
+        if (
+          activeFormIdRef.current === targetFormId &&
+          next.version > photoVersionRef.current
+        ) {
+          hasSyncedVersionRef.current = true
+          photoVersionRef.current = next.version
+          setPhoto(next.url ?? url)
+          setPhotoName(name)
+        }
+      } else {
+        const next = await api.collector.clearPendingPhoto({
+          formId: targetFormId,
+          expectedVersion,
+        })
+        if (
+          activeFormIdRef.current === targetFormId &&
+          next.version > photoVersionRef.current
+        ) {
+          hasSyncedVersionRef.current = true
+          photoVersionRef.current = next.version
+          setPhoto('')
+          setPhotoName('')
+        }
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'PHOTO_VERSION_CONFLICT') {
+        const latest = await api.collector.getPendingPhoto({ formId: targetFormId }).catch(() => null)
+        if (
+          latest &&
+          activeFormIdRef.current === targetFormId &&
+          latest.version > photoVersionRef.current
+        ) {
+          hasSyncedVersionRef.current = true
+          photoVersionRef.current = latest.version
+          setPhoto(latest.url ?? '')
+          setPhotoName(latest.url ? 'phone_sync.jpg' : '')
+        }
+      }
+    }
+  }
 
   const back = () => go('Live Booth & Queue')
 
@@ -258,11 +363,13 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
     setPhotoName('')
     setNotes('')
     setIsHazardous(false)
+    photoVersionRef.current = 0
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!ticket || !photo) return
+    const expectedVersion = photoVersionRef.current
     if (mode === 'accept') {
       const device: Intake = {
         category,
@@ -272,29 +379,56 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
         photo,
       }
       await run(async () => {
-        const created = await api.collector.accept({
-          id: ticket.id,
-          declaration: activeDec,
-          device,
-        })
-        setPrintItem(created)
-        resetForm()
+        try {
+          const created = await api.collector.accept({
+            id: ticket.id,
+            declaration: activeDec,
+            device,
+            expectedVersion,
+          })
+          setPrintItem(created)
+          resetForm()
+        } catch (err) {
+          if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
+            const latest = await api.collector.getPendingPhoto({ formId }).catch(() => null)
+            if (latest) {
+              photoVersionRef.current = latest.version
+              setPhoto(latest.url ?? '')
+              setPhotoName(latest.url ? 'phone_sync.jpg' : '')
+            }
+          }
+          throw err
+        }
       }, 'Item accepted & plain-text tag generated')
     } else {
       await run(async () => {
-        await api.collector.reject({
-          id: ticket.id,
-          declaration: activeDec,
-          reason,
-          notes: notes.trim(),
-          photo,
-        })
-        resetForm()
+        try {
+          await api.collector.reject({
+            id: ticket.id,
+            declaration: activeDec,
+            reason,
+            notes: notes.trim(),
+            photo,
+            expectedVersion,
+          })
+          resetForm()
+        } catch (err) {
+          if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
+            const latest = await api.collector.getPendingPhoto({ formId }).catch(() => null)
+            if (latest) {
+              photoVersionRef.current = latest.version
+              setPhoto(latest.url ?? '')
+              setPhotoName(latest.url ? 'phone_sync.jpg' : '')
+            }
+          }
+          throw err
+        }
       }, 'Item rejected & logged')
     }
   }
 
   const resolvedCount = booking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
+  const priorityAllResolved = Boolean(booking && resolvedCount >= booking.items.length)
 
   return (
     <div className="space-y-4">
@@ -347,14 +481,16 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                 Declared {resolvedCount} / {booking.items.length} resolved
               </Pill>
             )}
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setFinishConfirm(true)}
-              className="h-9 px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12.5px] font-semibold transition-colors"
-            >
-              Complete Visit
-            </button>
+            {!booking && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setFinishConfirm(true)}
+                className="h-9 px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12.5px] font-semibold transition-colors"
+              >
+                Complete Visit
+              </button>
+            )}
           </section>
 
           {/* Priority Declared Items List */}
@@ -432,7 +568,71 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             </section>
           )}
 
-          {/* Segmented Accept / Reject Intake Form */}
+          {/* Priority Resolved Summary (stays visible until Complete Visit & Call Next) */}
+          {priorityAllResolved && booking ? (
+            <section className="bg-emerald-50/70 rounded-lg border border-emerald-200 p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-emerald-900">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                    <h2 className="text-[16px] font-extrabold">
+                      All Declared Items Resolved ({resolvedCount} / {booking.items.length})
+                    </h2>
+                  </div>
+                  <p className="text-[13px] text-emerald-800">
+                    Print plain-text <strong>APC-XXXXXX</strong> tags for every accepted item
+                    below, then click <strong>Complete Visit &amp; Call Next</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={async () => {
+                    const ok = await run(
+                      () => api.collector.completeVisitAndCallNext({ id: ticket.id }),
+                      'Visit completed & next visitor called',
+                    )
+                    if (ok) back()
+                  }}
+                  className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  Complete Visit &amp; Call Next
+                </button>
+              </div>
+              {accepted.length === 0 ? (
+                <p className="m-0 text-[13px] text-emerald-900">
+                  No e-waste items were accepted in this visit. Ready to call the next visitor.
+                </p>
+              ) : (
+                <div className="rounded-lg border border-emerald-200 bg-white divide-y divide-slate-100">
+                  {accepted.map((item) => (
+                    <div
+                      key={item.id}
+                      className="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[13.5px] text-[#0F172A] tabular-nums">
+                          {item.id} · {item.model}
+                        </div>
+                        <div className="text-[12px] text-[#64748B]">
+                          {item.category} · {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPrintItem(item)}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155]"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print Tag
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : (
+          /* Segmented Accept / Reject Intake Form */
           <form
             onSubmit={handleSubmit}
             className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5 space-y-4"
@@ -508,9 +708,11 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                         onChange={(e) => setSizeTier(e.target.value as SizeTier)}
                         className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
                       >
-                        <option value="SMALL">SMALL</option>
-                        <option value="MEDIUM">MEDIUM</option>
-                        <option value="LARGE">LARGE</option>
+                        {SIZE_TIER_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
                       </select>
                       <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -620,44 +822,15 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               <span className="font-semibold text-[#0F172A]">
                 Phone Sync Ready (Same Account)
               </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {data.pendingPhoto?.url && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhoto(data.pendingPhoto!.url)
-                      setPhotoName(`phone_sync_${data.pendingPhoto!.updatedAt.slice(11, 16)}.jpg`)
-                    }}
-                    className="h-7 px-2.5 rounded-md bg-blue-50 border border-blue-200 text-[#1D4ED8] font-semibold"
-                  >
-                    Use Synced Phone Photo
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    void run(async () => {
-                      const synced = await api.collector.getPendingPhoto()
-                      if (synced?.url) {
-                        setPhoto(synced.url)
-                        setPhotoName('phone_sync.jpg')
-                      }
-                    }, 'Checked same-account synced photo')
-                  }
-                  className="h-7 px-2.5 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold"
-                >
-                  Check Synced Photo
-                </button>
-              </div>
+              <span className="text-[#64748B]">
+                Auto-syncs photo previews every 2s
+              </span>
             </div>
 
             <EvidencePhotoPanel
               photo={photo}
               photoName={photoName}
-              onChange={(url, name) => {
-                setPhoto(url)
-                setPhotoName(name)
-              }}
+              onChange={handlePhotoChange}
               label={mode === 'accept' ? 'Intake Evidence Photo' : 'Rejection Evidence Photo'}
             />
 
@@ -681,6 +854,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               </button>
             </div>
           </form>
+          )}
 
           {/* Accepted Items in This Visit */}
           {accepted.length > 0 && (
@@ -737,7 +911,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
 
       {printItem && <ItemTagLabelModal item={printItem} onClose={() => setPrintItem(null)} />}
 
-      {finishConfirm && ticket && (
+      {!booking && finishConfirm && ticket && (
         <ConfirmDialog
           title="Complete Visit?"
           tone="emerald"

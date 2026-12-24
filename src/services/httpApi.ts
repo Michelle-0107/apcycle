@@ -1,13 +1,68 @@
 import { ApiError, type ApcycleApi } from './contract'
+import { imageTypes } from '@/lib/image'
+function evidenceUrl(value: unknown) {
+  if (typeof value !== 'string' || !value.startsWith('https://') || !URL.canParse(value))
+    return false
+  const url = new URL(value)
+  return !url.username && !url.password && url.pathname.length > 1
+}
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
-  const res = await fetch('/api/v3/' + path, {
+  const upload = path === 'uploads/evidence'
+  let query = ''
+  if (upload) {
+    if (
+      !(body instanceof Blob) ||
+      !imageTypes.includes(body.type) ||
+      !body.size ||
+      body.size >= 500000
+    )
+      throw new ApiError(422, 'Invalid evidence file.')
+    const form = new FormData()
+    form.append('file', body)
+    body = form
+  } else if (method === 'GET' && body) {
+    query = '?' + new URLSearchParams(body as Record<string, string>)
+    body = undefined
+  } else if (body && typeof body === 'object') {
+    const data = body as { photo?: string; handoverPhoto?: string; device?: { photo?: string } }
+    const url =
+      path === 'tech/batch'
+        ? data.handoverPhoto
+        : path === 'collector/accept' || path === 'collector/edit'
+          ? data.device?.photo
+          : data.photo
+    if (
+      [
+        'collector/accept',
+        'collector/edit',
+        'collector/reject',
+        'collector/uploadPendingPhoto',
+        'tech/batch',
+      ].includes(path) &&
+      !evidenceUrl(url)
+    )
+      throw new ApiError(422, 'Upload evidence before submitting.')
+  }
+  const res = await fetch((upload ? '/v3/' : '/api/v3/') + path + query, {
     method,
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: upload ? undefined : { 'Content-Type': 'application/json' },
+    body: body instanceof FormData ? body : JSON.stringify(body),
   })
   const value = res.status === 204 ? undefined : await res.json()
-  if (!res.ok) throw new ApiError(res.status, value?.message ?? res.statusText)
+  if (!res.ok) throw new ApiError(res.status, value?.message ?? res.statusText, value?.code)
+  if (value && typeof value === 'object') delete value.demoToken
+  if (upload) {
+    const key = value?.key,
+      url = value?.url
+    if (
+      typeof key !== 'string' ||
+      !key.trim() ||
+      key.split('/').some((part: string) => !part || part === '..' || part === '.') ||
+      !evidenceUrl(url)
+    )
+      throw new ApiError(502, 'Invalid evidence object reference.')
+  }
   return value
 }
 export const httpApi: ApcycleApi = {
@@ -29,6 +84,7 @@ export const httpApi: ApcycleApi = {
     leave: () => request('guest/leave'),
   },
   shared: {
+    uploadEvidence: (file) => request('uploads/evidence', file),
     dashboard: () => request('shared/dashboard', undefined, 'GET'),
     read: () => request('shared/read'),
   },
@@ -43,8 +99,8 @@ export const httpApi: ApcycleApi = {
     redeem: (input) => request('campus/redeem', input),
   },
   collector: {
-    clearPendingPhoto: () => request('collector/clearPendingPhoto'),
-    getPendingPhoto: () => request('collector/getPendingPhoto', undefined, 'GET'),
+    clearPendingPhoto: (input) => request('collector/clearPendingPhoto', input),
+    getPendingPhoto: (input) => request('collector/getPendingPhoto', input, 'GET'),
     uploadPendingPhoto: (input) => request('collector/uploadPendingPhoto', input),
     claim: (input) => request('collector/claim', input),
     drop: (input) => request('collector/drop', input),
@@ -59,6 +115,7 @@ export const httpApi: ApcycleApi = {
     accept: (input) => request('collector/accept', input),
     reject: (input) => request('collector/reject', input),
     missing: (input) => request('collector/missing', input),
+    completeVisitAndCallNext: (input) => request('collector/completeVisitAndCallNext', input),
     finish: (input) => request('collector/finish', input),
     edit: (input) => request('collector/edit', input),
     handover: (input) => request('collector/handover', input),
@@ -85,4 +142,59 @@ export const httpApi: ApcycleApi = {
     deleteReward: (input) => request('admin/deleteReward', input),
     settings: (input) => request('admin/settings', input),
   },
+}
+
+// Realtime delivers invalidations only. Reload the session-scoped projection.
+export function watchQueue(
+  refresh: () => Promise<void>,
+  onError: (error: unknown) => void,
+  subscribe?: import('./contract').QueueSubscription,
+) {
+  let timer: ReturnType<typeof setInterval> | undefined
+  let closed = false,
+    busy = false,
+    dirty = false
+  async function update() {
+    if (closed) return
+    if (busy) {
+      dirty = true
+      return
+    }
+    busy = true
+    try {
+      await refresh()
+    } catch (error) {
+      if (!closed) onError(error)
+    } finally {
+      busy = false
+      if (dirty) {
+        dirty = false
+        void update()
+      }
+    }
+  }
+  function poll() {
+    if (!closed) timer ??= setInterval(update, 2500)
+  }
+  let stop: (() => void) | undefined
+  if (subscribe) {
+    try {
+      stop = subscribe(update, poll, () => {
+        if (closed) return
+        if (timer !== undefined) clearInterval(timer)
+        timer = undefined
+        void update()
+      })
+    } catch (error) {
+      poll()
+      onError(error)
+    }
+  } else poll()
+  void update()
+  return () => {
+    if (closed) return
+    closed = true
+    if (timer !== undefined) clearInterval(timer)
+    stop?.()
+  }
 }

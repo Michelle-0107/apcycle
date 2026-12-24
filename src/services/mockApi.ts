@@ -9,8 +9,19 @@ import {
   roster,
   type Database,
 } from '@/data/mockDb'
-import { day, hour, iso, midnight, monday, units } from '@/lib/format'
-import { validPhoto } from '@/lib/image'
+import {
+  day,
+  hour,
+  iso,
+  beforeBookingCutoff,
+  claimLimit,
+  precise,
+  settlement,
+  monday,
+  units,
+} from '@/lib/format'
+import { validPhoto, evidenceDataUrl } from '@/lib/image'
+import { environmentalReport } from '@/lib/reporting'
 import {
   categories,
   keys,
@@ -64,8 +75,7 @@ function intake(d: Intake) {
 const openItem = (i: Item) => ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status)
 const editable = (i: Item) => ['INSPECTING', 'UNDER_REPAIR'].includes(i.status)
 const active = (t: Ticket) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status)
-const positive = (n: number) =>
-  Number.isFinite(n) && n > 0 && Number.isSafeInteger(units(n)) && units(n) > 0
+const positive = (n: number) => precise(n) && n > 0
 const wiped = (w: DataWipeStatus) => ['DATA_WIPED', 'STORAGE_REMOVED', 'NO_STORAGE'].includes(w)
 // Mock credentials are local to this browser. Production authentication lives on the server.
 async function encodePassword(password: string, salt = crypto.randomUUID() as string) {
@@ -116,10 +126,17 @@ function service(db: Database, now: number) {
   const log = (action: string, ref: string, detail = '', beneficiary?: string, delta?: number) => {
     db.auditLogs.unshift({ id: id('LOG', 4), actor, action, ref, detail, beneficiary, delta, at })
   }
+  function mail(purpose: import('@/types').EmailPurpose, email: string, ref: string) {
+    db.emails.push({ purpose, email, ref, at })
+  }
+  function admins(message: string) {
+    for (const a of accounts) if (a.role === 'ADMIN' && a.status === 'ACTIVE') notify(a.id, message)
+  }
   const notify = (userId: string, message: string) => {
     if (userId.startsWith('G-')) return
     db.notifications.unshift({
       id: crypto.randomUUID(),
+      targetUrl: '/notifications?ref=' + encodeURIComponent(message.split(' · ').at(-1)!),
       title: message.split(' · ')[0],
       userId,
       message,
@@ -154,14 +171,14 @@ function service(db: Database, now: number) {
     ref: string,
     type: 'SHIFT_REWARD' | 'TECH_DISPOSITION' | 'PAYOUT',
   ) {
-    a.opsPointsBalance += n
+    a.opsPointsBalance = (units(a.opsPointsBalance) + units(n)) / 100
     ledger(a, type, Math.abs(n), ref)
     log(n < 0 ? 'OPS_POINTS_REDEEMED' : 'OPS_POINTS_AWARDED', ref, '', a.id, n)
     notify(a.id, (n > 0 ? '+' : '') + n + ' Ops Points · ' + ref)
   }
   function strike(visitor: string, reason: Account['strikes'][number]['reason'], ref: string) {
     const a = find(accounts, visitor)
-    if (a.status === 'BANNED') return
+    if (a.role !== 'CAMPUS_USER' || a.status === 'BANNED') return
     a.strikes.push({ id: crypto.randomUUID(), at, reason, ref })
     a.strikeCount = a.strikes.length
     a.strikesPaused = [3, 4].includes(a.strikeCount)
@@ -169,25 +186,40 @@ function service(db: Database, now: number) {
     if (a.strikesPaused) a.status = 'SUSPENDED'
     if (a.strikeCount >= 5) a.status = 'BANNED'
     log(reason, ref, visitor)
-    notify(visitor, reason + ' · ' + ref)
+    notify(visitor, 'Strike Issued · ' + reason + ' · ' + ref)
+    if (a.strikesPaused) {
+      notify(visitor, 'Account Suspended · ' + ref)
+      log('ACCOUNT_SUSPENDED', visitor, reason)
+    }
+    if (a.status === 'BANNED') log('ACCOUNT_BANNED', visitor, reason)
   }
   function cancelBookings(slot: Slot) {
     for (const b of bookings.filter((b) => b.slotId === slot.id && b.status === 'CONFIRMED')) {
       b.status = 'CANCELLED'
       notify(
         b.visitor,
-        'Atrium Booth A · ' + b.id + ' cancelled due to a roster change. No strike.',
+        'Urgent Booth Closure · Atrium Booth A · ' +
+          b.id +
+          ' cancelled due to a roster change. No strike.',
       )
-      log('EMAIL_4', b.id, b.visitor)
+      mail('URGENT_BOOTH_CLOSURE', find(accounts, b.visitor).email, b.id)
     }
   }
   function closeSlot(slot: Slot) {
+    delete slot.emergencyReady
     slot.status = 'TEMPORARILY_CLOSED'
     cancelBookings(slot)
   }
-  function tick() {
+  function tick(overrideSlot?: string) {
+    for (const photo of Object.values(db.pendingPhotos))
+      if (photo.url && photo.updatedAt && now - Date.parse(photo.updatedAt) >= day) {
+        photo.url = null
+        photo.version++
+        photo.updatedAt = at
+      }
     for (const a of accounts)
       if (
+        a.role === 'CAMPUS_USER' &&
         a.status === 'ACTIVE' &&
         !a.strikesPaused &&
         a.strikesExpireAt &&
@@ -198,7 +230,7 @@ function service(db: Database, now: number) {
         a.strikesExpireAt = null
       }
     for (const v of db.vouchers) if (v.expiresAt <= at) v.status = 'EXPIRED'
-    const last = Math.max(...slots.map((x) => Date.parse(x.week)))
+    const last = slots.length ? Math.max(...slots.map((x) => Date.parse(x.week))) : week - 7 * day
     for (let w = last + 7 * day; w <= week + 7 * day; w += 7 * day) slots.push(...roster(w))
     for (const slot of slots) {
       const start = Date.parse(slot.start),
@@ -209,11 +241,14 @@ function service(db: Database, now: number) {
       if (slot.status === 'UNCLAIMED') closeSlot(slot)
       if (slot.status === 'PENDING_DROP') {
         slot.status = 'CLAIMED'
+        log('DROP_REJECTED', slot.id, 'Roster lock')
+        notify(slot.collectorId!, 'Drop request declined at roster lock · ' + slot.id)
         delete slot.dropReason
       }
       if (
-        (slot.status === 'CLAIMED' && now > start - hour / 2) ||
-        (slot.status === 'CONFIRMED' && now > start + hour / 4)
+        slot.id !== overrideSlot &&
+        ((slot.status === 'CLAIMED' && !slot.emergencyReady && now >= start - hour / 2) ||
+          ((slot.status === 'CONFIRMED' || slot.emergencyReady) && now >= start + hour / 4))
       ) {
         const a = find(accounts, slot.collectorId!)
         slot.missed = true
@@ -221,7 +256,9 @@ function service(db: Database, now: number) {
         const penalty = Math.min(a.depositStakePts!, s.stakeLoss)
         a.depositStakePts = a.depositStakePts! - penalty
         ledger(a, 'NO_SHOW_PENALTY', penalty, slot.id)
-        log('SHIFT_MISSED', slot.id, a.id)
+        log('NO_SHOW', slot.id, a.id, a.id, -penalty)
+        log('BOOTH_AUTO_CLOSED', slot.id, a.id)
+        admins('Booth auto-closed · ' + slot.id)
       }
       if (
         ['OPEN', 'PAUSED'].includes(slot.status) &&
@@ -233,7 +270,7 @@ function service(db: Database, now: number) {
           worked = slots.filter(
             (x) => x.week === slot.week && x.status === 'COMPLETED' && x.collectorId === a.id,
           ).length
-        if (worked <= s.cap) {
+        if (worked <= 3) {
           const earned = worked === 1 ? s.first : s.extra
           const topUp = Math.min(75 - a.depositStakePts!, earned)
           a.depositStakePts = a.depositStakePts! + topUp
@@ -273,9 +310,9 @@ function service(db: Database, now: number) {
           ).length < 3
         ) {
           const n = Math.min(s.miss, a.opsPointsBalance)
-          a.opsPointsBalance -= n
+          a.opsPointsBalance = (units(a.opsPointsBalance) - units(n)) / 100
           ledger(a, 'WEEKLY_MISS', n, w)
-          log('EMPTY_SLOT_MISS', w, '', a.id, -n)
+          log('WEEKLY_MISS', w, '', a.id, -n)
         }
       }
     }
@@ -309,34 +346,30 @@ function service(db: Database, now: number) {
     actor = me.id
   }
   function login(a: Account, remember = false) {
+    if (a.status === 'BANNED')
+      throw new ApiError(403, 'Account permanently banned.', 'ACCOUNT_BANNED')
     check(allowed(a), 'Account unavailable.', 403)
     sessionStorage.setItem(dbKey, a.id)
     if (remember) localStorage.setItem(dbKey + '.remember', a.id)
     return a
   }
-  function challenge(a: Account) {
+  function challenge(
+    a: { id: string; email: string },
+    purpose: 'SIGNUP_VERIFICATION' | 'STAFF_INVITE',
+  ) {
     const token = crypto.randomUUID().slice(0, 8)
     db.tokens[a.id] = { token, expires: iso(now + day) }
-    if (!accounts.includes(a)) accounts.push(a)
-    log('ACCOUNT_INVITED', a.id)
+    mail(purpose, a.email, a.id)
     return { email: a.email, demoToken: token }
   }
-  function verify(email: string, token: string) {
-    const a = accounts.find((a) => a.email === email.trim().toLowerCase())
-    check(
-      a &&
-        a.status === 'INVITED' &&
-        token &&
-        db.tokens[a.id]?.token === token &&
-        db.tokens[a.id].expires > at,
-      'Invalid or expired code.',
-      403,
-    )
-    delete db.tokens[a.id]
-    a.status = 'ACTIVE'
-    a.verified = true
-    return a
+  function verify(id: string, token: string) {
+    const t = db.tokens[id]
+    check(token && t?.token === token && t.expires > at, 'Invalid or expired code.', 403)
+    delete db.tokens[id]
   }
+  const pending = Object.values(db.registrations)
+  const identityTaken = (id: string, email: string) =>
+    [...accounts, ...pending].some((a) => a.id === id || a.email === email)
   const live = () => slots.find((x) => x.status === 'OPEN')
   const code = live()
     ? Math.floor(now / 45000)
@@ -389,7 +422,8 @@ function service(db: Database, now: number) {
         )
     check(number.length === 4, 'Queue number range exhausted.')
     const t: Ticket = {
-      id: number,
+      id: crypto.randomUUID(),
+      ticketCode: number,
       donorUserId: visitor.startsWith('G-') ? null : visitor,
       visitorType: b ? 'PRIORITY' : visitor.startsWith('G-') ? 'GUEST' : 'WALK_IN',
       visitor,
@@ -409,9 +443,34 @@ function service(db: Database, now: number) {
     else tickets.push(t)
     return t
   }
+  function board(visitor: string) {
+    const slot = slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
+    const queue = tickets.filter((t) => t.slotId === slot?.id && active(t))
+    const current = queue.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
+    const waiting = queue.filter((t) => t !== current)
+    const position = waiting.findIndex((t) => t.visitor === visitor) + 1
+    return {
+      nowCalling: current?.ticketCode ?? null,
+      position: position || null,
+      upNext: waiting.map((t) => t.ticketCode),
+    }
+  }
+  const project = (t: Ticket) => ({ ...t, queueBoard: board(t.visitor) })
+  function callNext(id: string) {
+    const t = find(tickets.filter(active), id)
+    check(
+      ['WAITING', 'SKIPPED'].includes(t.status) &&
+        live()?.collectorId === actor &&
+        live()?.id === t.slotId &&
+        tickets.find(active) === t &&
+        !tickets.some((x) => ['CALLED', 'SERVING'].includes(x.status)),
+    )
+    t.status = 'CALLED'
+    t.deadline = now + 60000
+  }
   function ticket(key: string, status: Ticket['status'] = 'CALLED') {
     const t = find(tickets.filter(active), key)
-    check(t.status === status && find(slots, t.slotId).collectorId === actor)
+    check(t.status === status && live()?.id === t.slotId && live()?.collectorId === actor)
     return t
   }
   function finish(t: Ticket) {
@@ -441,11 +500,54 @@ function service(db: Database, now: number) {
       d.status = 'ACCEPTED'
       d.itemId = result
     }
-    if (b.items.every((i) => i.status !== 'PENDING')) finish(t)
+  }
+  function processed(t: Ticket) {
+    return (
+      items.filter((i) => i.ticketId === t.id).length +
+      db.rejections.filter((r) => r.ticketId === t.id).length
+    )
+  }
+  function pendingPhoto(formId: string) {
+    const visit = tickets.find((t) => t.status === 'SERVING' && t.slotId === live()?.id)
+    const editableItem = items.some(
+      (i) => i.id === formId && i.status === 'RECEIVED' && i.collectorId === actor,
+    )
+    check(
+      editableItem ||
+        (visit &&
+          live()?.collectorId === actor &&
+          (visit.bookingId
+            ? find(bookings, visit.bookingId).items.some(
+                (d) => d.id === formId && d.status === 'PENDING',
+              )
+            : visit.id === formId)),
+      'Form no longer available.',
+    )
+    return (
+      db.pendingPhotos[actor + ':' + formId] ?? { formId, version: 0, updatedAt: null, url: null }
+    )
+  }
+  function writePhoto(
+    formId: string,
+    expectedVersion: number,
+    url: string | null,
+    submitted?: string,
+  ) {
+    const current = pendingPhoto(formId)
+    if (
+      current.version !== expectedVersion ||
+      (submitted && current.url && current.url !== submitted)
+    )
+      throw new ApiError(409, 'Refresh the form photo.', 'PHOTO_VERSION_CONFLICT')
+    const next = { formId, url, updatedAt: at, version: current.version + 1 }
+    db.pendingPhotos[actor + ':' + formId] = next
+    return next
   }
   function workload(a: Account) {
     return (
-      handovers.filter((h) => h.assignedTechId === a.id && h.status === 'AWAITING').length +
+      handovers
+        .filter((h) => h.assignedTechId === a.id && h.status === 'AWAITING')
+        .reduce((n, h) => n + h.items.length, 0) +
       items.filter((i) => i.ownerTechId === a.id && openItem(i)).length
     )
   }
@@ -459,7 +561,7 @@ function service(db: Database, now: number) {
   const due = (i: Item) => iso(now + (i.isHazardous ? s.hazardHours : s.normalHours) * hour)
   function owned(key: string) {
     const i = find(items, key)
-    check(i.ownerTechId === actor && editable(i))
+    check(i.ownerTechId === actor && editable(i) && !i.batchId && !i.slaEvaluated)
     return i
   }
   function slotFor(key: string, status: Slot['status']) {
@@ -472,17 +574,19 @@ function service(db: Database, now: number) {
     check(
       slots.filter(
         (y) => y.week === x.week && y.collectorId === a.id && y.status !== 'TEMPORARILY_CLOSED',
-      ).length < Math.min(s.cap, Math.floor(a.depositStakePts! / 25)),
+      ).length < claimLimit(a.depositStakePts!),
       'Weekly stake limit reached.',
     )
     x.collectorId = a.id
     x.status = 'CLAIMED'
+    delete x.emergencyReady
+    delete x.missed
   }
   function bookingNumber(slotId: string) {
     const x = find(slots, slotId)
     check(
       now >= Date.parse(x.week) - day &&
-        now < midnight(Date.parse(x.start)) &&
+        beforeBookingCutoff(now, x.start) &&
         x.status === 'CLAIMED',
       'Booking window closed.',
     )
@@ -501,6 +605,7 @@ function service(db: Database, now: number) {
         const a = accounts.find((a) => a.email === email && a.verified)
         if (!a) return { email }
         const token = crypto.randomUUID().slice(0, 8)
+        mail('PASSWORD_RESET', a.email, a.id)
         db.resets ??= {}
         db.resets[a.id] = { token, expires: iso(now + hour / 4) }
         return { email, demoToken: token }
@@ -557,36 +662,53 @@ function service(db: Database, now: number) {
             password.length >= 8,
           'Use an APU ID, APU email and at least eight password characters.',
         )
-        check(!accounts.some((a) => a.id === id || a.email === email), 'Account exists.')
-        db.credentials[id] = await encodePassword(password)
-        return challenge(account(id, name, 'CAMPUS_USER', email, now, accounts.length + 1))
+        check(!identityTaken(id, email), 'Account exists.')
+        const registration = {
+          id,
+          email,
+          name: name.trim(),
+          credential: await encodePassword(password),
+        }
+        db.registrations[id] = registration
+        return challenge(registration, 'SIGNUP_VERIFICATION')
       },
       resendVerification({ email }) {
-        const a = accounts.find((a) => a.email === email.trim().toLowerCase())
-        check(a && a.role === 'CAMPUS_USER' && a.status === 'INVITED')
-        return challenge(a)
+        const a = pending.find((a) => a.email === email.trim().toLowerCase())
+        check(a)
+        return challenge(a, 'SIGNUP_VERIFICATION')
       },
       verifyEmail({ email, token }) {
-        const a = verify(email, token)
-        check(a.role === 'CAMPUS_USER')
+        const r = pending.find((a) => a.email === email.trim().toLowerCase())
+        check(r)
+        verify(r.id, token)
+        const a = account(r.id, r.name, 'CAMPUS_USER', r.email, now, accounts.length + 1)
+        accounts.push(a)
+        db.credentials[r.id] = r.credential
+        delete db.registrations[r.id]
         return login(a)
       },
       async activate({ email, token, password }) {
-        const a = verify(email, token)
-        check(a.role !== 'CAMPUS_USER')
+        const a = accounts.find((a) => a.email === email.trim().toLowerCase())
+        check(a && a.status === 'INVITED')
+        verify(a.id, token)
+        a.status = 'ACTIVE'
+        a.verified = true
         valid(password.length >= 8, 'Use at least eight characters.')
         db.credentials[a.id] = await encodePassword(password)
         return login(a)
       },
     },
     guest: {
-      join: ({ code }) => join(browser(), code),
-      ticket: () =>
-        tickets
-          .slice()
-          .reverse()
-          .find((t) => t.visitor === browser() && !['COMPLETED', 'LEFT'].includes(t.status)) ??
-        null,
+      join: ({ code }) => project(join(browser(), code)),
+      ticket() {
+        const visitor = browser()
+        const t = tickets.find(
+          (t) =>
+            t.visitor === visitor &&
+            (active(t) || (t.status === 'EVICTED' && t.cooldownUntil && t.cooldownUntil > at)),
+        )
+        return t ? project(t) : null
+      },
       leave() {
         const t = tickets.find((t) => t.visitor === browser() && active(t))
         check(t && t.status !== 'SERVING')
@@ -595,6 +717,16 @@ function service(db: Database, now: number) {
       },
     },
     shared: {
+      async uploadEvidence(file) {
+        check(
+          me?.status === 'ACTIVE' && ['COLLECTOR', 'TECHNICIAN'].includes(me.role),
+          'Access restricted.',
+          403,
+        )
+        const photo = await evidenceDataUrl(file)
+        check(photo, 'Invalid evidence file.', 422)
+        return { key: actor + '/' + crypto.randomUUID(), url: photo }
+      },
       dashboard() {
         const admin = me!.role === 'ADMIN',
           campus = me!.role === 'CAMPUS_USER',
@@ -607,14 +739,26 @@ function service(db: Database, now: number) {
             (campus && i.donorUserId === actor) ||
             (col && i.collectorId === actor) ||
             (tech &&
-              (i.ownerTechId === actor ||
-                handovers.some((h) => h.id === i.handoverId && h.assignedTechId === actor))),
+              (i.status === 'HANDOVER_SUBMITTED'
+                ? handovers.some(
+                    (h) =>
+                      h.status === 'AWAITING' &&
+                      h.id === i.handoverId &&
+                      h.assignedTechId === actor &&
+                      h.items.includes(i.id),
+                  )
+                : i.ownerTechId === actor)),
         )
         return {
           me: me!,
-          demoAccounts: accounts
-            .filter((a) => ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id))
-            .map(({ id, name }) => ({ id, name })),
+          queueBoard: campus ? board(actor) : undefined,
+          report: admin || campus ? environmentalReport(ownItems) : undefined,
+          demoAccounts:
+            me!.status === 'DEACTIVATED'
+              ? []
+              : accounts
+                  .filter((a) => ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id))
+                  .map(({ id, name }) => ({ id, name })),
           accounts: admin ? accounts : [],
           slots:
             staff || campus
@@ -648,20 +792,42 @@ function service(db: Database, now: number) {
                 materials: null,
               }))
             : ownItems,
-          handovers: handovers.filter(
-            (h) =>
-              admin || (col && h.collectorId === actor) || (tech && h.assignedTechId === actor),
-          ),
+          handovers: handovers
+            .filter(
+              (h) =>
+                admin ||
+                (col && h.collectorId === actor) ||
+                (tech && h.assignedTechId === actor && h.status !== 'CANCELLED'),
+            )
+            .map((h) =>
+              tech && h.status === 'CONFIRMED'
+                ? {
+                    ...h,
+                    itemCount: h.items.length,
+                    items: h.items.filter((id) => ownItems.some((i) => i.id === id)),
+                  }
+                : h,
+            ),
           batches: db.batches.filter((b) => admin || (tech && b.techId === actor)),
           rewards: db.rewards.filter((r) => admin || (campus && r.isActive)),
           vouchers: db.vouchers.filter((v) => admin || v.userId === actor),
           opsLedger: db.opsLedger.filter((l) => admin || l.userId === actor),
-          pendingPhoto: col ? (db.pendingPhotos[actor] ?? null) : undefined,
-          auditLogs: db.auditLogs.filter((l) => admin || l.beneficiary === actor),
+          auditLogs: db.auditLogs.filter(
+            (l) =>
+              admin ||
+              (me!.status !== 'DEACTIVATED' &&
+                (tech
+                  ? ownItems.some((i) => i.id === l.ref)
+                  : me!.role !== 'TECHNICIAN' && l.beneficiary === actor)),
+          ),
           settings: admin || tech ? s : { ...s, recyclers: [] },
-          notifications: db.notifications.filter((n) => n.userId === actor),
+          notifications: db.notifications.filter(
+            (n) => me!.status !== 'DEACTIVATED' && n.userId === actor,
+          ),
           payouts: db.payouts.filter((p) => admin || p.userId === actor),
-          rejections: db.rejections.filter((r) => admin || (col && r.collectorId === actor)),
+          rejections: db.rejections.filter(
+            (r) => admin || (col && r.collectorId === actor) || (campus && r.donorUserId === actor),
+          ),
           leaderboard: campus
             ? accounts
                 .filter((a) => a.role === 'CAMPUS_USER' && a.verified)
@@ -732,23 +898,25 @@ function service(db: Database, now: number) {
             b.status === 'CONFIRMED' &&
             old.id !== slotId &&
             old.week === find(slots, slotId).week &&
-            now < midnight(Date.parse(old.start)),
+            beforeBookingCutoff(now, old.start),
         )
         b.number = bookingNumber(slotId)
         b.slotId = slotId
         notify(actor, 'Booking rescheduled · ' + id)
         return b
       },
-      cancel({ id }) {
+      cancel({ id, expectedLate }) {
         const b = find(bookings, id)
         check(
           b.visitor === actor &&
             b.status === 'CONFIRMED' &&
             !tickets.some((t) => t.bookingId === id && active(t)),
         )
+        const late = !beforeBookingCutoff(now, find(slots, b.slotId).start)
+        if (late !== expectedLate)
+          throw new ApiError(409, 'Review the cancellation penalty.', 'CUTOFF_CHANGED')
         b.status = 'CANCELLED'
-        if (now >= midnight(Date.parse(find(slots, b.slotId).start)))
-          strike(actor, 'LATE_CANCELLATION', id)
+        if (late) strike(actor, 'LATE_CANCELLATION', id)
         notify(actor, 'Booking cancelled · ' + id)
       },
       leaveQueue({ id }) {
@@ -762,7 +930,7 @@ function service(db: Database, now: number) {
         t.deadline = null
         t.status = 'LEFT'
       },
-      join: ({ code }) => join(actor, code),
+      join: ({ code }) => project(join(actor, code)),
       optIn({ id }) {
         const b = find(bookings, id)
         check(
@@ -800,42 +968,53 @@ function service(db: Database, now: number) {
       },
     },
     collector: {
-      uploadPendingPhoto({ photo }) {
+      uploadPendingPhoto({ formId, photo, expectedVersion }) {
         valid(validPhoto(photo))
-        db.pendingPhotos[actor] = { url: photo, updatedAt: at }
+        return writePhoto(formId, expectedVersion, photo)
       },
-      getPendingPhoto() {
-        return db.pendingPhotos[actor] ?? null
+      getPendingPhoto({ formId }) {
+        return pendingPhoto(formId)
       },
-      clearPendingPhoto() {
-        delete db.pendingPhotos[actor]
+      clearPendingPhoto({ formId, expectedVersion }) {
+        return writePhoto(formId, expectedVersion, null)
       },
       claim({ id }) {
         const x = find(slots, id)
-        check(x.status === 'UNCLAIMED' && now < Date.parse(x.week) - day)
+        check(
+          x.status === 'UNCLAIMED' &&
+            Date.parse(x.week) === week + 7 * day &&
+            now < Date.parse(x.week) - day,
+        )
         assign(x, me!)
+        log('SLOT_CLAIMED', id)
       },
       drop({ id, reason }) {
         const x = slotFor(id, 'CLAIMED')
-        check(now < Date.parse(x.week) - day)
+        check(Date.parse(x.week) === week + 7 * day && now < Date.parse(x.week) - day)
         valid(reason?.trim())
         x.dropReason = reason.trim()
         x.status = 'PENDING_DROP'
-        notify('A01', 'Drop requested · ' + id)
+        log('DROP_REQUESTED', id, x.dropReason)
+        admins('Drop requested · ' + id)
       },
       confirmOpening({ id }) {
         const x = slotFor(id, 'CLAIMED'),
           diff = Date.parse(x.start) - now
         check(
-          diff >= hour / 2 && diff <= 2 * hour,
+          diff > hour / 2 && diff <= 2 * hour,
           'Confirm between 120 and 30 minutes before opening.',
         )
         x.status = 'CONFIRMED'
       },
       open({ id }) {
-        const x = slotFor(id, 'CONFIRMED'),
+        const x = find(slots, id),
           diff = now - Date.parse(x.start)
-        check(diff >= 0 && diff <= hour / 4, 'Open from start time through +15 minutes.')
+        check(
+          x.collectorId === actor &&
+            (x.status === 'CONFIRMED' || (x.status === 'CLAIMED' && x.emergencyReady)),
+        )
+        check(diff >= 0 && diff < hour / 4, 'Open from start time until before +15 minutes.')
+        delete x.emergencyReady
         check(!slots.some((slot) => slot.status === 'OPEN' || slot.status === 'PAUSED'))
         x.status = 'OPEN'
         const priority = bookings
@@ -844,15 +1023,14 @@ function service(db: Database, now: number) {
         for (const b of priority) join(b.visitor, '', false, false, true)
       },
       call({ id }) {
-        const t = find(tickets.filter(active), id)
-        check(['WAITING', 'SKIPPED'].includes(t.status) && live()?.collectorId === actor)
-        check(
-          live()?.id === t.slotId &&
-            tickets.find(active) === t &&
-            !tickets.some((x) => ['CALLED', 'SERVING'].includes(x.status)),
-        )
-        t.status = 'CALLED'
-        t.deadline = now + 60000
+        callNext(id)
+      },
+      completeVisitAndCallNext({ id }) {
+        const t = ticket(id, 'SERVING')
+        check(t.bookingId && live()?.id === t.slotId)
+        finish(t)
+        const next = tickets.find((x) => x.slotId === t.slotId && active(x))
+        if (next) callNext(next.id)
       },
       pause({ id }) {
         const slot = slotFor(id, 'OPEN')
@@ -916,16 +1094,17 @@ function service(db: Database, now: number) {
         }
         join(visitor || id('G'), '', true, override)
       },
-      accept({ id: key, declaration, device }) {
+      accept({ id: key, declaration, device, expectedVersion }) {
         const t = ticket(key, 'SERVING')
-        check(
-          t.override ||
-            items.filter((i) => i.ticketId === key && i.createdAt >= find(slots, t.slotId).start)
-              .length < 5,
-          'Five accepted items per visit.',
-        )
+        check(t.override || processed(t) < 5, 'Five items per visit.')
         const i: Item = {
           ...intake(device),
+          slaEvaluated: false,
+          slaOutcome: null,
+          disposedAt: null,
+          settledEcoPoints: 0,
+          settledRewardPoints: 0,
+          settledOpsPoints: 0,
           id: id('APC', 6),
           donorUserId: t.donorUserId,
           donorName: accounts.find((a) => a.id === t.donorUserId)?.name,
@@ -945,13 +1124,14 @@ function service(db: Database, now: number) {
           activeRepairTrack: null,
           outcome: null,
         }
+        writePhoto(declaration ?? key, expectedVersion, null, device.photo)
         resolve(t, declaration, i.id)
         items.push(i)
         log('COL-16', i.id, key)
         notify(t.visitor, 'Received · ' + i.id)
         return i
       },
-      reject({ id: key, declaration, reason, notes, photo }) {
+      reject({ id: key, declaration, reason, notes, photo, expectedVersion }) {
         const t = ticket(key, 'SERVING')
         valid(
           [
@@ -966,7 +1146,9 @@ function service(db: Database, now: number) {
             validPhoto(photo),
           'Provide a reason, notes and photo.',
         )
+        check(t.override || processed(t) < 5, 'Five items per visit.')
         const ref = id('REJ', 4)
+        writePhoto(declaration ?? key, expectedVersion, null, photo)
         resolve(t, declaration, ref)
         db.rejections.push({
           id: ref,
@@ -986,13 +1168,16 @@ function service(db: Database, now: number) {
         log('MISSING', declaration)
       },
       finish({ id }) {
-        finish(ticket(id, 'SERVING'))
+        const t = ticket(id, 'SERVING')
+        check(!t.bookingId)
+        finish(t)
       },
-      edit({ id, device, reason }) {
+      edit({ id, device, reason, expectedVersion }) {
         const i = find(items, id)
         check(i.collectorId === actor && i.status === 'RECEIVED')
         valid(reason.trim(), 'Explain the edit.')
         Object.assign(i, intake(device))
+        writePhoto(id, expectedVersion, null, device.photo)
         i.dataWipeStatus = i.isHazardous ? 'EXEMPT' : 'PENDING'
         log('INTAKE_EDITED', id, reason)
       },
@@ -1019,6 +1204,7 @@ function service(db: Database, now: number) {
           check(i.collectorId === actor && i.status === 'RECEIVED')
           i.status = 'HANDOVER_SUBMITTED'
           i.handoverId = h.id
+          i.ownerTechId = a.id
         }
         handovers.push(h)
         notify(a.id, 'Handover awaiting receipt · ' + h.id)
@@ -1052,6 +1238,7 @@ function service(db: Database, now: number) {
           i.slaDueAt = due(i)
           i.initialWeightKg = i.actualWeightKg = null
         }
+        notify(h.collectorId, 'Handover confirmed · ' + id)
         log('HANDOVER_CONFIRMED', id)
       },
       weigh({ id, kg }) {
@@ -1104,7 +1291,7 @@ function service(db: Database, now: number) {
         if (recycle) {
           check(m, 'Enter five material weights.', 422)
           valid(
-            keys.every((k) => Number.isFinite(m[k]) && m[k] >= 0) &&
+            keys.every((k) => Object.prototype.hasOwnProperty.call(m, k) && precise(m[k])) &&
               keys.reduce((n, k) => n + units(m[k]), 0) === units(i.actualWeightKg),
             'Material total must equal actual weight.',
           )
@@ -1124,13 +1311,14 @@ function service(db: Database, now: number) {
             ? 'REPAIRED_TO_REUSE'
             : 'DIRECT_REUSE'
         i.status = recycle ? 'AWAITING_BATCH' : 'REUSED'
-        const index = recycle ? 2 : repaired ? 0 : 1
-        if (at <= i.slaDueAt!) ops(me!, s.tech[index], id, 'TECH_DISPOSITION')
+        check(!i.slaEvaluated)
+        Object.assign(i, settlement(i, s, at))
+        if (i.slaOutcome === 'OVERDUE') log('SLA_EVALUATED', id, 'OVERDUE', actor, 0)
+        else ops(me!, i.settledOpsPoints, id, 'TECH_DISPOSITION')
         if (i.donorUserId !== null) {
           const a = find(accounts, i.donorUserId)
           check(a.role === 'CAMPUS_USER')
-          const rate = s.eco[recycle ? 2 : repaired ? 1 : 0]
-          const earned = Math.max(1, Math.round(i.actualWeightKg * rate))
+          const earned = i.settledEcoPoints
           a.ecoPoints += earned
           a.rewardPoints += earned
           log('ECO_POINTS_AWARDED', id, '', a.id, earned)
@@ -1149,13 +1337,25 @@ function service(db: Database, now: number) {
         const ref = id('RB')
         for (const key of ids) {
           const i = find(items, key)
-          check(i.status === 'AWAITING_BATCH' && !i.batchId && i.ownerTechId === actor)
+          check(
+            i.status === 'AWAITING_BATCH' &&
+              !i.batchId &&
+              i.ownerTechId === actor &&
+              i.slaEvaluated &&
+              i.actualWeightKg &&
+              i.materials &&
+              keys.every((k) => precise(i.materials![k])) &&
+              keys.reduce((sum, k) => sum + units(i.materials![k]), 0) ===
+                units(i.actualWeightKg) &&
+              (!i.materials.otherKg || i.materials.otherNote?.trim()),
+          )
           i.batchId = ref
         }
         const b = {
           id: ref,
           techId: actor,
           items: ids,
+          submittedAt: at,
           recyclerId,
           ...batchTotals(items, ids, find(s.recyclers, recyclerId)),
           handoverPhoto,
@@ -1164,15 +1364,15 @@ function service(db: Database, now: number) {
         }
         db.batches.unshift(b)
         log('BATCH_SUBMITTED', ref)
-        notify('A01', 'Confirm recycling · ' + ref)
+        admins('Confirm recycling · ' + ref)
         return b
       },
     },
     staff: {
       payout({ amount }) {
         valid(
-          Number.isSafeInteger(amount) && amount > 0 && amount <= me!.opsPointsBalance,
-          'Enter a whole amount within your earned balance.',
+          positive(amount) && units(amount) <= units(me!.opsPointsBalance),
+          'Enter an amount with up to two decimal places within your earned balance.',
         )
         const p = { id: id('PAY', 4), amount, userId: actor, status: 'PAID' as const, at }
         ops(me!, -amount, p.id, 'PAYOUT')
@@ -1186,11 +1386,15 @@ function service(db: Database, now: number) {
         email = email.trim().toLowerCase()
         valid(
           name.trim() &&
-            /^\S+@\S+\.\S+$/.test(email) &&
+            /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@apu\.edu\.my$/.test(email) &&
             ['COLLECTOR', 'TECHNICIAN', 'ADMIN'].includes(role),
         )
-        check(!accounts.some((a) => a.email === email), 'Email already in use.')
-        return challenge(account(id(role[0]), name, role, email, now, accounts.length + 1))
+        const key = id(role[0])
+        check(!identityTaken(key, email), 'Email or ID already in use.')
+        const a = account(key, name, role, email, now, accounts.length + 1)
+        accounts.push(a)
+        log('ACCOUNT_INVITED', a.id)
+        return challenge(a, 'STAFF_INVITE')
       },
       account({ id, action, reason, passkey }) {
         const a = find(accounts, id)
@@ -1212,14 +1416,16 @@ function service(db: Database, now: number) {
           delete db.passkeyAttempts[actor]
         }
         if (action === 'RESEND_INVITE') {
-          check(a.status === 'INVITED' && a.role !== 'CAMPUS_USER')
-          challenge(a)
+          check(a.status === 'INVITED')
+          log('ACCOUNT_RESEND_INVITE', id)
+          return challenge(a, 'STAFF_INVITE')
         } else if (action === 'BAN') {
           check(a.role === 'CAMPUS_USER' && ['ACTIVE', 'SUSPENDED'].includes(a.status))
           a.status = 'BANNED'
           a.strikesPaused = false
           a.strikesExpireAt = null
         } else if (action === 'UNSUSPEND') {
+          valid(reason?.trim(), 'Reason required.')
           check(a.status === 'SUSPENDED' && a.role === 'CAMPUS_USER')
           a.status = 'ACTIVE'
           a.strikesPaused = false
@@ -1246,7 +1452,8 @@ function service(db: Database, now: number) {
                 'Confirm pending batches.',
               )
               check(
-                !handovers.some((h) => h.assignedTechId === id && h.status === 'AWAITING'),
+                !handovers.some((h) => h.assignedTechId === id && h.status === 'AWAITING') &&
+                  !items.some((i) => i.ownerTechId === id && i.status === 'HANDOVER_SUBMITTED'),
                 'Reassign awaiting handovers.',
               )
             } else {
@@ -1281,21 +1488,27 @@ function service(db: Database, now: number) {
               ? 'ACCOUNT_DEACTIVATED'
               : action === 'REACTIVATE'
                 ? 'ACCOUNT_REACTIVATED'
-                : 'ACCOUNT_' + action,
+                : action === 'UNSUSPEND'
+                  ? 'ACCOUNT_UNSUSPENDED'
+                  : action === 'BAN'
+                    ? 'ACCOUNT_BANNED'
+                    : 'ACCOUNT_' + action,
           id,
           reason,
         )
       },
       schedule({ id, action, collectorId, reason }) {
         const x = find(slots, id),
+          previous = x.collectorId,
           locked = now >= Date.parse(x.week) - day
         check(
-          at < x.start &&
+          (action === 'CLOSE' || now < Date.parse(x.start) + hour / 4) &&
             (!locked
               ? x.status === 'PENDING_DROP'
               : ['CLAIMED', 'CONFIRMED', 'TEMPORARILY_CLOSED'].includes(x.status)),
         )
         if (action === 'REJECT' || action === 'CLOSE') valid(reason?.trim(), 'Reason required.')
+        if (action === 'CLOSE') check(locked && x.status !== 'TEMPORARILY_CLOSED')
         if (action === 'REJECT' && !locked) x.status = 'CLAIMED'
         else if (action === 'RELEASE' && !locked) {
           x.status = 'UNCLAIMED'
@@ -1304,12 +1517,21 @@ function service(db: Database, now: number) {
         else {
           check(action === 'ASSIGN')
           assign(x, find(accounts, collectorId))
-          if (locked) {
-            if (Date.parse(x.start) - now < hour / 2) x.status = 'CONFIRMED'
-          }
+          if (locked && now >= Date.parse(x.start) - hour / 2) x.emergencyReady = true
         }
         delete x.dropReason
-        log('SCHEDULE_' + action, id, [collectorId, reason].filter(Boolean).join(' · '))
+        const event =
+          action === 'REJECT'
+            ? 'DROP_REJECTED'
+            : action === 'RELEASE'
+              ? 'DROP_APPROVED'
+              : action === 'CLOSE'
+                ? 'BOOTH_EMERGENCY_CLOSED'
+                : 'SLOT_REASSIGNED'
+        if (!locked && action === 'ASSIGN') log('DROP_APPROVED', id, previous ?? '')
+        log(event, id, [collectorId, reason].filter(Boolean).join(' · '))
+        if (previous) notify(previous, event.replaceAll('_', ' ') + ' · ' + id)
+        if (action === 'ASSIGN') notify(x.collectorId!, 'Slot assigned · ' + id)
       },
       reassign({ ids, targetType, techId, reason }) {
         valid(
@@ -1319,15 +1541,44 @@ function service(db: Database, now: number) {
             ['ITEM', 'HANDOVER'].includes(targetType),
         )
         find(techs(), techId)
-        for (const id of ids) {
+        // Validate every row before transferring custody.
+        const transfers = ids.map((id) => {
           if (targetType === 'HANDOVER') {
             const h = find(handovers, id)
-            check(h.status === 'AWAITING' && h.assignedTechId !== techId)
-            h.assignedTechId = techId
-            for (const key of h.items) find(items, key).ownerTechId = techId
-          } else {
-            const i = find(items, id)
-            check(i.ownerTechId !== techId && openItem(i) && !i.batchId)
+            check(
+              h.status === 'AWAITING' &&
+                h.assignedTechId !== techId &&
+                h.items.length &&
+                new Set(h.items).size === h.items.length &&
+                items.filter((i) => i.handoverId === id).length === h.items.length,
+            )
+            const rows = h.items.map((key) => find(items, key))
+            check(
+              rows.every(
+                (i) =>
+                  i.handoverId === id &&
+                  i.status === 'HANDOVER_SUBMITTED' &&
+                  (!i.ownerTechId || i.ownerTechId === h.assignedTechId) &&
+                  !i.slaDueAt &&
+                  !i.slaEvaluated &&
+                  !i.batchId,
+              ),
+            )
+            return { id, h, rows }
+          }
+          const i = find(items, id)
+          check(
+            i.ownerTechId &&
+              i.ownerTechId !== techId &&
+              openItem(i) &&
+              !i.batchId &&
+              (editable(i) ? !i.slaEvaluated : i.slaEvaluated),
+          )
+          return { id, rows: [i] }
+        })
+        for (const { id, h, rows } of transfers) {
+          if (h) h.assignedTechId = techId
+          for (const i of rows) {
             i.ownerTechId = techId
             if (editable(i)) i.slaDueAt = due(i)
           }
@@ -1345,6 +1596,7 @@ function service(db: Database, now: number) {
           if (i.donorUserId) notify(i.donorUserId, 'Recycled · ' + i.id)
         }
         b.status = b.receipt.stamp = 'CONFIRMED'
+        notify(b.techId, 'Recycling batch confirmed · ' + id)
         log('BATCH_CONFIRMED', id)
       },
       saveReward({ reward: r }) {
@@ -1361,8 +1613,14 @@ function service(db: Database, now: number) {
             Number.isSafeInteger(r.stock) &&
             r.stock >= 0,
         )
-        if (r.id) Object.assign(find(db.rewards, r.id), r)
-        else db.rewards.push({ ...r, id: id('RWD', 4) })
+        if (r.id) {
+          Object.assign(find(db.rewards, r.id), r)
+          log('REWARD_UPDATED', r.id)
+        } else {
+          const key = id('RWD', 4)
+          db.rewards.push({ ...r, id: key })
+          log('REWARD_CREATED', key)
+        }
       },
       deleteReward({ id }) {
         find(db.rewards, id).isActive = false
@@ -1370,24 +1628,26 @@ function service(db: Database, now: number) {
       },
       settings({ settings: v }) {
         valid(
-          v.tech.length === 3 &&
-            v.eco.length === 3 &&
+          Array.isArray(v.tech) &&
+            v.tech.length === 3 &&
+            v.eco &&
+            !Array.isArray(v.eco) &&
+            [v.eco.directReuse, v.eco.repairedToReuse, v.eco.recycled].every(
+              (n) => Number.isSafeInteger(n) && n >= 1,
+            ) &&
+            !('cap' in v) &&
             [
               v.collectorGraceDays,
               v.first,
               v.extra,
-              v.cap,
               v.stakeLoss,
               v.miss,
               v.normalHours,
               v.hazardHours,
               ...v.tech,
-              ...v.eco,
             ].every((n) => Number.isSafeInteger(n) && n >= 0) &&
             v.normalHours &&
             v.hazardHours &&
-            v.cap >= 1 &&
-            v.cap <= 3 &&
             Array.isArray(v.recyclers) &&
             new Set(v.recyclers.map((r) => r.id)).size === v.recyclers.length &&
             v.recyclers.every(
@@ -1404,6 +1664,7 @@ function service(db: Database, now: number) {
 }
 // Re-read inside the lock. A failing command never persists a partial mutation.
 function bind(): ApcycleApi {
+  let localQueue = Promise.resolve()
   const groups: Record<string, Record<string, unknown>> = {}
   for (const [group, methods] of Object.entries(httpApi)) {
     const target = (groups[group] = {} as Record<string, unknown>)
@@ -1413,7 +1674,13 @@ function bind(): ApcycleApi {
           const now = Date.now(),
             db = loadDb(now),
             ctx = service(db, now)
-          ctx.tick()
+          const schedule =
+            group === 'admin' && method === 'schedule'
+              ? (input as Parameters<ApcycleApi['admin']['schedule']>[0])
+              : undefined
+          ctx.tick(
+            schedule && ['ASSIGN', 'CLOSE'].includes(schedule.action) ? schedule.id : undefined,
+          )
           ctx.guard(group, method)
           const fn = (
             ctx.handlers[group as keyof ApcycleApi] as unknown as Record<
@@ -1435,7 +1702,13 @@ function bind(): ApcycleApi {
           }
           return structuredClone(result)
         }
-        return globalThis.navigator?.locks ? navigator.locks.request(dbKey, execute) : execute()
+        if (globalThis.navigator?.locks) return navigator.locks.request(dbKey, execute)
+        const result = localQueue.then(execute)
+        localQueue = result.then(
+          () => {},
+          () => {},
+        )
+        return result
       }
   }
   return groups as unknown as ApcycleApi

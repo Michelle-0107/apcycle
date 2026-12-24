@@ -11,42 +11,97 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [newRecName, setNewRecName] = useState('')
   const [newRecContact, setNewRecContact] = useState('')
+  const [ecoText, setEcoText] = useState(() => ({
+    directReuse: String(data.settings.eco.directReuse),
+    repairedToReuse: String(data.settings.eco.repairedToReuse),
+    recycled: String(data.settings.eco.recycled),
+  }))
+
+  const computeDiffs = (pub: Settings, cur: Settings) => {
+    const out: { label: string; before: string; after: string }[] = []
+    const checkNum = (label: string, b: number, a: number, unit: string) => {
+      if (b !== a) out.push({ label, before: `${b} ${unit}`, after: `${a} ${unit}` })
+    }
+    checkNum('Eco · Direct Reuse', pub.eco.directReuse, cur.eco.directReuse, 'pts/kg')
+    checkNum('Eco · Repaired to Reuse', pub.eco.repairedToReuse, cur.eco.repairedToReuse, 'pts/kg')
+    checkNum('Eco · Recycle', pub.eco.recycled, cur.eco.recycled, 'pts/kg')
+    checkNum('Collector · First Slot', pub.first, cur.first, 'pts')
+    checkNum('Collector · Extra Slot', pub.extra, cur.extra, 'pts')
+    checkNum('Collector · No-Show Loss', pub.stakeLoss, cur.stakeLoss, 'pts')
+    checkNum('Collector · Weekly Miss', pub.miss, cur.miss, 'pts')
+    checkNum('Collector · Grace Days', pub.collectorGraceDays, cur.collectorGraceDays, 'days')
+    checkNum('Tech · Repaired to Reuse', pub.tech[0], cur.tech[0], 'pts')
+    checkNum('Tech · Direct Reuse', pub.tech[1], cur.tech[1], 'pts')
+    checkNum('Tech · Recycle', pub.tech[2], cur.tech[2], 'pts')
+    checkNum('SLA · Normal Hours', pub.normalHours, cur.normalHours, 'h')
+    checkNum('SLA · Hazardous Hours', pub.hazardHours, cur.hazardHours, 'h')
+    if ((pub.guideSop ?? '') !== (cur.guideSop ?? '')) {
+      out.push({ label: 'Guide SOP', before: 'Previous text', after: 'Updated text' })
+    }
+    if (JSON.stringify(pub.recyclers) !== JSON.stringify(cur.recyclers)) {
+      out.push({
+        label: 'Authorized Recyclers',
+        before: `${pub.recyclers.filter((r) => r.isActive).length} active`,
+        after: `${cur.recyclers.filter((r) => r.isActive).length} active`,
+      })
+    }
+    return out
+  }
+
+  const [syncedBaseline, setSyncedBaseline] = useState<Settings>(() =>
+    structuredClone(data.settings),
+  )
+  const [remoteConflict, setRemoteConflict] = useState(false)
+  const ecoTextDirty =
+    ecoText.directReuse !== String(syncedBaseline.eco.directReuse) ||
+    ecoText.repairedToReuse !== String(syncedBaseline.eco.repairedToReuse) ||
+    ecoText.recycled !== String(syncedBaseline.eco.recycled)
+  const diffs = computeDiffs(syncedBaseline, draft)
+  const dirty = diffs.length > 0 || ecoTextDirty
+
+  const parsePositiveInt = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!/^\d+$/.test(trimmed)) return null
+    const n = Number(trimmed)
+    return Number.isSafeInteger(n) && n >= 1 ? n : null
+  }
+  const ecoValid =
+    parsePositiveInt(ecoText.directReuse) !== null &&
+    parsePositiveInt(ecoText.repairedToReuse) !== null &&
+    parsePositiveInt(ecoText.recycled) !== null
+
+  const syncFromRemote = () => {
+    const fresh = structuredClone(data.settings)
+    setSyncedBaseline(fresh)
+    setDraft(structuredClone(data.settings))
+    setEcoText({
+      directReuse: String(data.settings.eco.directReuse),
+      repairedToReuse: String(data.settings.eco.repairedToReuse),
+      recycled: String(data.settings.eco.recycled),
+    })
+    setRemoteConflict(false)
+  }
 
   useEffect(() => {
-    setDraft(structuredClone(data.settings))
-  }, [data.settings])
-
-  const diffs: { label: string; before: string; after: string }[] = []
-  const pub = data.settings
-  const checkNum = (label: string, b: number, a: number, unit: string) => {
-    if (b !== a) diffs.push({ label, before: `${b} ${unit}`, after: `${a} ${unit}` })
-  }
-  checkNum('Eco · Repaired to Reuse', pub.eco[0], draft.eco[0], 'pts')
-  checkNum('Eco · Direct Reuse', pub.eco[1], draft.eco[1], 'pts')
-  checkNum('Eco · Recycle', pub.eco[2], draft.eco[2], 'pts')
-  checkNum('Collector · First Slot', pub.first, draft.first, 'pts')
-  checkNum('Collector · Extra Slot', pub.extra, draft.extra, 'pts')
-  checkNum('Collector · Weekly Cap', pub.cap, draft.cap, 'slots')
-  checkNum('Collector · No-Show Loss', pub.stakeLoss, draft.stakeLoss, 'pts')
-  checkNum('Collector · Weekly Miss', pub.miss, draft.miss, 'pts')
-  checkNum('Collector · Grace Days', pub.collectorGraceDays, draft.collectorGraceDays, 'days')
-  checkNum('Tech · Repaired to Reuse', pub.tech[0], draft.tech[0], 'pts')
-  checkNum('Tech · Direct Reuse', pub.tech[1], draft.tech[1], 'pts')
-  checkNum('Tech · Recycle', pub.tech[2], draft.tech[2], 'pts')
-  checkNum('SLA · Normal Hours', pub.normalHours, draft.normalHours, 'h')
-  checkNum('SLA · Hazardous Hours', pub.hazardHours, draft.hazardHours, 'h')
-  if ((pub.guideSop ?? '') !== (draft.guideSop ?? '')) {
-    diffs.push({ label: 'Guide SOP', before: 'Previous text', after: 'Updated text' })
-  }
-  if (JSON.stringify(pub.recyclers) !== JSON.stringify(draft.recyclers)) {
-    diffs.push({
-      label: 'Authorized Recyclers',
-      before: `${pub.recyclers.filter((r) => r.isActive).length} active`,
-      after: `${draft.recyclers.filter((r) => r.isActive).length} active`,
-    })
-  }
-
-  const dirty = diffs.length > 0
+    const remoteJson = JSON.stringify(data.settings)
+    const baselineJson = JSON.stringify(syncedBaseline)
+    if (remoteJson === baselineJson) {
+      if (remoteConflict) setRemoteConflict(false)
+      return
+    }
+    if (!dirty) {
+      setSyncedBaseline(structuredClone(data.settings))
+      setDraft(structuredClone(data.settings))
+      setEcoText({
+        directReuse: String(data.settings.eco.directReuse),
+        repairedToReuse: String(data.settings.eco.repairedToReuse),
+        recycled: String(data.settings.eco.recycled),
+      })
+      setRemoteConflict(false)
+    } else {
+      setRemoteConflict(true)
+    }
+  }, [data.settings, syncedBaseline, dirty, remoteConflict])
 
   return (
     <div className="max-w-[1156px] space-y-5">
@@ -67,7 +122,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           {dirty && (
             <button
               type="button"
-              onClick={() => setDraft(structuredClone(data.settings))}
+              onClick={syncFromRemote}
               className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] text-[13px] font-medium"
             >
               Discard
@@ -75,10 +130,10 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           )}
           <button
             type="button"
-            disabled={!dirty || pending}
+            disabled={!dirty || !ecoValid || pending}
             onClick={() => setConfirmOpen(true)}
             className={`h-10 px-5 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
-              dirty
+              dirty && ecoValid
                 ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
                 : 'bg-[#E2E8F0]/80 text-[#94A3B8] cursor-not-allowed'
             }`}
@@ -88,6 +143,24 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           </button>
         </div>
       </div>
+
+      {remoteConflict && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-950 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            <strong>Remote settings changed</strong> while you have unsaved edits. Your local draft is preserved.
+          </span>
+          <button
+            type="button"
+            onClick={syncFromRemote}
+            className="h-8 px-3 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-[12px] font-semibold text-amber-900"
+          >
+            Load Latest Remote
+          </button>
+        </div>
+      )}
 
       {/* CO2 Factor Reference Strip */}
       <aside className="rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9]/70 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
@@ -127,30 +200,47 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <h2 className="text-[15px] font-semibold text-[#0F172A]">User Eco-Point Rates</h2>
         </div>
         <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          {[
-            { label: 'Repaired to Reuse', idx: 0, dot: 'bg-[#10B981]' },
-            { label: 'Direct Reuse', idx: 1, dot: 'bg-[#2563EB]' },
-            { label: 'Recycled', idx: 2, dot: 'bg-[#F59E0B]' },
-          ].map(({ label, idx, dot }) => (
-            <div key={label}>
+          {(
+            [
+              { label: 'Direct Reuse', key: 'directReuse', dot: 'bg-[#2563EB]' },
+              { label: 'Repaired to Reuse', key: 'repairedToReuse', dot: 'bg-[#10B981]' },
+              { label: 'Recycled', key: 'recycled', dot: 'bg-[#F59E0B]' },
+            ] as const
+          ).map(({ label, key, dot }) => (
+            <div key={key}>
               <label className="flex items-center text-[12.5px] font-medium text-[#334155] mb-1.5">
                 <span className={`w-2 h-2 rounded-full ${dot} mr-2`} />
                 {label}
               </label>
-              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
+              <div
+                className={`flex items-center h-10 rounded-xl border bg-[#F8FAFC] focus-within:bg-white ${
+                  parsePositiveInt(ecoText[key]) === null
+                    ? 'border-red-400 focus-within:border-red-500'
+                    : 'border-[#E2E8F0] focus-within:border-[#2563EB]'
+                }`}
+              >
                 <input
                   type="number"
-                  min={0}
-                  value={draft.eco[idx]}
+                  min={1}
+                  step={1}
+                  value={ecoText[key]}
                   onChange={(e) => {
-                    const next = [...draft.eco] as [number, number, number]
-                    next[idx] = Math.max(0, parseInt(e.target.value, 10) || 0)
-                    setDraft({ ...draft, eco: next })
+                    const raw = e.target.value
+                    setEcoText((prev) => ({ ...prev, [key]: raw }))
+                    const parsed = parsePositiveInt(raw)
+                    if (parsed !== null) {
+                      setDraft({ ...draft, eco: { ...draft.eco, [key]: parsed } })
+                    }
                   }}
                   className="w-full px-3.5 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
                 />
-                <span className="pr-3.5 text-[11.5px] font-medium text-[#94A3B8]">pts/item</span>
+                <span className="pr-3.5 text-[11.5px] font-medium text-[#94A3B8]">pts/kg</span>
               </div>
+              {parsePositiveInt(ecoText[key]) === null && (
+                <p className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">
+                  Enter a positive integer (&ge; 1).
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -168,7 +258,6 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           {[
             { label: 'First Slot', key: 'first' as const, unit: 'pts' },
             { label: 'Extra Slot', key: 'extra' as const, unit: 'pts' },
-            { label: 'Weekly Cap', key: 'cap' as const, unit: 'slots' },
             { label: 'No-Show Stake Loss', key: 'stakeLoss' as const, unit: 'pts' },
             { label: 'Weekly Miss Penalty', key: 'miss' as const, unit: 'pts' },
             { label: 'Collector Grace Days', key: 'collectorGraceDays' as const, unit: 'days' },
@@ -180,14 +269,13 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
                 <input
                   type="number"
-                  min={key === 'cap' ? 1 : 0}
-                  max={key === 'cap' ? 3 : undefined}
+                  min={0}
                   value={draft[key]}
                   onChange={(e) => {
                     const v = parseInt(e.target.value, 10) || 0
                     setDraft({
                       ...draft,
-                      [key]: key === 'cap' ? Math.min(3, Math.max(1, v)) : Math.max(0, v),
+                      [key]: Math.max(0, v),
                     })
                   }}
                   className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
@@ -196,6 +284,15 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               </div>
             </div>
           ))}
+          <div>
+            <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#334155] mb-1.5">
+              <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
+              Weekly Claim Cap (Fixed)
+            </label>
+            <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] px-3 text-[12.5px] font-semibold text-[#475569]">
+              min(3, floor(stake / 25))
+            </div>
+          </div>
         </div>
       </section>
 
@@ -467,6 +564,8 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                 onClick={() =>
                   run(async () => {
                     await api.admin.settings({ settings: draft })
+                    setSyncedBaseline(structuredClone(draft))
+                    setRemoteConflict(false)
                     setConfirmOpen(false)
                   }, 'System settings published')
                 }

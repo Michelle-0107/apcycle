@@ -55,12 +55,17 @@ export function CampusUserApp() {
             </li>
             <li>
               Scan the rotating booth code. Three priority skips or two normal skips result in one
-              strike. Each strike expires after six months.
+              strike. All active strikes reset together 6 months after your latest strike (or
+              unsuspension date, paused during suspension).
             </li>
             <li>
-              Track your APC labels in My Items. Points arrive when inspection or repair closes.
+              Track your APC labels in My Items. Eco-Points and Reward Points arrive together 1:1
+              when Technician inspection or repair closes.
             </li>
-            <li>Show a reward pickup QR to an administrator to collect your reward.</li>
+            <li>
+              Redeem Reward Points for digital campus vouchers &amp; passes and show the voucher QR
+              at participating campus outlets before it expires.
+            </li>
           </ol>
         </Panel>
       </>,

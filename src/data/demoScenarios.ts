@@ -1,7 +1,16 @@
 import type { UserRole } from '@/types'
-import { day, hour, iso, monday } from '@/lib/format'
+import { settlement, day, hour, iso, monday } from '@/lib/format'
 import { getRealNow, setDemoEnabled, setDemoTime } from '@/lib/demoClock'
-import { strikeHistory, expiry, emptySeed, saveDemoDb, seed } from './mockDb'
+import {
+  batchTotals,
+  demoPhoto,
+  reconcileSettlements,
+  strikeHistory,
+  expiry,
+  emptySeed,
+  saveDemoDb,
+  seed,
+} from './mockDb'
 
 export interface DemoScenario {
   id: string
@@ -25,7 +34,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
       {
         id: 'admin-full',
         label: 'Full Operational',
-        desc: '10 accounts, 19 items, 3 batches, 5 live alerts, 12 audit logs',
+        desc: '10 accounts, 19 items, 3 batches, alerts and audit history',
         apply: () => {
           setDemoEnabled(false)
           saveDemoDb(seed(getRealNow()))
@@ -46,28 +55,71 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
         desc: 'All items finalized, all batches confirmed, zero escalations',
         apply: () => {
           setDemoEnabled(false)
-          const db = seed(getRealNow())
-          db.items = db.items.map((i) => ({
-            ...i,
-            activeRepairTrack: null,
-            status: i.outcome?.includes('REUSE') ? 'REUSED' : 'RECYCLED',
-            slaDueAt: null,
-          }))
-          db.batches = db.batches.map((b) => ({
-            ...b,
+          const now = getRealNow(),
+            db = seed(now)
+          const pending = db.handovers.find((h) => h.status === 'AWAITING')!
+          pending.status = 'CONFIRMED'
+          pending.confirmedAt = iso(now)
+          for (const i of db.items) {
+            if (i.status === 'REUSED' || i.status === 'RECYCLED') continue
+            if (!i.handoverId) {
+              i.handoverId = pending.id
+              pending.items.push(i.id)
+            }
+            i.ownerTechId = 'T01'
+            i.slaDueAt ??= iso(
+              now + (i.isHazardous ? db.settings.hazardHours : db.settings.normalHours) * hour,
+            )
+            i.actualWeightKg ??= i.isHazardous ? 0.35 : 1.25
+            i.initialWeightKg ??= i.actualWeightKg
+            i.dataWipeStatus = i.isHazardous
+              ? 'EXEMPT'
+              : i.dataWipeStatus === 'PENDING'
+                ? 'NO_STORAGE'
+                : i.dataWipeStatus
+            if (i.activeRepairTrack) i.tracks.push(i.activeRepairTrack)
+            i.activeRepairTrack = null
+            i.outcome ??= i.tracks.length ? 'BER_RECYCLE' : 'DIRECT_RECYCLE'
+            const batteriesKg = i.isHazardous ? 0.25 : 0
+            i.materials ??= {
+              metalsKg: Math.round((i.actualWeightKg - batteriesKg) * 100) / 100,
+              batteriesKg,
+              plasticsKg: 0,
+              pcbKg: 0,
+              otherKg: 0,
+              otherNote: null,
+            }
+            if (!i.slaEvaluated) Object.assign(i, settlement(i, db.settings, iso(now)))
+            i.batchId ??= 'RB-006'
+            i.status = 'RECYCLED'
+          }
+          const ids = db.items.filter((i) => i.batchId === 'RB-006').map((i) => i.id),
+            recycler = db.settings.recyclers[0]
+          db.batches.push({
+            id: 'RB-006',
+            submittedAt: iso(now),
+            techId: 'T01',
+            items: ids,
+            recyclerId: recycler.id,
+            ...batchTotals(db.items, ids, recycler),
+            handoverPhoto: demoPhoto,
             status: 'CONFIRMED',
-            receipt: { ...b.receipt, stamp: 'CONFIRMED' },
-          }))
+            receipt: { id: 'RCP-RB-006', stamp: 'CONFIRMED', createdAt: iso(now) },
+          })
+          for (const b of db.batches) b.status = b.receipt.stamp = 'CONFIRMED'
+          reconcileSettlements(db)
+          db.notifications = []
           db.slots = db.slots.map((s) =>
-            s.status === 'PENDING_DROP' ? { ...s, status: 'CLAIMED' } : s,
+            s.status === 'PENDING_DROP' ? { ...s, status: 'CLAIMED', dropReason: undefined } : s,
           )
-          db.accounts = db.accounts.map((a) => ({
-            ...a,
-            depositStakePts: a.role === 'COLLECTOR' ? 75 : a.depositStakePts,
-            strikesPaused: false,
-            strikesExpireAt: a.strikesPaused ? iso(expiry(iso(getRealNow()))) : a.strikesExpireAt,
-            status: a.status === 'SUSPENDED' ? 'ACTIVE' : a.status,
-          }))
+          for (const a of db.accounts) {
+            if (a.role === 'COLLECTOR') a.depositStakePts = 75
+            if (a.status === 'SUSPENDED') {
+              a.status = 'ACTIVE'
+              a.strikesPaused = false
+              a.strikesExpireAt = iso(expiry(iso(now)))
+            }
+          }
           saveDemoDb(db)
         },
       },
@@ -97,7 +149,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
       {
         id: 'col-live-queue',
         label: 'Live Booth + Queue',
-        desc: 'Booth OPEN now with 3 users & 1 guest (Call/Skip/Collect/Reject)',
+        desc: 'Booth OPEN now with 2 users & 1 guest (Call/Skip/Collect/Reject)',
         apply: () => {
           const { now, week, slotStart } = makeOpenSlotNow()
           setDemoTime(now)
@@ -132,8 +184,10 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
             },
           ]
           db.tickets = [
+            ...db.tickets,
             {
-              id: 'B001',
+              id: 'VIS-B001',
+              ticketCode: 'B001',
               visitorType: 'PRIORITY',
               donorUserId: 'TP068419',
               slotId: openSlot.id,
@@ -147,7 +201,8 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
               override: false,
             },
             {
-              id: 'Q001',
+              id: 'VIS-Q001',
+              ticketCode: 'Q001',
               visitorType: 'WALK_IN',
               donorUserId: 'TP068420',
               slotId: openSlot.id,
@@ -160,7 +215,8 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
               override: false,
             },
             {
-              id: 'Q002',
+              id: 'VIS-Q002',
+              ticketCode: 'Q002',
               visitorType: 'GUEST',
               donorUserId: null,
               slotId: openSlot.id,
@@ -238,7 +294,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           const db = seed(now)
           db.items = db.items.map((i) =>
             i.id === 'APC-000128'
-              ? { ...i, status: 'HANDOVER_SUBMITTED', handoverId: 'HND-201' }
+              ? { ...i, status: 'HANDOVER_SUBMITTED', handoverId: 'HND-201', ownerTechId: 'T01' }
               : i,
           )
           const h = db.handovers.find((x) => x.id === 'HND-201')
@@ -254,7 +310,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
     {
       id: 'user-active',
       label: 'Active (1/5 Strike)',
-      desc: '360 Eco-Points, 1/5 warning, voucher VCH-00482, history',
+      desc: 'Eco-Points, 1/5 warning, voucher VCH-00482, history',
       apply: () => {
         setDemoEnabled(false)
         saveDemoDb(seed(getRealNow()))
@@ -300,8 +356,10 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           },
         ]
         db.tickets = [
+          ...db.tickets,
           {
-            id: 'B001',
+            id: 'VIS-B001',
+            ticketCode: 'B001',
             visitorType: 'PRIORITY',
             donorUserId: 'TP068419',
             slotId: openSlot.id,
@@ -327,7 +385,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
         const now = getRealNow()
         const db = seed(now)
         db.accounts = db.accounts.map((a) =>
-          a.id === 'TP068419'
+          a.role === 'CAMPUS_USER' && a.id === 'TP068419'
             ? {
                 ...a,
                 status: 'SUSPENDED',
@@ -347,20 +405,18 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
     },
     {
       id: 'user-banned',
-      label: 'Banned (5/5 Voided)',
-      desc: 'Permanent ban state with 5/5 strikes and 0 pts',
+      label: 'Banned (5/5 Blocked)',
+      desc: 'Permanent ban state with 5/5 strikes and login blocked',
       apply: () => {
         setDemoEnabled(false)
         const now = getRealNow()
         const db = seed(now)
         db.accounts = db.accounts.map((a) =>
-          a.id === 'TP068419'
+          a.role === 'CAMPUS_USER' && a.id === 'TP068419'
             ? {
                 ...a,
                 status: 'BANNED',
                 strikeCount: 5,
-                ecoPoints: 0,
-                rewardPoints: 0,
                 strikesExpireAt: null,
                 strikes: strikeHistory('TP068419', [
                   iso(now - 100 * day),

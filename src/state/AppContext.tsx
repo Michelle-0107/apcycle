@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { api } from '@/services'
+import { api, watchQueue } from '@/services'
 import type { Dashboard, Account } from '@/types'
 import { Loading, Failure } from '@/shared/components/EmptyErrorLoading'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -50,13 +50,12 @@ export function Workspace({
     }
   }, [])
   useEffect(() => {
-    void refresh()
-    const timer = setInterval(refresh, 5000)
+    const stop = watchQueue(refresh, (e) => fail((e as Error).message))
     window.addEventListener('storage', refresh)
     window.addEventListener('apcycle-clock', refresh)
     window.addEventListener('apcycle-demo', refresh)
     return () => {
-      clearInterval(timer)
+      stop()
       window.removeEventListener('storage', refresh)
       window.removeEventListener('apcycle-clock', refresh)
       window.removeEventListener('apcycle-demo', refresh)
@@ -96,6 +95,13 @@ export function Workspace({
       </>
     )
   if (!data) return <Loading />
+  const switchUser = (id: string) =>
+    void run(async () => {
+      serial.current += 1
+      const next = await api.auth.demo({ id })
+      set(undefined)
+      onSession(next)
+    })
   return (
     <Context.Provider
       value={{
@@ -105,7 +111,7 @@ export function Workspace({
         unread: data.notifications.filter((n) => !n.read).length,
         ask: (title, detail, job) => show({ title, detail, job }),
         signOut,
-        switchUser: (id) => void run(async () => onSession(await api.auth.demo({ id }))),
+        switchUser,
       }}
     >
       {children}

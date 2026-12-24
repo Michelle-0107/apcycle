@@ -2,7 +2,7 @@
 
 Generated with node scripts/api-contract.mjs from the TypeScript contract and fetch client.
 
-Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON bodies. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.
+Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON except for multipart uploads. GET parameters use the query string. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.
 
 Errors return JSON with a message string. 400 covers missing records or malformed requests, 403 covers permission and authentication failures, 409 covers concurrent writes or stale workflow state, and 422 covers invalid values.
 
@@ -18,22 +18,23 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `auth.logout` | POST | `/api/v3/auth/logout` | Public | — | `void` | 400, 403, 409, 422 |
 | `auth.session` | GET | `/api/v3/auth/session` | Public | — | `Account \| null` | 400, 403, 409, 422 |
 | `auth.demo` | Local | `—` | Mock only | `{ id: string; }` | `Account` | 403 |
-| `guest.join` | POST | `/api/v3/guest/join` | Guest browser | `{ code: string; }` | `Ticket` | 400, 403, 409, 422 |
-| `guest.ticket` | GET | `/api/v3/guest/ticket` | Guest browser | — | `Ticket \| null` | 400, 403, 409, 422 |
+| `guest.join` | POST | `/api/v3/guest/join` | Guest browser | `{ code: string; }` | `QueueTicket` | 400, 403, 409, 422 |
+| `guest.ticket` | GET | `/api/v3/guest/ticket` | Guest browser | — | `QueueTicket \| null` | 400, 403, 409, 422 |
 | `guest.leave` | POST | `/api/v3/guest/leave` | Guest browser | — | `void` | 400, 403, 409, 422 |
+| `shared.uploadEvidence` | POST | `/v3/uploads/evidence` | Active collector or technician | `multipart/form-data (file: Blob \| File)` | `Evidence` | 400, 403, 409, 422, 502 |
 | `shared.dashboard` | GET | `/api/v3/shared/dashboard` | Signed in | — | `Dashboard` | 400, 403, 409, 422 |
 | `shared.read` | POST | `/api/v3/shared/read` | Active account | — | `void` | 400, 403, 409, 422 |
 | `campus.leaveQueue` | POST | `/api/v3/campus/leaveQueue` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `campus.reschedule` | POST | `/api/v3/campus/reschedule` | Active campus user | `{ id: string; slotId: string; }` | `Booking` | 400, 403, 409, 422 |
 | `campus.updateProfile` | POST | `/api/v3/campus/updateProfile` | Active campus user | `{ name: string; }` | `void` | 400, 403, 409, 422 |
 | `campus.book` | POST | `/api/v3/campus/book` | Active campus user | `{ slotId: string; items: Device[]; ownershipConfirmed: boolean; }` | `Booking` | 400, 403, 409, 422 |
-| `campus.cancel` | POST | `/api/v3/campus/cancel` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `campus.join` | POST | `/api/v3/campus/join` | Active campus user | `{ code: string; }` | `Ticket` | 400, 403, 409, 422 |
+| `campus.cancel` | POST | `/api/v3/campus/cancel` | Active campus user | `{ id: string; expectedLate: boolean; }` | `void` | 400, 403, 409, 422 |
+| `campus.join` | POST | `/api/v3/campus/join` | Active campus user | `{ code: string; }` | `QueueTicket` | 400, 403, 409, 422 |
 | `campus.optIn` | POST | `/api/v3/campus/optIn` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `campus.redeem` | POST | `/api/v3/campus/redeem` | Active campus user | `{ id: string; }` | `DigitalVoucher` | 400, 403, 409, 422 |
-| `collector.clearPendingPhoto` | POST | `/api/v3/collector/clearPendingPhoto` | Active collector | — | `void` | 400, 403, 409, 422 |
-| `collector.getPendingPhoto` | GET | `/api/v3/collector/getPendingPhoto` | Active collector | — | `{ url: string; updatedAt: ISO } \| null` | 400, 403, 409, 422 |
-| `collector.uploadPendingPhoto` | POST | `/api/v3/collector/uploadPendingPhoto` | Active collector | `{ photo: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.clearPendingPhoto` | POST | `/api/v3/collector/clearPendingPhoto` | Active collector | `{ formId: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
+| `collector.getPendingPhoto` | GET | `/api/v3/collector/getPendingPhoto` | Active collector | `{ formId: string; }` | `PendingPhoto` | 400, 403, 409, 422 |
+| `collector.uploadPendingPhoto` | POST | `/api/v3/collector/uploadPendingPhoto` | Active collector | `{ formId: string; photo: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
 | `collector.claim` | POST | `/api/v3/collector/claim` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.drop` | POST | `/api/v3/collector/drop` | Active collector | `{ id: string; reason: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.confirmOpening` | POST | `/api/v3/collector/confirmOpening` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
@@ -44,11 +45,12 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `collector.skip` | POST | `/api/v3/collector/skip` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.serve` | POST | `/api/v3/collector/serve` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.direct` | POST | `/api/v3/collector/direct` | Active collector | `{ visitor: string; override: boolean; }` | `void` | 400, 403, 409, 422 |
-| `collector.accept` | POST | `/api/v3/collector/accept` | Active collector | `{ id: string; declaration?: string; device: Intake; }` | `Item` | 400, 403, 409, 422 |
-| `collector.reject` | POST | `/api/v3/collector/reject` | Active collector | `{ id: string; declaration?: string; reason: string; notes: string; photo: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.accept` | POST | `/api/v3/collector/accept` | Active collector | `{ id: string; declaration?: string; device: Intake; expectedVersion: number; }` | `Item` | 400, 403, 409, 422 |
+| `collector.reject` | POST | `/api/v3/collector/reject` | Active collector | `{ id: string; declaration?: string; reason: string; notes: string; photo: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
 | `collector.missing` | POST | `/api/v3/collector/missing` | Active collector | `{ id: string; declaration: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.completeVisitAndCallNext` | POST | `/api/v3/collector/completeVisitAndCallNext` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.finish` | POST | `/api/v3/collector/finish` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.edit` | POST | `/api/v3/collector/edit` | Active collector | `{ id: string; device: Intake; reason: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.edit` | POST | `/api/v3/collector/edit` | Active collector | `{ id: string; device: Intake; reason: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
 | `collector.handover` | POST | `/api/v3/collector/handover` | Active collector | `{ ids: string[]; }` | `Handover` | 400, 403, 409, 422 |
 | `collector.cancelHandover` | POST | `/api/v3/collector/cancelHandover` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `tech.receive` | POST | `/api/v3/tech/receive` | Active technician | `{ id: string; }` | `void` | 400, 403, 409, 422 |
@@ -59,7 +61,7 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
 | `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; }` | `Dashboard['payouts'][number]` | 400, 403, 409, 422 |
 | `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; role: 'COLLECTOR' \| 'TECHNICIAN' \| 'ADMIN'; }` | `Challenge` | 400, 403, 409, 422 |
-| `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; action: 'RESEND_INVITE' \| 'REACTIVATE' \| 'DEACTIVATE' \| 'RESET_STAKE' \| 'UNSUSPEND' \| 'BAN'; reason?: string; passkey?: string; }` | `void` | 400, 403, 409, 422 |
+| `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; passkey?: string; } & ({ action: 'UNSUSPEND'; reason: string; } \| { action: 'RESEND_INVITE' \| 'REACTIVATE' \| 'DEACTIVATE' \| 'RESET_STAKE' \| 'BAN'; reason?: string; })` | `Challenge \| void` | 400, 403, 409, 422 |
 | `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; action: 'REJECT' \| 'RELEASE' \| 'ASSIGN' \| 'CLOSE'; collectorId?: string; reason?: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.reassign` | POST | `/api/v3/admin/reassign` | Active admin | `{ ids: string[]; targetType: 'HANDOVER' \| 'ITEM'; techId: string; reason: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.confirm` | POST | `/api/v3/admin/confirm` | Active admin | `{ id: string; }` | `void` | 400, 403, 409, 422 |
@@ -67,65 +69,89 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `admin.deleteReward` | POST | `/api/v3/admin/deleteReward` | Active admin | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 400, 403, 409, 422 |
 
-## UI handoff for Antigravity
-
-The method table and DTO definitions come from the generator. Preserve this handoff and the v3 persistence notes when regenerating.
-
-| Area | Changes |
-|---|---|
-| Account | `Account.accountCode` is the public ACC-YYYY-XXXXXX code. Keep `id` as the internal key. `campusId` identifies campus users. Use lifetime `ecoPoints` and spendable `rewardPoints`. Check nullable stake and strike count, structured strikes, expiry and pause state. |
-| Tiers | `TierName` and `TierInfo` use Bronze at 500, Silver at 1,000 and Gold at 3,000 Eco-Points. `getTier` returns a null name below 500. |
-| Scheduling | `Slot` adds drop reason and revised states. `Booking` has four states. Declarations have a status and optional item or rejection IDs. `Ticket` includes visitor type, nullable donor ID and separate skip and exit states. |
-| Processing | `Item` carries donor details, size and nullable weights. Use `activeRepairTrack` for the current track and `tracks` for completed tracks. `DataWipeStatus` adds EXEMPT. Remove `Part` and its item field. `RecyclingBatch` adds recycler snapshot, total materials and total weight. |
-| Rewards | `CatalogReward` adds category, validity and activation. `DigitalVoucher` replaces the previous collection record. `Dashboard.vouchers` contains issued codes with redemption and expiry dates. |
-| Operations | `Settings` adds recycler records with soft deletion, grace days and optional SOP. `Audit` adds an ID. `Dashboard` adds notification and rejection metadata, `opsLedger` with `OpsAccount` debit and credit fields, and the signed-in collector's pending photo. Mock `Database` stores expiring tokens, passkey attempts and photos per account. |
-
-### ApcycleApi changes
-
-- Auth adds `auth.verifyEmail` and `auth.resendVerification` for campus registration. Use `auth.activate` for staff. Verification and invite links expire after 24 hours.
-- Campus adds `campus.reschedule` and `campus.leaveQueue`. Pass ownership confirmation to `campus.book`. `campus.redeem` issues an active digital voucher immediately, deducting only Reward Points and one unit of stock.
-- Collector adds `collector.uploadPendingPhoto`, `collector.getPendingPhoto` and `collector.clearPendingPhoto`. Pass a reason to `collector.drop`. Use a slot ID for `collector.pause` and `collector.resume`. `collector.accept` leaves both weights null.
-- Technician `tech.close` takes five material weights for recycling and requires inspection confirmation for BER. `tech.batch` returns an immutable recycler snapshot, separate handover photo and stamped receipt.
-- Admin `admin.invite` accepts ADMIN. `admin.account` supports RESEND_INVITE, RESET_STAKE and BAN. DEACTIVATE and BAN require a reason and passkey. The mock default is `APCycle-Demo-2026`, configurable via `VITE_MOCK_ADMIN_PASSKEY` for testing only. Never use a client-side value as a production secret. `admin.schedule` takes a reason for REJECT and CLOSE. `admin.reassign` takes IDs, target type, technician and reason. `admin.saveReward` takes the digital catalog DTO and `admin.deleteReward` deactivates the entry. Remove the former admin collection action.
-- `shared.dashboard` scopes private batch records to admins and the responsible technician. `admin.settings` accepts the updated Settings DTO. `staff.payout` records the debit in the Ops ledger.
-
 ## Persistence and concurrency
-
-APCycle runs a single booth. Ticket numbers are local to each slot. Opening activates priority tickets in B001–B005 order. Registered walk-ins and guests share Qxxx numbering. Keep live queue events out of notifications. Store strike alerts separately.
-
-On first disposition, award registered donors equal Eco-Points and Reward Points using Math.max(1, Math.round(actualWeightKg × rate)). Default rates are 30 for direct reuse, 26 for repaired reuse and 15 for recycling. Anonymous guests earn neither. Apply collector earnings to stake up to 75 first, then credit the remainder to the spendable Ops balance.
 
 Store ISO timestamps as TIMESTAMPTZ. Use Asia/Kuala_Lumpur for display, week boundaries and six-month strike expiry. Roster rows are unique by start time. Each booking owns 1–5 declarations. Each ticket belongs to one slot and optionally one booking. A declaration resolves once to an item ID, rejection ID or MISSING.
 
-Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, deducting Reward Points or issuing digital vouchers. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.
+Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.
 
-Preserve initial weight after the first measurement. Convert each of the five material weights to 10 g units with Math.round(kg × 100). Their sum must equal Math.round(actualWeightKg × 100). At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, represented as data URLs.
+Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with maximum dimension 1600px. Preserve smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.
+
+Ticket.id is the unique visit ID referenced by ticketId. ticketCode and number are slot-local display codes. completeVisitAndCallNext resolves the serving visit and calls the next waiting ticket in one transaction. Publish queue_tickets changes as scoped invalidations only. watchQueue refreshes the authorized ticket/dashboard on changes or polls every 2500 ms when disconnected. Queue events do not create notifications. Login may return 403 with code ACCOUNT_BANNED.
 
 Lock unlocked AWAITING_BATCH items during batch creation. Only a different administrator may confirm a PENDING_ADMIN batch. Stamp its receipt and transition all included items to RECYCLED atomically. Omit private recycler information, receipts and batch evidence from campus responses. Deactivated operational staff have payout access only. Suspended campus accounts have read access.
+
+The HTTP client rejects an invalid evidence key or HTTPS object URL with 502. The mock returns a data URL instead.
+
+## Integration notes
+
+Use settings.eco.directReuse, settings.eco.repairedToReuse and settings.eco.recycled. Compute claimLimit(depositStakePts) from the current stake. Settings have no editable cap. beforeBookingCutoff uses the strict 23:59 MYT boundary. Pass ticket.id to queue commands and display ticket.ticketCode. Sum accepts and rejections per ticketId. The fifth stays SERVING until finish. Only empty-queue direct visits may override the limit. Priority requires completeVisitAndCallNext after every declaration resolves, including when nobody waits.
+
+Send expectedLate from the cancellation prompt. On 409 CUTOFF_CHANGED, refresh and ask again. Only waiting tickets have a one-based position. Pass slot.id to pause/resume. Emergency backups at T-30 through before T+15 have CLAIMED plus emergencyReady and may open from T until before T+15.
+
+Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Read version 0 initially. Send expectedVersion on upload, clear, accept, reject and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.
+
+Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.
+
+Use mytWindow(firstDay, lastDay) and environmentalReport(items, window) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.
+
+Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Use the itemSnapshots on each batch for historical values and notes. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.
 
 ## DTO definitions
 
 ```ts
+export type QueueTicket = Ticket & { queueBoard: QueueBoard }
+export type QueueSubscription = (
+  refresh: () => void,
+  disconnected: () => void,
+  connected: () => void,
+) => () => void
+export interface Evidence {
+  key: string
+  url: string
+}
 export interface Challenge {
   email: string
   demoToken?: string
+}
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public code?: 'ACCOUNT_BANNED' | 'CUTOFF_CHANGED' | 'PHOTO_VERSION_CONFLICT',
+  ) {
+    super(message)
+  }
 }
 export type ISODateString = string
 export type TierName = 'Bronze' | 'Silver' | 'Gold'
 export type UserRole = 'ADMIN' | 'COLLECTOR' | 'TECHNICIAN' | 'CAMPUS_USER'
 export type AccountStatus = 'INVITED' | 'ACTIVE' | 'DEACTIVATED' | 'SUSPENDED' | 'BANNED'
 export type ISO = string
-export interface Account {
+export type EmailPurpose =
+  | 'SIGNUP_VERIFICATION'
+  | 'PASSWORD_RESET'
+  | 'STAFF_INVITE'
+  | 'URGENT_BOOTH_CLOSURE'
+export type CampusAccount = AccountDetails & {
+  role: 'CAMPUS_USER'
+  status: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
+  strikeCount: number
+}
+export type StaffAccount = AccountDetails & {
+  role: Exclude<UserRole, 'CAMPUS_USER'>
+  status: 'ACTIVE' | 'DEACTIVATED' | 'INVITED'
+  strikeCount: null
+}
+export type Account = CampusAccount | StaffAccount
+interface AccountDetails {
   id: string
   accountCode: string
   campusId?: string
   name: string
   email: string
-  role: UserRole
-  status: AccountStatus
   createdAt: ISO
   verified: boolean
-  strikeCount: number | null
   strikes: {
     id: string
     at: ISO
@@ -175,7 +201,15 @@ export interface Intake extends Device {
   photo: string
 }
 
-export interface Item extends Intake {
+export interface Settlement {
+  slaEvaluated: boolean
+  slaOutcome: 'ON_TIME' | 'OVERDUE' | null
+  disposedAt: ISO | null
+  settledEcoPoints: number
+  settledRewardPoints: number
+  settledOpsPoints: number
+}
+export interface Item extends Intake, Settlement {
   id: string
   donorUserId: string | null
   donorName?: string
@@ -214,6 +248,7 @@ export interface Slot {
   dropReason?: string
   missed?: boolean
   emptySlotsAtLock?: number
+  emergencyReady?: boolean
 }
 export interface Booking {
   id: string
@@ -228,7 +263,13 @@ export interface Booking {
     rejectionId?: string
   })[]
 }
+export interface QueueBoard {
+  nowCalling: string | null
+  position: number | null
+  upNext: string[]
+}
 export interface Ticket {
+  ticketCode: string
   id: string
   slotId: string
   visitor: string
@@ -259,13 +300,21 @@ export interface Handover {
   submittedAt: ISO
   confirmedAt: ISO | null
   items: string[]
+  itemCount?: number
 }
 export interface RecyclingBatch {
   id: string
   techId: string
   items: string[]
+  submittedAt: ISO
   recyclerId: string
   recyclerSnapshot: { id: string; name: string }
+  itemSnapshots: readonly Readonly<
+    Omit<Item, 'materials' | 'tracks'> & {
+      materials: Readonly<Materials>
+      tracks: readonly Track[]
+    }
+  >[]
   materialsTotal: Materials
   totalWeightKg: number
   handoverPhoto: string
@@ -306,19 +355,43 @@ export interface Audit {
 export interface Settings {
   first: number
   extra: number
-  cap: number
   stakeLoss: number
   miss: number
   normalHours: number
   hazardHours: number
   tech: [number, number, number]
-  eco: [number, number, number]
+  eco: { directReuse: number; repairedToReuse: number; recycled: number }
   collectorGraceDays: number
   guideSop?: string
   recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
 }
 type OpsAccount = 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
+export interface Impact {
+  count: number
+  kg: number
+}
+export interface EnvironmentalReport {
+  totalItems: number
+  totalKg: number
+  reusedKgPercent: number
+  recycledKgPercent: number
+  REUSED: Impact & { directReuse: Impact; repaired: Impact }
+  RECYCLED: Impact
+  categories: Record<Category, Impact>
+  sizes: Record<SizeTier, Impact>
+  hazardousCount: number
+  materials: Record<(typeof keys)[number], number>
+  co2Kg: number
+}
+export interface PendingPhoto {
+  formId: string
+  version: number
+  url: string | null
+  updatedAt: ISO | null
+}
 export interface Dashboard {
+  queueBoard?: QueueBoard
+  report?: EnvironmentalReport
   demoAccounts?: Pick<Account, 'id' | 'name'>[]
   me: Account
   accounts: Account[]
@@ -335,7 +408,7 @@ export interface Dashboard {
   notifications: {
     id: string
     title: string
-    targetUrl?: string
+    targetUrl: string
     userId: string
     message: string
     read: boolean
@@ -353,7 +426,6 @@ export interface Dashboard {
     notes: string
     photo: string
   }[]
-  pendingPhoto?: { url: string; updatedAt: ISO } | null
   opsLedger: {
     id: string
     userId: string

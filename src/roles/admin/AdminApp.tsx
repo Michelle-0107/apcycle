@@ -77,7 +77,7 @@ export function AdminApp() {
       'Rewards & Ledger',
       Gift,
       <RewardsLedger />,
-      'Catalog, Pickup QR & Points History',
+      'Digital Vouchers, Points & Staff Payouts',
     ],
     [
       'System Settings & Rates',

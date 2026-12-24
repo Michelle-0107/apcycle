@@ -32,13 +32,11 @@ const BADGE_CLASSES: Record<string, string> = {
   HANDOVER_SUBMITTED: 'bg-[#FEF3C7] text-[#92400E]',
   RECEIVED: 'bg-[#F1F5F9] text-[#475569]',
   PENDING_ADMIN: 'bg-[#FEF9C3] text-[#A16207]',
-  // Severity / Pickup
+  // Severity / Review
   Urgent: 'bg-[#FEE2E2] text-[#DC2626]',
   Hazardous: 'bg-[#FEE2E2] text-[#DC2626]',
   Review: 'bg-[#FEF3C7] text-[#B45309]',
   Pending: 'bg-[#DBEAFE] text-[#1D4ED8]',
-  READY_FOR_PICKUP: 'bg-[#FEF9C3] text-[#A16207]',
-  COLLECTED: 'bg-[#DCFCE7] text-[#15803D]',
 }
 
 const LABELS: Record<string, string> = {
@@ -60,11 +58,9 @@ const LABELS: Record<string, string> = {
   AWAITING_BATCH: 'Awaiting Batch',
   REUSED: 'Reused',
   RECYCLED: 'Recycled',
-  HANDOVER_SUBMITTED: 'Handover Pending',
+  HANDOVER_SUBMITTED: 'Handed Over',
   RECEIVED: 'Received',
   PENDING_ADMIN: 'Pending review',
-  READY_FOR_PICKUP: 'Ready for Pickup',
-  COLLECTED: 'Collected',
 }
 
 export function AdminBadge({
@@ -191,7 +187,7 @@ export function AvatarCircle({ name, role }: { name: string; role: string }) {
 export function EventPill({ action }: { action: string }) {
   const isError = /NO_SHOW|SUSPEND|BAN|MISS|DELETE|EXPIRE/.test(action)
   const isWarn = /DROP|WEIGHT|HANDOVER_SUBMITTED|REASSIGN/.test(action)
-  const isGood = /CONFIRM|AWARD|REACTIVAT|REUSE|SALVAGE/.test(action)
+  const isGood = /CONFIRM|AWARD|REACTIVAT|REUSE/.test(action)
   const cls = isError
     ? 'bg-[#FEE2E2] text-[#B91C1C]'
     : isWarn

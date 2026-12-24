@@ -268,9 +268,14 @@ export function AppShell({
   const tech = me.role === 'TECHNICIAN'
   const collector = me.role === 'COLLECTOR'
   const unread = data.notifications.filter((n) => !n.read && !isQueueNotification(n)).length
+  const nowMs = Date.now()
   const activeCampusTicket = campus
     ? data.tickets.find(
-        (t) => t.visitor === me.id && ['CALLED', 'SKIPPED', 'EVICTED'].includes(t.status),
+        (t) =>
+          (t.donorUserId === me.id || t.visitor === me.id) &&
+          (['CALLED', 'SKIPPED'].includes(t.status) ||
+            (t.status === 'EVICTED' &&
+              Boolean(t.cooldownUntil && Date.parse(t.cooldownUntil) > nowMs))),
       ) ?? null
     : null
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Boxes,
   ChevronDown,
@@ -8,8 +8,10 @@ import {
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
+import { ApiError } from '@/services/contract'
 import { hour, myt } from '@/lib/format'
 import { categories, type Category, type Item, type SizeTier } from '@/types'
+import { SIZE_TIER_LABELS, SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
 import { SearchBox } from '@/shared/components/SearchBox'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -274,9 +276,9 @@ export function CollectedItems() {
           pending={pending}
           onClose={() => setEditItem(null)}
           onPrint={() => setPrintItem(editItem)}
-          onSave={async (device, reason) => {
+          onSave={async (device, reason, expectedVersion) => {
             const ok = await run(
-              () => api.collector.edit({ id: editItem.id, device, reason }),
+              () => api.collector.edit({ id: editItem.id, device, reason, expectedVersion }),
               `Updated ${editItem.id}`,
             )
             if (ok) setEditItem(null)
@@ -448,6 +450,7 @@ function ItemDetailModal({
       photo: string
     },
     reason: string,
+    expectedVersion: number,
   ) => void
 }) {
   const editable = item.status === 'RECEIVED'
@@ -458,6 +461,68 @@ function ItemDetailModal({
   const [photo, setPhoto] = useState(item.photo)
   const [photoName, setPhotoName] = useState('intake_photo.jpg')
   const [reason, setReason] = useState('')
+  const versionRef = useRef<number>(0)
+
+  useEffect(() => {
+    if (!editable) return
+    versionRef.current = 0
+    let cancelled = false
+    const sync = async () => {
+      try {
+        const res = await api.collector.getPendingPhoto({ formId: item.id })
+        if (cancelled || res.version < versionRef.current) return
+        const prev = versionRef.current
+        versionRef.current = res.version
+        if (res.url) {
+          setPhoto(res.url)
+          setPhotoName(res.updatedAt ? `phone_sync_${res.updatedAt.slice(11, 16)}.jpg` : 'phone_sync.jpg')
+        } else if (res.version > prev) {
+          setPhoto(item.photo)
+          setPhotoName('intake_photo.jpg')
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    }
+    void sync()
+    const timer = setInterval(() => void sync(), 2000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [editable, item.id, item.photo])
+
+  const handlePhotoChange = async (url: string, name: string) => {
+    try {
+      if (url) {
+        const next = await api.collector.uploadPendingPhoto({
+          formId: item.id,
+          photo: url,
+          expectedVersion: versionRef.current,
+        })
+        versionRef.current = next.version
+        setPhoto(next.url ?? url)
+        setPhotoName(name)
+      } else {
+        const next = await api.collector.clearPendingPhoto({
+          formId: item.id,
+          expectedVersion: versionRef.current,
+        })
+        versionRef.current = next.version
+        setPhoto('')
+        setPhotoName('')
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'PHOTO_VERSION_CONFLICT') {
+        const latest = await api.collector.getPendingPhoto({ formId: item.id }).catch(() => null)
+        if (latest) {
+          versionRef.current = latest.version
+          setPhoto(latest.url ?? '')
+          setPhotoName(latest.url ? 'phone_sync.jpg' : '')
+        }
+      }
+    }
+  }
 
   return (
     <CenteredModal
@@ -482,7 +547,11 @@ function ItemDetailModal({
               type="button"
               disabled={pending || !model.trim() || !reason.trim() || !photo}
               onClick={() =>
-                onSave({ category, sizeTier, model: model.trim(), isHazardous, photo }, reason.trim())
+                onSave(
+                  { category, sizeTier, model: model.trim(), isHazardous, photo },
+                  reason.trim(),
+                  versionRef.current,
+                )
               }
               className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold"
             >
@@ -525,7 +594,7 @@ function ItemDetailModal({
             </div>
             <div>
               <dt className="text-[11.5px] text-slate-500">Size Tier</dt>
-              <dd className="font-bold text-[#0F172A]">{item.sizeTier}</dd>
+              <dd className="font-bold text-[#0F172A]">{SIZE_TIER_LABELS[item.sizeTier]}</dd>
             </div>
             <div>
               <dt className="text-[11.5px] text-slate-500">Donor</dt>
@@ -563,9 +632,11 @@ function ItemDetailModal({
                   onChange={(e) => setSizeTier(e.target.value as SizeTier)}
                   className="appearance-none w-full h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px]"
                 >
-                  <option value="SMALL">SMALL</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LARGE">LARGE</option>
+                  {SIZE_TIER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -594,10 +665,7 @@ function ItemDetailModal({
           <EvidencePhotoPanel
             photo={photo}
             photoName={photoName}
-            onChange={(url, name) => {
-              setPhoto(url)
-              setPhotoName(name)
-            }}
+            onChange={handlePhotoChange}
             label="Evidence Photo"
           />
           <label className="block">

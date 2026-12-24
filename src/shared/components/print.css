@@ -3,6 +3,33 @@
    body:has(.apc-print-label) * {visibility:hidden}
    body:has(.apc-print-label) .apc-print-label {visibility:visible;position:fixed;inset:0 auto auto 0}
    dialog:has(.apc-print-label)::backdrop {background:transparent}
+   body:has(.apc-print-report) {background:#fff !important;margin:0 !important;padding:0 !important}
+   body:has(.apc-print-report) > *:not(.apc-print-report-backdrop) {display:none !important}
+   body:has(.apc-print-report) .apc-print-report-backdrop {
+     position:static !important;
+     inset:auto !important;
+     display:block !important;
+     overflow:visible !important;
+     background:#fff !important;
+     padding:0 !important;
+   }
+   body:has(.apc-print-report) .apc-print-report-toolbar {display:none !important}
+   body:has(.apc-print-report) .apc-print-report-scroll {
+     display:block !important;
+     overflow:visible !important;
+     padding:0 !important;
+     background:#fff !important;
+   }
+   body:has(.apc-print-report) .apc-print-report {
+     max-width:none !important;
+     width:100% !important;
+     margin:0 !important;
+     border:none !important;
+     border-radius:0 !important;
+     box-shadow:none !important;
+     padding:20px 28px !important;
+     background:#fff !important;
+   }
    main section {break-inside:avoid}
  }
 }

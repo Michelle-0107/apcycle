@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
@@ -9,9 +9,11 @@ import {
   Trash2,
 } from 'lucide-react'
 import { api } from '@/services'
+import { ApiError } from '@/services/contract'
 import { useWorkspace } from '@/state/AppContext'
-import { day, hour, midnight, myt } from '@/lib/format'
+import { beforeBookingCutoff, day, hour, myt } from '@/lib/format'
 import { categories, type Category, type Device, type SizeTier } from '@/types'
+import { SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
 import { Pill } from '@/shared/components/Pill'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -37,11 +39,21 @@ export function BookSlot() {
   ])
   const [ownershipAccepted, setOwnershipAccepted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; late: boolean } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; slotStart: string; expectedLate: boolean } | null>(null)
+  const [cutoffChangedNotice, setCutoffChangedNotice] = useState(false)
   const [rescheduleId, setRescheduleId] = useState<string | null>(null)
   const [rescheduleSlotId, setRescheduleSlotId] = useState('')
+  const [now, setNow] = useState(() => Date.now())
 
-  const now = Date.now()
+  useEffect(() => {
+    const sync = () => setNow(Date.now())
+    const timer = setInterval(sync, 1000)
+    window.addEventListener('apcycle-clock', sync)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('apcycle-clock', sync)
+    }
+  }, [])
   const active = me.status === 'ACTIVE'
   const future = slots.filter((x) => Date.parse(x.start) > now && now >= Date.parse(x.week) - day)
   const windows = future.length ? future : slots.filter((x) => Date.parse(x.start) > now).slice(0, 6)
@@ -82,7 +94,7 @@ export function BookSlot() {
       {/* Active Booking Hero Cards */}
       {activeBookings.map((b) => {
         const s = slots.find((x) => x.id === b.slotId)
-        const beforeCutoff = Boolean(s && now < midnight(Date.parse(s.start)))
+        const beforeCutoff = Boolean(s && beforeBookingCutoff(now, s.start))
         const canReschedule = Boolean(active && beforeCutoff)
         return (
           <section
@@ -125,7 +137,14 @@ export function BookSlot() {
                 <button
                   type="button"
                   disabled={pending || !active}
-                  onClick={() => setCancelTarget({ id: b.id, late: !beforeCutoff })}
+                  onClick={() => {
+                    setCutoffChangedNotice(false)
+                    setCancelTarget({
+                      id: b.id,
+                      slotStart: s?.start ?? '',
+                      expectedLate: !beforeCutoff,
+                    })
+                  }}
                   className="h-9 px-3.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-[#B91C1C] text-[12.5px] font-semibold transition-colors"
                 >
                   {beforeCutoff ? 'Cancel Booking (0 strikes)' : 'Cancel (+1 Strike)'}
@@ -205,7 +224,7 @@ export function BookSlot() {
                 active &&
                 x.status === 'CLAIMED' &&
                 now >= Date.parse(x.week) - day &&
-                now < midnight(Date.parse(x.start)) &&
+                beforeBookingCutoff(now, x.start) &&
                 !bookings.some((b) => b.slotId === x.id && b.status === 'CONFIRMED') &&
                 free > 0
               const selected = x.id === slotId
@@ -346,9 +365,11 @@ export function BookSlot() {
                       onChange={(e) => updateDraft(i, { sizeTier: e.target.value as SizeTier })}
                       className="appearance-none w-full h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px]"
                     >
-                      <option value="SMALL">SMALL</option>
-                      <option value="MEDIUM">MEDIUM</option>
-                      <option value="LARGE">LARGE</option>
+                      {SIZE_TIER_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                     <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
@@ -436,42 +457,83 @@ export function BookSlot() {
         />
       )}
 
-      {cancelTarget && (
-        <ConfirmDialog
-          title={cancelTarget.late ? 'Late Cancellation Warning (+1 Strike)' : 'Cancel Booking?'}
-          tone="danger"
-          description={
-            cancelTarget.late
-              ? `It is past 23:59 MYT the night before your slot. Cancelling booking ${cancelTarget.id} now will add +1 Strike (Late Cancellation) to your account.`
-              : `Cancel priority booking ${cancelTarget.id} without receiving a strike?`
-          }
-          cancelLabel="Keep Booking"
-          confirmLabel={cancelTarget.late ? 'Cancel (+1 Strike)' : 'Cancel Booking'}
-          confirmDisabled={pending}
-          onCancel={() => setCancelTarget(null)}
-          onConfirm={async () => {
-            const ok = await run(
-              () => api.campus.cancel({ id: cancelTarget.id }),
-              cancelTarget.late
-                ? `Booking ${cancelTarget.id} cancelled (+1 Strike)`
-                : `Booking ${cancelTarget.id} cancelled (0 strikes)`,
-            )
-            if (ok) setCancelTarget(null)
-          }}
-        />
-      )}
+      {cancelTarget && (() => {
+        const liveSlot = slots.find((x) => x.id === bookings.find((b) => b.id === cancelTarget.id)?.slotId)
+        const startIso = liveSlot?.start ?? cancelTarget.slotStart
+        const actualLate = startIso ? !beforeBookingCutoff(now, startIso) : cancelTarget.expectedLate
+        const flippedToLate = actualLate !== cancelTarget.expectedLate
+        return (
+          <ConfirmDialog
+            title={actualLate ? 'Late Cancellation Warning (+1 Strike)' : 'Cancel Booking?'}
+            tone="danger"
+            description={
+              flippedToLate || cutoffChangedNotice
+                ? `The 23:59 MYT cutoff just passed while this dialog was open. Cancelling booking ${cancelTarget.id} now carries +1 Strike (Late Cancellation). Please review and confirm the updated penalty.`
+                : actualLate
+                  ? `It is past 23:59 MYT the night before your slot. Cancelling booking ${cancelTarget.id} now will add +1 Strike (Late Cancellation) to your account.`
+                  : `Cancel priority booking ${cancelTarget.id} without receiving a strike?`
+            }
+            cancelLabel="Keep Booking"
+            confirmLabel={
+              flippedToLate
+                ? 'Acknowledge +1 Strike'
+                : actualLate
+                  ? 'Cancel (+1 Strike)'
+                  : 'Cancel Booking'
+            }
+            confirmDisabled={pending}
+            onCancel={() => {
+              setCutoffChangedNotice(false)
+              setCancelTarget(null)
+            }}
+            onConfirm={async () => {
+              if (flippedToLate) {
+                setCutoffChangedNotice(true)
+                setCancelTarget({ ...cancelTarget, expectedLate: actualLate })
+                return
+              }
+              let cutChanged = false
+              const ok = await run(
+                async () => {
+                  try {
+                    await api.campus.cancel({ id: cancelTarget.id, expectedLate: actualLate })
+                  } catch (e) {
+                    if (e instanceof ApiError && e.code === 'CUTOFF_CHANGED') {
+                      cutChanged = true
+                      setCutoffChangedNotice(true)
+                      setCancelTarget({ ...cancelTarget, expectedLate: true })
+                    }
+                    throw e
+                  }
+                },
+                actualLate
+                  ? `Booking ${cancelTarget.id} cancelled (+1 Strike)`
+                  : `Booking ${cancelTarget.id} cancelled (0 strikes)`,
+              )
+              if (ok && !cutChanged) {
+                setCutoffChangedNotice(false)
+                setCancelTarget(null)
+              }
+            }}
+          />
+        )
+      })()}
 
       {rescheduleId && (() => {
         const current = bookings.find((b) => b.id === rescheduleId)
         const currentSlot = current ? slots.find((x) => x.id === current.slotId) : undefined
-        const options = slots.filter(
-          (x) =>
-            currentSlot &&
-            x.week === currentSlot.week &&
-            x.id !== currentSlot.id &&
-            x.status === 'CLAIMED' &&
-            (x.availablePlaces ?? 0) > 0,
-        )
+        const sourceOpen = Boolean(currentSlot && beforeBookingCutoff(now, currentSlot.start))
+        const options = sourceOpen
+          ? slots.filter(
+              (x) =>
+                currentSlot &&
+                x.week === currentSlot.week &&
+                x.id !== currentSlot.id &&
+                x.status === 'CLAIMED' &&
+                beforeBookingCutoff(now, x.start) &&
+                (x.availablePlaces ?? 0) > 0,
+            )
+          : []
         return (
           <CenteredModal
             title="Reschedule Slot"
@@ -479,7 +541,11 @@ export function BookSlot() {
             onRequestClose={() => setRescheduleId(null)}
           >
             <div className="space-y-4">
-              {options.length === 0 ? (
+              {!sourceOpen ? (
+                <p className="text-sm font-medium text-[#B91C1C]">
+                  The 23:59 MYT cutoff for this booking has passed. Rescheduling is no longer available.
+                </p>
+              ) : options.length === 0 ? (
                 <p className="text-sm text-slate-600">
                   No other bookable slots are available in the same week.
                 </p>

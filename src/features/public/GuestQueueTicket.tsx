@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Clock, UserPlus, Sparkles } from 'lucide-react'
-import { api } from '@/services'
-import { type Ticket } from '@/types'
+import { api, watchQueue, type QueueTicket as GuestQueueTicketData } from '@/services'
 import { Panel, Action } from '@/shared/components/Controls'
 import { Pill } from '@/shared/components/Pill'
+import { CenteredModal } from '@/shared/components/CenteredModal'
 import { LiveQueueBanner } from '@/shared/components/LiveQueueBanner'
 import type { PublicBooth } from './booths'
 
@@ -25,25 +25,32 @@ export function QueueTicket({
   onHome: () => void
   onRegister: () => void
 }) {
-  const [ticket, set] = useState<Ticket | null>(),
+  const [ticket, set] = useState<GuestQueueTicketData | null>(),
     [error, fail] = useState(''),
-    [now, setNow] = useState(() => Date.now())
+    [now, setNow] = useState(() => Date.now()),
+    [registerPopupOpen, setRegisterPopupOpen] = useState(false)
+  const shownEvictionIds = useRef<Set<string>>(new Set())
+
+  const loadSerial = useRef(0)
 
   useEffect(() => {
-    const load = () =>
-      api.guest
-        .ticket()
-        .then((t) => {
-          set(t)
-          fail('')
-        })
-        .catch((e) => fail(e.message))
-    void load()
-    const t = setInterval(load, 3000)
+    const load = async () => {
+      const n = ++loadSerial.current
+      try {
+        const t = await api.guest.ticket()
+        if (loadSerial.current !== n) return
+        set(t)
+        fail('')
+      } catch (e) {
+        if (loadSerial.current === n) fail((e as Error).message)
+      }
+    }
+    const stop = watchQueue(load, (e) => fail((e as Error).message))
     const tick = setInterval(() => setNow(Date.now()), 1000)
     window.addEventListener('storage', load)
     return () => {
-      clearInterval(t)
+      loadSerial.current += 1
+      stop()
       clearInterval(tick)
       window.removeEventListener('storage', load)
     }
@@ -53,6 +60,25 @@ export function QueueTicket({
   const cooldownMs =
     isEvicted && ticket?.cooldownUntil ? Math.max(0, Date.parse(ticket.cooldownUntil) - now) : 0
   const inCooldown = isEvicted && cooldownMs > 0
+
+  useEffect(() => {
+    if (!isEvicted || !ticket?.id) return
+    const key = `apcycle:guest-evicted:${ticket.id}:${ticket.status}`
+    if (shownEvictionIds.current.has(key)) return
+    try {
+      if (sessionStorage.getItem(key)) {
+        shownEvictionIds.current.add(key)
+        return
+      }
+      sessionStorage.setItem(key, '1')
+    } catch {
+      // ignore storage restrictions
+    }
+    shownEvictionIds.current.add(key)
+    setRegisterPopupOpen(true)
+  }, [isEvicted, ticket?.id, ticket?.status])
+
+  const board = ticket?.queueBoard
 
   return (
     <main className="mx-auto w-full max-w-lg grow p-6 space-y-4">
@@ -121,10 +147,65 @@ export function QueueTicket({
                   Guest Queue Number
                 </div>
                 <strong className="text-5xl font-extrabold tabular-nums text-[#0F172A]">
-                  {ticket.number}
+                  {ticket.ticketCode || ticket.number}
                 </strong>
               </div>
               <Pill value={ticket.status} />
+              {board && (
+                <div className="w-full space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-700">
+                        Now Calling
+                      </div>
+                      <div className="mt-0.5 text-lg font-extrabold text-emerald-950 tabular-nums">
+                        {board.nowCalling ?? '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                        Up Next
+                      </div>
+                      <div className="mt-0.5 text-lg font-extrabold text-[#0F172A] tabular-nums">
+                        {board.upNext[0] ?? '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+                        Position
+                      </div>
+                      <div className="mt-0.5 text-lg font-extrabold text-[#0F172A] tabular-nums">
+                        {ticket.status === 'CALLED'
+                          ? 'Calling'
+                          : ticket.status === 'SERVING'
+                            ? 'Serving'
+                            : ticket.status === 'SKIPPED'
+                              ? 'Skipped'
+                              : board.position !== null
+                                ? `#${board.position}`
+                                : '—'}
+                      </div>
+                    </div>
+                  </div>
+                  {board.upNext.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                      <span className="font-semibold text-slate-500 mr-1">Queue:</span>
+                      {board.upNext.map((code) => (
+                        <span
+                          key={code}
+                          className={`px-2 py-0.5 rounded font-mono font-bold tabular-nums ${
+                            code === (ticket.ticketCode || ticket.number)
+                              ? 'bg-blue-100 text-[#1D4ED8]'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {code}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="text-xs text-slate-500 text-center">
                 Skips: <strong>{ticket.skips}/1</strong> · Anonymous guest visits earn 0 Eco-Points
               </div>
@@ -155,6 +236,48 @@ export function QueueTicket({
           </Action>
         </div>
       </Panel>
+
+      {registerPopupOpen && (
+        <CenteredModal
+          title="Guest Ticket Removed (1/1 Skip)"
+          subtitle="Create an APU account for Priority slots & Eco-Points"
+          onRequestClose={() => setRegisterPopupOpen(false)}
+          footer={
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setRegisterPopupOpen(false)}
+                className="flex-1 h-10 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155]"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegisterPopupOpen(false)
+                  onRegister()
+                }}
+                className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <UserPlus className="w-4 h-4" />
+                Register with APU Email
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-2.5 text-[13px] text-slate-700 leading-relaxed">
+            <p className="m-0">
+              Your anonymous guest ticket was skipped once (1/1 limit) and removed from the queue.{' '}
+              <strong>No strikes apply to guests.</strong> A 5-minute browser cooldown is active
+              before you can check in again.
+            </p>
+            <p className="m-0">
+              Register with your APU email to book <strong>Priority slots (3 call attempts)</strong>,
+              track every donated item, and earn <strong>Eco-Points &amp; digital vouchers</strong>.
+            </p>
+          </div>
+        </CenteredModal>
+      )}
     </main>
   )
 }

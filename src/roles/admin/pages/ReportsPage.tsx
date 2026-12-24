@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertCircle,
   BarChart3,
@@ -8,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Download,
   FileDown,
   FileText,
   Lock,
@@ -18,6 +18,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import '@/shared/components/print.css'
 import { useWorkspace } from '@/state/AppContext'
 import { isDemoModeEnabled as isDemoMode } from '@/lib/demoClock'
 import {
@@ -29,11 +30,9 @@ import {
   RPT_SIM_TODAY,
   RPT_WEEKDAYS,
   rptAddDays,
-  rptBuildReportCanvas,
   rptComputeNiceMax,
   rptDaysBetween,
-  rptDownloadBlob,
-  rptEnsureMetrics,
+  rptBuildExportFromItems,
   rptFormatShortDisplay,
   rptFormatYMD,
   rptGetMonday,
@@ -141,7 +140,7 @@ function TrendAreaSvg({
             onMouseMove={(e) =>
               onHover?.(
                 e,
-                `${p.label} · ${p.range}\n${p.weight.toFixed(1)} kg diverted · ${p.co2.toFixed(1)} kg CO₂e saved`,
+                `${p.label} · ${p.range}\n${p.weight.toFixed(1)} kg diverted · ${p.co2.toFixed(2)} kg CO₂e saved`,
               )
             }
             onMouseLeave={onLeave}
@@ -175,36 +174,48 @@ function OutcomeDonutSvg({
   const cy = 76
   const oR = 66
   const iR = 45
-  const total = rec.items || rec.outcomes.reduce((s, o) => s + o.count, 0) || 1
+  const total = rec.items || rec.outcomes.reduce((s, o) => s + o.count, 0)
   let cursor = -Math.PI / 2
 
   return (
     <svg viewBox="0 0 152 152" width={152} height={152} className="block shrink-0">
-      {rec.outcomes.map((o) => {
-        const a = (o.count / total) * Math.PI * 2
-        const s = cursor + 0.02
-        const e = cursor + Math.max(a - 0.02, 0.02)
-        cursor += a
-        const p1 = { x: cx + oR * Math.cos(s), y: cy + oR * Math.sin(s) }
-        const p2 = { x: cx + oR * Math.cos(e), y: cy + oR * Math.sin(e) }
-        const p3 = { x: cx + iR * Math.cos(e), y: cy + iR * Math.sin(e) }
-        const p4 = { x: cx + iR * Math.cos(s), y: cy + iR * Math.sin(s) }
-        const lg = e - s > Math.PI ? 1 : 0
-        const d = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${oR} ${oR} 0 ${lg} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${iR} ${iR} 0 ${lg} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`
-        const pct = ((o.count / total) * 100).toFixed(1)
-        return (
-          <path
-            key={o.name}
-            d={d}
-            fill={o.color}
-            className="cursor-pointer transition-opacity hover:opacity-85"
-            onMouseMove={(ev) =>
-              onHover?.(ev, `${o.name}\n${o.count} items · ${pct}% of ${total} items`)
-            }
-            onMouseLeave={onLeave}
-          />
-        )
-      })}
+      {total === 0 ? (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={(oR + iR) / 2}
+          fill="none"
+          stroke="#E2E8F0"
+          strokeWidth={oR - iR}
+        />
+      ) : (
+        rec.outcomes.map((o) => {
+          if (o.count <= 0) return null
+          const a = (o.count / total) * Math.PI * 2
+          const s = cursor + 0.02
+          const e = cursor + Math.max(a - 0.02, 0.02)
+          cursor += a
+          const p1 = { x: cx + oR * Math.cos(s), y: cy + oR * Math.sin(s) }
+          const p2 = { x: cx + oR * Math.cos(e), y: cy + oR * Math.sin(e) }
+          const p3 = { x: cx + iR * Math.cos(e), y: cy + iR * Math.sin(e) }
+          const p4 = { x: cx + iR * Math.cos(s), y: cy + iR * Math.sin(s) }
+          const lg = e - s > Math.PI ? 1 : 0
+          const d = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${oR} ${oR} 0 ${lg} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${iR} ${iR} 0 ${lg} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`
+          const pct = ((o.count / total) * 100).toFixed(1)
+          return (
+            <path
+              key={o.name}
+              d={d}
+              fill={o.color}
+              className="cursor-pointer transition-opacity hover:opacity-85"
+              onMouseMove={(ev) =>
+                onHover?.(ev, `${o.name}\n${o.count} items · ${pct}% of ${total} items`)
+              }
+              onMouseLeave={onLeave}
+            />
+          )
+        })
+      )}
       <text x={cx} y={cy - 2} textAnchor="middle" fontSize={23} fontWeight={800} fill="#0F172A">
         {total}
       </text>
@@ -221,8 +232,8 @@ export function ReportsPage() {
   const [selectedMonth, setSelectedMonth] = useState({ year: 2026, month: 10 })
   const [selectedYear, setSelectedYear] = useState(2026)
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => new Date(2026, 10, 2))
-  const [customStart, setCustomStart] = useState('2026-12-12')
-  const [customEnd, setCustomEnd] = useState('2026-12-18')
+  const [customStart, setCustomStart] = useState(() => rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -6)))
+  const [customEnd, setCustomEnd] = useState(() => rptFormatYMD(RPT_SIM_TODAY))
   const [customCalTarget, setCustomCalTarget] = useState<'start' | 'end'>('start')
   const [pickerYearView, setPickerYearView] = useState(2026)
   const [calViewMonth, setCalViewMonth] = useState({ year: 2026, month: 11 })
@@ -309,10 +320,7 @@ export function ReportsPage() {
     }
     if (period === 'Yearly') {
       const start = new Date(selectedYear, 0, 1)
-      const end =
-        selectedYear === RPT_SIM_TODAY.getFullYear()
-          ? new Date(selectedYear, 11, 18)
-          : new Date(selectedYear, 11, 31)
+      const end = new Date(selectedYear, 11, 31)
       return {
         start: rptFormatYMD(start),
         end: rptFormatYMD(end),
@@ -369,7 +377,7 @@ export function ReportsPage() {
     const e = rptParseYMD(eStr)
     if (!s || !e) return 'Select both a start date and an end date.'
     if (s > e) return 'Start Date cannot be later than End Date.'
-    if (e > RPT_SIM_TODAY) return 'End Date must be on or before 18 Dec 2026 (MYT).'
+    if (e > RPT_SIM_TODAY) return `End Date must be on or before ${rptFormatShortDisplay(RPT_SIM_TODAY)} (MYT).`
     const span = rptDaysBetween(sStr, eStr)
     if (span > 366) return `${span} days exceeds the 366-day limit. Choose All-Time or Yearly.`
     return null
@@ -384,7 +392,7 @@ export function ReportsPage() {
       const newId = `EXP-2026-0${nextSeq}`
       setNextSeq((n) => n + 1)
       const now = new Date()
-      const newRec = rptEnsureMetrics({
+      const newRec = rptBuildExportFromItems(data.items, {
         id: newId,
         periodType: period,
         periodLabel: range.label,
@@ -392,12 +400,9 @@ export function ReportsPage() {
         dateEnd: range.end === 'Today' ? rptFormatYMD(RPT_SIM_TODAY) : range.end,
         dateDisplay: range.display,
         requestedBy: data.me.name,
-        requestedAt: `18 Dec, ${rptPad2(now.getHours())}:${rptPad2(now.getMinutes())}`,
+        requestedAt: `${rptPad2(RPT_SIM_TODAY.getDate())} ${RPT_MONTH_SHORT[RPT_SIM_TODAY.getMonth()]}, ${rptPad2(now.getHours())}:${rptPad2(now.getMinutes())}`,
         status: 'In Progress',
         progress: 22,
-        totalWeight: Number((180 + Math.random() * 190).toFixed(1)),
-        co2Saved: Number((85 + Math.random() * 90).toFixed(1)),
-        items: Math.round(95 + Math.random() * 110),
       })
       setExports((prev) => [newRec, ...prev])
       setHistoryMode('ready')
@@ -460,9 +465,11 @@ export function ReportsPage() {
     } else if (preset === 'custom-error') {
       setDrawerOpen(false)
       setPeriod('Custom')
-      setCustomStart('2026-12-18')
-      setCustomEnd('2026-12-12')
-      setGenError(validateCustom('2026-12-18', '2026-12-12'))
+      const errStart = rptFormatYMD(RPT_SIM_TODAY)
+      const errEnd = rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -6))
+      setCustomStart(errStart)
+      setCustomEnd(errEnd)
+      setGenError(validateCustom(errStart, errEnd))
     } else if (preset === 'loading') {
       setDrawerOpen(false)
       setHistoryMode('loading')
@@ -493,26 +500,6 @@ export function ReportsPage() {
     } else if (preset === 'printable') {
       setDrawerOpen(false)
       setPreviewRec(exports.find((x) => x.id === 'EXP-2026-064') ?? exports[0])
-    }
-  }
-
-  const triggerDownload = (rec: ExportRecord, fmt: 'png' | 'html') => {
-    try {
-      const canvas = rptBuildReportCanvas(rec)
-      if (fmt === 'png') {
-        canvas.toBlob((b) => {
-          if (b) {
-            rptDownloadBlob(b, `${rec.id}_APCycle_Report.png`)
-            showToast('success', `${rec.id}_APCycle_Report.png downloaded (2x Retina).`)
-          }
-        }, 'image/png')
-      } else {
-        const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${rec.id} - APCycle Report</title></head><body style="margin:0;padding:24px;background:#eef2f7;font-family:sans-serif"><img src="${canvas.toDataURL('image/png')}" style="max-width:794px;width:100%;display:block;margin:0 auto;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.08)"/></body></html>`
-        rptDownloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${rec.id}_APCycle_Report.html`)
-        showToast('success', `${rec.id}_APCycle_Report.html downloaded.`)
-      }
-    } catch {
-      showToast('error', `Could not export ${rec.id}. Open Preview and click Print.`)
     }
   }
 
@@ -547,7 +534,11 @@ export function ReportsPage() {
       setExports((prev) =>
         prev.map((x) =>
           x.id === id && x.status === 'In Progress'
-            ? { ...x, status: 'Completed', requestedAt: '18 Dec, Just now' }
+            ? {
+                ...x,
+                status: 'Completed',
+                requestedAt: `${rptPad2(RPT_SIM_TODAY.getDate())} ${RPT_MONTH_SHORT[RPT_SIM_TODAY.getMonth()]}, Just now`,
+              }
             : x,
         ),
       )
@@ -666,11 +657,12 @@ export function ReportsPage() {
           </button>
           <button
             type="button"
-            onClick={() => triggerDownload(rec, 'png')}
-            title="Download PNG report with visual charts"
+            onClick={() => setPreviewRec(rec)}
+            title="Open printable PDF report"
+            aria-label={`Open printable PDF report for ${rec.id}`}
             className={`${isMob ? 'h-9 w-9' : 'h-8 w-8'} rounded-lg border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-slate-500 inline-flex items-center justify-center transition shrink-0`}
           >
-            <Download className="w-3.5 h-3.5" />
+            <Printer className="w-3.5 h-3.5" />
           </button>
         </div>
       )
@@ -751,7 +743,7 @@ export function ReportsPage() {
       group: 'Download & Core',
       badge: 'bg-indigo-100 text-indigo-700',
       items: [
-        { title: '01 · Printable Report & PDF with Charts', desc: 'A4 preview & PNG/HTML export embedding KPIs plus all 3 visual charts.', run: () => applyPreset('printable') },
+        { title: '01 · Printable Report & PDF with Charts', desc: 'A4 preview & Print / Export PDF embedding KPIs plus all 3 visual charts.', run: () => applyPreset('printable') },
         { title: '02 · Custom Calendar (Start & End Focus)', desc: 'Expanded range calendar with max date limit and 7d / 30d shortcuts.', run: () => { setAuditOpen(false); setPeriod('Custom'); setCustomCalTarget('end'); setOpenMenu('custom') } },
         { title: '03 · Range Validation Errors (4 rules)', desc: 'Empty date, Start > End, future End Date, and > 366-day limit.', run: () => applyPreset('custom-error') },
       ],
@@ -1100,7 +1092,7 @@ export function ReportsPage() {
                     })}
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-100 text-[10.5px] text-slate-400">
-                    Latest available date · 18 Dec 2026 (MYT)
+                    Latest available date · {rptFormatShortDisplay(RPT_SIM_TODAY)} (MYT)
                   </div>
                 </div>
               )}
@@ -1667,7 +1659,7 @@ export function ReportsPage() {
                         </h3>
                         <p className="text-[11px] text-slate-500 mt-0.5 tnum">
                           {drawerRec.totalWeight.toFixed(1)} kg diverted ·{' '}
-                          {drawerRec.co2Saved.toFixed(1)} kg CO₂e saved
+                          {drawerRec.co2Saved.toFixed(2)} kg CO₂e saved
                         </p>
                       </div>
                       <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">
@@ -1736,33 +1728,48 @@ export function ReportsPage() {
                       />
                       <div className="w-full flex-1 space-y-1">
                         {drawerRec.outcomes.map((o) => {
-                          const pct = ((o.count / drawerRec.items) * 100).toFixed(1)
+                          const pct =
+                            drawerRec.items > 0
+                              ? ((o.count / drawerRec.items) * 100).toFixed(1)
+                              : '0.0'
                           return (
-                            <div
-                              key={o.name}
-                              onMouseMove={(e) =>
-                                setTooltip({
-                                  x: e.clientX,
-                                  y: e.clientY,
-                                  text: `${o.name}\n${o.count} items · ${pct}% of ${drawerRec.items} items`,
-                                })
-                              }
-                              onMouseLeave={() => setTooltip(null)}
-                              className="flex items-center justify-between text-[12px] hover:bg-slate-50 px-2 py-1 -mx-2 rounded-lg"
-                            >
-                              <span className="flex items-center gap-2 text-slate-700 font-medium">
-                                <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                                  style={{ background: o.color }}
-                                />
-                                {o.name}
-                              </span>
-                              <span className="tnum text-slate-500">
-                                {o.count} items{' '}
-                                <strong className="text-[#0F172A] ml-1 inline-block w-[42px] text-right">
-                                  {pct}%
-                                </strong>
-                              </span>
+                            <div key={o.name}>
+                              <div
+                                onMouseMove={(e) =>
+                                  setTooltip({
+                                    x: e.clientX,
+                                    y: e.clientY,
+                                    text: `${o.name}\n${o.count} items · ${pct}% of ${drawerRec.items} items`,
+                                  })
+                                }
+                                onMouseLeave={() => setTooltip(null)}
+                                className="flex items-center justify-between text-[12px] hover:bg-slate-50 px-2 py-1 -mx-2 rounded-lg"
+                              >
+                                <span className="flex items-center gap-2 text-slate-700 font-medium">
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                                    style={{ background: o.color }}
+                                  />
+                                  {o.name}
+                                </span>
+                                <span className="tnum text-slate-500">
+                                  {o.count} items{' '}
+                                  <strong className="text-[#0F172A] ml-1 inline-block w-[42px] text-right">
+                                    {pct}%
+                                  </strong>
+                                </span>
+                              </div>
+                              {o.sub?.map((s) => (
+                                <div
+                                  key={s.label}
+                                  className="flex items-center justify-between text-[11px] text-slate-500 pl-5 pr-0 py-0.5"
+                                >
+                                  <span>↳ {s.label}</span>
+                                  <span className="tnum">
+                                    {s.count} items · {s.kg.toFixed(2)} kg
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           )
                         })}
@@ -1790,11 +1797,16 @@ export function ReportsPage() {
               <button
                 type="button"
                 disabled={drawerMode !== 'ready'}
-                onClick={() => triggerDownload(drawerRec, 'png')}
+                onClick={() => {
+                  const target = drawerRec
+                  setDrawerOpen(false)
+                  setPreviewRec(target)
+                  setTimeout(() => window.print(), 120)
+                }}
                 className="flex-1 h-10 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5" />
-                Download Report ({drawerRec.id})
+                <Printer className="w-3.5 h-3.5" />
+                Print / Export PDF ({drawerRec.id})
               </button>
             </div>
           </div>
@@ -1802,14 +1814,15 @@ export function ReportsPage() {
       )}
 
       {/* PRINTABLE A4 REPORT PREVIEW */}
-      {previewRec && (
+      {previewRec &&
+        createPortal(
         <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/60 flex flex-col overflow-hidden"
+          className="apc-print-report-backdrop fixed inset-0 z-50 bg-[#0F172A]/60 flex flex-col overflow-hidden"
           onClick={() => setPreviewRec(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0"
+            className="apc-print-report-toolbar bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0"
           >
             <div>
               <div className="text-[14.5px] font-bold text-[#0F172A]">
@@ -1822,20 +1835,6 @@ export function ReportsPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => triggerDownload(previewRec, 'html')}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-slate-700"
-              >
-                HTML
-              </button>
-              <button
-                type="button"
-                onClick={() => triggerDownload(previewRec, 'png')}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-slate-700"
-              >
-                PNG (2×)
-              </button>
-              <button
-                type="button"
                 onClick={() => window.print()}
                 className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-semibold inline-flex items-center gap-1.5"
               >
@@ -1844,6 +1843,7 @@ export function ReportsPage() {
               </button>
               <button
                 type="button"
+                aria-label="Close printable report preview"
                 onClick={() => setPreviewRec(null)}
                 className="h-9 w-9 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center"
               >
@@ -1853,12 +1853,12 @@ export function ReportsPage() {
           </div>
 
           <div
-            className="flex-1 overflow-y-auto nice-scroll p-4 sm:p-8 bg-[#EEF2F7]"
+            className="apc-print-report-scroll flex-1 overflow-y-auto nice-scroll p-4 sm:p-8 bg-[#EEF2F7]"
             onClick={() => setPreviewRec(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-w-[794px] mx-auto bg-white border border-slate-200 rounded-[10px] p-6 sm:p-11 shadow-lg"
+              className="apc-print-report max-w-[794px] mx-auto bg-white border border-slate-200 rounded-[10px] p-6 sm:p-11 shadow-lg"
             >
               <div className="flex justify-between items-center pb-2.5 border-b-2 border-[#2563EB]">
                 <span className="text-[15px] font-extrabold text-[#2563EB]">APCycle</span>
@@ -1878,7 +1878,7 @@ export function ReportsPage() {
               <div className="grid grid-cols-3 gap-3 mb-4">
                 {[
                   ['Total diverted', `${previewRec.totalWeight.toFixed(1)} kg`],
-                  ['CO₂e saved', `${previewRec.co2Saved.toFixed(1)} kg`],
+                  ['CO₂e saved', `${previewRec.co2Saved.toFixed(2)} kg`],
                   ['Total items', String(previewRec.items)],
                 ].map(([lbl, val]) => (
                   <div
@@ -1897,7 +1897,7 @@ export function ReportsPage() {
                   Weight &amp; CO₂ Trend (RPT-03)
                 </div>
                 <div className="text-[11.5px] text-[#64748B] mt-0.5 tnum">
-                  {previewRec.totalWeight.toFixed(1)} kg diverted · {previewRec.co2Saved.toFixed(1)}{' '}
+                  {previewRec.totalWeight.toFixed(1)} kg diverted · {previewRec.co2Saved.toFixed(2)}{' '}
                   kg CO₂e saved
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_190px] gap-4 items-center mt-3">
@@ -1946,23 +1946,40 @@ export function ReportsPage() {
                 <div className="flex items-center gap-7 flex-wrap">
                   <OutcomeDonutSvg rec={previewRec} />
                   <div className="flex-1 min-w-[210px] space-y-1.5">
-                    {previewRec.outcomes.map((o) => (
-                      <div key={o.name} className="flex justify-between text-[12px]">
-                        <span className="flex items-center gap-2 text-[#1E293B] font-medium">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ background: o.color }}
-                          />
-                          {o.name}
-                        </span>
-                        <span className="tnum text-[#64748B]">
-                          {o.count} items{' '}
-                          <strong className="text-[#0F172A] ml-2">
-                            {((o.count / previewRec.items) * 100).toFixed(1)}%
-                          </strong>
-                        </span>
-                      </div>
-                    ))}
+                    {previewRec.outcomes.map((o) => {
+                      const pct =
+                        previewRec.items > 0
+                          ? ((o.count / previewRec.items) * 100).toFixed(1)
+                          : '0.0'
+                      return (
+                        <div key={o.name} className="space-y-0.5">
+                          <div className="flex justify-between text-[12px]">
+                            <span className="flex items-center gap-2 text-[#1E293B] font-medium">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ background: o.color }}
+                              />
+                              {o.name}
+                            </span>
+                            <span className="tnum text-[#64748B]">
+                              {o.count} items{' '}
+                              <strong className="text-[#0F172A] ml-2">{pct}%</strong>
+                            </span>
+                          </div>
+                          {o.sub?.map((s) => (
+                            <div
+                              key={s.label}
+                              className="flex justify-between text-[11px] text-[#64748B] pl-5"
+                            >
+                              <span>↳ {s.label}</span>
+                              <span className="tnum">
+                                {s.count} items · {s.kg.toFixed(2)} kg
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -1972,7 +1989,8 @@ export function ReportsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* STATE CATALOG MODAL */}

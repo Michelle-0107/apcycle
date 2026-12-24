@@ -4,7 +4,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 
 export interface AdminNavPayload {
-  opsTab?: 'Tech Workload' | '3rd-Party Batches' | 'Audit Logs'
+  opsTab?: 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
   accountId?: string
   slotId?: string
   batchId?: string
@@ -64,7 +64,7 @@ export function DashboardPage({
   const accName = (id: string | null) =>
     data.accounts.find((a) => a.id === id)?.name ?? (id || 'Unassigned')
 
-  // Strictly v1.2 live alerts from mockDb (zero DOE / Handover Discrepancy / Weight Variance)
+  // Strictly v3 live alerts from state (zero DOE / Handover Discrepancy / Weight Variance)
   const alerts: AlertRow[] = []
 
   for (const h of m.overdueHazardous) {
@@ -103,7 +103,7 @@ export function DashboardPage({
       icon: 'batch',
       cta: 'Review Batch →',
       ctaPrimary: true,
-      onAction: () => go('Operations & Audits', { opsTab: '3rd-Party Batches', batchId: b.id }),
+      onAction: () => go('Operations & Audits', { opsTab: 'Recycling Batches', batchId: b.id }),
     })
   }
 
@@ -280,7 +280,7 @@ export function DashboardPage({
           </span>
         </div>
 
-        {/* KPI 3 (v1.2 compliant, zero RM/money) */}
+        {/* KPI 3 (v3 compliant, zero RM/money) */}
         <div className="px-[22px] py-[16px] flex flex-col gap-[8px]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-[#475569]">

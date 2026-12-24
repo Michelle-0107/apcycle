@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRightLeft,
   CheckSquare,
@@ -11,13 +11,14 @@ import {
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { myt } from '@/lib/format'
-import type { Audit, Item, RecyclingBatch } from '@/types'
+import type { Audit, RecyclingBatch } from '@/types'
 import { AdminBadge, AvatarCircle, EventPill, RoleLabel } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
-import { MATERIAL_META } from '../components/adminMetrics'
+import { MATERIAL_META, mytDateParts } from '../components/adminMetrics'
+import { LightboxModal } from '@/shared/components/uiHelpers'
 import type { AdminNavPayload } from './DashboardPage'
 
-type OpsTab = 'Tech Workload' | '3rd-Party Batches' | 'Audit Logs'
+type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
 
 export function Operations({
   initialTab,
@@ -36,6 +37,7 @@ export function Operations({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [reassignOpen, setReassignOpen] = useState(false)
   const [reassignIds, setReassignIds] = useState<string[]>([])
+  const [reassignTargetType, setReassignTargetType] = useState<'ITEM' | 'HANDOVER'>('ITEM')
   const [targetTechId, setTargetTechId] = useState('')
   const [reassignReason, setReassignReason] = useState('')
 
@@ -45,16 +47,28 @@ export function Operations({
   const [auditSearch, setAuditSearch] = useState('')
   const [auditActorRole, setAuditActorRole] = useState('ALL')
   const [auditEvent, setAuditEvent] = useState('ALL')
+  const [auditAccount, setAuditAccount] = useState('ALL')
+  const [auditDate, setAuditDate] = useState('')
   const [auditDrawer, setAuditDrawer] = useState<Audit | null>(null)
+  const [rejectionPhoto, setRejectionPhoto] = useState<{ title: string; subtitle: string; url: string } | null>(null)
+  const consumedNavRef = useRef<string>('')
 
   useEffect(() => {
-    if (initialTab) setTab(initialTab)
+    const key = `${initialTab ?? ''}|${initialBatchId ?? ''}`
+    if (!initialTab && !initialBatchId) return
+    if (consumedNavRef.current === key) return
     if (initialBatchId) {
       const b = data.batches.find((x) => x.id === initialBatchId)
-      if (b) {
-        setBatchDrawer(b)
-        setVerifiedCheck(false)
-      }
+      if (!b) return
+      if (initialTab) setTab(initialTab)
+      setBatchDrawer(b)
+      setVerifiedCheck(false)
+      consumedNavRef.current = key
+      return
+    }
+    if (initialTab) {
+      setTab(initialTab)
+      consumedNavRef.current = key
     }
   }, [initialTab, initialBatchId, data.batches])
 
@@ -96,24 +110,68 @@ export function Operations({
       return it && !it.batchId
     })
     if (!eligible.length) return
-    setReassignIds(eligible)
-    const firstOwner = openTechItems.find((x) => x.id === eligible[0])?.ownerTechId
-    setTargetTechId(
-      activeTechs.find((t) => t.id !== firstOwner)?.id ?? activeTechs[0]?.id ?? '',
+    const owners = new Set(
+      eligible
+        .map((id) => openTechItems.find((x) => x.id === id)?.ownerTechId)
+        .filter((x): x is string => Boolean(x)),
     )
+    const candidates = activeTechs.filter((t) => !owners.has(t.id))
+    setReassignTargetType('ITEM')
+    setReassignIds(eligible)
+    setTargetTechId(candidates[0]?.id ?? '')
+    setReassignReason('')
     setReassignOpen(true)
   }
 
-  const batchItems = (b: RecyclingBatch): Item[] =>
-    data.items.filter((i) => b.items.includes(i.id))
+  const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
 
-  const batchWeight = (b: RecyclingBatch) =>
-    batchItems(b).reduce((s, i) => s + (i.actualWeightKg ?? 0), 0)
+  const openHandoverReassign = (handoverId: string, currentTechId: string) => {
+    const candidates = activeTechs.filter((t) => t.id !== currentTechId)
+    setReassignTargetType('HANDOVER')
+    setReassignIds([handoverId])
+    setTargetTechId(candidates[0]?.id ?? '')
+    setReassignReason('')
+    setReassignOpen(true)
+  }
+
+  const reassignCurrentOwners = useMemo(() => {
+    if (reassignTargetType === 'HANDOVER') {
+      const h = data.handovers.find((x) => x.id === reassignIds[0])
+      return new Set(h ? [h.assignedTechId] : [])
+    }
+    return new Set(
+      reassignIds
+        .map((id) => data.items.find((x) => x.id === id)?.ownerTechId)
+        .filter((x): x is string => Boolean(x)),
+    )
+  }, [reassignTargetType, reassignIds, data.handovers, data.items])
+
+  const reassignCandidates = activeTechs.filter((t) => !reassignCurrentOwners.has(t.id))
+  const reassignHasTier2 =
+    reassignTargetType === 'ITEM' &&
+    reassignIds.some((id) => {
+      const st = data.items.find((x) => x.id === id)?.status
+      return st === 'INSPECTING' || st === 'UNDER_REPAIR'
+    })
+  const reassignHasTier3 =
+    reassignTargetType === 'ITEM' &&
+    reassignIds.some((id) => data.items.find((x) => x.id === id)?.status === 'AWAITING_BATCH')
+  const reassignLockedSelected =
+    reassignTargetType === 'ITEM' &&
+    reassignIds.some((id) => Boolean(data.items.find((x) => x.id === id)?.batchId))
+
+  const batchItems = (b: RecyclingBatch) => b.itemSnapshots ?? []
+
+  const batchWeight = (b: RecyclingBatch) => b.totalWeightKg
 
   const uniqueEvents = Array.from(new Set(data.auditLogs.map((l) => l.action))).sort()
 
   const filteredAudit = data.auditLogs.filter((l) => {
     if (auditEvent !== 'ALL' && l.action !== auditEvent) return false
+    if (auditAccount !== 'ALL' && l.actor !== auditAccount && l.beneficiary !== auditAccount) {
+      return false
+    }
+    if (auditDate && mytDateParts(l.at).ymd !== auditDate) return false
     if (auditActorRole !== 'ALL') {
       const role = l.actor === 'SYSTEM' ? 'SYSTEM' : accById(l.actor)?.role ?? 'OTHER'
       if (role !== auditActorRole) return false
@@ -155,9 +213,9 @@ export function Operations({
   }
 
   const tabs: { name: OpsTab; badge: string | number }[] = [
-    { name: 'Tech Workload', badge: openTechItems.length },
+    { name: 'Tech Workload', badge: openTechItems.length + awaitingHandovers.length },
     {
-      name: '3rd-Party Batches',
+      name: 'Recycling Batches',
       badge: pendingBatchesCount > 0 ? `${pendingBatchesCount} pending` : data.batches.length,
     },
     { name: 'Audit Logs', badge: data.auditLogs.length },
@@ -205,7 +263,59 @@ export function Operations({
 
       {/* TAB 1: TECH WORKLOAD */}
       {tab === 'Tech Workload' && (
-        <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
+        <div className="space-y-4">
+          {/* Tier 1: Awaiting Handovers (Whole-Handover Reassignment) */}
+          {awaitingHandovers.length > 0 && (
+            <section className="bg-white border border-amber-200 rounded-[14px] overflow-hidden">
+              <div className="px-5 py-3.5 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[14.5px] font-bold text-[#0F172A]">
+                    Tier 1 · Awaiting Handovers ({awaitingHandovers.length})
+                  </h2>
+                  <p className="text-[12px] text-amber-900">
+                    Whole-handover reassignment before Technician confirmation (SLA has not started).
+                  </p>
+                </div>
+              </div>
+              <div className="divide-y divide-[#E2E8F0]">
+                {awaitingHandovers.map((h) => (
+                  <div
+                    key={h.id}
+                    className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[13.5px]"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="font-bold text-[#1D4ED8] tabular-nums">{h.id}</strong>
+                        <AdminBadge value="HANDOVER_SUBMITTED" />
+                        <span className="text-[12.5px] text-slate-600 tabular-nums">
+                          {h.items.length} item{h.items.length === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <div className="text-[12px] text-[#64748B]">
+                        From {accName(h.collectorId)} → Assigned to{' '}
+                        <strong className="text-[#0F172A]">{accName(h.assignedTechId)}</strong> ·{' '}
+                        {myt(h.submittedAt)}
+                      </div>
+                    </div>
+                    {activeTechs.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
+                        className="h-9 px-3.5 rounded-[8px] bg-[#DBEAFE] text-[#1D4ED8] text-[12.5px] font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                        Reassign Handover
+                      </button>
+                    ) : (
+                      <span className="text-[12px] text-[#64748B]">Single tech</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
           <div className="p-4 sm:px-5 sm:py-4 space-y-3 border-b border-[#E2E8F0]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
@@ -350,7 +460,7 @@ export function Operations({
                           onClick={() => {
                             const b = data.batches.find((x) => x.id === item.batchId)
                             if (b) {
-                              setTab('3rd-Party Batches')
+                              setTab('Recycling Batches')
                               setBatchDrawer(b)
                               setVerifiedCheck(false)
                             }
@@ -386,10 +496,11 @@ export function Operations({
             </div>
           )}
         </section>
+        </div>
       )}
 
-      {/* TAB 2: 3RD-PARTY BATCHES (v1.2: NO Sale Amount, NO Return Batch, sole Confirm Recycle) */}
-      {tab === '3rd-Party Batches' && (
+      {/* TAB 2: RECYCLING BATCHES (v3: sole Confirm Recycle, 5 materials, E-Receipt) */}
+      {tab === 'Recycling Batches' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
@@ -431,9 +542,7 @@ export function Operations({
                     <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
                       <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
                       <td className="py-4 px-4 text-[#334155]">
-                        {b.recyclerSnapshot?.name ||
-                          data.settings.recyclers.find((r) => r.id === b.recyclerId)?.name ||
-                          b.recyclerId}
+                        {b.recyclerSnapshot.name}
                       </td>
                       <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
                       <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
@@ -470,8 +579,9 @@ export function Operations({
         </div>
       )}
 
-      {/* TAB 3: AUDIT LOGS */}
+      {/* TAB 3: AUDIT LOGS + COL-15 REJECTIONS VIEWER */}
       {tab === 'Audit Logs' && (
+        <div className="space-y-5">
         <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
           <div className="p-4 sm:px-6 border-b border-[#E2E8F0] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -525,12 +635,34 @@ export function Operations({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Filter audit logs by account"
+                value={auditAccount}
+                onChange={(e) => setAuditAccount(e.target.value)}
+                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
+              >
+                <option value="ALL">Account: All</option>
+                {data.accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.id})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                aria-label="Filter audit logs by date"
+                value={auditDate}
+                onChange={(e) => setAuditDate(e.target.value)}
+                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
+              />
               <button
                 type="button"
                 onClick={() => {
                   setAuditSearch('')
                   setAuditActorRole('ALL')
                   setAuditEvent('ALL')
+                  setAuditAccount('ALL')
+                  setAuditDate('')
                 }}
                 className="h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1"
               >
@@ -558,14 +690,99 @@ export function Operations({
             </table>
           </div>
         </section>
+
+        {/* COL-15 Non-E-Waste Rejection Evidence Viewer */}
+        <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-bold text-[#0F172A]">COL-15 Rejections</h2>
+              <p className="text-[12.5px] text-[#64748B]">
+                Non-e-waste counter rejections with evidence photos (0 points, 0 strikes).
+              </p>
+            </div>
+            <span className="text-[12.5px] font-semibold text-[#64748B] tabular-nums">
+              {data.rejections.length} record{data.rejections.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          {data.rejections.length === 0 ? (
+            <div className="p-10 text-center text-[14px] text-[#64748B]">
+              No COL-15 rejections recorded.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[680px]">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
+                    <th className="py-3 px-5">Photo</th>
+                    <th className="py-3 px-4">ID &amp; Time (MYT)</th>
+                    <th className="py-3 px-4">Reason &amp; Notes</th>
+                    <th className="py-3 px-4">Visitor</th>
+                    <th className="py-3 px-5">Collector</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-[13px]">
+                  {data.rejections.map((r) => (
+                    <tr key={r.id} className="hover:bg-[#F8FAFC]">
+                      <td className="py-3 px-5 w-20">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRejectionPhoto({
+                              title: `${r.id} · ${r.reason}`,
+                              subtitle: r.notes,
+                              url: r.photo,
+                            })
+                          }
+                          className="w-14 h-12 rounded-md border border-slate-200 overflow-hidden bg-slate-100 block cursor-zoom-in"
+                        >
+                          <img
+                            src={r.photo}
+                            alt={`Rejection ${r.id}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 tabular-nums">
+                        <div className="font-bold text-[#B91C1C]">{r.id}</div>
+                        <div className="text-[12px] text-[#64748B]">{myt(r.createdAt)}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-[#0F172A]">{r.reason}</div>
+                        <div className="text-[12px] text-[#475569] mt-0.5">{r.notes}</div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-[#0F172A]">
+                          {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
+                        </div>
+                        <div className="text-[11.5px] text-[#64748B]">{r.visitorType}</div>
+                      </td>
+                      <td className="py-3 px-5 font-medium text-[#334155]">
+                        {accName(r.collectorId)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        </div>
       )}
 
       {/* Reassign Custody Drawer */}
       <AdminDrawer
         open={reassignOpen}
         onClose={() => setReassignOpen(false)}
-        title="Reassign Technician Custody"
-        subtitle={`Transferring ${reassignIds.length} eligible item(s)`}
+        title={
+          reassignTargetType === 'HANDOVER'
+            ? 'Tier 1 · Reassign Handover'
+            : 'Reassign Technician Custody'
+        }
+        subtitle={
+          reassignTargetType === 'HANDOVER'
+            ? `Transferring awaiting handover ${reassignIds[0] ?? ''}`
+            : `Transferring ${reassignIds.length} eligible item(s)`
+        }
         footer={
           <>
             <button
@@ -577,19 +794,26 @@ export function Operations({
             </button>
             <button
               type="button"
-              disabled={pending || !targetTechId || !reassignReason.trim()}
+              disabled={
+                pending ||
+                reassignLockedSelected ||
+                reassignCandidates.length === 0 ||
+                !targetTechId ||
+                !reassignCandidates.some((t) => t.id === targetTechId) ||
+                !reassignReason.trim()
+              }
               onClick={() =>
                 run(async () => {
                   await api.admin.reassign({
                     ids: reassignIds,
-                    targetType: 'ITEM',
+                    targetType: reassignTargetType,
                     techId: targetTechId,
                     reason: reassignReason.trim(),
                   })
                   setSelectedIds([])
                   setReassignReason('')
                   setReassignOpen(false)
-                }, `Reassigned ${reassignIds.length} item(s)`)
+                }, reassignTargetType === 'HANDOVER' ? `Reassigned handover ${reassignIds[0]}` : `Reassigned ${reassignIds.length} item(s)`)
               }
               className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
@@ -599,9 +823,24 @@ export function Operations({
         }
       >
         <div className="space-y-4">
+          {reassignTargetType === 'HANDOVER' && (
+            <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-950">
+              Tier 1 whole-handover reassignment transfers the full awaiting handover before receipt. SLA has not started.
+            </div>
+          )}
+          {reassignHasTier2 && (
+            <div className="rounded-[10px] border border-blue-200 bg-blue-50 p-3 text-[12.5px] text-blue-950">
+              Tier 2 (Inspecting / Under Repair): existing progress is preserved and SLA is recalculated for the new owner.
+            </div>
+          )}
+          {reassignHasTier3 && (
+            <div className="rounded-[10px] border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-700">
+              Tier 3 (Unlocked Awaiting Batch): SLA and points are NOT recalculated.
+            </div>
+          )}
           <div>
             <div className="text-[13px] font-bold text-[#0F172A] mb-1.5 tabular-nums">
-              Eligible Items ({reassignIds.length})
+              {reassignTargetType === 'HANDOVER' ? 'Handover' : `Eligible Items (${reassignIds.length})`}
             </div>
             <div className="flex flex-wrap gap-1.5 p-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
               {reassignIds.map((id) => (
@@ -621,13 +860,18 @@ export function Operations({
             <select
               value={targetTechId}
               onChange={(e) => setTargetTechId(e.target.value)}
-              className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
+              disabled={reassignCandidates.length === 0}
+              className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100"
             >
-              {activeTechs.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.id})
-                </option>
-              ))}
+              {reassignCandidates.length === 0 ? (
+                <option value="">No eligible active Technician available</option>
+              ) : (
+                reassignCandidates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.id})
+                  </option>
+                ))
+              )}
             </select>
           </div>
           <div>
@@ -690,24 +934,30 @@ export function Operations({
         {batchDrawer && (() => {
           const items = batchItems(batchDrawer)
           const totalW = batchWeight(batchDrawer)
-          const matTotals = { metalsKg: 0, pcbKg: 0, plasticsKg: 0, batteriesKg: 0, otherKg: 0 }
-          for (const it of items) {
-            if (!it.materials) continue
-            matTotals.metalsKg += it.materials.metalsKg
-            matTotals.pcbKg += it.materials.pcbKg
-            matTotals.plasticsKg += it.materials.plasticsKg
-            matTotals.batteriesKg += it.materials.batteriesKg
-            matTotals.otherKg += it.materials.otherKg
+          const matTotals = batchDrawer.materialsTotal ?? {
+            metalsKg: 0,
+            pcbKg: 0,
+            plasticsKg: 0,
+            batteriesKg: 0,
+            otherKg: 0,
+            otherNote: null,
           }
+          const snapshotNotes = Array.from(
+            new Set(
+              items
+                .map((it) => it.materials?.otherNote)
+                .filter((n): n is string => Boolean(n && n.trim())),
+            ),
+          )
+          const otherNoteText =
+            snapshotNotes.length > 0 ? snapshotNotes.join('; ') : matTotals.otherNote
           return (
             <div className="space-y-4">
               <div className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] p-4 grid grid-cols-2 gap-3 text-[13px]">
                 <div>
                   <div className="text-[11.5px] text-[#64748B]">Recycler</div>
                   <div className="font-bold text-[#0F172A] mt-0.5">
-                    {batchDrawer.recyclerSnapshot?.name ||
-                      data.settings.recyclers.find((r) => r.id === batchDrawer.recyclerId)?.name ||
-                      batchDrawer.recyclerId}
+                    {batchDrawer.recyclerSnapshot.name}
                   </div>
                 </div>
                 <div>
@@ -756,23 +1006,35 @@ export function Operations({
                     </div>
                   ))}
                 </div>
+                {otherNoteText && (
+                  <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-950">
+                    <strong>Other note:</strong> {otherNoteText}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
                 <div className="text-[12.5px] font-bold text-[#0F172A]">
-                  Linked Items ({items.length})
+                  Linked Items Snapshot ({items.length})
                 </div>
                 {items.map((it) => (
                   <div
                     key={it.id}
-                    className="flex items-center justify-between text-[12.5px] bg-white border border-[#E2E8F0] rounded-md px-3 py-2"
+                    className="rounded-md bg-white border border-[#E2E8F0] px-3 py-2 space-y-0.5 text-[12.5px]"
                   >
-                    <span className="font-semibold text-[#0F172A] tabular-nums">
-                      {it.id} · {it.model}
-                    </span>
-                    <span className="text-[#475569] tabular-nums">
-                      {(it.actualWeightKg ?? 0).toFixed(2)} kg
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0F172A] tabular-nums">
+                        {it.id} · {it.model}
+                      </span>
+                      <span className="text-[#475569] tabular-nums">
+                        {(it.actualWeightKg ?? 0).toFixed(2)} kg
+                      </span>
+                    </div>
+                    {it.materials?.otherNote && (
+                      <div className="text-[11.5px] text-amber-800">
+                        Other note: {it.materials.otherNote}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -879,6 +1141,22 @@ export function Operations({
           </div>
         )}
       </AdminDrawer>
+      {rejectionPhoto && (
+        <LightboxModal
+          media={{
+            title: rejectionPhoto.title,
+            subtitle: rejectionPhoto.subtitle,
+            content: (
+              <img
+                src={rejectionPhoto.url}
+                alt={rejectionPhoto.title}
+                className="w-full max-h-[80vh] object-contain rounded-lg"
+              />
+            ),
+          }}
+          onClose={() => setRejectionPhoto(null)}
+        />
+      )}
     </div>
   )
 }

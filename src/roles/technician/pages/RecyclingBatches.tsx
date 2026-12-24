@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Camera, ChevronDown, ChevronRight, ShieldAlert, Upload } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import { kg } from '@/lib/format'
 import { compressImage, simulateCameraPhoto } from '@/lib/image'
 import type { Materials } from '@/types'
@@ -65,7 +65,14 @@ export function RecyclingBatches() {
   )
 
   useEffect(() => {
-    setSelectedIds((prev) => prev.filter((id) => packableItems.some((it) => it.id === id)))
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => packableItems.some((it) => it.id === id))
+      if (next.length !== prev.length) {
+        setLockConfirmed(false)
+        return next
+      }
+      return prev
+    })
   }, [packableItems])
 
   useEffect(() => {
@@ -97,20 +104,20 @@ export function RecyclingBatches() {
       .filter((b) => {
         if (b.status !== tab) return false
         if (!qHist) return true
-        const recName = b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || ''
-        return `${b.id} ${b.status} ${recName} ${b.recyclerId} ${b.receipt.id} ${b.items.join(' ')}`
+        const recName = b.recyclerSnapshot?.name ?? ''
+        const recId = b.recyclerSnapshot?.id ?? ''
+        return `${b.id} ${b.status} ${recName} ${recId} ${b.receipt.id} ${b.items.join(' ')}`
           .toLowerCase()
           .includes(qHist)
       })
       .map((b) => {
-        const linked = data.items.filter((i) => b.items.includes(i.id))
-        const totals = aggregateMaterialsFromItems(linked)
-        return { batch: b, totalWeightKg: sumMaterialWeights(totals) }
+        return { batch: b, totalWeightKg: b.totalWeightKg }
       })
-  }, [data.batches, data.items, data.settings.recyclers, tab, qHist])
+  }, [data.batches, tab, qHist])
 
   const toggleItem = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    setLockConfirmed(false)
     setFormError('')
   }
 
@@ -118,6 +125,7 @@ export function RecyclingBatches() {
     const ids = filteredPackable.map((i) => i.id)
     if (allPackSelected) setSelectedIds((prev) => prev.filter((x) => !ids.includes(x)))
     else setSelectedIds((prev) => Array.from(new Set([...prev, ...ids])))
+    setLockConfirmed(false)
     setFormError('')
   }
 
@@ -128,9 +136,11 @@ export function RecyclingBatches() {
     setPhotoCompressing(true)
     setFormError('')
     try {
-      const url = await compressImage(file)
-      setPhotoUrl(url)
+      const blob = await compressImage(file)
+      const uploaded = await api.shared.uploadEvidence(blob)
+      setPhotoUrl(uploaded.url)
       setPhotoName(file.name)
+      setLockConfirmed(false)
     } catch (err) {
       setFormError((err as Error).message)
     } finally {
@@ -142,6 +152,7 @@ export function RecyclingBatches() {
     const url = simulateCameraPhoto(`NEW BATCH (${selectedIds.length} items)`, recyclerName)
     setPhotoUrl(url)
     setPhotoName(`handover_${Date.now().toString().slice(-4)}.jpg`)
+    setLockConfirmed(false)
     setFormError('')
   }
 
@@ -153,6 +164,7 @@ export function RecyclingBatches() {
     totalBatchWeight > 0
 
   const submitBatch = async () => {
+    setLockConfirmed(false)
     const ok = await run(async () => {
       const created = await api.tech.batch({
         ids: selectedIds,
@@ -162,11 +174,14 @@ export function RecyclingBatches() {
       setSelectedIds([])
       setPhotoUrl('')
       setPhotoName('')
+      setLockConfirmed(false)
       setPackingOpen(false)
       setTab('PENDING_ADMIN')
       setOpenBatchId(created.id)
     }, 'Recycling batch submitted for Admin confirmation')
-    if (ok) setConfirmOpen(false)
+    if (ok) {
+      setConfirmOpen(false)
+    }
   }
 
   const materialBreakdown = (mw: Partial<Materials>) =>
@@ -232,6 +247,7 @@ export function RecyclingBatches() {
           setFormError('Select items, an Authorized 3rd Party recycler, and upload a handover proof photo.')
           return
         }
+        setLockConfirmed(false)
         setConfirmOpen(true)
       }}
       className={
@@ -257,6 +273,7 @@ export function RecyclingBatches() {
             value={recyclerId}
             onChange={(e) => {
               setRecyclerId(e.target.value)
+              setLockConfirmed(false)
               setFormError('')
             }}
             className="w-full appearance-none h-10 pl-3 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-[13px] font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
@@ -279,7 +296,7 @@ export function RecyclingBatches() {
           <label htmlFor="proof-photo" className="text-[12px] font-semibold text-[#334155]">
             Handover Proof Photo <span className="text-red-500">*</span>
           </label>
-          {!photoCompressing && !photoUrl && (
+          {mockMode && !photoCompressing && !photoUrl && (
             <button
               type="button"
               onClick={handleSimulateCamera}
@@ -328,7 +345,8 @@ export function RecyclingBatches() {
             </button>
             <div className="px-3 py-1.5 bg-white border-t border-slate-200/90 flex items-center justify-between gap-2 text-[12px] tabular-nums">
               <span className="font-medium text-slate-600 truncate">
-                {photoName} · {formatKB(dataUrlBytes(photoUrl))}
+                {photoName} ·{' '}
+                {photoUrl.startsWith('data:') ? formatKB(dataUrlBytes(photoUrl)) : 'Verified upload'}
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -345,6 +363,7 @@ export function RecyclingBatches() {
                   onClick={() => {
                     setPhotoUrl('')
                     setPhotoName('')
+                    setLockConfirmed(false)
                   }}
                   className="font-semibold text-[#B91C1C] hover:underline"
                 >
@@ -661,7 +680,7 @@ export function RecyclingBatches() {
                         <CopyIdButton value={b.id} label="Batch ID" />
                       </div>
                       <div className="text-[12px] font-medium text-slate-700 truncate mt-0.5">
-                        {b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || b.recyclerId}
+                        {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 shrink-0 text-slate-500" />
@@ -721,10 +740,10 @@ export function RecyclingBatches() {
                       </td>
                       <td className="px-4 py-3.5 align-middle">
                         <div className="font-semibold text-[#0F172A]">
-                          {b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || b.recyclerId}
+                          {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'}
                         </div>
                         <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
-                          {b.recyclerId}
+                          {b.recyclerSnapshot?.id ?? '—'}
                         </div>
                       </td>
                       <td className="px-4 py-3.5 align-middle text-[12.5px] text-[#475569] tabular-nums">

@@ -1,22 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, Check, ChevronDown, Download } from 'lucide-react'
+import { Calendar, Check, ChevronDown, Download, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
-import {
-  CO2_FACTOR,
-  MONTH_NAMES,
-  MONTH_SHORT,
-  computeMaterialTotals,
-  mytDateParts,
-  sumItemWeight,
-} from '../components/adminMetrics'
-
-type PeriodMode = 'Yearly' | 'Monthly' | 'Custom'
-
-interface BarPoint {
-  label: string
-  kg: number
-  co2: number
-}
+import { categories } from '@/types'
+import { units } from '@/lib/format'
+import { CO2_FACTOR, MATERIAL_META, MONTH_NAMES, MONTH_SHORT } from '../components/adminMetrics'
+import { buildRealReport, downloadReportCsv, SIZE_META } from '../components/reportUtils'
 
 function niceScale(maxVal: number) {
   const safe = Math.max(maxVal, 4)
@@ -26,7 +14,13 @@ function niceScale(maxVal: number) {
   return { yMax, ticks }
 }
 
-function ImpactComboSvg({ bars, showPointLabels }: { bars: BarPoint[]; showPointLabels: boolean }) {
+function ImpactComboSvg({
+  bars,
+  showPointLabels,
+}: {
+  bars: { label: string; kg: number; co2: number }[]
+  showPointLabels: boolean
+}) {
   const W = 1080
   const H = 220
   const m = { top: 26, right: 20, bottom: 34, left: 56 }
@@ -82,7 +76,6 @@ function ImpactComboSvg({ bars, showPointLabels }: { bars: BarPoint[]; showPoint
           </g>
         )
       })}
-
       {pts.map((p) => (
         <g key={p.label}>
           <rect
@@ -117,7 +110,6 @@ function ImpactComboSvg({ bars, showPointLabels }: { bars: BarPoint[]; showPoint
           )}
         </g>
       ))}
-
       <path
         d={linePath}
         fill="none"
@@ -126,7 +118,6 @@ function ImpactComboSvg({ bars, showPointLabels }: { bars: BarPoint[]; showPoint
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-
       {pts.map((p) => (
         <g key={`dot-${p.label}`}>
           <circle
@@ -155,50 +146,65 @@ function ImpactComboSvg({ bars, showPointLabels }: { bars: BarPoint[]; showPoint
   )
 }
 
-function ImpactDonutSvg({
-  outcomes,
-  totalLabel,
+function OutcomeDonutSvg({
+  reusedCount,
+  recycledCount,
 }: {
-  outcomes: { name: string; count: number; pct: number; color: string }[]
-  totalLabel: string
+  reusedCount: number
+  recycledCount: number
 }) {
+  const total = reusedCount + recycledCount
   const size = 152
   const cx = 76
   const cy = 76
   const outerR = 68
   const innerR = 46
-  const total = outcomes.reduce((s, o) => s + o.count, 0) || 1
+  const slices = [
+    { name: 'Reused', count: reusedCount, color: '#214DDB' },
+    { name: 'Recycled', count: recycledCount, color: '#C25206' },
+  ]
   let cursor = -Math.PI / 2
 
   return (
     <svg viewBox={`0 0 ${size} ${size}`} width={150} height={150} className="shrink-0 block">
-      {outcomes.map((o) => {
-        if (o.count <= 0) return null
-        const angle = (o.count / total) * Math.PI * 2
-        if (angle >= Math.PI * 2 - 0.001) {
-          return (
-            <circle
-              key={o.name}
-              cx={cx}
-              cy={cy}
-              r={(outerR + innerR) / 2}
-              fill="none"
-              stroke={o.color}
-              strokeWidth={outerR - innerR}
-            />
-          )
-        }
-        const start = cursor
-        const end = cursor + angle
-        cursor = end
-        const p1 = { x: cx + outerR * Math.cos(start), y: cy + outerR * Math.sin(start) }
-        const p2 = { x: cx + outerR * Math.cos(end), y: cy + outerR * Math.sin(end) }
-        const p3 = { x: cx + innerR * Math.cos(end), y: cy + innerR * Math.sin(end) }
-        const p4 = { x: cx + innerR * Math.cos(start), y: cy + innerR * Math.sin(start) }
-        const large = angle > Math.PI ? 1 : 0
-        const d = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${outerR} ${outerR} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${innerR} ${innerR} 0 ${large} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`
-        return <path key={o.name} d={d} fill={o.color} />
-      })}
+      {total === 0 ? (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={(outerR + innerR) / 2}
+          fill="none"
+          stroke="#E2E8F0"
+          strokeWidth={outerR - innerR}
+        />
+      ) : (
+        slices.map((o) => {
+          if (o.count <= 0) return null
+          const angle = (o.count / total) * Math.PI * 2
+          if (angle >= Math.PI * 2 - 0.001) {
+            return (
+              <circle
+                key={o.name}
+                cx={cx}
+                cy={cy}
+                r={(outerR + innerR) / 2}
+                fill="none"
+                stroke={o.color}
+                strokeWidth={outerR - innerR}
+              />
+            )
+          }
+          const start = cursor
+          const end = cursor + angle
+          cursor = end
+          const p1 = { x: cx + outerR * Math.cos(start), y: cy + outerR * Math.sin(start) }
+          const p2 = { x: cx + outerR * Math.cos(end), y: cy + outerR * Math.sin(end) }
+          const p3 = { x: cx + innerR * Math.cos(end), y: cy + innerR * Math.sin(end) }
+          const p4 = { x: cx + innerR * Math.cos(start), y: cy + innerR * Math.sin(start) }
+          const large = angle > Math.PI ? 1 : 0
+          const d = `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${outerR} ${outerR} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${innerR} ${innerR} 0 ${large} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`
+          return <path key={o.name} d={d} fill={o.color} />
+        })
+      )}
       <text
         x={cx}
         y={cy - 1}
@@ -207,17 +213,17 @@ function ImpactDonutSvg({
         fontWeight={700}
         fill="#0F172A"
       >
-        {totalLabel}
+        {total}
       </text>
       <text
         x={cx}
         y={cy + 18}
         textAnchor="middle"
-        fontSize={13}
+        fontSize={12.5}
         fontWeight={500}
         fill="#475569"
       >
-        items
+        finalized
       </text>
     </svg>
   )
@@ -225,11 +231,13 @@ function ImpactDonutSvg({
 
 export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void }) {
   const { data } = useWorkspace()
-  const [period, setPeriod] = useState<PeriodMode>('Yearly')
-  const [year, setYear] = useState(2026)
-  const [month, setMonth] = useState(10) // November (0-indexed)
-  const [customStart, setCustomStart] = useState('2026-10-01')
-  const [customEnd, setCustomEnd] = useState('2026-12-31')
+  const nowYear = new Date(Date.now() + 8 * 3600_000).getUTCFullYear()
+  const nowMonth = new Date(Date.now() + 8 * 3600_000).getUTCMonth()
+  const [period, setPeriod] = useState<'Monthly' | 'Yearly' | 'Custom'>('Yearly')
+  const [year, setYear] = useState(nowYear)
+  const [month, setMonth] = useState(nowMonth)
+  const [customStart, setCustomStart] = useState(`${nowYear}-01-01`)
+  const [customEnd, setCustomEnd] = useState(`${nowYear}-12-31`)
   const [openMenu, setOpenMenu] = useState<'period' | 'year' | 'month' | null>(null)
   const barRef = useRef<HTMLElement>(null)
 
@@ -241,165 +249,66 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
     return () => document.removeEventListener('mousedown', close)
   }, [])
 
-  const computed = useMemo(() => {
-    const matchesPeriod = (isoStr: string) => {
-      const p = mytDateParts(isoStr)
-      if (period === 'Yearly') return p.year === year
-      if (period === 'Monthly') return p.year === year && p.month === month
-      return p.ymd >= customStart && p.ymd <= customEnd
-    }
+  const summary = useMemo(
+    () => buildRealReport(data.items, period, year, month, customStart, customEnd, MONTH_SHORT),
+    [data.items, period, year, month, customStart, customEnd],
+  )
 
-    const filteredItems = data.items.filter((i) => matchesPeriod(i.createdAt))
-    const reused = filteredItems.filter((i) => i.status === 'REUSED')
-    const recycled = filteredItems.filter((i) => i.status === 'RECYCLED')
-    const inLab = filteredItems.filter(
-      (i) => i.status !== 'REUSED' && i.status !== 'RECYCLED',
-    )
-    const diverted = [...reused, ...recycled]
-    const divertedKg = sumItemWeight(diverted)
-    const recycledKg = sumItemWeight(recycled)
-    const co2Kg = divertedKg * CO2_FACTOR
-    const periodConfirmedBatches = data.batches.filter(
-      (b) =>
-        b.status === 'CONFIRMED' &&
-        b.items.some((id) => recycled.some((i) => i.id === id)),
-    ).length
-    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-
-    // Build chart bars
-    let bars: BarPoint[] = []
-    if (period === 'Yearly') {
-      bars = MONTH_SHORT.map((lbl, idx) => {
-        const kg = sumItemWeight(
-          diverted.filter((i) => mytDateParts(i.createdAt).month === idx),
-        )
-        return { label: lbl, kg: Number(kg.toFixed(2)), co2: Number((kg * CO2_FACTOR).toFixed(1)) }
-      })
-    } else if (period === 'Monthly') {
-      const wkRanges = [
-        { label: `W1 (01–07 ${MONTH_SHORT[month]})`, from: 1, to: 7 },
-        { label: `W2 (08–14 ${MONTH_SHORT[month]})`, from: 8, to: 14 },
-        { label: `W3 (15–21 ${MONTH_SHORT[month]})`, from: 15, to: 21 },
-        { label: `W4 (22–${lastDay} ${MONTH_SHORT[month]})`, from: 22, to: lastDay },
-      ]
-      bars = wkRanges.map((w) => {
-        const kg = sumItemWeight(
-          diverted.filter((i) => {
-            const d = mytDateParts(i.createdAt).day
-            return d >= w.from && d <= w.to
-          }),
-        )
-        return { label: w.label, kg: Number(kg.toFixed(2)), co2: Number((kg * CO2_FACTOR).toFixed(1)) }
-      })
-    } else {
-      const monthBuckets = new Map<string, number>()
-      for (const i of diverted) {
-        const p = mytDateParts(i.createdAt)
-        const key = `${MONTH_SHORT[p.month]} ${p.year}`
-        monthBuckets.set(key, (monthBuckets.get(key) ?? 0) + (i.actualWeightKg ?? i.initialWeightKg ?? 0))
-      }
-      bars =
-        monthBuckets.size > 0
-          ? Array.from(monthBuckets.entries()).map(([label, kg]) => ({
-              label,
-              kg: Number(kg.toFixed(2)),
-              co2: Number((kg * CO2_FACTOR).toFixed(1)),
-            }))
-          : [{ label: `${customStart} → ${customEnd}`, kg: 0, co2: 0 }]
-    }
-
-    const materialStats = computeMaterialTotals(recycled)
-    const rejectedCount = period === 'Yearly' ? data.rejections.length : data.rejections.length > 0 ? 1 : 0
-    const outcomeTotal = reused.length + recycled.length + inLab.length + rejectedCount
-    const denom = Math.max(outcomeTotal, 1)
-    const outcomes = [
-      {
-        name: 'Reused',
-        count: reused.length,
-        pct: Math.round((reused.length / denom) * 100),
-        color: '#214DDB',
-      },
-      {
-        name: 'Recycled',
-        count: recycled.length,
-        pct: Math.round((recycled.length / denom) * 100),
-        color: '#C25206',
-      },
-      {
-        name: 'In Lab',
-        count: inLab.length,
-        pct: Math.round((inLab.length / denom) * 100),
-        color: '#0F766E',
-      },
-      {
-        name: 'Rejected',
-        count: rejectedCount,
-        pct: Math.round((rejectedCount / denom) * 100),
-        color: '#64748B',
-      },
-    ]
-
-    const title =
-      period === 'Yearly'
-        ? 'Annual Environmental Impact & Overview'
-        : period === 'Monthly'
-          ? 'Monthly Environmental Impact & Overview'
-          : 'Custom Environmental Impact & Overview'
-
-    const shortLabel =
-      period === 'Yearly'
-        ? String(year)
-        : period === 'Monthly'
-          ? `${MONTH_SHORT[month]} ${year}`
-          : 'Custom Range'
-
-    const rangeText =
-      period === 'Yearly'
-        ? `01 Jan – 31 Dec ${year} (MYT)`
-        : period === 'Monthly'
-          ? `01 ${MONTH_SHORT[month]} – ${lastDay} ${MONTH_SHORT[month]} ${year} (MYT)`
-          : `${customStart} → ${customEnd} (MYT)`
-
-    return {
-      title,
-      shortLabel,
-      rangeText,
-      divertedKg,
-      recycledKg,
-      co2Kg,
-      periodConfirmedBatches,
-      finalizedCount: diverted.length,
-      inLabCount: inLab.length,
-      bars,
-      materialStats,
-      outcomes,
-      outcomeTotal,
-    }
-  }, [data, period, year, month, customStart, customEnd])
+  const { report, totalItems, totalKg, rangeText, periodLabel, bars } = summary
+  const materialTotal =
+    MATERIAL_META.reduce((acc, m) => acc + units(report.materials[m.key]), 0) / 100
+  const maxMaterial = Math.max(
+    ...MATERIAL_META.map((m) => report.materials[m.key]),
+    0.01,
+  )
+  const confirmedBatchesCount = data.batches.filter((b) => b.status === 'CONFIRMED').length
+  const reusedPct = totalItems > 0 ? Math.round((report.REUSED.count / totalItems) * 100) : 0
+  const maxCategoryKg = Math.max(...categories.map((c) => report.categories[c].kg), 0.01)
+  const activeCategoryCount = categories.filter(
+    (c) => report.categories[c].count > 0 || report.categories[c].kg > 0,
+  ).length
+  const maxSizeKg = Math.max(...SIZE_META.map((s) => report.sizes[s.key].kg), 0.01)
+  const sizePalette: Record<(typeof SIZE_META)[number]['key'], { color: string; tint: string; border: string; name: string; dim: string }> = {
+    SMALL: { color: '#0F766E', tint: 'bg-teal-50/60', border: 'border-teal-200/80', name: 'Small', dim: '≤ 10 × 10 cm' },
+    MEDIUM: { color: '#214DDB', tint: 'bg-blue-50/60', border: 'border-blue-200/80', name: 'Medium', dim: '≤ 30 × 30 cm' },
+    LARGE: { color: '#C25206', tint: 'bg-orange-50/60', border: 'border-orange-200/80', name: 'Large', dim: '> 30 × 30 cm' },
+  }
+  const hazardPct = totalItems > 0 ? (report.hazardousCount / totalItems) * 100 : 0
+  const recycledPct = totalItems > 0 ? 100 - reusedPct : 0
 
   return (
     <div className="space-y-[16px] max-w-[1156px]">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
             Environmental Impact
           </h1>
           <span className="px-[9px] py-[4px] rounded-[5px] bg-[#E8EEF5] text-[#475569] text-[12px] font-semibold whitespace-nowrap">
-            CO₂ Factor v3.4 · 1.39 kg/kg
+            CO₂ Factor · {CO2_FACTOR} kg CO₂/kg
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => go?.('Reports & Export')}
-          className="h-[34px] px-[12px] rounded-[6px] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-[7px] transition whitespace-nowrap"
-        >
-          <Download className="w-[14px] h-[14px]" />
-          Export Data
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadReportCsv(summary)}
+            className="h-[34px] px-[12px] rounded-[6px] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-[7px] transition whitespace-nowrap"
+          >
+            <Download className="w-[14px] h-[14px]" />
+            Export CSV
+          </button>
+          {go && (
+            <button
+              type="button"
+              onClick={() => go('Reports & Export')}
+              className="h-[34px] px-[12px] rounded-[6px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold transition whitespace-nowrap"
+            >
+              Open Reports &amp; PDF
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Report Period Bar */}
+      {/* Period Filter Bar */}
       <section
         ref={barRef}
         className="relative bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm px-[15px] py-[11px] flex flex-wrap items-center gap-[12px]"
@@ -409,15 +318,13 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           <button
             type="button"
             onClick={() => setOpenMenu(openMenu === 'period' ? null : 'period')}
-            className={`h-[32px] min-w-[98px] px-[10px] rounded-[6px] bg-white border ${
-              openMenu === 'period' ? 'border-[#214DDB]' : 'border-[#CBD5E1]'
-            } text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2`}
+            className="h-[32px] min-w-[98px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2"
           >
             {period}
             <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
           </button>
           {openMenu === 'period' && (
-            <div className="absolute left-0 top-[calc(100%+6px)] w-[180px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-popover p-[5px] z-30 ap-pop-in">
+            <div className="absolute left-0 top-[calc(100%+6px)] w-[180px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[5px] z-30">
               {(['Yearly', 'Monthly', 'Custom'] as const).map((p) => (
                 <button
                   key={p}
@@ -445,16 +352,14 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             <button
               type="button"
               onClick={() => setOpenMenu(openMenu === 'year' ? null : 'year')}
-              className={`h-[32px] min-w-[84px] px-[10px] rounded-[6px] bg-white border ${
-                openMenu === 'year' ? 'border-[#214DDB]' : 'border-[#CBD5E1]'
-              } text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2 tabular-nums`}
+              className="h-[32px] min-w-[84px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2 tabular-nums"
             >
               {year}
               <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
             </button>
             {openMenu === 'year' && (
-              <div className="absolute left-0 top-[calc(100%+6px)] w-[150px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-popover p-[5px] z-30 ap-pop-in">
-                {[2026, 2025, 2024].map((y) => (
+              <div className="absolute left-0 top-[calc(100%+6px)] w-[140px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[5px] z-30">
+                {[nowYear, nowYear - 1, nowYear - 2].map((y) => (
                   <button
                     key={y}
                     type="button"
@@ -482,15 +387,13 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             <button
               type="button"
               onClick={() => setOpenMenu(openMenu === 'month' ? null : 'month')}
-              className={`h-[32px] min-w-[155px] px-[10px] rounded-[6px] bg-white border ${
-                openMenu === 'month' ? 'border-[#214DDB]' : 'border-[#CBD5E1]'
-              } text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2`}
+              className="h-[32px] min-w-[155px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2"
             >
               {MONTH_NAMES[month]} {year}
               <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
             </button>
             {openMenu === 'month' && (
-              <div className="absolute left-0 top-[calc(100%+6px)] w-[320px] max-w-[90vw] bg-white border border-[#DCE3EC] rounded-[9px] shadow-popover p-[6px] grid grid-cols-2 gap-[2px] z-30 ap-pop-in">
+              <div className="absolute left-0 top-[calc(100%+6px)] w-[320px] max-w-[90vw] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[6px] grid grid-cols-2 gap-[2px] z-30">
                 {MONTH_NAMES.map((mName, idx) => (
                   <button
                     key={mName}
@@ -540,16 +443,16 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             <span className="text-[12px] font-medium text-[#475569]">(MYT)</span>
           </div>
         ) : (
-          <span className="text-[13px] font-medium text-[#475569]">{computed.rangeText}</span>
+          <span className="text-[13px] font-medium text-[#475569]">{rangeText}</span>
         )}
       </section>
 
-      {/* Overview Card */}
+      {/* Overview KPIs + Chart */}
       <section className="bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm p-[17px] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-[17px] font-bold text-[#0F172A]">{computed.title}</h2>
-            <p className="text-[13px] font-medium text-[#475569] mt-0.5">{computed.rangeText}</p>
+            <h2 className="text-[17px] font-bold text-[#0F172A]">{periodLabel} · Live Totals</h2>
+            <p className="text-[13px] font-medium text-[#475569] mt-0.5">{rangeText}</p>
           </div>
           <div className="flex items-center gap-4 text-[12px] font-medium text-[#0F172A]">
             <span className="inline-flex items-center gap-1.5">
@@ -563,128 +466,342 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           </div>
         </div>
 
-        {/* Embedded 4 KPI Strip */}
         <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-[9px] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
           <div className="p-[14px_16px] space-y-1">
             <div className="text-[13px] font-medium text-[#475569]">Total Diverted Mass</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {computed.divertedKg.toFixed(2)} kg
+              {totalKg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#047857]">
-              Confirmed reuse + recycling
+              REUSED + CONFIRMED RECYCLED
             </div>
           </div>
           <div className="p-[14px_16px] space-y-1">
             <div className="text-[13px] font-medium text-[#475569]">Estimated CO₂ Saved</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {computed.co2Kg.toFixed(1)} kg
+              {report.co2Kg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#475569]">
-              Factor v3.4 (1.39 kg/kg)
+              1.39 kg CO₂ / kg
             </div>
           </div>
           <div className="p-[14px_16px] space-y-1">
-            <div className="text-[13px] font-medium text-[#475569]">Confirmed Recycled Mass</div>
+            <div className="text-[13px] font-medium text-[#475569]">Confirmed Recycled</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {computed.recycledKg.toFixed(2)} kg
+              {report.RECYCLED.kg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#475569]">
-              {computed.periodConfirmedBatches} confirmed{' '}
-              {computed.periodConfirmedBatches === 1 ? 'batch' : 'batches'}
+              {confirmedBatchesCount} confirmed batch{confirmedBatchesCount === 1 ? '' : 'es'}
             </div>
           </div>
           <div className="p-[14px_16px] space-y-1">
-            <div className="text-[13px] font-medium text-[#475569]">Finalized Items</div>
+            <div className="text-[13px] font-medium text-[#475569]">Finalized / Hazardous</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {computed.finalizedCount}
+              {totalItems}
             </div>
-            <div className="text-[12px] font-medium text-[#475569]">
-              {computed.inLabCount} currently active in lab
+            <div className="text-[12px] font-medium text-[#B91C1C]">
+              {report.hazardousCount} hazardous item{report.hazardousCount === 1 ? '' : 's'}
             </div>
           </div>
         </div>
 
-        {/* Combo Bar + Line Chart */}
-        <div className="overflow-x-auto nice-scroll pt-1">
+        <div className="overflow-x-auto pt-1">
           <div className="min-w-[540px] w-full">
-            <ImpactComboSvg bars={computed.bars} showPointLabels={period !== 'Yearly'} />
+            <ImpactComboSvg bars={bars} showPointLabels={period !== 'Yearly'} />
           </div>
         </div>
       </section>
 
-      {/* Bottom 2-Column Breakdown */}
+      {/* Two Canonical Outcomes & 5 Materials */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px]">
-        {/* Sorted Weight by Material (all 5 v1.2 materials) */}
         <section className="bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm p-[17px] space-y-4">
           <h3 className="text-[16px] font-bold text-[#0F172A]">
-            Sorted Weight by Material ({computed.shortLabel})
+            5 Recyclable Materials ({periodLabel})
           </h3>
           <div className="space-y-4 pt-1">
-            {computed.materialStats.rows.map((row) => (
-              <div
-                key={row.key}
-                className="grid grid-cols-[76px_1fr_114px] items-center gap-3 text-[13px] font-medium"
-              >
-                <span className="text-[#0F172A]">{row.name}</span>
-                <div className="h-[13px] rounded-[7px] bg-[#EEF2F7] overflow-hidden">
-                  <div
-                    className="h-full rounded-[7px]"
-                    style={{ width: `${row.bar}%`, background: row.color }}
-                  />
+            {MATERIAL_META.map((m) => {
+              const val = report.materials[m.key]
+              const pct = materialTotal > 0 ? (val / materialTotal) * 100 : 0
+              const barW = val > 0 ? Math.max(4, (val / maxMaterial) * 100) : 0
+              return (
+                <div
+                  key={m.key}
+                  className="grid grid-cols-[76px_1fr_114px] items-center gap-3 text-[13px] font-medium"
+                >
+                  <span className="text-[#0F172A]">{m.name}</span>
+                  <div className="h-[13px] rounded-[7px] bg-[#EEF2F7] overflow-hidden">
+                    <div
+                      className="h-full rounded-[7px]"
+                      style={{ width: `${barW}%`, background: m.color }}
+                    />
+                  </div>
+                  <span className="text-[#475569] text-right tabular-nums whitespace-nowrap">
+                    {val.toFixed(2)} kg · {pct.toFixed(1)}%
+                  </span>
                 </div>
-                <span className="text-[#475569] text-right tabular-nums whitespace-nowrap">
-                  {row.kgText} · {row.pctText}
-                </span>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
 
-        {/* Finalized Items by Outcome */}
         <section className="bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm p-[17px] space-y-3">
           <h3 className="text-[16px] font-bold text-[#0F172A]">
-            Finalized Items by Outcome ({computed.shortLabel})
+            Canonical Outcomes ({periodLabel})
           </h3>
           <div className="flex flex-col sm:flex-row items-center gap-6 pt-1">
-            <ImpactDonutSvg
-              outcomes={computed.outcomes}
-              totalLabel={String(computed.outcomeTotal)}
+            <OutcomeDonutSvg
+              reusedCount={report.REUSED.count}
+              recycledCount={report.RECYCLED.count}
             />
-            <div className="flex-1 w-full space-y-3">
-              {computed.outcomes.map((o) => (
-                <div
-                  key={o.name}
-                  className="flex items-center justify-between gap-2 text-[13px] font-medium"
-                >
-                  <span className="inline-flex items-center gap-2 text-[#0F172A]">
-                    <span
-                      className="w-[10px] h-[10px] rounded-[2px] shrink-0"
-                      style={{ background: o.color }}
-                    />
-                    {o.name}
+            <div className="flex-1 w-full space-y-3 text-[13px]">
+              <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                <div className="flex items-center justify-between font-bold text-[#0F172A]">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="w-[10px] h-[10px] rounded-[2px] bg-[#214DDB]" />
+                    REUSED
                   </span>
-                  <span className="text-[#475569] tabular-nums whitespace-nowrap">
-                    {o.count} · {o.pct}%
+                  <span className="tabular-nums">
+                    {report.REUSED.count} · {report.REUSED.kg.toFixed(2)} kg ({reusedPct}%)
                   </span>
                 </div>
-              ))}
+                <div className="pl-5 text-[12px] text-slate-600 flex justify-between tabular-nums">
+                  <span>Direct Reuse</span>
+                  <span>
+                    {report.REUSED.directReuse.count} · {report.REUSED.directReuse.kg.toFixed(2)} kg
+                  </span>
+                </div>
+                <div className="pl-5 text-[12px] text-slate-600 flex justify-between tabular-nums">
+                  <span>Repaired to Reuse</span>
+                  <span>
+                    {report.REUSED.repaired.count} · {report.REUSED.repaired.kg.toFixed(2)} kg
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-3 flex items-center justify-between font-bold text-[#0F172A]">
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-[10px] h-[10px] rounded-[2px] bg-[#C25206]" />
+                  RECYCLED
+                </span>
+                <span className="tabular-nums">
+                  {report.RECYCLED.count} · {report.RECYCLED.kg.toFixed(2)} kg ({recycledPct}%)
+                </span>
+              </div>
             </div>
           </div>
         </section>
       </div>
 
-      {/* Attribution Scope Callout */}
-      <section className="relative bg-[#EEF3F9] rounded-[7px] overflow-hidden flex items-start gap-3 px-[14px] py-[14px] pl-[18px]">
-        <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-[#214DDB]" />
-        <span className="w-[17px] h-[17px] rounded-full border border-[#214DDB] text-[#214DDB] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-          i
-        </span>
-        <p className="text-[13px] font-medium text-[#0F172A] leading-[21px]">
-          Public totals cover campus-wide diverted mass, CO₂ saved and finalized items. Campus
-          users see their own impact, tier and eco-badges. Historical totals use the factor in
-          effect at the time. Recycled items count only after an admin confirms the batch.
-        </p>
-      </section>
+      {/* 9 Categories & 3 Size Tiers */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[18px] items-stretch">
+        <section className="lg:col-span-7 bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm flex flex-col overflow-hidden">
+          <div className="px-[17px] py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[16px] font-bold text-[#0F172A]">
+                Breakdown by 9 Canonical Categories
+              </h3>
+              <p className="text-[12px] font-medium text-[#64748B] mt-0.5 tabular-nums">
+                {activeCategoryCount} of {categories.length} categories active in {periodLabel}
+              </p>
+            </div>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#334155] tabular-nums">
+              {totalItems} item{totalItems === 1 ? '' : 's'} · {totalKg.toFixed(2)} kg
+            </span>
+          </div>
+
+          <div className="px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_110px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_110px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+            <span>Category</span>
+            <span className="hidden sm:block">Share</span>
+            <span className="text-right">Items</span>
+            <span className="text-right">Weight · %</span>
+          </div>
+
+          <div className="flex-1 divide-y divide-[#F1F5F9]">
+            {categories.map((c) => {
+              const row = report.categories[c]
+              const hasData = row.count > 0 || row.kg > 0
+              const pct = totalKg > 0 ? (row.kg / totalKg) * 100 : 0
+              const barW = row.kg > 0 ? Math.max(4, (row.kg / maxCategoryKg) * 100) : 0
+              return (
+                <div
+                  key={c}
+                  className={`px-[17px] py-2.5 grid grid-cols-[minmax(120px,1.2fr)_54px_110px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_110px] items-center gap-3 text-[13px] transition-colors ${
+                    hasData ? 'hover:bg-[#F8FAFC]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <span
+                    className={`truncate flex items-center gap-2 ${
+                      hasData ? 'font-semibold text-[#0F172A]' : 'font-medium text-[#64748B]'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        hasData ? 'bg-[#214DDB]' : 'bg-[#CBD5E1]'
+                      }`}
+                    />
+                    <span className="truncate">{c}</span>
+                  </span>
+                  <div className="hidden sm:block h-[9px] rounded-[5px] bg-[#EEF2F7] overflow-hidden">
+                    <div
+                      className="h-full rounded-[5px] bg-[#214DDB] transition-all"
+                      style={{ width: `${barW}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`text-right tabular-nums ${
+                      hasData ? 'font-bold text-[#0F172A]' : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    {row.count}
+                  </span>
+                  <span className="text-right tabular-nums whitespace-nowrap">
+                    <strong className={hasData ? 'text-[#0F172A]' : 'font-medium text-[#94A3B8]'}>
+                      {row.kg.toFixed(2)} kg
+                    </strong>
+                    <span className="text-[11.5px] text-[#64748B] ml-1.5 inline-block w-[38px] text-right">
+                      {pct.toFixed(0)}%
+                    </span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="px-[17px] py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between text-[12.5px] tabular-nums">
+            <span className="font-semibold text-[#475569]">Total Finalized</span>
+            <span className="font-bold text-[#0F172A]">
+              {totalItems} item{totalItems === 1 ? '' : 's'} · {totalKg.toFixed(2)} kg (
+              {totalKg > 0 ? '100%' : '0%'})
+            </span>
+          </div>
+        </section>
+
+        <section className="lg:col-span-5 bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm flex flex-col overflow-hidden">
+          <div className="px-[17px] py-3.5 border-b border-[#E2E8F0]">
+            <h3 className="text-[16px] font-bold text-[#0F172A]">
+              Breakdown by 3 Size Tiers
+            </h3>
+            <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
+              Weight distribution across canonical intake dimensions
+            </p>
+          </div>
+
+          <div className="flex-1 p-[17px] flex flex-col gap-4">
+            {/* Stacked proportion bar */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#64748B] tabular-nums">
+                <span>Mass Proportion</span>
+                <span>{totalKg.toFixed(2)} kg total</span>
+              </div>
+              <div className="h-[12px] rounded-[6px] bg-[#EEF2F7] overflow-hidden flex gap-px">
+                {SIZE_META.map((s) => {
+                  const pct = totalKg > 0 ? (report.sizes[s.key].kg / totalKg) * 100 : 0
+                  if (pct <= 0) return null
+                  return (
+                    <div
+                      key={s.key}
+                      title={`${sizePalette[s.key].name}: ${pct.toFixed(1)}%`}
+                      style={{ width: `${pct}%`, background: sizePalette[s.key].color }}
+                      className="h-full transition-all first:rounded-l-[6px] last:rounded-r-[6px]"
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* 3 Tier Cards matching Outcome cards above */}
+            <div className="space-y-2.5 flex-1">
+              {SIZE_META.map((s) => {
+                const meta = sizePalette[s.key]
+                const tier = report.sizes[s.key]
+                const hasData = tier.count > 0 || tier.kg > 0
+                const pct = totalKg > 0 ? (tier.kg / totalKg) * 100 : 0
+                const barW = tier.kg > 0 ? Math.max(4, (tier.kg / maxSizeKg) * 100) : 0
+                return (
+                  <div
+                    key={s.key}
+                    className={`rounded-lg border p-3 space-y-2 transition-colors ${
+                      hasData ? `${meta.border} ${meta.tint}` : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[13px]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-[10px] h-[10px] rounded-[2px] shrink-0"
+                          style={{ background: hasData ? meta.color : '#CBD5E1' }}
+                        />
+                        <span className="font-bold text-[#0F172A]">{meta.name}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-white/80 border border-[#E2E8F0] text-[11px] font-medium text-[#64748B] whitespace-nowrap">
+                          {meta.dim}
+                        </span>
+                      </div>
+                      <span className="text-right tabular-nums whitespace-nowrap">
+                        <strong className={hasData ? 'text-[#0F172A]' : 'text-[#94A3B8]'}>
+                          {tier.kg.toFixed(2)} kg
+                        </strong>
+                        <span className="text-[11.5px] text-[#64748B] ml-1.5">
+                          ({pct.toFixed(0)}%)
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 h-[7px] rounded-full bg-white border border-[#E2E8F0]/80 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${barW}%`, background: meta.color }}
+                        />
+                      </div>
+                      <span className="text-[11.5px] font-semibold text-[#475569] tabular-nums whitespace-nowrap w-[52px] text-right">
+                        {tier.count} item{tier.count === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Hazardous Summary Card */}
+            <div
+              className={`rounded-lg border p-3.5 flex items-center justify-between gap-3 ${
+                report.hazardousCount > 0
+                  ? 'border-[#FECACA] bg-[#FEF2F2]'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC]'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                    report.hazardousCount > 0
+                      ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                      : 'bg-white border border-[#E2E8F0] text-[#64748B]'
+                  }`}
+                >
+                  <ShieldAlert className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div
+                    className={`text-[13px] font-bold ${
+                      report.hazardousCount > 0 ? 'text-[#991B1B]' : 'text-[#0F172A]'
+                    }`}
+                  >
+                    Hazardous Items Processed
+                  </div>
+                  <div className="text-[11.5px] text-[#64748B]">
+                    Fireproof containment · {hazardPct.toFixed(0)}% of finalized items
+                  </div>
+                </div>
+              </div>
+              <strong
+                className={`text-[22px] font-extrabold tabular-nums shrink-0 ${
+                  report.hazardousCount > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'
+                }`}
+              >
+                {report.hazardousCount}
+              </strong>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

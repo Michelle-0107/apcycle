@@ -1,71 +1,47 @@
-> **Flagged stale on 2026-12-01.** The "Not covered yet" section below says My Items, the queue, the leaderboard, and the Collector/Technician/Admin areas "still use data written into App.tsx." That's no longer accurate: `App.tsx` now only routes between role apps and holds no inline data. Per-role mock data instead lives in each role's own `data.ts` (e.g. `src/roles/admin/data.ts`), and some pages (e.g. `LeaderboardPage.tsx`) define their mock arrays inline in the component file itself. The rest of this document — the points model, the `mockApi.ts`/`localStorage`-backed redeem flow, and the file list — was checked against the current `src/data/**` and `src/services/**` and is accurate. This note flags the inaccuracy per the repo's docs-reorg task; it hasn't been rewritten to match current reality.
+# APCycle v3 Data Layer
 
-# APCycle prototype data layer
+This document describes the frontend data layer shared across Campus User, Collector, Technician, Admin, and Anonymous Guest flows. For the exact REST endpoint specification and DTO definitions, see [api-contract.md](./api-contract.md).
 
-The Campus User area runs on shared state backed by `localStorage`, so the prototype behaves
-like a real app: redeeming a reward changes points, stock, history and notifications, and the
-changes survive a page refresh.
+## Core Files
 
-## Files
-
-| File | What it does |
+| File | Responsibility |
 |---|---|
-| `src/types/domain.ts` (re-exported via `@/types`) | Data shapes (`User`, `Reward`, `Redemption`, `PointsEntry`, `AppNotification`). Written to match what a backend API would return. |
-| `src/data/seed.ts` | Starting data for the demo. |
-| `src/data/tiers.ts` | Tier thresholds. `getTier()` works out the tier from `lifetimePoints`. |
-| `src/services/mockApi.ts` | Fake API. Every function is `async`, reads and writes `localStorage` (key `apcycle.demo.state`), and waits about 300 ms to feel like a network call. |
-| `src/state/AppContext.tsx` | `AppProvider` and `useAppState()`. Screens read data and call actions from here. |
-| `src/lib/format.ts` | Date, relative-time and points formatting. |
+| `src/types/domain.ts` | Canonical v3 domain models (`Account`, `Item`, `Slot`, `Booking`, `Ticket`, `QueueBoard`, `Handover`, `RecyclingBatch`, `CatalogReward`, `DigitalVoucher`, `Settings`, `EnvironmentalReport`, etc.). |
+| `src/services/contract.ts` | `ApcycleApi` TypeScript contract, `ApiError` (including `code?: 'ACCOUNT_BANNED'`), `QueueTicket`, `QueueSubscription`, `Evidence`, `Challenge`. |
+| `src/services/index.ts` | Exports `api` (switches between `mockApi` and `httpApi` via `VITE_DATA_MODE`), `mockMode`, and `watchQueue`. |
+| `src/services/mockApi.ts` | Browser-persisted mock backend implementing all v3 invariants (MYT cutoffs, row-like guards, 2-decimal precision, immutable batch snapshots). |
+| `src/services/httpApi.ts` | Fetch client targeting `/api/v3/*` with cookie credentials, plus `watchQueue()` realtime invalidation with 2.5s polling fallback. |
+| `src/state/AppContext.tsx` | `Workspace` context subscribing via `watchQueue`, exposing `data`, `run()`, `ask()`, `pending`, `unread`, `signOut`, and `switchUser`. |
+| `src/lib/format.ts` | Shared helpers: `beforeBookingCutoff`, `claimLimit`, `precise`, `units`, `settlement`, `environmentalReport`, `myt`, `kg`, `rm`. |
+| `src/data/tiers.ts` | Lifetime Eco-Points Recycler tier thresholds (`Bronze` 500, `Silver` 1,000, `Gold` 3,000). |
 
-## Two kinds of points
+## Points & Balances Model
 
-- `lifetimePoints` only goes up. It decides the tier and the Dashboard progress bar.
-- `availablePoints` is the spending balance. Redeeming a reward lowers it.
+- **Campus User:**
+  - `ecoPoints`: Lifetime score credited once on Technician disposition (`Math.max(1, Math.round(weightKg * rate))`, where `settings.eco` defines `directReuse`, `repairedToReuse`, and `recycled` in `pts/kg`). Never deducted.
+  - `rewardPoints`: Credited 1:1 alongside `ecoPoints`. Deducted only when redeeming digital vouchers.
+  - Anonymous guests (`donorUserId === null`) always earn `0` points.
+- **Collector:**
+  - `depositStakePts`: Virtual stake starting at `75 pts` (un-redeemable). Controls weekly slot claim cap via `claimLimit(stake) = min(3, floor(stake / 25))`.
+  - `opsPointsBalance`: Redeemable balance (`1 pt = RM 1.00`, up to 2 decimals) refilled only after stake reaches `75`.
+- **Technician:**
+  - `opsPointsBalance`: Earned on first final disposition only if completed within SLA (`+10` Repaired / `+5` Direct Reuse / `+3` Recycle, configurable in `settings.tech`).
 
-Seed values: lifetime 1,240 (Silver), available 740. The 500-point difference is the
-tumbler redeemed on 2 Nov and already claimed.
+## Digital Vouchers (No Physical Merch Pickup)
 
-## Redeem flow (`mockApi.redeemReward`)
+- Rewards catalog (`CatalogReward`) contains **digital vouchers & passes only** (`Cafeteria Voucher`, `Bookshop Voucher`, `Workshop Pass`, `Digital Voucher`).
+- `api.campus.redeem({ id })` deducts `rewardPoints`, decrements stock, and immediately issues a `DigitalVoucher` (`ACTIVE`, with `expiresAt`).
+- Expired vouchers (`EXPIRED`) disable QR display in the UI. Vouchers are presented directly to participating campus outlets; there is no Admin pickup QR scanning workflow.
 
-1. Checks the reward exists, has stock and that `availablePoints` covers the cost. Otherwise it throws an `ApiError` (`NOT_FOUND`, `OUT_OF_STOCK`, `INSUFFICIENT_POINTS`), and the dialog shows the message.
-2. Subtracts the cost from `availablePoints`. `lifetimePoints` is left alone.
-3. Reduces the reward's `stock` by 1.
-4. Adds a redemption to the top of My Redemptions with a claim code (the redemption ID, e.g. `RDM-00482`). There is no approval step:
-   - `fulfillment: 'digital'` (cafeteria voucher) starts as `Ready to Use`.
-   - `fulfillment: 'pickup'` (tote, tumbler, organizer) starts as `Ready for Pickup`, with `claimLocation` saying where.
-5. Adds a negative entry to the top of Points History.
-6. Adds an unread notification with the code and where to use or collect it.
+## Queue Sync, Photo Sync & Evidence
 
-The student then sees the code and its QR straight away, and can reopen it from My Redemptions with **Show code**.
+- Live queue updates (`CALLED`, `SKIPPED`, `EVICTED`) are **never** stored in `notifications`. `Workspace` and `GuestQueueTicket` subscribe through `watchQueue()` (2.5s polling fallback when disconnected).
+- Booth/item tags are **plain-text only** (`APC-XXXXXX`) — Technicians confirm handovers via checklist without QR/barcode scanning.
+- Same-account phone photo sync polls `api.collector.getPendingPhoto()` every 2 seconds and clears `pending_photos` on submission. Evidence images must be JPEG, PNG, or WebP under 500 KB and at most 1600px max dimension.
+- Simulated camera capture buttons render only when `mockMode` is true (`VITE_DATA_MODE !== 'api'`).
 
-## Claiming (`mockApi.claimRedemption`)
+## Environmental Impact & Reports
 
-Staff scan or type the code, and the status becomes `Claimed` with a `claimedAt` time. There's no
-staff screen calling this yet. Suggested endpoint: `POST /redemptions/{code}/claim`.
-
-## Resetting the demo
-
-Profile menu (top right) > **Reset demo data** > confirm. Everything returns to `seed.ts`.
-Clearing the site's storage in the browser does the same thing.
-
-If you change the data shape, bump `SCHEMA_VERSION` in `seed.ts`. Saved data with an older
-version is thrown away and reseeded, so teammates never load a broken shape.
-
-## Moving to a real backend
-
-Keep the function names and return types in `mockApi.ts` and replace each body with an HTTP call, for example:
-
-| Function | Suggested endpoint |
-|---|---|
-| `fetchState()` | `GET /me/state` |
-| `redeemReward(id)` | `POST /rewards/{id}/redeem` returns `{ data, redemption }` |
-| `markNotificationRead(id)` | `PATCH /notifications/{id}` with `{ read: true }` |
-| `markAllNotificationsRead()` | `POST /notifications/read-all` |
-
-On the server, do the redeem steps in one transaction so stock and points can't drift apart.
-Remove `resetDemoData()` in production. The screens and `AppContext` don't need to change.
-
-## Not covered yet
-
-My Items, the queue, the leaderboard and the Collector, Technician and Admin areas still use
-data written into `App.tsx`. They can move into the same store later.
+- Impact dashboards, CSV exports, and printable PDF reports all reuse `environmentalReport()` from `src/lib/format.ts`.
+- Only `REUSED` (nested `directReuse` + `repaired`) and `RECYCLED` items are aggregated, with `1.39 kg CO₂ / kg`, 9 canonical categories, 3 size tiers, hazardous item count, and 5 recyclable materials (`metalsKg`, `plasticsKg`, `pcbKg`, `batteriesKg`, `otherKg`).
+- No salvage parts, DOE manifest filings, or monetary revenue fields exist in APCycle v3.

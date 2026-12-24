@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { kg, myt } from '@/lib/format'
+import { kg, myt, precise } from '@/lib/format'
 import type { DataWipeStatus, Item, Materials, Track } from '@/types'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -31,10 +31,8 @@ import {
   formatMYTShort,
   getLiveSlaMeta,
   MATERIAL_FIELDS,
-  round2,
   SlaText,
   StageBadge,
-  sumMaterialGrams,
   sumMaterialWeights,
   toGrams,
 } from '@/shared/components/BatchArtifacts'
@@ -138,8 +136,9 @@ export function ItemDetailPage({
 
   const nowMs = Date.now()
   const sla = getLiveSlaMeta(item, nowMs)
-  const effectiveWeight = weightInput.trim() === '' ? NaN : round2(Number(weightInput))
-  const weightValid = !badWeightInput && Number.isFinite(effectiveWeight) && effectiveWeight > 0
+  const rawWeight = weightInput.trim() === '' ? NaN : Number(weightInput)
+  const effectiveWeight = precise(rawWeight) ? rawWeight : NaN
+  const weightValid = !badWeightInput && precise(rawWeight) && rawWeight > 0
   const weightInvalid = badWeightInput || (weightInput.trim() !== '' && !weightValid)
   const weightDirty =
     canEditWeight &&
@@ -166,9 +165,9 @@ export function ItemDetailPage({
   const projectedOnTime = Boolean(item.slaDueAt && nowMs <= Date.parse(item.slaDueAt))
 
   const [repairPts, reusePts, recyclePts] = data.settings.tech
-  const [ecoReuse, ecoRepair, ecoRecycle] = data.settings.eco
+  const { directReuse: ecoReuse, repairedToReuse: ecoRepair, recycled: ecoRecycle } = data.settings.eco
   const techPtsFor = (action: string) =>
-    action === 'REPAIRED_TO_REUSE' || action === 'BER_RECYCLE'
+    action === 'REPAIRED_TO_REUSE'
       ? repairPts
       : action === 'DIRECT_REUSE'
         ? reusePts
@@ -179,23 +178,37 @@ export function ItemDetailPage({
       : action === 'DIRECT_REUSE'
         ? ecoReuse
         : ecoRecycle
+  const projectedUserPts = (action: string) =>
+    item.donorUserId === null || !weightValid
+      ? 0
+      : Math.max(1, Math.round(effectiveWeight * ecoPtsFor(action)))
 
-  // Exact integer-gram validation (toGrams = Math.round(kg * 100))
+  // Exact integer-gram validation (toGrams = Math.round(kg * 100)) — NO blank-to-0 coercion
   const currentGrams = weightValid ? toGrams(effectiveWeight) : 0
   const remainingGrams = currentGrams
 
+  const allMatsEntered = MATERIAL_FIELDS.every((mf) => matDraft[mf.key].trim() !== '')
+  const allMatsPrecise = MATERIAL_FIELDS.every((mf) => {
+    const raw = matDraft[mf.key].trim()
+    if (raw === '') return false
+    const n = Number(raw)
+    return precise(n) && n >= 0
+  })
   const parsedMats: Materials = {
-    metalsKg: matDraft.metalsKg === '' ? 0 : round2(parseFloat(matDraft.metalsKg)),
-    plasticsKg: matDraft.plasticsKg === '' ? 0 : round2(parseFloat(matDraft.plasticsKg)),
-    pcbKg: matDraft.pcbKg === '' ? 0 : round2(parseFloat(matDraft.pcbKg)),
-    batteriesKg: matDraft.batteriesKg === '' ? 0 : round2(parseFloat(matDraft.batteriesKg)),
-    otherKg: matDraft.otherKg === '' ? 0 : round2(parseFloat(matDraft.otherKg)),
+    metalsKg: allMatsPrecise ? Number(matDraft.metalsKg.trim()) : 0,
+    plasticsKg: allMatsPrecise ? Number(matDraft.plasticsKg.trim()) : 0,
+    pcbKg: allMatsPrecise ? Number(matDraft.pcbKg.trim()) : 0,
+    batteriesKg: allMatsPrecise ? Number(matDraft.batteriesKg.trim()) : 0,
+    otherKg: allMatsPrecise ? Number(matDraft.otherKg.trim()) : 0,
     otherNote: matDraft.otherNote.trim() || null,
   }
-  const allMatsNonNeg = MATERIAL_FIELDS.every(
-    (mf) => Number.isFinite(parsedMats[mf.key]) && (matDraft[mf.key] === '' || Number(matDraft[mf.key]) >= 0),
-  )
-  const matSumGrams = allMatsNonNeg ? sumMaterialGrams(parsedMats) : 0
+  const allMatsNonNeg = allMatsEntered && allMatsPrecise
+  const matSumGrams = MATERIAL_FIELDS.reduce((sum, mf) => {
+    const raw = matDraft[mf.key].trim()
+    if (raw === '') return sum
+    const n = Number(raw)
+    return Number.isFinite(n) && n >= 0 ? sum + toGrams(n) : sum
+  }, 0)
   const matDiffGrams = matSumGrams - remainingGrams
   const matExactMatch =
     allMatsNonNeg && matSumGrams > 0 && remainingGrams > 0 && matSumGrams === remainingGrams
@@ -574,11 +587,25 @@ export function ItemDetailPage({
               <dl className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {[
                   ['Disposition Path', item.outcome ? DISPOSITION_LABELS[item.outcome] : '—'],
-                  ['SLA Outcome', <SlaText sla={sla} />],
+                  [
+                    'SLA Outcome',
+                    item.slaEvaluated ? (
+                      <Pill tone={item.slaOutcome === 'ON_TIME' ? 'emerald' : 'red'}>
+                        {item.slaOutcome === 'ON_TIME' ? 'On Time' : 'Overdue'}
+                      </Pill>
+                    ) : (
+                      <SlaText sla={sla} />
+                    ),
+                  ],
                   ['Net Weight', item.actualWeightKg !== null ? kg(item.actualWeightKg) : '—'],
                   ['Data Wipe', wipeText],
-                  ['Tech Ops Points', `+${item.outcome ? techPtsFor(item.outcome) : 0}`],
-                  ['Student Eco-Points', `+${item.outcome ? ecoPtsFor(item.outcome) : 0}`],
+                  ['Tech Ops Points', `${item.settledOpsPoints > 0 ? '+' : ''}${item.settledOpsPoints} pts`],
+                  [
+                    'Donor Points',
+                    item.donorUserId === null
+                      ? 'Anonymous Guest (0 pts)'
+                      : `+${item.settledEcoPoints} Eco · +${item.settledRewardPoints} Reward`,
+                  ],
                 ].map(([label, value]) => (
                   <div key={label as string}>
                     <dt className="text-slate-500">{label}</dt>
@@ -625,7 +652,7 @@ export function ItemDetailPage({
             <>
               {item.isHazardous && (
                 <div className="rounded-lg bg-red-50 text-red-800 border border-red-200 p-3 text-[12px] font-semibold">
-                  Hazardous · {data.settings.hazardHours}h SLA · Direct recycle only. No data wipe or salvage.
+                  Hazardous · {data.settings.hazardHours}h SLA · Direct recycle only. Data wipe exempt.
                 </div>
               )}
 
@@ -692,7 +719,7 @@ export function ItemDetailPage({
                       )}
                       {weightInvalid && (
                         <p role="alert" className="text-red-700 text-[12px]">
-                          Weight must be greater than 0.00 kg
+                          Enter a valid weight greater than 0.00 kg (max 2 decimal places).
                         </p>
                       )}
                       <p className="text-[12px] text-slate-500">
@@ -847,19 +874,21 @@ export function ItemDetailPage({
                                 >
                                   {mf.shortLabel}
                                 </label>
-                                {allMatsNonNeg && remainingGrams > 0 && matDiffGrams < 0 && (
+                                {remainingGrams > 0 && matDiffGrams < 0 && (
                                   <button
                                     type="button"
                                     aria-label={`Fill ${mf.shortLabel} with remaining ${kg(-matDiffGrams / 100)}`}
                                     className="text-[11.5px] font-semibold text-[#1D4ED8] tabular-nums hover:underline py-0.5"
                                     onClick={() =>
-                                      setMatDraft((prev) => ({
-                                        ...prev,
-                                        [mf.key]: (
-                                          (toGrams(parsedMats[mf.key]) - matDiffGrams) /
-                                          100
-                                        ).toFixed(2),
-                                      }))
+                                      setMatDraft((prev) => {
+                                        const curVal =
+                                          prev[mf.key].trim() === '' ? 0 : Number(prev[mf.key].trim())
+                                        const curGrams = Number.isFinite(curVal) && curVal >= 0 ? toGrams(curVal) : 0
+                                        return {
+                                          ...prev,
+                                          [mf.key]: ((curGrams - matDiffGrams) / 100).toFixed(2),
+                                        }
+                                      })
                                     }
                                   >
                                     Fill +{(Math.abs(matDiffGrams) / 100).toFixed(2)}
@@ -904,7 +933,11 @@ export function ItemDetailPage({
                             <strong>
                               {matExactMatch
                                 ? 'Exact Match'
-                                : `${matDiffGrams > 0 ? '+' : ''}${(matDiffGrams / 100).toFixed(2)} kg`}
+                                : !allMatsEntered
+                                  ? 'Enter all 5 fields (use 0.00)'
+                                  : !allMatsPrecise
+                                    ? 'Max 2 decimal places'
+                                    : `${matDiffGrams > 0 ? '+' : ''}${(matDiffGrams / 100).toFixed(2)} kg`}
                             </strong>
                           </div>
                         </div>
@@ -962,9 +995,11 @@ export function ItemDetailPage({
                   {closing && selectedAction && (
                     <p className="bg-blue-50 border border-blue-200/60 rounded-lg px-3 py-2.5 text-[13px] text-blue-900 font-semibold tabular-nums">
                       {isRecycle ? 'Awaiting Batch' : 'Reused'} ·{' '}
-                      {projectedOnTime ? 'On-time' : 'Overdue'} ·{' '}
-                      {projectedOnTime ? `+${techPtsFor(selectedAction)}` : '0'} Tech pts · +
-                      {ecoPtsFor(selectedAction)} Student Eco-pts
+                      {projectedOnTime ? 'On Time' : 'Overdue'} ·{' '}
+                      {projectedOnTime ? `+${techPtsFor(selectedAction)}` : '0'} Tech pts ·{' '}
+                      {item.donorUserId === null
+                        ? 'Anonymous Guest (0 pts)'
+                        : `+${projectedUserPts(selectedAction)} Eco & +${projectedUserPts(selectedAction)} Reward pts`}
                     </p>
                   )}
 

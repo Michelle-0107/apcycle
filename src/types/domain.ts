@@ -3,17 +3,30 @@ export type TierName = 'Bronze' | 'Silver' | 'Gold'
 export type UserRole = 'ADMIN' | 'COLLECTOR' | 'TECHNICIAN' | 'CAMPUS_USER'
 export type AccountStatus = 'INVITED' | 'ACTIVE' | 'DEACTIVATED' | 'SUSPENDED' | 'BANNED'
 export type ISO = string
-export interface Account {
+export type EmailPurpose =
+  | 'SIGNUP_VERIFICATION'
+  | 'PASSWORD_RESET'
+  | 'STAFF_INVITE'
+  | 'URGENT_BOOTH_CLOSURE'
+export type CampusAccount = AccountDetails & {
+  role: 'CAMPUS_USER'
+  status: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
+  strikeCount: number
+}
+export type StaffAccount = AccountDetails & {
+  role: Exclude<UserRole, 'CAMPUS_USER'>
+  status: 'ACTIVE' | 'DEACTIVATED' | 'INVITED'
+  strikeCount: null
+}
+export type Account = CampusAccount | StaffAccount
+interface AccountDetails {
   id: string
   accountCode: string
   campusId?: string
   name: string
   email: string
-  role: UserRole
-  status: AccountStatus
   createdAt: ISO
   verified: boolean
-  strikeCount: number | null
   strikes: {
     id: string
     at: ISO
@@ -63,7 +76,15 @@ export interface Intake extends Device {
   photo: string
 }
 
-export interface Item extends Intake {
+export interface Settlement {
+  slaEvaluated: boolean
+  slaOutcome: 'ON_TIME' | 'OVERDUE' | null
+  disposedAt: ISO | null
+  settledEcoPoints: number
+  settledRewardPoints: number
+  settledOpsPoints: number
+}
+export interface Item extends Intake, Settlement {
   id: string
   donorUserId: string | null
   donorName?: string
@@ -102,6 +123,7 @@ export interface Slot {
   dropReason?: string
   missed?: boolean
   emptySlotsAtLock?: number
+  emergencyReady?: boolean
 }
 export interface Booking {
   id: string
@@ -116,7 +138,13 @@ export interface Booking {
     rejectionId?: string
   })[]
 }
+export interface QueueBoard {
+  nowCalling: string | null
+  position: number | null
+  upNext: string[]
+}
 export interface Ticket {
+  ticketCode: string
   id: string
   slotId: string
   visitor: string
@@ -147,13 +175,21 @@ export interface Handover {
   submittedAt: ISO
   confirmedAt: ISO | null
   items: string[]
+  itemCount?: number
 }
 export interface RecyclingBatch {
   id: string
   techId: string
   items: string[]
+  submittedAt: ISO
   recyclerId: string
   recyclerSnapshot: { id: string; name: string }
+  itemSnapshots: readonly Readonly<
+    Omit<Item, 'materials' | 'tracks'> & {
+      materials: Readonly<Materials>
+      tracks: readonly Track[]
+    }
+  >[]
   materialsTotal: Materials
   totalWeightKg: number
   handoverPhoto: string
@@ -194,19 +230,43 @@ export interface Audit {
 export interface Settings {
   first: number
   extra: number
-  cap: number
   stakeLoss: number
   miss: number
   normalHours: number
   hazardHours: number
   tech: [number, number, number]
-  eco: [number, number, number]
+  eco: { directReuse: number; repairedToReuse: number; recycled: number }
   collectorGraceDays: number
   guideSop?: string
   recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
 }
 type OpsAccount = 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
+export interface Impact {
+  count: number
+  kg: number
+}
+export interface EnvironmentalReport {
+  totalItems: number
+  totalKg: number
+  reusedKgPercent: number
+  recycledKgPercent: number
+  REUSED: Impact & { directReuse: Impact; repaired: Impact }
+  RECYCLED: Impact
+  categories: Record<Category, Impact>
+  sizes: Record<SizeTier, Impact>
+  hazardousCount: number
+  materials: Record<(typeof keys)[number], number>
+  co2Kg: number
+}
+export interface PendingPhoto {
+  formId: string
+  version: number
+  url: string | null
+  updatedAt: ISO | null
+}
 export interface Dashboard {
+  queueBoard?: QueueBoard
+  report?: EnvironmentalReport
   demoAccounts?: Pick<Account, 'id' | 'name'>[]
   me: Account
   accounts: Account[]
@@ -223,7 +283,7 @@ export interface Dashboard {
   notifications: {
     id: string
     title: string
-    targetUrl?: string
+    targetUrl: string
     userId: string
     message: string
     read: boolean
@@ -241,7 +301,6 @@ export interface Dashboard {
     notes: string
     photo: string
   }[]
-  pendingPhoto?: { url: string; updatedAt: ISO } | null
   opsLedger: {
     id: string
     userId: string

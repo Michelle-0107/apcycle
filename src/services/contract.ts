@@ -4,18 +4,29 @@ import type {
   Intake,
   Track,
   DataWipeStatus,
-  ISO,
+  PendingPhoto,
   Materials,
   CatalogReward,
   Settings,
   Dashboard,
   Ticket,
+  QueueBoard,
   Booking,
   Item,
   Handover,
   RecyclingBatch,
   DigitalVoucher,
 } from '@/types'
+export type QueueTicket = Ticket & { queueBoard: QueueBoard }
+export type QueueSubscription = (
+  refresh: () => void,
+  disconnected: () => void,
+  connected: () => void,
+) => () => void
+export interface Evidence {
+  key: string
+  url: string
+}
 export interface Challenge {
   email: string
   demoToken?: string
@@ -39,11 +50,12 @@ export interface ApcycleApi {
     demo(input: { id: string }): Promise<Account>
   }
   guest: {
-    join(input: { code: string }): Promise<Ticket>
-    ticket(): Promise<Ticket | null>
+    join(input: { code: string }): Promise<QueueTicket>
+    ticket(): Promise<QueueTicket | null>
     leave(): Promise<void>
   }
   shared: {
+    uploadEvidence(file: Blob): Promise<Evidence>
     dashboard(): Promise<Dashboard>
     read(): Promise<void>
   }
@@ -52,15 +64,19 @@ export interface ApcycleApi {
     reschedule(input: { id: string; slotId: string }): Promise<Booking>
     updateProfile(input: { name: string }): Promise<void>
     book(input: { slotId: string; items: Device[]; ownershipConfirmed: boolean }): Promise<Booking>
-    cancel(input: { id: string }): Promise<void>
-    join(input: { code: string }): Promise<Ticket>
+    cancel(input: { id: string; expectedLate: boolean }): Promise<void>
+    join(input: { code: string }): Promise<QueueTicket>
     optIn(input: { id: string }): Promise<void>
     redeem(input: { id: string }): Promise<DigitalVoucher>
   }
   collector: {
-    clearPendingPhoto(): Promise<void>
-    getPendingPhoto(): Promise<{ url: string; updatedAt: ISO } | null>
-    uploadPendingPhoto(input: { photo: string }): Promise<void>
+    clearPendingPhoto(input: { formId: string; expectedVersion: number }): Promise<PendingPhoto>
+    getPendingPhoto(input: { formId: string }): Promise<PendingPhoto>
+    uploadPendingPhoto(input: {
+      formId: string
+      photo: string
+      expectedVersion: number
+    }): Promise<PendingPhoto>
     claim(input: { id: string }): Promise<void>
     drop(input: { id: string; reason: string }): Promise<void>
     confirmOpening(input: { id: string }): Promise<void>
@@ -71,17 +87,29 @@ export interface ApcycleApi {
     skip(input: { id: string }): Promise<void>
     serve(input: { id: string }): Promise<void>
     direct(input: { visitor: string; override: boolean }): Promise<void>
-    accept(input: { id: string; declaration?: string; device: Intake }): Promise<Item>
+    accept(input: {
+      id: string
+      declaration?: string
+      device: Intake
+      expectedVersion: number
+    }): Promise<Item>
     reject(input: {
       id: string
       declaration?: string
       reason: string
       notes: string
       photo: string
+      expectedVersion: number
     }): Promise<void>
     missing(input: { id: string; declaration: string }): Promise<void>
+    completeVisitAndCallNext(input: { id: string }): Promise<void>
     finish(input: { id: string }): Promise<void>
-    edit(input: { id: string; device: Intake; reason: string }): Promise<void>
+    edit(input: {
+      id: string
+      device: Intake
+      reason: string
+      expectedVersion: number
+    }): Promise<void>
     handover(input: { ids: string[] }): Promise<Handover>
     cancelHandover(input: { id: string }): Promise<void>
   }
@@ -112,12 +140,15 @@ export interface ApcycleApi {
       email: string
       role: 'COLLECTOR' | 'TECHNICIAN' | 'ADMIN'
     }): Promise<Challenge>
-    account(input: {
-      id: string
-      action: 'RESEND_INVITE' | 'REACTIVATE' | 'DEACTIVATE' | 'RESET_STAKE' | 'UNSUSPEND' | 'BAN'
-      reason?: string
-      passkey?: string
-    }): Promise<void>
+    account(
+      input: { id: string; passkey?: string } & (
+        | { action: 'UNSUSPEND'; reason: string }
+        | {
+            action: 'RESEND_INVITE' | 'REACTIVATE' | 'DEACTIVATE' | 'RESET_STAKE' | 'BAN'
+            reason?: string
+          }
+      ),
+    ): Promise<Challenge | void>
     schedule(input: {
       id: string
       action: 'REJECT' | 'RELEASE' | 'ASSIGN' | 'CLOSE'
@@ -140,6 +171,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: 'ACCOUNT_BANNED' | 'CUTOFF_CHANGED' | 'PHOTO_VERSION_CONFLICT',
   ) {
     super(message)
   }

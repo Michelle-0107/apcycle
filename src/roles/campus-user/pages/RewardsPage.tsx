@@ -4,7 +4,7 @@ import { getTier } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { formatDate, formatPoints, myt } from '@/lib/format'
-import type { CatalogReward, DigitalVoucher } from '@/types'
+import type { CatalogReward } from '@/types'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { Pill } from '@/shared/components/Pill'
 import { QrCodeDisplay } from '@/shared/components/QrCodeDisplay'
@@ -17,7 +17,8 @@ export function RewardsPage() {
   const [stockFilter, setStockFilter] = useState<'All' | 'In stock' | 'Low'>('All')
   const [sortBy, setSortBy] = useState<'Recommended' | 'Low to high' | 'High to low'>('Recommended')
   const [redeemTarget, setRedeemTarget] = useState<CatalogReward | null>(null)
-  const [qrVoucher, setQrVoucher] = useState<DigitalVoucher | null>(null)
+  const [qrVoucherId, setQrVoucherId] = useState<string | null>(null)
+  const qrVoucher = qrVoucherId ? data.vouchers.find((v) => v.id === qrVoucherId) ?? null : null
 
   const tier = getTier(data.me.ecoPoints)
   const activeAccount = data.me.status === 'ACTIVE'
@@ -231,11 +232,12 @@ export function RewardsPage() {
                     <Pill tone={v.status === 'ACTIVE' ? 'emerald' : 'slate'}>{v.status}</Pill>
                     <button
                       type="button"
-                      onClick={() => setQrVoucher(v)}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold"
+                      disabled={v.status === 'EXPIRED'}
+                      onClick={() => setQrVoucherId(v.id)}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[12px] font-semibold"
                     >
                       <QrCode className="w-3.5 h-3.5" />
-                      View QR
+                      {v.status === 'EXPIRED' ? 'Expired' : 'View QR'}
                     </button>
                   </div>
                 </div>
@@ -298,7 +300,7 @@ export function RewardsPage() {
               const v = await api.campus.redeem({ id: redeemTarget.id })
               setRedeemTarget(null)
               setView('Vouchers')
-              setQrVoucher(v)
+              setQrVoucherId(v.id)
             }, 'Digital voucher issued!')
             if (!ok) setRedeemTarget(null)
           }}
@@ -310,11 +312,11 @@ export function RewardsPage() {
           title="Digital Voucher QR"
           subtitle={`${qrVoucher.name} · Expires ${formatDate(qrVoucher.expiresAt)}`}
           maxWidthCls="sm:max-w-[380px]"
-          onRequestClose={() => setQrVoucher(null)}
+          onRequestClose={() => setQrVoucherId(null)}
           footer={
             <button
               type="button"
-              onClick={() => setQrVoucher(null)}
+              onClick={() => setQrVoucherId(null)}
               className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[13.5px] text-[#334155]"
             >
               Close
@@ -322,12 +324,18 @@ export function RewardsPage() {
           }
         >
           <div className="flex flex-col items-center gap-4 py-2 text-center">
-            <QrCodeDisplay
-              value={qrVoucher.code}
-              size={188}
-              label={qrVoucher.code}
-              sublabel={`${qrVoucher.category} · ${qrVoucher.status}`}
-            />
+            {qrVoucher.status === 'EXPIRED' ? (
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-600">
+                This digital voucher has expired and its QR code is no longer valid.
+              </div>
+            ) : (
+              <QrCodeDisplay
+                value={qrVoucher.code}
+                size={188}
+                label={qrVoucher.code}
+                sublabel={`${qrVoucher.category} · ${qrVoucher.status}`}
+              />
+            )}
             <div className="flex items-center justify-center gap-2">
               <Pill tone={qrVoucher.status === 'ACTIVE' ? 'emerald' : 'slate'}>
                 {qrVoucher.status}

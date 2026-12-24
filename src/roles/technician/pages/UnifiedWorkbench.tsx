@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -55,6 +55,26 @@ export function UnifiedWorkbench() {
     () => Object.fromEntries(data.settings.recyclers.map((r) => [r.id, r.name])),
     [data.settings.recyclers],
   )
+
+  useEffect(() => {
+    setSelectedItemId('')
+    setOpenBatchId('')
+    setLightboxMedia(null)
+  }, [data.me.id])
+
+  useEffect(() => {
+    if (selectedItemId && !myItems.some((i) => i.id === selectedItemId)) {
+      setSelectedItemId('')
+      setLightboxMedia(null)
+    }
+  }, [selectedItemId, myItems])
+
+  useEffect(() => {
+    if (openBatchId && !batchesMap[openBatchId]) {
+      setOpenBatchId('')
+      setLightboxMedia(null)
+    }
+  }, [openBatchId, batchesMap])
 
   const selectedItem = myItems.find((i) => i.id === selectedItemId)
   if (selectedItem) {

@@ -25,9 +25,36 @@ const Admin = lazy(() => import('./roles/admin/AdminApp').then((m) => ({ default
 export default function App() {
   const [publicView, setPublic] = useState<PublicView | null>('landing'),
     [booth, select] = useState<PublicBooth | null>(null),
-    [view, set] = useState<AuthView>('login')
+    [view, set] = useState<AuthView>('login'),
+    [authLink, setAuthLink] = useState<{ email?: string; token?: string }>({})
   const [me, session] = useState<Account | null>(),
     [error, fail] = useState('')
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const path = window.location.pathname.replace(/\/+$/, '')
+    const rawView = (params.get('view') ?? params.get('action') ?? '').toLowerCase()
+    const email = params.get('email') ?? undefined
+    const token = params.get('token') ?? params.get('code') ?? undefined
+    const isVerify =
+      rawView === 'verify-email' || rawView === 'verify' || path === '/verify-email'
+    const isActivate =
+      rawView === 'activate' || rawView === 'invite' || path === '/activate'
+    const isReset =
+      rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password'
+    if (isVerify) {
+      setAuthLink({ email, token })
+      setPublic(null)
+      set('verify-email')
+    } else if (isActivate) {
+      setAuthLink({ email, token })
+      setPublic(null)
+      set('activate')
+    } else if (isReset) {
+      setAuthLink({ email, token })
+      setPublic(null)
+      set('forgot')
+    }
+  }, [])
   function load() {
     fail('')
     api.auth
@@ -118,9 +145,19 @@ export default function App() {
       ) : view === 'register' ? (
         <Register onNavigate={set} onLogin={session} />
       ) : view === 'verify-email' ? (
-        <VerifyEmail onLogin={session} back={() => set('login')} />
+        <VerifyEmail
+          initialEmail={authLink.email}
+          initialToken={authLink.token}
+          onLogin={session}
+          back={() => set('login')}
+        />
       ) : view === 'activate' ? (
-        <StaffActivateAccount onLogin={session} back={() => set('login')} />
+        <StaffActivateAccount
+          initialEmail={authLink.email}
+          initialToken={authLink.token}
+          onLogin={session}
+          back={() => set('login')}
+        />
       ) : (
         <Recovery view={view} onNavigate={set} />
       )}

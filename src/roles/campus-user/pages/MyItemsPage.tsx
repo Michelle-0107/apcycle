@@ -35,8 +35,8 @@ export function MyItemsPage() {
 
   const filters: StageFilter[] = ['All', 'At Booth', 'In Lab', 'Completed', 'Rejected']
 
-  const ecoPtsFor = (itemId: string) =>
-    data.auditLogs.find((l) => l.ref === itemId && l.action === 'ECO_POINTS_AWARDED')?.delta
+  const ecoPtsFor = (i: Item) => i.settledEcoPoints || 0
+  const rewardPtsFor = (i: Item) => i.settledRewardPoints || 0
 
   return (
     <div className="space-y-4">
@@ -96,7 +96,8 @@ export function MyItemsPage() {
           ) : (
             <>
               {visible.map((i) => {
-                const pts = ecoPtsFor(i.id)
+                const ecoPts = ecoPtsFor(i)
+                const rewPts = rewardPtsFor(i)
                 return (
                   <button
                     key={i.id}
@@ -120,14 +121,23 @@ export function MyItemsPage() {
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[12px]">
-                      <StageBadge status={i.status} />
-                      <span className="font-bold text-[#1D4ED8] tabular-nums">
-                        {i.status === 'RECYCLED'
-                          ? 'Confirmed recycled'
-                          : pts
-                            ? `+${pts} pts`
-                            : 'Pending'}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px]">
+                      <div className="flex items-center gap-1.5">
+                        <StageBadge status={i.status} />
+                        {i.status === 'RECYCLED' && (
+                          <span className="text-[11px] font-medium text-emerald-700">
+                            Confirmed recycled
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-bold tabular-nums text-right">
+                        {ecoPts > 0 || rewPts > 0 ? (
+                          <span className="text-[#1D4ED8]">
+                            +{ecoPts} Eco · <span className="text-emerald-700">+{rewPts} Reward</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-500 font-medium">Pending</span>
+                        )}
                       </span>
                     </div>
                   </button>
@@ -161,6 +171,7 @@ export function MyItemsPage() {
                 <th className="px-3 py-2.5">Data Wipe</th>
                 <th className="px-3 py-2.5">Weight</th>
                 <th className="px-3 py-2.5">Eco-Points</th>
+                <th className="px-3 py-2.5">Reward Points</th>
                 <th className="px-3 py-2.5">Updated (MYT)</th>
                 <th className="px-4 py-2.5 w-10" />
               </tr>
@@ -168,14 +179,15 @@ export function MyItemsPage() {
             <tbody className="divide-y divide-slate-100 text-[13px]">
               {visible.length === 0 && rejections.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500">
+                  <td colSpan={8} className="py-12 text-center text-slate-500">
                     No matching items.
                   </td>
                 </tr>
               ) : (
                 <>
                   {visible.map((i) => {
-                    const pts = ecoPtsFor(i.id)
+                    const ecoPts = ecoPtsFor(i)
+                    const rewPts = rewardPtsFor(i)
                     const log = data.auditLogs.find((l) => l.ref === i.id)
                     return (
                       <tr
@@ -217,7 +229,10 @@ export function MyItemsPage() {
                           {i.actualWeightKg !== null ? kg(i.actualWeightKg) : 'Pending'}
                         </td>
                         <td className="px-3 py-3 font-bold text-[#1D4ED8] tabular-nums">
-                          {pts ? `+${pts} pts` : 'Pending'}
+                          {ecoPts > 0 ? `+${ecoPts} pts` : 'Pending'}
+                        </td>
+                        <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums">
+                          {rewPts > 0 ? `+${rewPts} pts` : 'Pending'}
                         </td>
                         <td className="px-3 py-3 text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
                           {myt(log?.at ?? i.createdAt)}
@@ -242,7 +257,8 @@ export function MyItemsPage() {
                       <td className="px-3 py-3 text-slate-400">—</td>
                       <td className="px-3 py-3 text-slate-400">—</td>
                       <td className="px-3 py-3 text-slate-400">0 pts</td>
-                      <td className="px-3 py-3 text-slate-400">—</td>
+                      <td className="px-3 py-3 text-slate-400">0 pts</td>
+                      <td className="px-3 py-3 text-slate-400 tabular-nums">{myt(r.createdAt)}</td>
                       <td className="px-4 py-3" />
                     </tr>
                   ))}
@@ -312,9 +328,16 @@ export function MyItemsPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Eco-Points</dt>
-              <dd className="font-bold text-[#1D4ED8] mt-0.5 tabular-nums">
-                {ecoPtsFor(selectedItem.id) ? `+${ecoPtsFor(selectedItem.id)} pts` : 'Pending closure'}
+              <dt className="text-slate-500">Eco-Points / Reward Points</dt>
+              <dd className="font-bold mt-0.5 tabular-nums">
+                {ecoPtsFor(selectedItem) > 0 || rewardPtsFor(selectedItem) > 0 ? (
+                  <span className="text-[#1D4ED8]">
+                    +{ecoPtsFor(selectedItem)} Eco ·{' '}
+                    <span className="text-emerald-700">+{rewardPtsFor(selectedItem)} Reward</span>
+                  </span>
+                ) : (
+                  <span className="text-slate-600">Pending closure</span>
+                )}
               </dd>
             </div>
           </dl>
@@ -358,14 +381,22 @@ export function MyItemsPage() {
                     : []),
                   {
                     label:
-                      selectedItem.status === 'REUSED'
-                        ? 'Completed · Reused'
-                        : selectedItem.status === 'RECYCLED'
-                          ? 'Confirmed recycled'
-                          : 'Final Disposition',
+                      selectedItem.outcome === 'DIRECT_REUSE'
+                        ? 'Completed · Direct Reuse'
+                        : selectedItem.outcome === 'REPAIRED_TO_REUSE'
+                          ? 'Completed · Repaired to Reuse'
+                          : selectedItem.outcome === 'DIRECT_RECYCLE'
+                            ? 'Confirmed recycled (Direct Recycle)'
+                            : selectedItem.outcome === 'BER_RECYCLE'
+                              ? 'Confirmed recycled (BER Recycle)'
+                              : selectedItem.status === 'REUSED'
+                                ? 'Completed · Reused'
+                                : selectedItem.status === 'RECYCLED'
+                                  ? 'Confirmed recycled'
+                                  : 'Final Disposition',
                     meta:
                       selectedItem.status === 'REUSED' || selectedItem.status === 'RECYCLED'
-                        ? 'Eco-Points credited'
+                        ? 'Eco-Points & Reward Points settled'
                         : 'In progress',
                     done:
                       selectedItem.status === 'REUSED' || selectedItem.status === 'RECYCLED',

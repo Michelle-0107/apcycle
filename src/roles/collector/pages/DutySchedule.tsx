@@ -1,15 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { day, hour, iso, monday, myt } from '@/lib/format'
+import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
 import type { Slot } from '@/types'
 import { Pill } from '@/shared/components/Pill'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 export function DutySchedule({ go }: { go: (s: string) => void }) {
   const {
-    data: { slots, me, settings },
+    data: { slots, me },
     run,
     pending,
   } = useWorkspace()
@@ -18,7 +18,18 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const [dropSlot, setDropSlot] = useState<Slot | null>(null)
   const [dropReason, setDropReason] = useState('')
 
-  const now = Date.now()
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const sync = () => setNow(Date.now())
+    const timer = setInterval(sync, 1000)
+    window.addEventListener('apcycle-clock', sync)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('apcycle-clock', sync)
+    }
+  }, [])
+
   const stakePts = me.depositStakePts ?? 0
   const weekStart = monday(now) + (nextWeek ? 7 * day : 0)
   const locked = now >= weekStart - day
@@ -27,7 +38,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
     (x) => x.collectorId === me.id && x.status !== 'TEMPORARILY_CLOSED',
   )
   const availableSlots = weekSlots.filter((x) => x.status === 'UNCLAIMED')
-  const cap = Math.min(settings.cap, Math.floor(stakePts / 25))
+  const cap = claimLimit(stakePts)
   const compliant = mySlots.length >= 1
 
   const shown =
@@ -104,7 +115,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </button>
       )
     }
-    if (isMine && s.status === 'CLAIMED' && diff <= 2 * hour && diff >= hour / 2) {
+    if (isMine && s.status === 'CLAIMED' && diff <= 2 * hour && diff > hour / 2) {
       return (
         <button
           type="button"
@@ -118,18 +129,19 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </button>
       )
     }
-    if (isMine && s.status === 'CONFIRMED') {
+    if (isMine && (s.status === 'CONFIRMED' || (s.status === 'CLAIMED' && s.emergencyReady))) {
+      const withinOpenWindow = diff <= 0 && diff > -hour / 4
       return (
         <button
           type="button"
-          disabled={pending || diff > 0}
+          disabled={pending || !withinOpenWindow}
           onClick={async () => {
             const ok = await run(() => api.collector.open({ id: s.id }), 'Booth is now live')
             if (ok) go('Live Booth & Queue')
           }}
           className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold transition-colors whitespace-nowrap"
         >
-          Open Booth
+          {s.emergencyReady ? 'Open Backup Booth' : 'Open Booth'}
         </button>
       )
     }

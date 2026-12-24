@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Coins, Download, Info } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { day, midnight, myt, rm } from '@/lib/format'
+import { claimLimit, day, midnight, myt, precise, rm, units } from '@/lib/format'
 import { SearchBox } from './SearchBox'
 import { CopyIdButton } from './CopyIdButton'
 import { Pill } from './Pill'
@@ -45,7 +45,7 @@ export function OpsPoints() {
   const tech = me.role === 'TECHNICIAN'
   const available = me.opsPointsBalance
   const stakePts = me.depositStakePts ?? 0
-  const claimCap = Math.min(settings.cap, Math.floor(stakePts / 25))
+  const claimCap = claimLimit(stakePts)
   const paid = payouts.reduce((sum, p) => sum + p.amount, 0)
   const earned = opsLedger
     .filter((l) => ['SHIFT_REWARD', 'TECH_DISPOSITION'].includes(l.type))
@@ -153,8 +153,13 @@ export function OpsPoints() {
     Deducted: scopedLedger.filter((r) => r.delta < 0).length,
   }
 
-  const amount = Number(redeemInput)
-  const canRedeem = Number.isInteger(amount) && amount > 0 && amount <= available
+  const trimmedRedeem = redeemInput.trim()
+  const amount = trimmedRedeem === '' ? NaN : Number(trimmedRedeem)
+  const canRedeem =
+    trimmedRedeem !== '' &&
+    precise(amount) &&
+    amount > 0 &&
+    units(amount) <= units(available)
   const hasFilters = q !== '' || dateDays !== 0 || typeFilter !== 'All'
 
   const resetFilters = () => {
@@ -177,24 +182,25 @@ export function OpsPoints() {
         <div className="relative flex-1 min-w-[148px]">
           <input
             aria-label="Points to redeem"
-            inputMode="numeric"
+            inputMode="decimal"
             onWheel={(e) => e.currentTarget.blur()}
             onKeyDown={guardNumberKey}
             type="number"
-            step="1"
-            min="1"
+            step="0.01"
+            min="0.01"
+            max={available > 0 ? available.toFixed(2) : undefined}
             disabled={available <= 0}
             value={redeemInput}
             onChange={(e) => setRedeemInput(e.target.value)}
             placeholder={
-              available <= 0 ? 'No balance available to redeem' : 'Enter points to redeem'
+              available <= 0 ? 'No balance available to redeem' : 'Enter points (e.g. 12.50)'
             }
             className="w-full h-10 pl-3 pr-14 rounded-lg border border-slate-200/90 bg-white text-[13.5px] text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8] disabled:bg-slate-50 disabled:text-slate-500"
           />
           <button
             type="button"
             disabled={available <= 0}
-            onClick={() => setRedeemInput(String(Math.floor(available)))}
+            onClick={() => setRedeemInput(available.toFixed(2))}
             className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 rounded bg-blue-50 text-[#1D4ED8] text-[12px] font-semibold disabled:opacity-40"
           >
             Max
@@ -214,7 +220,7 @@ export function OpsPoints() {
       </div>
       {redeemInput && !canRedeem && (
         <p className="text-[12px] text-red-700">
-          Enter a whole number between 1 and {Math.floor(available)} pts.
+          Enter an amount between 0.01 and {available.toFixed(2)} pts (up to 2 decimal places).
         </p>
       )}
       <p className="text-[12px] text-slate-500">
@@ -717,7 +723,7 @@ export function OpsPoints() {
           title="Confirm Payout Redemption"
           tone="emerald"
           icon={Coins}
-          description={`Redeem ${confirmAmount} earned Ops Points for ${rm(confirmAmount)}? This deducts immediately from your available balance.`}
+          description={`Redeem ${confirmAmount.toFixed(2)} earned Ops Points for ${rm(confirmAmount)}? This deducts immediately from your available balance.`}
           cancelLabel="Cancel"
           confirmLabel={`Confirm ${rm(confirmAmount)}`}
           confirmDisabled={pending}

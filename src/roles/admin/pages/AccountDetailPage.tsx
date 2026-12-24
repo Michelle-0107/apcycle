@@ -12,10 +12,11 @@ import {
   UserCheck,
   UserX,
 } from 'lucide-react'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { myt } from '@/lib/format'
 import type { Account } from '@/types'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
@@ -107,6 +108,7 @@ export function AccountDetailPage({
   const [resetReason, setResetReason] = useState('')
   const [unsuspendOpen, setUnsuspendOpen] = useState(false)
   const [unsuspendNote, setUnsuspendNote] = useState('')
+  const [resentInvite, setResentInvite] = useState<{ token: string; url: string } | null>(null)
   const stakePts = account.depositStakePts ?? 0
 
   const isOps = account.role === 'TECHNICIAN' || account.role === 'COLLECTOR'
@@ -150,8 +152,13 @@ export function AccountDetailPage({
   const collectorHandovers = data.handovers.filter(
     (h) => h.status === 'AWAITING' && h.collectorId === account.id,
   )
+  const collectorReceivedItems = data.items.filter(
+    (i) => i.collectorId === account.id && i.status === 'RECEIVED',
+  )
   const collectorCanDeactivate =
-    collectorSlots.length === 0 && collectorHandovers.length === 0
+    collectorSlots.length === 0 &&
+    collectorHandovers.length === 0 &&
+    collectorReceivedItems.length === 0
 
   const isProtectedTech = isTech && account.status === 'ACTIVE' && !techCanDeactivate
 
@@ -210,15 +217,20 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {isOps && isInvited && (
+          {(isOps || account.role === 'ADMIN') && isInvited && (
             <button
               type="button"
               disabled={pending}
               onClick={() =>
-                run(
-                  () => api.admin.account({ id: account.id, action: 'RESEND_INVITE' }),
-                  `Invitation resent to ${account.email}`,
-                )
+                run(async () => {
+                  const res = await api.admin.account({ id: account.id, action: 'RESEND_INVITE' })
+                  if (mockMode && res && res.demoToken) {
+                    setResentInvite({
+                      token: res.demoToken,
+                      url: `${window.location.origin}/activate?email=${encodeURIComponent(account.email)}&token=${encodeURIComponent(res.demoToken)}`,
+                    })
+                  }
+                }, `Invitation resent to ${account.email}`)
               }
               className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
@@ -304,6 +316,31 @@ export function AccountDetailPage({
       </section>
 
       {/* Main 2-column content */}
+      {mockMode && resentInvite && (
+        <div
+          role="status"
+          className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-950 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-bold text-[#1D4ED8]">
+              Latest Mock Invite Link · {account.email}
+            </div>
+            <div className="text-[12px] text-slate-700 font-mono break-all">
+              Token: <strong>{resentInvite.token}</strong> · Link: {resentInvite.url}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <CopyIdButton value={resentInvite.url} label="Invite link" />
+            <button
+              type="button"
+              onClick={() => setResentInvite(null)}
+              className="h-8 px-3 rounded-lg border border-blue-200 bg-white hover:bg-blue-100 text-[12px] font-semibold text-[#1D4ED8]"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-5 min-w-0">
           {isCollector && (
@@ -450,18 +487,20 @@ export function AccountDetailPage({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                <span className="text-[#64748B]">
-                  Staff operations role · Exempt from campus user strikes.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAuditOpen(true)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
-                >
-                  <History className="w-4 h-4" />
-                  Audit History ({auditTrail.length})
-                </button>
+              <div className="pt-3 border-t border-[#E2E8F0] space-y-2 text-[13px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[#64748B]">
+                    Collector deactivation requires: 0 active/upcoming slots ({collectorSlots.length}), 0 awaiting handovers ({collectorHandovers.length}), 0 unhanded RECEIVED items ({collectorReceivedItems.length}).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAuditOpen(true)}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
+                  >
+                    <History className="w-4 h-4" />
+                    Audit History ({auditTrail.length})
+                  </button>
+                </div>
               </div>
             </section>
           )}

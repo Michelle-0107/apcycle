@@ -1,20 +1,22 @@
 import { keys } from '@/types'
 import type { Account, Dashboard, UserRole, Slot, Item, Materials } from '@/types'
-import { units, day, hour, iso, monday } from '@/lib/format'
+import { settlement, units, day, hour, iso, monday } from '@/lib/format'
 
 export type Database = Omit<Dashboard, 'me' | 'code' | 'leaderboard'> & {
+  registrations: Record<string, { id: string; name: string; email: string; credential: string }>
+  emails: { purpose: import('@/types').EmailPurpose; email: string; at: string; ref: string }[]
   serial: number
   credentials: Record<string, string>
   tokens: Record<string, { token: string; expires: string }>
-  pendingPhotos: Record<string, NonNullable<Dashboard['pendingPhoto']>>
+  pendingPhotos: Record<string, import('@/types').PendingPhoto>
   passkeyAttempts: Record<string, { failures: number; lockedUntil: number }>
   resets: Record<string, { token: string; expires: string }>
   settled: string[]
 }
 
-export const dbKey = 'apcycle.v3.2'
-export const REAL_DB_KEY = 'apcycle.real.v2'
-export const DEMO_DB_KEY = 'apcycle.demo.v2'
+export const dbKey = 'apcycle.v3.3'
+export const REAL_DB_KEY = 'apcycle.real.v3'
+export const DEMO_DB_KEY = 'apcycle.demo.v3'
 export const DEMO_MODE_KEY = 'apcycle.demoMode'
 
 export function isDemoMode(): boolean {
@@ -46,14 +48,13 @@ function defaultSettings(): Dashboard['settings'] {
   return {
     first: 30,
     extra: 20,
-    cap: 3,
     stakeLoss: 25,
     miss: 10,
     normalHours: 120,
     hazardHours: 72,
     tech: [10, 5, 3],
     collectorGraceDays: 28,
-    eco: [30, 26, 15],
+    eco: { directReuse: 30, repairedToReuse: 26, recycled: 15 },
     recyclers: [
       { id: 'REC-001', name: 'GreenTech Certified Recycling', isActive: true },
       { id: 'REC-002', name: 'Eco Recovery Sdn Bhd', isActive: true },
@@ -68,15 +69,18 @@ export function batchTotals(
   recycler: Dashboard['settings']['recyclers'][number],
 ) {
   const materialsTotal = mat(0, 0, 0, 0, 0)
+  const itemSnapshots: Dashboard['batches'][number]['itemSnapshots'][number][] = []
   let weight = 0
   for (const id of ids) {
     const item = items.find((i) => i.id === id)
     if (!item?.materials || !item.actualWeightKg) throw new Error('Incomplete batch item')
+    itemSnapshots.push(structuredClone({ ...item, materials: item.materials }))
     weight += units(item.actualWeightKg)
     for (const key of keys) materialsTotal[key] += units(item.materials[key])
   }
   for (const key of keys) materialsTotal[key] /= 100
   return {
+    itemSnapshots,
     materialsTotal,
     totalWeightKg: weight / 100,
     recyclerSnapshot: { id: recycler.id, name: recycler.name },
@@ -100,6 +104,8 @@ export function emptySeed(now: number): Database {
     depositStakePts: role === 'COLLECTOR' ? 75 : null,
   }))
   return {
+    registrations: {},
+    emails: [],
     serial: 1,
     accounts,
     slots: [...roster(week, false), ...roster(week + 7 * day, false)],
@@ -128,6 +134,30 @@ export function emptySeed(now: number): Database {
 export function account(
   id: string,
   name: string,
+  role: 'CAMPUS_USER',
+  email: string,
+  now: number,
+  sequence: number,
+): import('@/types').CampusAccount
+export function account(
+  id: string,
+  name: string,
+  role: Exclude<UserRole, 'CAMPUS_USER'>,
+  email: string,
+  now: number,
+  sequence: number,
+): import('@/types').StaffAccount
+export function account(
+  id: string,
+  name: string,
+  role: UserRole,
+  email: string,
+  now: number,
+  sequence: number,
+): Account
+export function account(
+  id: string,
+  name: string,
   role: UserRole,
   email: string,
   now: number,
@@ -138,12 +168,12 @@ export function account(
     accountCode: 'ACC-' + iso(now + 8 * hour).slice(0, 4) + '-' + String(sequence).padStart(6, '0'),
     campusId: role === 'CAMPUS_USER' ? id : undefined,
     name,
-    role,
+    ...(role === 'CAMPUS_USER'
+      ? { role, status: 'ACTIVE' as const, strikeCount: 0 }
+      : { role, status: 'INVITED' as const, strikeCount: null }),
     email,
     createdAt: iso(now),
-    verified: false,
-    status: 'INVITED',
-    strikeCount: role === 'CAMPUS_USER' ? 0 : null,
+    verified: role === 'CAMPUS_USER',
     strikes: [],
     strikesExpireAt: null,
     strikesPaused: false,
@@ -175,8 +205,9 @@ function mat(
   return { metalsKg, plasticsKg, pcbKg, batteriesKg, otherKg, otherNote }
 }
 
-const VALID_RECEIPT_PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+// 1280 × 720 indexed PNG for offline evidence fixtures.
+export const demoPhoto =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABQAAAALQAQMAAAD1s08VAAAABlBMVEXb6v4dTtgrT+OHAAABbElEQVR42u3csQkAIAxFwey/tG5goUT8eK+1udYEUiVJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJim1cCBAQEBAQEBAQEBAQEBAQcB/YPhkABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEXD0e3+EEBAQEBAQEBAQEBAQEBAQEfBRoeAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGAJsDxAQEBAQEBAQEBAQEBAQUJIkSZL0Yf7FgICAgICAgICAgICAgICAgDbukiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiQprAkfvoq2d5rr2AAAAABJRU5ErkJggg=='
 
 export function seed(now: number): Database {
   const week = monday(now)
@@ -302,11 +333,17 @@ export function seed(now: number): Database {
     if (a.strikes.length && a.status === 'ACTIVE')
       a.strikesExpireAt = iso(expiry(a.strikes[a.strikes.length - 1].at))
   }
-  const history = roster(prevWeek, true)
+  const history = Array.from({ length: 9 }, (_, index) =>
+    roster(prevWeek - index * 7 * day, true),
+  ).flat()
   for (const s of history) {
     s.status = 'COMPLETED'
     s.emptySlotsAtLock = 0
   }
+  const missed = history[1]
+  missed.status = 'TEMPORARILY_CLOSED'
+  missed.missed = true
+  const missedAt = iso(Date.parse(missed.start) - hour / 2)
 
   // This week: 6 slots (active/completed + 1 temporarily closed)
   const thisWeekSlots = roster(week, true)
@@ -327,10 +364,8 @@ export function seed(now: number): Database {
     else s.status = 'CLAIMED'
   })
 
-  // Next week: 6 slots (1 PENDING_DROP, 2 UNCLAIMED, 1 TEMPORARILY_CLOSED, 2 CLAIMED for C01)
   const nextWeekSlots = roster(nextWeek, false)
   nextWeekSlots.forEach((s, idx) => {
-    s.emptySlotsAtLock = 2
     if (idx === 0) {
       s.collectorId = 'C01'
       s.status = 'CLAIMED'
@@ -341,38 +376,43 @@ export function seed(now: number): Database {
     } else if (idx === 2) {
       s.collectorId = 'C01'
       s.status = 'CLAIMED'
-    } else if (idx === 3 || idx === 4) {
-      s.collectorId = null
-      s.status = 'UNCLAIMED'
-    } else {
-      s.collectorId = null
-      s.status = 'TEMPORARILY_CLOSED'
     }
   })
 
-  const oct = Date.parse('2026-10-14T10:30:00+08:00')
-  const oct2 = Date.parse('2026-10-26T15:40:00+08:00')
-  const nov = Date.parse('2026-11-09T10:15:00+08:00')
-  const nov2 = Date.parse('2026-11-18T16:10:00+08:00')
-  const nov3 = Date.parse('2026-11-27T09:45:00+08:00')
-  const dec1 = Date.parse('2026-12-07T10:00:00+08:00')
-  const dec2 = Date.parse('2026-12-14T15:25:00+08:00')
-  const dec3 = now - 26 * hour
-  const dec4 = now - 6 * hour
+  // Place each visit one hour into a real historical shift, even under the demo clock.
+  const visitAt = (weeksAgo: number, shiftHour: number) =>
+    week - weeksAgo * 7 * day + (shiftHour + 1) * hour
+  const oct = visitAt(9, 9)
+  const oct2 = visitAt(8, 15)
+  const nov = visitAt(7, 9)
+  const nov2 = visitAt(6, 63)
+  const nov3 = visitAt(5, 105)
+  const dec1 = visitAt(4, 9)
+  const dec2 = visitAt(3, 15)
+  const dec3 = visitAt(2, 57)
+  const dec4 = visitAt(1, 9)
+  const lastVisit = visitAt(1, 105)
+  function visitSlot(createdAt: string, collectorId: string) {
+    const slot = history.find(
+      (s) => s.collectorId === collectorId && Date.parse(s.start) + hour === Date.parse(createdAt),
+    )
+    if (!slot) throw Error('Missing historical collection shift')
+    return slot.id
+  }
 
-  const items: Item[] = [
+  const fixtures: Omit<Item, keyof import('@/types').Settlement>[] = [
     // RECYCLED — Batch RB-001 (CONFIRMED, 12.60 kg total)
     {
       id: 'APC-000102',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q102',
+      ticketId: 'VIS-102',
       createdAt: iso(oct),
       model: 'Dell OptiPlex 7070 Tower',
       category: 'Desktop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'RECYCLED',
       handoverId: 'HND-191',
       ownerTechId: 'T01',
@@ -390,13 +430,13 @@ export function seed(now: number): Database {
       id: 'APC-000104',
       donorUserId: 'TP068420',
       collectorId: 'C02',
-      ticketId: 'Q104',
+      ticketId: 'VIS-104',
       createdAt: iso(oct2),
       model: 'LG UltraGear 24" LCD',
       category: 'Monitor',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'RECYCLED',
       handoverId: 'HND-192',
       ownerTechId: 'T01',
@@ -415,13 +455,13 @@ export function seed(now: number): Database {
       id: 'APC-000106',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q106',
+      ticketId: 'VIS-106',
       createdAt: iso(nov),
       model: 'HP EliteDesk 800 G5',
       category: 'Desktop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'RECYCLED',
       handoverId: 'HND-194',
       ownerTechId: 'T01',
@@ -439,13 +479,13 @@ export function seed(now: number): Database {
       id: 'APC-000107',
       donorUserId: 'TP068421',
       collectorId: 'C02',
-      ticketId: 'Q107',
+      ticketId: 'VIS-107',
       createdAt: iso(nov2),
       model: 'UPS Battery Cartridge Rack',
       category: 'Battery / Powerbank',
       sizeTier: 'LARGE',
       isHazardous: true,
-      photo: '/images/powerbank.svg',
+      photo: demoPhoto,
       status: 'RECYCLED',
       handoverId: 'HND-195',
       ownerTechId: 'T01',
@@ -464,13 +504,13 @@ export function seed(now: number): Database {
       id: 'APC-000101',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q101',
+      ticketId: 'VIS-101',
       createdAt: iso(oct),
       model: 'ThinkPad X1 Carbon Gen 8',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'REUSED',
       handoverId: 'HND-190',
       ownerTechId: 'T01',
@@ -488,15 +528,15 @@ export function seed(now: number): Database {
       id: 'APC-000103',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q103',
-      createdAt: iso(oct2),
+      ticketId: 'VIS-103',
+      createdAt: iso(visitAt(8, 9)),
       model: 'iPad Air 4th Gen (64GB)',
       category: 'Phone / Tablet',
       sizeTier: 'MEDIUM',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'REUSED',
-      handoverId: 'HND-192',
+      handoverId: 'HND-193',
       ownerTechId: 'T01',
       initialWeightKg: 0.46,
       actualWeightKg: 0.46,
@@ -512,15 +552,15 @@ export function seed(now: number): Database {
       id: 'APC-000105',
       donorUserId: 'TP068419',
       collectorId: 'C02',
-      ticketId: 'Q105',
-      createdAt: iso(nov),
+      ticketId: 'VIS-105',
+      createdAt: iso(visitAt(7, 15)),
       model: 'Dell Latitude 5420',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'REUSED',
-      handoverId: 'HND-194',
+      handoverId: 'HND-189',
       ownerTechId: 'T01',
       initialWeightKg: 1.65,
       actualWeightKg: 1.65,
@@ -536,13 +576,13 @@ export function seed(now: number): Database {
       id: 'APC-000108',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q108',
+      ticketId: 'VIS-108',
       createdAt: iso(nov3),
       model: 'Keychron K2 Mechanical Keyboard',
       category: 'Peripheral',
       sizeTier: 'MEDIUM',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'REUSED',
       handoverId: 'HND-196',
       ownerTechId: 'T01',
@@ -560,13 +600,13 @@ export function seed(now: number): Database {
       id: 'APC-000110',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q110',
+      ticketId: 'VIS-110',
       createdAt: iso(dec1),
       model: 'MacBook Air M1 (2020)',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'REUSED',
       handoverId: 'HND-197',
       ownerTechId: 'T01',
@@ -585,13 +625,13 @@ export function seed(now: number): Database {
       id: 'APC-000111',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q111',
+      ticketId: 'VIS-111',
       createdAt: iso(dec1),
       model: 'Acer Aspire 5 Chassis',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'AWAITING_BATCH',
       handoverId: 'HND-197',
       ownerTechId: 'T01',
@@ -609,13 +649,13 @@ export function seed(now: number): Database {
       id: 'APC-000112',
       donorUserId: 'TP068421',
       collectorId: 'C02',
-      ticketId: 'Q112',
+      ticketId: 'VIS-112',
       createdAt: iso(dec2),
       model: 'Cisco 2960 Switch (Faulty PSU)',
       category: 'E-Waste / Metal',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'AWAITING_BATCH',
       handoverId: 'HND-198',
       ownerTechId: 'T01',
@@ -634,15 +674,15 @@ export function seed(now: number): Database {
       id: 'APC-000113',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q113',
-      createdAt: iso(dec2),
+      ticketId: 'VIS-113',
+      createdAt: iso(visitAt(3, 9)),
       model: 'Lenovo 65W USB-C Chargers (x4)',
       category: 'Charger / Cable',
       sizeTier: 'SMALL',
       isHazardous: false,
-      photo: '/images/powerbank.svg',
+      photo: demoPhoto,
       status: 'AWAITING_BATCH',
-      handoverId: 'HND-198',
+      handoverId: 'HND-188',
       ownerTechId: 'T01',
       initialWeightKg: 0.9,
       actualWeightKg: 0.9,
@@ -658,13 +698,13 @@ export function seed(now: number): Database {
       id: 'APC-000114',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q114',
+      ticketId: 'VIS-114',
       createdAt: iso(dec3),
       model: 'Sony WH-1000XM3 (Cracked Hinge)',
       category: 'Audio / Accessory',
       sizeTier: 'SMALL',
       isHazardous: false,
-      photo: '/images/powerbank.svg',
+      photo: demoPhoto,
       status: 'AWAITING_BATCH',
       handoverId: 'HND-199',
       ownerTechId: 'T01',
@@ -682,13 +722,13 @@ export function seed(now: number): Database {
       id: 'APC-000115',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q115',
+      ticketId: 'VIS-115',
       createdAt: iso(dec3),
       model: 'Samsung Galaxy S10 (Cracked Board)',
       category: 'Phone / Tablet',
       sizeTier: 'SMALL',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'AWAITING_BATCH',
       handoverId: 'HND-199',
       ownerTechId: 'T01',
@@ -707,19 +747,19 @@ export function seed(now: number): Database {
       id: 'APC-000118',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q118',
+      ticketId: 'VIS-118',
       createdAt: iso(dec3),
       model: 'ASUS ZenBook 14 (No Display)',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'UNDER_REPAIR',
       handoverId: 'HND-199',
       ownerTechId: 'T01',
       initialWeightKg: 1.35,
       actualWeightKg: 1.35,
-      slaDueAt: iso(now + 44 * hour),
+      slaDueAt: null,
       dataWipeStatus: 'PENDING',
       tracks: [],
       batchId: null,
@@ -732,19 +772,19 @@ export function seed(now: number): Database {
       id: 'APC-000119',
       donorUserId: 'TP068421',
       collectorId: 'C01',
-      ticketId: 'Q119',
-      createdAt: iso(now - 96 * hour),
+      ticketId: 'VIS-119',
+      createdAt: iso(dec3),
       model: 'Swollen Power Bank 20,000mAh',
       category: 'Battery / Powerbank',
       sizeTier: 'SMALL',
       isHazardous: true,
-      photo: '/images/powerbank.svg',
+      photo: demoPhoto,
       status: 'INSPECTING',
       handoverId: 'HND-199',
       ownerTechId: 'T01',
       initialWeightKg: 0.42,
       actualWeightKg: null,
-      slaDueAt: iso(now - 24 * hour),
+      slaDueAt: null,
       dataWipeStatus: 'EXEMPT',
       tracks: [],
       batchId: null,
@@ -756,19 +796,19 @@ export function seed(now: number): Database {
       id: 'APC-000122',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q122',
+      ticketId: 'VIS-122',
       createdAt: iso(dec4),
       model: 'Dell Latitude 5400',
       category: 'Laptop',
       sizeTier: 'LARGE',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'INSPECTING',
       handoverId: 'HND-200',
       ownerTechId: 'T01',
       initialWeightKg: null,
       actualWeightKg: null,
-      slaDueAt: iso(now + 108 * hour),
+      slaDueAt: null,
       dataWipeStatus: 'PENDING',
       tracks: [],
       batchId: null,
@@ -781,16 +821,16 @@ export function seed(now: number): Database {
       id: 'APC-000126',
       donorUserId: 'TP068420',
       collectorId: 'C01',
-      ticketId: 'Q126',
-      createdAt: iso(now - 3 * hour),
+      ticketId: 'VIS-126',
+      createdAt: iso(lastVisit),
       model: 'Logitech MX Master 3S',
       category: 'Peripheral',
       sizeTier: 'SMALL',
       isHazardous: false,
-      photo: '/images/laptop.svg',
+      photo: demoPhoto,
       status: 'HANDOVER_SUBMITTED',
       handoverId: 'HND-201',
-      ownerTechId: null,
+      ownerTechId: 'T01',
       initialWeightKg: null,
       actualWeightKg: null,
       slaDueAt: null,
@@ -806,13 +846,13 @@ export function seed(now: number): Database {
       id: 'APC-000128',
       donorUserId: 'TP068419',
       collectorId: 'C01',
-      ticketId: 'Q128',
-      createdAt: iso(now - 45 * 60_000),
+      ticketId: 'VIS-128',
+      createdAt: iso(lastVisit),
       model: 'Anker 737 USB-C Cable Set',
       category: 'Charger / Cable',
       sizeTier: 'SMALL',
       isHazardous: false,
-      photo: '/images/powerbank.svg',
+      photo: demoPhoto,
       status: 'RECEIVED',
       handoverId: null,
       ownerTechId: null,
@@ -829,19 +869,31 @@ export function seed(now: number): Database {
   ]
 
   const settings = defaultSettings()
+  const items: Item[] = fixtures.map((i) => {
+    if (i.ownerTechId && i.status !== 'HANDOVER_SUBMITTED')
+      i.slaDueAt = iso(
+        Date.parse(i.createdAt) +
+          2 * hour +
+          (i.isHazardous ? settings.hazardHours : settings.normalHours) * hour,
+      )
+    return { ...i, ...settlement(i, settings, iso(Date.parse(i.createdAt) + 3 * hour)) }
+  })
   const db: Database = {
+    registrations: {},
+    emails: [],
     serial: 210,
     accounts,
     slots: [...history, ...thisWeekSlots, ...nextWeekSlots],
     items,
     bookings: [],
-    tickets: items.map((i, idx) => ({
+    tickets: items.map((i) => ({
       id: i.ticketId,
-      slotId: history[idx % history.length].id,
+      ticketCode: 'Q' + i.ticketId.slice(-3),
+      slotId: visitSlot(i.createdAt, i.collectorId),
       visitor: i.donorUserId!,
       donorUserId: i.donorUserId,
       visitorType: 'WALK_IN',
-      number: 'Q' + i.id.slice(-3),
+      number: 'Q' + i.ticketId.slice(-3),
       status: 'COMPLETED',
       skips: 0,
       deadline: null,
@@ -853,8 +905,8 @@ export function seed(now: number): Database {
         id: 'HND-199',
         collectorId: 'C01',
         assignedTechId: 'T01',
-        submittedAt: iso(now - 97 * hour),
-        confirmedAt: iso(now - 96 * hour),
+        submittedAt: iso(dec3 + hour),
+        confirmedAt: iso(dec3 + 2 * hour),
         status: 'CONFIRMED',
         items: ['APC-000114', 'APC-000115', 'APC-000118', 'APC-000119'],
       },
@@ -862,8 +914,8 @@ export function seed(now: number): Database {
         id: 'HND-200',
         collectorId: 'C01',
         assignedTechId: 'T01',
-        submittedAt: iso(dec4 - hour),
-        confirmedAt: iso(dec4),
+        submittedAt: iso(dec4 + hour),
+        confirmedAt: iso(dec4 + 2 * hour),
         status: 'CONFIRMED',
         items: ['APC-000122'],
       },
@@ -871,7 +923,7 @@ export function seed(now: number): Database {
         id: 'HND-201',
         collectorId: 'C01',
         assignedTechId: 'T01',
-        submittedAt: iso(now - 2 * hour),
+        submittedAt: iso(lastVisit + hour),
         confirmedAt: null,
         status: 'AWAITING',
         items: ['APC-000126'],
@@ -880,6 +932,7 @@ export function seed(now: number): Database {
     batches: [
       {
         id: 'RB-005',
+        submittedAt: iso(now - 14 * hour),
         techId: 'T01',
         items: ['APC-000111', 'APC-000112'],
         recyclerId: 'REC-001',
@@ -888,7 +941,7 @@ export function seed(now: number): Database {
           ['APC-000111', 'APC-000112'],
           settings.recyclers.find((r) => r.id === 'REC-001')!,
         ),
-        handoverPhoto: VALID_RECEIPT_PNG,
+        handoverPhoto: demoPhoto,
         status: 'PENDING_ADMIN',
         receipt: {
           id: 'RCP-RB-005',
@@ -898,6 +951,7 @@ export function seed(now: number): Database {
       },
       {
         id: 'RB-002',
+        submittedAt: iso(nov2 + 4 * hour),
         techId: 'T01',
         items: ['APC-000106', 'APC-000107'],
         recyclerId: 'REC-002',
@@ -906,7 +960,7 @@ export function seed(now: number): Database {
           ['APC-000106', 'APC-000107'],
           settings.recyclers.find((r) => r.id === 'REC-002')!,
         ),
-        handoverPhoto: VALID_RECEIPT_PNG,
+        handoverPhoto: demoPhoto,
         status: 'CONFIRMED',
         receipt: {
           id: 'RCP-RB-002',
@@ -916,6 +970,7 @@ export function seed(now: number): Database {
       },
       {
         id: 'RB-001',
+        submittedAt: iso(oct2 + 5 * hour),
         techId: 'T01',
         items: ['APC-000102', 'APC-000104'],
         recyclerId: 'REC-001',
@@ -924,7 +979,7 @@ export function seed(now: number): Database {
           ['APC-000102', 'APC-000104'],
           settings.recyclers.find((r) => r.id === 'REC-001')!,
         ),
-        handoverPhoto: VALID_RECEIPT_PNG,
+        handoverPhoto: demoPhoto,
         status: 'CONFIRMED',
         receipt: {
           id: 'RCP-RB-001',
@@ -1000,25 +1055,25 @@ export function seed(now: number): Database {
     rejections: [
       {
         id: 'REJ-0104',
-        ticketId: 'Q104',
-        collectorId: 'C01',
+        ticketId: 'VIS-104',
+        collectorId: 'C02',
         donorUserId: 'TP068420',
         visitorType: 'WALK_IN',
         createdAt: iso(oct2),
         reason: 'Household plastic / packaging',
         notes: 'Plastic laptop carrying sleeve submitted without device.',
-        photo: '/images/laptop.svg',
+        photo: demoPhoto,
       },
       {
         id: 'REJ-0109',
-        ticketId: 'Q109',
+        ticketId: 'VIS-109',
         collectorId: 'C01',
         donorUserId: null,
         visitorType: 'GUEST',
         createdAt: iso(nov),
         reason: 'Other non-e-waste',
         notes: 'Box of 18 fluorescent tubes — redirected to campus facility.',
-        photo: '/images/powerbank.svg',
+        photo: demoPhoto,
       },
     ],
     payouts: [
@@ -1042,9 +1097,9 @@ export function seed(now: number): Database {
       {
         actor: 'C01',
         id: 'LOG-1011',
-        action: 'PENDING_DROP',
+        action: 'DROP_REQUESTED',
         ref: nextWeekSlots[1].id,
-        detail: 'Ahmad Faiz requested drop for Wed 15:00–17:00 MYT slot',
+        detail: 'Ahmad Faiz requested drop for Mon 15:00–17:00 MYT slot',
         at: iso(now - 18 * hour),
       },
       {
@@ -1053,7 +1108,7 @@ export function seed(now: number): Database {
         action: 'WEIGHT_EDITED',
         ref: 'APC-000111',
         detail: 'Actual weight adjusted from 2.10 kg to 2.00 kg before batching',
-        at: iso(now - 22 * hour),
+        at: iso(dec1 + 2.5 * hour),
       },
       {
         actor: 'C01',
@@ -1061,17 +1116,17 @@ export function seed(now: number): Database {
         action: 'HANDOVER_SUBMITTED',
         ref: 'HND-201',
         detail: '1 item (APC-000126) submitted for technician intake confirmation',
-        at: iso(now - 2 * hour),
+        at: iso(lastVisit + hour),
       },
       {
         actor: 'SYSTEM',
         id: 'LOG-1008',
-        action: 'SHIFT_MISSED',
-        ref: history[1].id,
+        action: 'NO_SHOW',
+        ref: missed.id,
         beneficiary: 'C02',
         delta: -25,
         detail: 'Farah Nabila missed opening confirmation deadline · stake deducted',
-        at: iso(now - 4 * day),
+        at: missedAt,
       },
       {
         actor: 'SYSTEM',
@@ -1092,26 +1147,6 @@ export function seed(now: number): Database {
         at: iso(now - 5 * day - 10 * 60_000),
       },
       {
-        actor: 'T01',
-        id: 'LOG-1005',
-        action: 'ECO_POINTS_AWARDED',
-        ref: 'APC-000110',
-        beneficiary: 'TP068419',
-        delta: 34,
-        detail: 'MacBook Air M1 (2020) · Repaired to Reuse',
-        at: iso(dec1 + 6 * hour),
-      },
-      {
-        actor: 'T01',
-        id: 'LOG-1004',
-        action: 'OPS_POINTS_AWARDED',
-        ref: 'APC-000110',
-        beneficiary: 'T01',
-        delta: 10,
-        detail: 'Completed software repair to reuse',
-        at: iso(dec1 + 6 * hour),
-      },
-      {
         actor: 'A01',
         id: 'LOG-1003',
         action: 'BATCH_CONFIRMED',
@@ -1130,7 +1165,7 @@ export function seed(now: number): Database {
       {
         actor: 'A01',
         id: 'LOG-1001',
-        action: 'ACCOUNT_DEACTIVATE',
+        action: 'ACCOUNT_DEACTIVATED',
         ref: 'T03',
         detail: 'Marcus Tan deactivated after clearing open items and pending batches',
         at: iso(now - 31 * day),
@@ -1140,6 +1175,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-1',
+        targetUrl: '/admin/batches',
         title: 'Recycling batch pending review',
         message:
           'Recycling batch pending review · RB-005 (5.40 kg) · GreenTech Certified Recycling',
@@ -1149,6 +1185,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-2',
+        targetUrl: '/admin/schedule',
         title: 'Drop request submitted',
         message:
           'Drop request submitted · ' + nextWeekSlots[1].id + ' · Ahmad Faiz requested release',
@@ -1158,6 +1195,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-3',
+        targetUrl: '/admin/items',
         title: 'Hazardous item SLA overdue',
         message: 'Hazardous item SLA overdue · APC-000119 · Swollen Power Bank 20,000mAh',
         read: false,
@@ -1166,14 +1204,16 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-4',
+        targetUrl: '/admin/accounts',
         title: 'Collector stake locked',
         message: 'Collector stake locked · Farah Nabila (0 pts) · Reset required before claiming',
         read: false,
-        at: iso(now - 4 * day),
+        at: missedAt,
       },
       {
         userId: 'A01',
         id: 'N-5',
+        targetUrl: '/admin/accounts',
         title: 'Account suspended at 3/5 strikes',
         message: 'Account suspended at 3/5 strikes · Daniel Wong (TP068421) · Eco-Points frozen',
         read: true,
@@ -1182,6 +1222,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-6',
+        targetUrl: '/admin/rewards',
         title: 'Digital voucher issued',
         message: 'Digital voucher issued · VCH-00482 · Bookshop Voucher (Aisyah Rahman)',
         read: true,
@@ -1190,6 +1231,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-7',
+        targetUrl: '/admin/batches',
         title: 'Recycling batch confirmed',
         message: 'Recycling batch confirmed · RB-002 (12.40 kg) · RCP-RB-002',
         read: true,
@@ -1198,6 +1240,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-8',
+        targetUrl: '/admin/accounts',
         title: 'Technician invitation pending',
         message: 'Technician invitation pending · Nurul Aina (T02) · Awaiting self-activation',
         read: true,
@@ -1206,6 +1249,7 @@ export function seed(now: number): Database {
       {
         userId: 'TP068419',
         id: 'N-9',
+        targetUrl: '/campus/items',
         title: 'MacBook Air M1',
         message:
           'MacBook Air M1 (2020) earned you 34 Eco-Points and Reward Points · Repaired to Reuse',
@@ -1215,10 +1259,11 @@ export function seed(now: number): Database {
       {
         userId: 'T01',
         id: 'N-10',
+        targetUrl: '/technician/handovers',
         title: 'Handover awaiting intake',
         message: 'Handover awaiting intake · HND-201 · 1 item from Ahmad Faiz',
         read: false,
-        at: iso(now - 2 * hour),
+        at: iso(lastVisit + hour),
       },
     ],
     settings,
@@ -1238,23 +1283,94 @@ export function seed(now: number): Database {
         note: 'Payout',
         at: iso(now - 30 * day),
       },
-      {
-        id: 'OPS-002',
-        userId: 'T01',
-        type: 'TECH_DISPOSITION',
-        debitAccount: 'SYSTEM_OPS_POOL',
-        creditAccount: 'STAFF_OPS_POINTS',
-        amount: 10,
-        ref: 'APC-000110',
-        note: 'Repaired to reuse',
-        at: iso(dec1 + 6 * hour),
-      },
     ],
     resets: {},
     settled: [],
   }
 
+  db.tickets.push({
+    id: 'VIS-109',
+    number: 'Q109',
+    ticketCode: 'Q109',
+    slotId: visitSlot(iso(nov), 'C01'),
+    visitor: 'G-109',
+    visitorType: 'GUEST',
+    donorUserId: null,
+    status: 'COMPLETED',
+    skips: 0,
+    remaining: 0,
+    deadline: null,
+    override: false,
+  })
+  for (const i of items) {
+    if (!i.handoverId || db.handovers.some((h) => h.id === i.handoverId)) continue
+    db.handovers.push({
+      id: i.handoverId,
+      collectorId: i.collectorId,
+      assignedTechId: i.ownerTechId!,
+      status: 'CONFIRMED',
+      submittedAt: iso(Date.parse(i.createdAt) + hour),
+      confirmedAt: iso(Date.parse(i.createdAt) + 2 * hour),
+      items: items.filter((x) => x.handoverId === i.handoverId).map((x) => x.id),
+    })
+  }
+  reconcileSettlements(db)
   return db
+}
+
+export function reconcileSettlements(db: Database) {
+  db.auditLogs = db.auditLogs.filter(
+    (l) =>
+      !['ECO_POINTS_AWARDED', 'OPS_POINTS_AWARDED', 'SLA_EVALUATED'].includes(l.action) ||
+      !l.ref.startsWith('APC-'),
+  )
+  db.opsLedger = db.opsLedger.filter((l) => l.type !== 'TECH_DISPOSITION')
+  for (const a of db.accounts) {
+    if (a.role === 'CAMPUS_USER') a.ecoPoints = a.rewardPoints = 0
+    if (a.id === 'T01') a.opsPointsBalance = 0
+  }
+  let serial = Math.max(0, ...db.auditLogs.map((l) => Number(l.id.slice(4))))
+  for (const i of db.items) {
+    if (!i.disposedAt) continue
+    const tech = db.accounts.find((a) => a.id === i.ownerTechId)!
+    const audit = (action: string, beneficiary: string, delta: number) =>
+      db.auditLogs.push({
+        id: 'LOG-' + ++serial,
+        actor: tech.id,
+        action,
+        ref: i.id,
+        detail: i.slaOutcome!,
+        beneficiary,
+        delta,
+        at: i.disposedAt!,
+      })
+    const donor = db.accounts.find((a) => a.id === i.donorUserId)
+    if (donor) {
+      donor.ecoPoints += i.settledEcoPoints
+      donor.rewardPoints += i.settledRewardPoints
+      audit('ECO_POINTS_AWARDED', donor.id, i.settledEcoPoints)
+    }
+    tech.opsPointsBalance += i.settledOpsPoints
+    audit(
+      i.slaOutcome === 'OVERDUE' ? 'SLA_EVALUATED' : 'OPS_POINTS_AWARDED',
+      tech.id,
+      i.settledOpsPoints,
+    )
+    if (i.settledOpsPoints)
+      db.opsLedger.push({
+        id: 'OPS-' + i.id,
+        userId: tech.id,
+        type: 'TECH_DISPOSITION',
+        debitAccount: 'SYSTEM_OPS_POOL',
+        creditAccount: 'STAFF_OPS_POINTS',
+        amount: i.settledOpsPoints,
+        ref: i.id,
+        note: i.outcome!,
+        at: i.disposedAt,
+      })
+  }
+  for (const v of db.vouchers) db.accounts.find((a) => a.id === v.userId)!.rewardPoints -= v.cost
+  db.auditLogs.sort((a, b) => b.at.localeCompare(a.at))
 }
 
 export function setDemoMode(enabled: boolean) {

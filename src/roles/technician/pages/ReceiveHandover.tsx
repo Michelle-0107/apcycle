@@ -23,11 +23,15 @@ export function ReceiveHandover() {
 
   const allMapped = useMemo(
     () =>
-      data.handovers.map((h) => ({
-        h,
-        items: data.items.filter((i) => h.items.includes(i.id)),
-        collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorId,
-      })),
+      data.handovers.map((h) => {
+        const items = data.items.filter((i) => h.items.includes(i.id))
+        return {
+          h,
+          items,
+          originalCount: h.itemCount ?? h.items.length ?? items.length,
+          collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorId,
+        }
+      }),
     [data.handovers, data.items, data.accounts],
   )
 
@@ -38,7 +42,7 @@ export function ReceiveHandover() {
     const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? i.donorUserId ?? 'Anonymous Guest'}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
-  const totalItemCount = tabRows.reduce((s, r) => s + r.items.length, 0)
+  const totalItemCount = tabRows.reduce((s, r) => s + r.originalCount, 0)
   const hasFilters = q !== ''
   const reviewRow = allMapped.find((r) => r.h.id === reviewId)
 
@@ -124,7 +128,7 @@ export function ReceiveHandover() {
           <>
             {/* Mobile Cards */}
             <div className="md:hidden p-3 space-y-3 bg-slate-50">
-              {filtered.map(({ h, items, collector }) => (
+              {filtered.map(({ h, items, originalCount, collector }) => (
                 <div
                   key={h.id}
                   onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
@@ -140,22 +144,25 @@ export function ReceiveHandover() {
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8]" />
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <div className="flex gap-1">
-                      {items.slice(0, 2).map((it) => (
-                        <ItemThumbnail key={it.id} size="xs" item={it} />
-                      ))}
-                      {items.length > 2 && (
-                        <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
-                          +{items.length - 2}
-                        </span>
-                      )}
-                    </div>
+                    {items.length > 0 && (
+                      <div className="flex gap-1">
+                        {items.slice(0, 2).map((it) => (
+                          <ItemThumbnail key={it.id} size="xs" item={it} />
+                        ))}
+                        {items.length > 2 && (
+                          <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
+                            +{items.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <span className="text-slate-600">
                       <strong className="text-slate-900">
-                        {items.length} item{items.length === 1 ? '' : 's'}
+                        {originalCount} item{originalCount === 1 ? '' : 's'}
                       </strong>{' '}
-                      · {items.slice(0, 2).map((it) => it.model).join(', ')}
-                      {items.length > 2 ? ` +${items.length - 2} more` : ''}
+                      {items.length > 0
+                        ? `· ${items.slice(0, 2).map((it) => it.model).join(', ')}${items.length > 2 ? ` +${items.length - 2} more` : ''}`
+                        : '· Reassigned / transferred from your queue'}
                     </span>
                   </div>
                   <div className="border-t border-slate-100 pt-2 flex flex-wrap items-center justify-between gap-2">
@@ -186,7 +193,7 @@ export function ReceiveHandover() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filtered.map(({ h, items, collector }) => (
+                  {filtered.map(({ h, items, originalCount, collector }) => (
                     <tr
                       key={h.id}
                       onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
@@ -202,22 +209,25 @@ export function ReceiveHandover() {
                       </td>
                       <td className="px-4 py-4">
                         <div className="ap-handover-items flex items-center gap-2.5">
-                          <div className="flex gap-1">
-                            {items.slice(0, 2).map((it) => (
-                              <ItemThumbnail key={it.id} size="xs" item={it} />
-                            ))}
-                            {items.length > 2 && (
-                              <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
-                                +{items.length - 2}
-                              </span>
-                            )}
-                          </div>
+                          {items.length > 0 && (
+                            <div className="flex gap-1">
+                              {items.slice(0, 2).map((it) => (
+                                <ItemThumbnail key={it.id} size="xs" item={it} />
+                              ))}
+                              {items.length > 2 && (
+                                <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
+                                  +{items.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <span className="text-slate-600">
                             <strong className="text-slate-900">
-                              {items.length} item{items.length === 1 ? '' : 's'}
+                              {originalCount} item{originalCount === 1 ? '' : 's'}
                             </strong>{' '}
-                            · {items.slice(0, 2).map((it) => it.model).join(', ')}
-                            {items.length > 2 ? ` +${items.length - 2} more` : ''}
+                            {items.length > 0
+                              ? `· ${items.slice(0, 2).map((it) => it.model).join(', ')}${items.length > 2 ? ` +${items.length - 2} more` : ''}`
+                              : '· Reassigned / transferred from your queue'}
                           </span>
                         </div>
                       </td>
@@ -252,6 +262,7 @@ export function ReceiveHandover() {
         <HandoverReviewDrawer
           handover={reviewRow.h}
           items={reviewRow.items}
+          originalCount={reviewRow.originalCount}
           collector={reviewRow.collector}
           normalHours={data.settings.normalHours}
           hazardHours={data.settings.hazardHours}
@@ -273,6 +284,7 @@ export function ReceiveHandover() {
 function HandoverReviewDrawer({
   handover: h,
   items,
+  originalCount,
   collector,
   normalHours,
   hazardHours,
@@ -282,6 +294,7 @@ function HandoverReviewDrawer({
 }: {
   handover: Handover
   items: Item[]
+  originalCount: number
   collector: string
   normalHours: number
   hazardHours: number
@@ -377,13 +390,22 @@ function HandoverReviewDrawer({
         </>
       ) : (
         <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[12.5px] text-emerald-900">
-          Confirmed on <strong>{formatMYTShort(h.confirmedAt)} MYT</strong>. Custody transferred to
-          Workbench.
+          Confirmed on <strong>{formatMYTShort(h.confirmedAt)} MYT</strong>. Original receipt count:{' '}
+          <strong className="tabular-nums">{originalCount}</strong> item{originalCount === 1 ? '' : 's'}.{' '}
+          {items.length < originalCount
+            ? `${originalCount - items.length} item${originalCount - items.length === 1 ? ' was' : 's were'} later reassigned to another technician.`
+            : 'Custody transferred to Workbench.'}
         </div>
       )}
 
-      <div className="space-y-2.5">
-        {items.map((it) => {
+      {items.length === 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-center text-[13px] text-slate-600">
+          Receipt summary preserved ({originalCount} original item{originalCount === 1 ? '' : 's'}).
+          All items from this handover have been reassigned out of your active custody.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {items.map((it) => {
           const isChecked = checked.includes(it.id)
           return (
             <label
@@ -424,7 +446,8 @@ function HandoverReviewDrawer({
             </label>
           )
         })}
-      </div>
+        </div>
+      )}
 
       {isAwaiting && (
         <p className="text-[12px] text-slate-500">

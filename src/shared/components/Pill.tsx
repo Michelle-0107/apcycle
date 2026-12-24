@@ -21,6 +21,10 @@ function inferTone(value: string): Tone {
   return 'slate'
 }
 
+const PILL_LABELS: Record<string, string> = {
+  HANDOVER_SUBMITTED: 'Handed Over',
+}
+
 export function Pill({
   value,
   tone,
@@ -35,11 +39,12 @@ export function Pill({
   className?: string
 }) {
   const resolvedTone = tone ?? (value ? inferTone(value) : 'slate')
-  const label = children ?? (value ? value.toLowerCase().replaceAll('_', ' ') : null)
+  const mappedLabel = value ? PILL_LABELS[value] : undefined
+  const label = children ?? mappedLabel ?? (value ? value.toLowerCase().replaceAll('_', ' ') : null)
   return (
     <span
       className={`inline-flex w-fit items-center gap-1 h-6 px-2 rounded-md border text-[12px] font-semibold leading-none whitespace-nowrap tabular-nums ${
-        children === undefined && value ? 'capitalize ' : ''
+        children === undefined && value && !mappedLabel ? 'capitalize ' : ''
       }${TONE_CLASSES[resolvedTone]} ${className}`}
     >
       {Icon && <Icon className="w-3 h-3 shrink-0" />}

@@ -35,10 +35,10 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     return () => clearInterval(t)
   }, [])
 
-  const openSlot = slots.find((x) => x.status === 'OPEN')
+  const activeSlot = slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
   const current = tickets.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
-  const waiting = tickets.filter((t) => t.status === 'WAITING')
-  const paused = Boolean(current && current.status === 'CALLED' && current.deadline === null)
+  const waiting = tickets.filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
+  const paused = activeSlot?.status === 'PAUSED'
 
   const skipLeftSec = current
     ? Math.max(
@@ -47,7 +47,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
       )
     : 0
 
-  const shiftLeftMs = openSlot ? Math.max(0, Date.parse(openSlot.start) + 2 * hour - now) : 0
+  const shiftLeftMs = activeSlot ? Math.max(0, Date.parse(activeSlot.start) + 2 * hour - now) : 0
   const fmtHMS = (ms: number) => {
     const total = Math.max(0, Math.floor(ms / 1000))
     const h = Math.floor(total / 3600)
@@ -69,7 +69,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
   const declaredResolved = currentBooking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
   const rotateLeftSec = 45 - (Math.floor(now / 1000) % 45)
 
-  const isLive = Boolean(code || current)
+  const isLive = Boolean(activeSlot || code || current)
   const headerTone = !isLive ? 'slate' : paused ? 'amber' : 'emerald'
 
   return (
@@ -94,10 +94,10 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
               {!isLive ? 'Closed' : paused ? 'Paused' : 'Live'}
             </Pill>
           </div>
-          {openSlot && (
+          {activeSlot && (
             <p className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
-              {openSlot.id} · Atrium Booth A · {myt(openSlot.start).slice(-5)}–
-              {myt(Date.parse(openSlot.start) + 2 * hour).slice(-5)} MYT ·{' '}
+              {activeSlot.id} · Atrium Booth A · {myt(activeSlot.start).slice(-5)}–
+              {myt(Date.parse(activeSlot.start) + 2 * hour).slice(-5)} MYT ·{' '}
               {paused ? `Paused (${fmtHMS(shiftLeftMs)} left)` : `${fmtHMS(shiftLeftMs)} left`} ·{' '}
               2-hour auto-cutoff
             </p>
@@ -116,7 +116,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                 Show Booth Code
               </button>
             )}
-            {current?.status === 'CALLED' && (
+            {activeSlot && (
               <button
                 type="button"
                 disabled={pending}
@@ -124,8 +124,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   run(
                     () =>
                       paused
-                        ? api.collector.resume({ id: current.id })
-                        : api.collector.pause({ id: current.id }),
+                        ? api.collector.resume({ id: activeSlot.id })
+                        : api.collector.pause({ id: activeSlot.id }),
                     paused ? 'Booth resumed' : 'Booth paused',
                   )
                 }
@@ -278,16 +278,16 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                 </div>
                 <button
                   type="button"
-                  disabled={pending}
+                  disabled={paused || pending}
                   onClick={() =>
                     run(
                       () => api.collector.call({ id: waiting[0].id }),
-                      `Calling ${waiting[0].number}`,
+                      `Calling ${waiting[0].ticketCode || waiting[0].number}`,
                     )
                   }
-                  className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
-                  Call Next · {waiting[0].number}
+                  Call Next · {waiting[0].ticketCode || waiting[0].number}
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -307,8 +307,9 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                 </div>
                 <button
                   type="button"
+                  disabled={paused || pending}
                   onClick={() => setWalkInOpen(true)}
-                  className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <UserPlus className="w-4 h-4" />
                   Start Direct Walk-In
@@ -360,7 +361,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                           {summaryOf(t.bookingId)}
                         </div>
                       </div>
-                      <span className="text-[12px] font-semibold text-slate-600 tabular-nums shrink-0">
+                      <span className="text-[12px] font-semibold text-slate-600 tabular-nums shrink-0 inline-flex items-center gap-1.5">
+                        {t.status === 'SKIPPED' && <Pill tone="amber">Skipped</Pill>}
                         {t.skips}/{skipLimitOf(t.visitor, t.bookingId)} skips
                       </span>
                     </div>
@@ -400,7 +402,9 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             {t.skips} / {skipLimitOf(t.visitor, t.bookingId)}
                           </td>
                           <td className="px-5 py-3 text-right">
-                            <Pill tone="slate">Waiting</Pill>
+                            <Pill tone={t.status === 'SKIPPED' ? 'amber' : 'slate'}>
+                              {t.status === 'SKIPPED' ? 'Skipped' : 'Waiting'}
+                            </Pill>
                           </td>
                         </tr>
                       ))}
@@ -417,7 +421,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
       {qrOpen && code && (
         <CenteredModal
           title="Booth Check-In QR"
-          subtitle={openSlot ? `${openSlot.id} · Atrium Booth A` : 'Atrium Booth A'}
+          subtitle={activeSlot ? `${activeSlot.id} · Atrium Booth A` : 'Atrium Booth A'}
           maxWidthCls="sm:max-w-[400px]"
           onRequestClose={() => setQrOpen(false)}
           footer={

@@ -29,8 +29,8 @@ export const MATERIAL_FIELDS = [
 ] as const
 
 export const STAGE_LABELS: Record<string, string> = {
-  RECEIVED: 'At Booth',
-  HANDOVER_SUBMITTED: 'Handover Submitted',
+  RECEIVED: 'Received',
+  HANDOVER_SUBMITTED: 'Handed Over',
   INSPECTING: 'Inspecting',
   UNDER_REPAIR: 'Under Repair',
   AWAITING_BATCH: 'Awaiting Batch',
@@ -149,6 +149,12 @@ export interface LiveSlaMeta {
 export function getLiveSlaMeta(item: Item, nowMs: number): LiveSlaMeta {
   const open = item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR'
   if (!open || !item.slaDueAt) {
+    if (item.slaEvaluated && item.slaOutcome === 'ON_TIME') {
+      return { label: 'On Time', tone: 'emerald', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0 }
+    }
+    if (item.slaEvaluated && item.slaOutcome === 'OVERDUE') {
+      return { label: 'Overdue', tone: 'red', isAtRisk: false, isOverdue: true, sortGroup: 3, sortDiff: 0 }
+    }
     if (item.status === 'AWAITING_BATCH') {
       return { label: 'SLA Met', tone: 'emerald', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0 }
     }
@@ -458,10 +464,10 @@ export function ActivityTimeline({
 
 export function BatchDetailDrawer({
   batch,
-  items,
+  items: _items,
   auditLogs,
   accounts,
-  recyclers,
+  recyclers: _recyclers,
   onPreview,
   onJumpToItem,
   onClose,
@@ -482,14 +488,35 @@ export function BatchDetailDrawer({
     setView('DETAIL')
   }, [batch.id])
 
-  const linkedItems = items.filter((i) => batch.items.includes(i.id))
+  const snapshotMissing =
+    !batch.itemSnapshots ||
+    !batch.materialsTotal ||
+    !batch.recyclerSnapshot ||
+    typeof batch.totalWeightKg !== 'number'
+  const linkedItems = batch.itemSnapshots ?? []
   const batchLogs = auditLogs.filter(
     (l) => l.ref === batch.id || l.ref === batch.receipt.id,
   )
-  const mt = aggregateMaterialsFromItems(linkedItems)
-  const totalWeightKg = sumMaterialWeights(mt)
-  const recyclerName = recyclers[batch.recyclerId] || batch.recyclerId
-  const otherNotes = linkedItems.map((it) => it.materials?.otherNote).filter(Boolean) as string[]
+  const mt: Materials = batch.materialsTotal ?? {
+    metalsKg: 0,
+    plasticsKg: 0,
+    pcbKg: 0,
+    batteriesKg: 0,
+    otherKg: 0,
+    otherNote: null,
+  }
+  const totalWeightKg = typeof batch.totalWeightKg === 'number' ? batch.totalWeightKg : 0
+  const recyclerId = batch.recyclerSnapshot?.id ?? ''
+  const recyclerName = batch.recyclerSnapshot?.name ?? 'Historical snapshot unavailable'
+  const snapshotOtherNotes = linkedItems
+    .map((it) => it.materials?.otherNote)
+    .filter((n): n is string => Boolean(n && n.trim()))
+  const otherNotes =
+    snapshotOtherNotes.length > 0
+      ? Array.from(new Set(snapshotOtherNotes))
+      : mt.otherNote
+        ? [mt.otherNote]
+        : []
 
   return (
     <OverlaySheet
@@ -528,6 +555,16 @@ export function BatchDetailDrawer({
         <ActivityTimeline logs={batchLogs} accounts={accounts} />
       ) : (
         <>
+          {snapshotMissing && (
+            <div
+              role="alert"
+              className="rounded-lg bg-red-50 border border-red-200 px-3.5 py-3 text-[12px] font-medium text-[#B91C1C]"
+            >
+              Historical snapshot unavailable. Live item and recycler records are intentionally not
+              substituted for frozen batch receipts.
+            </div>
+          )}
+
           {batch.status === 'PENDING_ADMIN' ? (
             <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 text-[12px] text-amber-900 leading-relaxed">
               <strong>Pending Admin Confirmation.</strong> This batch is permanently locked upon
@@ -546,7 +583,7 @@ export function BatchDetailDrawer({
                 {recyclerName}
               </div>
               <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
-                {batch.recyclerId}
+                {recyclerId}
               </div>
             </div>
             <div>
@@ -623,7 +660,7 @@ export function BatchDetailDrawer({
                     <SystemReceiptGraphic
                       receipt={batch.receipt}
                       batchId={batch.id}
-                      recyclerId={batch.recyclerId}
+                      recyclerId={recyclerId}
                       recyclerName={recyclerName}
                       materialTotals={mt}
                       totalWeightKg={totalWeightKg}
@@ -636,7 +673,7 @@ export function BatchDetailDrawer({
               <SystemReceiptGraphic
                 receipt={batch.receipt}
                 batchId={batch.id}
-                recyclerId={batch.recyclerId}
+                recyclerId={recyclerId}
                 recyclerName={recyclerName}
                 materialTotals={mt}
                 totalWeightKg={totalWeightKg}
