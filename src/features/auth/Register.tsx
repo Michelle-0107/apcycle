@@ -1,7 +1,7 @@
 import { api } from '@/services'
 import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
-import { StaffActivateAccount } from './StaffActivateAccount'
+import { VerifyEmail } from './VerifyEmail'
 import React, { useState } from 'react'
 import { ChevronLeft, Eye } from 'lucide-react'
 import type { AuthView } from '@/types'
@@ -25,7 +25,7 @@ export function Register({
     [busy, loading] = useState(false)
   if (challenge)
     return (
-      <StaffActivateAccount
+      <VerifyEmail
         challenge={challenge}
         onLogin={onLogin}
         back={() => onNavigate('login')}

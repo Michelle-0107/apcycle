@@ -29,7 +29,7 @@ export function Accounts({
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(initialAccountId ?? null)
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [inviteRole, setInviteRole] = useState<'TECHNICIAN' | 'COLLECTOR'>('TECHNICIAN')
+  const [inviteRole, setInviteRole] = useState<'TECHNICIAN' | 'COLLECTOR' | 'ADMIN'>('TECHNICIAN')
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
 
@@ -322,11 +322,12 @@ export function Accounts({
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Role</label>
             <select
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as 'TECHNICIAN' | 'COLLECTOR')}
+              onChange={(e) => setInviteRole(e.target.value as 'TECHNICIAN' | 'COLLECTOR' | 'ADMIN')}
               className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
             >
               <option value="TECHNICIAN">Unified Technician</option>
               <option value="COLLECTOR">Collector</option>
+              <option value="ADMIN">Admin</option>
             </select>
           </div>
           <div>

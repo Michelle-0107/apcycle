@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { myt } from '@/lib/format'
 import { compressImage, simulateCameraPhoto } from '@/lib/image'
 import {
   categories,
@@ -28,7 +27,17 @@ import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { ItemTagPrint } from '@/shared/components/ItemTagPrint'
 import { dataUrlBytes, formatKB } from '@/shared/components/BatchArtifacts'
+
+const REJECTION_REASONS = [
+  'Household plastic / packaging',
+  'Cardboard / paper box',
+  'General household trash',
+  'Non-electronic glass / metal',
+  'Liquid / chemical container',
+  'Other non-e-waste',
+] as const
 
 export function ItemTagLabelModal({
   item,
@@ -37,8 +46,6 @@ export function ItemTagLabelModal({
   item: Item
   onClose: () => void
 }) {
-  const donorLabel = item.visitor.startsWith('G-') ? 'Guest' : item.visitor
-
   return createPortal(
     <div
       id="apcycle-print-tag-root"
@@ -52,15 +59,15 @@ export function ItemTagLabelModal({
     >
       <div
         id="apcycle-print-tag-shell"
-        className="w-full max-w-[420px] rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden ap-pop-in"
+        className="w-full max-w-[380px] rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden ap-pop-in"
       >
         <div className="apcycle-no-print px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
           <div>
             <h2 id="apcycle-print-tag-title" className="text-[15px] font-extrabold text-[#0F172A]">
-              Plain-Text Item Tag Label
+              Plain-Text Item Tag
             </h2>
             <p className="text-[12px] text-[#64748B]">
-              Attach to item before cabinet handover · No QR code
+              Attach before cabinet handover · No QR code or barcode
             </p>
           </div>
           <button
@@ -73,70 +80,23 @@ export function ItemTagLabelModal({
           </button>
         </div>
 
-        <div className="p-5">
-          <div
-            id="apcycle-print-tag-card"
-            className={`rounded-lg border-2 p-4 space-y-3 ${
-              item.isHazardous ? 'border-red-600 bg-white' : 'border-[#0F172A] bg-white'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
-              <div className="min-w-0">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-slate-500">
-                  APCycle · Campus E-Waste Tag
-                </div>
-                <div className="mt-1 text-[30px] leading-none font-black tracking-tight text-[#0F172A] tabular-nums">
-                  {item.id}
-                </div>
-              </div>
-              <span
-                className={`shrink-0 inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-extrabold uppercase tracking-wide ${
-                  item.isHazardous
-                    ? 'border-red-600 bg-red-50 text-red-900'
-                    : 'border-blue-200 bg-blue-50 text-[#1E3A8A]'
-                }`}
-              >
-                {item.isHazardous ? 'FIREPROOF · HAZARDOUS' : 'NORMAL BOX'}
-              </span>
-            </div>
-
-            <dl className="grid grid-cols-1 gap-2 text-[13px]">
-              {[
-                ['Model', item.model],
-                ['Category', item.category],
-                ['Size Tier', item.sizeTier],
-                ['Donor', donorLabel],
-                ['Logged (MYT)', `${myt(item.createdAt)} MYT`],
-              ].map(([k, v]) => (
-                <div
-                  key={k}
-                  className="flex items-baseline justify-between gap-3 border-b border-slate-100 last:border-0 pb-1.5 last:pb-0"
-                >
-                  <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
-                    {k}
-                  </dt>
-                  <dd className="font-bold text-[#0F172A] text-right tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+        <div className="p-5 flex justify-center">
+          <ItemTagPrint
+            id={item.id}
+            category={item.category}
+            sizeTier={item.sizeTier}
+            isHazardous={item.isHazardous}
+            model={item.model}
+          />
         </div>
 
-        <div className="apcycle-no-print px-5 py-3.5 border-t border-slate-200 bg-slate-50 grid grid-cols-2 gap-2.5">
+        <div className="apcycle-no-print px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155]"
+            className="h-9 px-4 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155]"
           >
             Close
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5"
-          >
-            <Printer className="w-4 h-4" />
-            Print Label
           </button>
         </div>
       </div>
@@ -259,7 +219,9 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
     ? data.bookings.find((x) => x.id === ticket.bookingId)
     : undefined
   const accepted = ticket ? data.items.filter((i) => i.ticketId === ticket.id) : []
-  const atCap = Boolean(ticket && !ticket.override && accepted.length >= 5)
+  const rejected = ticket ? data.rejections.filter((r) => r.ticketId === ticket.id) : []
+  const combinedCount = accepted.length + rejected.length
+  const atCap = Boolean(ticket && !ticket.override && combinedCount >= 5)
 
   const [activeDec, setActiveDec] = useState<string | undefined>(undefined)
   const [mode, setMode] = useState<'accept' | 'reject'>('accept')
@@ -267,7 +229,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const [sizeTier, setSizeTier] = useState<SizeTier>('MEDIUM')
   const [model, setModel] = useState('')
   const [isHazardous, setIsHazardous] = useState(false)
-  const [reason, setReason] = useState('Non-e-waste / household item')
+  const [reason, setReason] = useState<string>(REJECTION_REASONS[0])
   const [notes, setNotes] = useState('')
   const [photo, setPhoto] = useState('')
   const [photoName, setPhotoName] = useState('')
@@ -332,7 +294,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
     }
   }
 
-  const resolvedCount = booking?.items.filter((x) => Boolean(x.result)).length ?? 0
+  const resolvedCount = booking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
 
   return (
     <div className="space-y-4">
@@ -378,7 +340,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             <Pill tone={booking ? 'blue' : 'slate'}>{booking ? 'Priority' : 'Normal'}</Pill>
             <span className="text-[13px] text-slate-600 grow tabular-nums">
               {ticket.visitor.startsWith('G-') ? 'Anonymous Guest' : ticket.visitor} ·{' '}
-              {accepted.length} / {ticket.override ? '∞' : '5'} accepted
+              {combinedCount} / {ticket.override ? '∞' : '5'} items logged ({accepted.length} accepted, {rejected.length} rejected)
             </span>
             {booking && (
               <Pill tone={resolvedCount === booking.items.length ? 'emerald' : 'amber'}>
@@ -425,17 +387,17 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           {d.id} · {d.category} · {d.sizeTier}
                         </div>
                       </div>
-                      {d.result ? (
+                      {d.status !== 'PENDING' ? (
                         <Pill
                           tone={
-                            /ACCEPT/i.test(d.result)
+                            d.status === 'ACCEPTED'
                               ? 'emerald'
-                              : /REJECT/i.test(d.result)
+                              : d.status === 'REJECTED'
                                 ? 'red'
                                 : 'slate'
                           }
                         >
-                          {d.result.replaceAll('_', ' ')}
+                          {d.status.replaceAll('_', ' ')}
                         </Pill>
                       ) : (
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -629,10 +591,11 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                       onChange={(e) => setReason(e.target.value)}
                       className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
                     >
-                      <option>Non-e-waste / household item</option>
-                      <option>Prohibited / leaking chemical</option>
-                      <option>Commercial bulk waste</option>
-                      <option>Other non-eligible item</option>
+                      {REJECTION_REASONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
                     </select>
                     <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
@@ -653,6 +616,41 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               </div>
             )}
 
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="font-semibold text-[#0F172A]">
+                Phone Sync Ready (Same Account)
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {data.pendingPhoto?.url && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhoto(data.pendingPhoto!.url)
+                      setPhotoName(`phone_sync_${data.pendingPhoto!.updatedAt.slice(11, 16)}.jpg`)
+                    }}
+                    className="h-7 px-2.5 rounded-md bg-blue-50 border border-blue-200 text-[#1D4ED8] font-semibold"
+                  >
+                    Use Synced Phone Photo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(async () => {
+                      const synced = await api.collector.getPendingPhoto()
+                      if (synced?.url) {
+                        setPhoto(synced.url)
+                        setPhotoName('phone_sync.jpg')
+                      }
+                    }, 'Checked same-account synced photo')
+                  }
+                  className="h-7 px-2.5 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold"
+                >
+                  Check Synced Photo
+                </button>
+              </div>
+            </div>
+
             <EvidencePhotoPanel
               photo={photo}
               photoName={photoName}
@@ -669,7 +667,8 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                 disabled={
                   pending ||
                   !photo ||
-                  (mode === 'accept' && (atCap || !model.trim())) ||
+                  atCap ||
+                  (mode === 'accept' && !model.trim()) ||
                   (mode === 'reject' && !notes.trim())
                 }
                 className={`h-10 px-5 rounded-lg text-white text-[13.5px] font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${

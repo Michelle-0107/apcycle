@@ -87,7 +87,10 @@ export function DashboardPage({
   for (const b of m.pendingBatches) {
     const bItems = data.items.filter((i) => b.items.includes(i.id))
     const weight = bItems.reduce((s, i) => s + (i.actualWeightKg ?? 0), 0)
-    const recycler = data.settings.recyclers[b.recyclerId] ?? b.recyclerId
+    const recycler =
+      b.recyclerSnapshot?.name ||
+      data.settings.recyclers.find((r) => r.id === b.recyclerId)?.name ||
+      b.recyclerId
     alerts.push({
       id: `batch-${b.id}`,
       tab: 'Review',

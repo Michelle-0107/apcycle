@@ -85,7 +85,7 @@ export function DemoControl() {
 
   const scenarios = getRoleScenarios(data.me.role)
   const claimedStarts = data.slots
-    .filter((s) => ['CLAIMED', 'OPENING_CONFIRMED', 'OPEN'].includes(s.status))
+    .filter((s) => ['CLAIMED', 'CONFIRMED', 'OPEN'].includes(s.status))
     .map((s) => s.start)
 
   const handleToggle = () => {

@@ -16,7 +16,7 @@ export function Scanner({
     api.guest
       .ticket()
       .then((t) => {
-        if (t && t.status !== 'REMOVED') onJoin(booths[0])
+        if (t && !['COMPLETED', 'LEFT'].includes(t.status)) onJoin(booths[0])
       })
       .catch((e) => fail(e.message))
   }, [onJoin])

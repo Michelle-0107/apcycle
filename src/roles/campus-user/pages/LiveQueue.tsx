@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Camera, CheckCircle2, Keyboard, ShieldCheck, Wifi } from 'lucide-react'
+import { Camera, CheckCircle2, Keyboard, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
 import { CenteredModal } from '@/shared/components/CenteredModal'
+import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { Pill } from '@/shared/components/Pill'
@@ -11,6 +12,8 @@ export function LiveQueue() {
   const [mode, setMode] = useState<'scan' | 'code' | ''>('')
   const [digits, setDigits] = useState(['', '', '', ''])
   const [now, setNow] = useState(Date.now())
+  const [leaveConfirm, setLeaveConfirm] = useState(false)
+  const [optInOpen, setOptInOpen] = useState(false)
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -18,12 +21,17 @@ export function LiveQueue() {
   }, [])
 
   const openSlot = data.slots.find((x) => x.status === 'OPEN')
-  const myTicket = data.tickets.find((t) => !['DONE', 'REMOVED'].includes(t.status))
+  const myTicket = data.tickets.find(
+    (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
+  )
   const miss = data.bookings.find(
     (b) =>
-      b.status === 'BOOKING_NO_SHOW' &&
+      b.status === 'NO_SHOW' &&
       data.slots.some((x) => x.id === b.slotId && x.status === 'OPEN') &&
       !data.tickets.some((t) => t.slotId === b.slotId && !t.bookingId),
+  )
+  const evictedTicket = data.tickets.find(
+    (t) => t.status === 'EVICTED' && t.cooldownUntil && Date.parse(t.cooldownUntil) > now,
   )
   const cooldownTicket = data.tickets.find(
     (t) => t.cooldownUntil && Date.parse(t.cooldownUntil) > now,
@@ -32,8 +40,14 @@ export function LiveQueue() {
     ? Math.max(0, Math.ceil((Date.parse(cooldownTicket.cooldownUntil) - now) / 1000))
     : 0
 
-  const board = data.tickets.filter((t) => ['CALLED', 'SERVING', 'WAITING'].includes(t.status))
+  const board = data.tickets.filter((t) => ['CALLED', 'SERVING', 'WAITING', 'SKIPPED'].includes(t.status))
+  const nowCalling = board.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
+  const upNext = board.filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
+  const myPosition = myTicket
+    ? board.findIndex((t) => t.id === myTicket.id) + 1
+    : 0
   const joinedCode = digits.join('').toUpperCase()
+  const activeAccount = data.me.status === 'ACTIVE'
 
   const submitCode = async (code: string) => {
     const ok = await run(() => api.campus.join({ code }), 'Joined Live Queue')
@@ -83,17 +97,54 @@ export function LiveQueue() {
         </div>
       </div>
 
-      {/* Cooldown Alert */}
+      {/* Cooldown / Evicted Alert */}
       {cooldownSec > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900 flex items-center justify-between gap-3">
-          <span>
-            <strong>5-minute queue cooldown active.</strong> You can rejoin after the timer reaches
-            00:00.
-          </span>
-          <strong className="text-[18px] font-extrabold tabular-nums">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-[13px] text-red-900 flex items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-red-700" />
+            <span>
+              <strong>
+                {evictedTicket
+                  ? 'Evicted after 2/2 skips (+1 Strike recorded).'
+                  : '5-minute account cooldown active.'}
+              </strong>{' '}
+              Wait until the countdown reaches 00:00 before rejoining the normal queue.
+            </span>
+          </div>
+          <strong className="text-[18px] font-extrabold font-mono tabular-nums shrink-0">
             {String(Math.floor(cooldownSec / 60)).padStart(2, '0')}:
             {String(cooldownSec % 60).padStart(2, '0')}
           </strong>
+        </div>
+      )}
+
+      {/* Now Calling / Up Next Summary */}
+      {openSlot && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              Now Calling
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-emerald-950 tabular-nums">
+              {nowCalling ? nowCalling.number : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Up Next
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-[#0F172A] tabular-nums">
+              {upNext[0] ? upNext[0].number : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+              Your Position
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-[#0F172A] tabular-nums">
+              {myPosition > 0 ? `#${myPosition}` : 'Not queued'}
+            </div>
+          </div>
         </div>
       )}
 
@@ -124,6 +175,18 @@ export function LiveQueue() {
                 Your number is called — proceed to Atrium Booth A now!
               </div>
             )}
+            {myTicket.status !== 'SERVING' && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={pending || !activeAccount}
+                  onClick={() => setLeaveConfirm(true)}
+                  className="h-9 px-4 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-[#B91C1C] text-[12.5px] font-semibold"
+                >
+                  {myTicket.bookingId ? 'Leave Queue (+1 Strike)' : 'Leave Queue (0 strikes)'}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -138,14 +201,20 @@ export function LiveQueue() {
             </div>
 
             {miss && (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => run(() => api.campus.optIn({ id: miss.id }), 'Joined Normal queue')}
-                className="w-full sm:w-auto h-10 px-4 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[13px] font-semibold"
-              >
-                Join Normal Queue after Missed Booking ({miss.number})
-              </button>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-[12.5px] text-amber-950">
+                  <strong>Priority booking {miss.number} marked NO_SHOW (3/3 skips, +1 Strike).</strong>{' '}
+                  You can opt in to the Normal Queue to drop off today.
+                </div>
+                <button
+                  type="button"
+                  disabled={pending || !activeAccount || cooldownSec > 0}
+                  onClick={() => setOptInOpen(true)}
+                  className="h-9 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[12.5px] font-semibold"
+                >
+                  Opt-In to Normal Queue
+                </button>
+              </div>
             )}
 
             {/* 4-Box Inline Code Entry */}
@@ -158,7 +227,7 @@ export function LiveQueue() {
                     maxLength={1}
                     aria-label={`Code character ${i + 1}`}
                     value={d}
-                    disabled={!openSlot || cooldownSec > 0}
+                    disabled={!openSlot || cooldownSec > 0 || !activeAccount}
                     onChange={(e) => {
                       const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
                       const next = [...digits]
@@ -175,7 +244,7 @@ export function LiveQueue() {
               </div>
               <button
                 type="button"
-                disabled={!openSlot || joinedCode.length !== 4 || pending || cooldownSec > 0}
+                disabled={!openSlot || joinedCode.length !== 4 || pending || cooldownSec > 0 || !activeAccount}
                 onClick={() => submitCode(joinedCode)}
                 className="h-12 px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold transition-colors"
               >
@@ -186,7 +255,7 @@ export function LiveQueue() {
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
-                disabled={!openSlot || cooldownSec > 0}
+                disabled={!openSlot || cooldownSec > 0 || !activeAccount}
                 onClick={() => setMode('scan')}
                 className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
               >
@@ -195,7 +264,7 @@ export function LiveQueue() {
               </button>
               <button
                 type="button"
-                disabled={!openSlot || cooldownSec > 0}
+                disabled={!openSlot || cooldownSec > 0 || !activeAccount}
                 onClick={() => setMode('code')}
                 className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
               >
@@ -270,6 +339,47 @@ export function LiveQueue() {
             </p>
           </form>
         </CenteredModal>
+      )}
+      {leaveConfirm && myTicket && (
+        <ConfirmDialog
+          title={myTicket.bookingId ? 'Leave Priority Queue (+1 Strike)?' : 'Leave Normal Queue?'}
+          tone="danger"
+          description={
+            myTicket.bookingId
+              ? `Leaving priority ticket ${myTicket.number} will cancel your booking and record +1 Strike (Late Cancellation).`
+              : `Leave normal queue ticket ${myTicket.number}? No strikes apply (0 strikes).`
+          }
+          cancelLabel="Stay in Queue"
+          confirmLabel={myTicket.bookingId ? 'Leave (+1 Strike)' : 'Leave Queue'}
+          confirmDisabled={pending}
+          onCancel={() => setLeaveConfirm(false)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.campus.leaveQueue({ id: myTicket.id }),
+              myTicket.bookingId ? 'Left priority queue (+1 Strike)' : 'Left normal queue (0 strikes)',
+            )
+            if (ok) setLeaveConfirm(false)
+          }}
+        />
+      )}
+
+      {optInOpen && miss && (
+        <ConfirmDialog
+          title="Opt-In to Normal Queue"
+          tone="primary"
+          description={`Your priority booking ${miss.number} was marked NO_SHOW (+1 Strike). Join the back of the Normal Queue for this live session?`}
+          cancelLabel="Not Now"
+          confirmLabel="Join Normal Queue"
+          confirmDisabled={pending}
+          onCancel={() => setOptInOpen(false)}
+          onConfirm={async () => {
+            const ok = await run(
+              () => api.campus.optIn({ id: miss.id }),
+              'Joined Normal Queue',
+            )
+            if (ok) setOptInOpen(false)
+          }}
+        />
       )}
     </div>
   )

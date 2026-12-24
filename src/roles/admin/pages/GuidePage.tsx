@@ -45,7 +45,7 @@ const GUIDE_SECTIONS = [
       },
       {
         label: 'Sunday 00:00 MYT Lock:',
-        text: 'Before Sunday lock, Admins review DROP_REQUESTED slots (Reassign, Release to Pool, or Reject). After lock, unclaimed slots close automatically.',
+        text: 'Before Sunday lock, Admins review PENDING_DROP slots (Reassign, Release to Pool, or Reject). After lock, unclaimed slots close automatically.',
         chips: ['Sunday 00:00 Lock'],
       },
       {

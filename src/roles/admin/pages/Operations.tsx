@@ -37,6 +37,7 @@ export function Operations({
   const [reassignOpen, setReassignOpen] = useState(false)
   const [reassignIds, setReassignIds] = useState<string[]>([])
   const [targetTechId, setTargetTechId] = useState('')
+  const [reassignReason, setReassignReason] = useState('')
 
   const [batchDrawer, setBatchDrawer] = useState<RecyclingBatch | null>(null)
   const [verifiedCheck, setVerifiedCheck] = useState(false)
@@ -430,7 +431,9 @@ export function Operations({
                     <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
                       <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
                       <td className="py-4 px-4 text-[#334155]">
-                        {data.settings.recyclers[b.recyclerId] ?? b.recyclerId}
+                        {b.recyclerSnapshot?.name ||
+                          data.settings.recyclers.find((r) => r.id === b.recyclerId)?.name ||
+                          b.recyclerId}
                       </td>
                       <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
                       <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
@@ -574,13 +577,17 @@ export function Operations({
             </button>
             <button
               type="button"
-              disabled={pending || !targetTechId}
+              disabled={pending || !targetTechId || !reassignReason.trim()}
               onClick={() =>
                 run(async () => {
-                  for (const id of reassignIds) {
-                    await api.admin.reassign({ id, techId: targetTechId })
-                  }
+                  await api.admin.reassign({
+                    ids: reassignIds,
+                    targetType: 'ITEM',
+                    techId: targetTechId,
+                    reason: reassignReason.trim(),
+                  })
                   setSelectedIds([])
+                  setReassignReason('')
                   setReassignOpen(false)
                 }, `Reassigned ${reassignIds.length} item(s)`)
               }
@@ -622,6 +629,18 @@ export function Operations({
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
+              Mandatory Reason <span className="text-red-600">*</span>
+            </label>
+            <textarea
+              rows={2}
+              value={reassignReason}
+              onChange={(e) => setReassignReason(e.target.value)}
+              placeholder="Explain why custody is being reassigned..."
+              className="w-full rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-[13px] text-[#0F172A]"
+            />
           </div>
         </div>
       </AdminDrawer>
@@ -686,7 +705,9 @@ export function Operations({
                 <div>
                   <div className="text-[11.5px] text-[#64748B]">Recycler</div>
                   <div className="font-bold text-[#0F172A] mt-0.5">
-                    {data.settings.recyclers[batchDrawer.recyclerId] ?? batchDrawer.recyclerId}
+                    {batchDrawer.recyclerSnapshot?.name ||
+                      data.settings.recyclers.find((r) => r.id === batchDrawer.recyclerId)?.name ||
+                      batchDrawer.recyclerId}
                   </div>
                 </div>
                 <div>

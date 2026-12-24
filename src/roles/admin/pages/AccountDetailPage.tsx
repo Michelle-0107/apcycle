@@ -18,6 +18,8 @@ import { myt } from '@/lib/format'
 import type { Account } from '@/types'
 import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
+import { PasskeyGateModal } from '../components/PasskeyGateModal'
+import { CenteredModal } from '@/shared/components/CenteredModal'
 import { formatSlotWindow } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -100,6 +102,12 @@ export function AccountDetailPage({
   const [auditOpen, setAuditOpen] = useState(false)
   const [techStageTab, setTechStageTab] = useState<string | null>(null)
   const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
+  const [passkeyAction, setPasskeyAction] = useState<'DEACTIVATE' | 'BAN' | null>(null)
+  const [resetStakeOpen, setResetStakeOpen] = useState(false)
+  const [resetReason, setResetReason] = useState('')
+  const [unsuspendOpen, setUnsuspendOpen] = useState(false)
+  const [unsuspendNote, setUnsuspendNote] = useState('')
+  const stakePts = account.depositStakePts ?? 0
 
   const isOps = account.role === 'TECHNICIAN' || account.role === 'COLLECTOR'
   const isTech = account.role === 'TECHNICIAN'
@@ -187,20 +195,18 @@ export function AccountDetailPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {isCollector && account.status === 'ACTIVE' && account.depositStakePts < 25 && (
+          {isCollector && account.status === 'ACTIVE' && stakePts < 25 && (
             <button
               type="button"
               disabled={pending}
-              onClick={() =>
-                run(
-                  () => api.admin.account({ id: account.id, action: 'RESET' }),
-                  `${account.name}'s deposit stake reset to 75 pts`,
-                )
-              }
+              onClick={() => {
+                setResetReason('')
+                setResetStakeOpen(true)
+              }}
               className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
               <RotateCcw className="w-4 h-4" />
-              Reset Stake (→ 75)
+              Reset Deposit Stake to 75
             </button>
           )}
 
@@ -209,15 +215,15 @@ export function AccountDetailPage({
               type="button"
               disabled={pending}
               onClick={() =>
-                run(async () => {
-                  await api.admin.account({ id: account.id, action: 'REVOKE' })
-                  onBack()
-                }, `Invitation revoked for ${account.name}`)
+                run(
+                  () => api.admin.account({ id: account.id, action: 'RESEND_INVITE' }),
+                  `Invitation resent to ${account.email}`,
+                )
               }
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
-              <UserX className="w-4 h-4" />
-              Revoke Invite
+              <RotateCcw className="w-4 h-4" />
+              Resend Invite
             </button>
           )}
 
@@ -242,12 +248,7 @@ export function AccountDetailPage({
             <button
               type="button"
               disabled={pending || !(isTech ? techCanDeactivate : collectorCanDeactivate)}
-              onClick={() =>
-                run(
-                  () => api.admin.account({ id: account.id, action: 'DEACTIVATE' }),
-                  `${account.name} deactivated`,
-                )
-              }
+              onClick={() => setPasskeyAction('DEACTIVATE')}
               className={`inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] text-[13.5px] font-semibold ${
                 (isTech ? techCanDeactivate : collectorCanDeactivate)
                   ? 'bg-[#B91C1C] hover:bg-[#991B1B] text-white'
@@ -267,16 +268,26 @@ export function AccountDetailPage({
             <button
               type="button"
               disabled={pending}
-              onClick={() =>
-                run(
-                  () => api.admin.account({ id: account.id, action: 'UNSUSPEND' }),
-                  `${account.name} unsuspended (strikes retained)`,
-                )
-              }
+              onClick={() => {
+                setUnsuspendNote('')
+                setUnsuspendOpen(true)
+              }}
               className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
               <Unlock className="w-4 h-4" />
               Unsuspend Account
+            </button>
+          )}
+
+          {!isOps && !isBanned && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setPasskeyAction('BAN')}
+              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[13.5px] font-semibold disabled:opacity-50"
+            >
+              <UserX className="w-4 h-4" />
+              Permanent Ban
             </button>
           )}
 
@@ -286,7 +297,7 @@ export function AccountDetailPage({
               disabled
               className="h-[42px] px-4 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[13.5px] font-semibold cursor-not-allowed"
             >
-              Permanently Banned (5/5)
+              Permanently Banned
             </button>
           )}
         </div>
@@ -307,29 +318,29 @@ export function AccountDetailPage({
                   </p>
                 </div>
                 <AdminBadge
-                  value={account.depositStakePts < 25 ? 'BANNED' : 'ACTIVE'}
-                  label={account.depositStakePts < 25 ? 'Stake Locked (< 25)' : 'Stake Healthy'}
+                  value={stakePts < 25 ? 'BANNED' : 'ACTIVE'}
+                  label={stakePts < 25 ? 'Stake Locked (< 25)' : 'Stake Healthy'}
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div
                   className={`rounded-[10px] border p-4 ${
-                    account.depositStakePts < 25
+                    stakePts < 25
                       ? 'border-[#FCA5A5] bg-[#FEF2F2]'
                       : 'border-[#E2E8F0] bg-white'
                   }`}
                 >
                   <div className="text-[12.5px] font-medium text-[#64748B]">Deposit Stake</div>
                   <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
-                    {account.depositStakePts} / 75
+                    {stakePts} / 75
                   </div>
                   <div
                     className={`text-[12px] font-medium mt-1 ${
-                      account.depositStakePts < 25 ? 'text-[#B91C1C]' : 'text-[#15803D]'
+                      stakePts < 25 ? 'text-[#B91C1C]' : 'text-[#15803D]'
                     }`}
                   >
-                    {account.depositStakePts < 25
+                    {stakePts < 25
                       ? 'Reset required to claim'
                       : 'Eligible to claim slots'}
                   </div>
@@ -673,14 +684,14 @@ export function AccountDetailPage({
                   </div>
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
-                    {account.strikes.map((ts, i) => (
-                      <div key={ts + i} className="py-3.5 flex items-center justify-between gap-4">
+                    {account.strikes.map((s, i) => (
+                      <div key={s.id} className="py-3.5 flex items-center justify-between gap-4">
                         <div>
                           <div className="text-[14px] font-semibold text-[#0F172A]">
-                            Strike {i + 1} · Read-only record
+                            Strike {i + 1} · {s.reason.replaceAll('_', ' ')}
                           </div>
                           <div className="text-[12.5px] text-[#64748B] tabular-nums mt-0.5">
-                            {myt(ts)}
+                            {myt(s.at)}{s.ref ? ` · Ref ${s.ref}` : ''}
                           </div>
                         </div>
                         <span
@@ -757,7 +768,7 @@ export function AccountDetailPage({
                   {account.ecoPoints} pts
                 </div>
                 <div className="text-[12px] text-[#64748B] mt-1 tabular-nums">
-                  Lifetime earned: {account.lifetimePoints} pts
+                  Spendable Reward Points: {account.rewardPoints} pts
                 </div>
               </div>
               <button
@@ -815,6 +826,135 @@ export function AccountDetailPage({
           </div>
         )}
       </AdminDrawer>
+
+      {passkeyAction && (
+        <PasskeyGateModal
+          title={
+            passkeyAction === 'BAN'
+              ? `Permanent Ban · ${account.name}`
+              : `Deactivate Staff · ${account.name}`
+          }
+          subtitle={
+            passkeyAction === 'BAN'
+              ? 'This permanently bans the campus user account and cannot be undone.'
+              : 'All 4 role-specific guards passed. Enter your Admin passkey and reason to deactivate.'
+          }
+          actionLabel={passkeyAction === 'BAN' ? 'Confirm Permanent Ban' : 'Confirm Deactivate'}
+          onCancel={() => setPasskeyAction(null)}
+          onSubmit={async ({ reason, passkey }) => {
+            try {
+              await api.admin.account({
+                id: account.id,
+                action: passkeyAction,
+                reason,
+                passkey,
+              })
+              setPasskeyAction(null)
+              return true
+            } catch (e) {
+              return (e as Error).message
+            }
+          }}
+        />
+      )}
+
+      {resetStakeOpen && (
+        <CenteredModal
+          title="Reset Deposit Stake to 75"
+          subtitle={`Restore ${account.name}'s deposit stake from ${stakePts} to 75 pts.`}
+          onRequestClose={() => setResetStakeOpen(false)}
+        >
+          <div className="space-y-4">
+            <label className="block space-y-1">
+              <span className="text-[12.5px] font-semibold text-[#0F172A]">
+                Mandatory Reason <span className="text-red-600">*</span>
+              </span>
+              <textarea
+                rows={3}
+                value={resetReason}
+                onChange={(e) => setResetReason(e.target.value)}
+                placeholder="Explain why deposit stake is being reset..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-[13px]"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetStakeOpen(false)}
+                className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending || !resetReason.trim()}
+                onClick={() =>
+                  run(async () => {
+                    await api.admin.account({
+                      id: account.id,
+                      action: 'RESET_STAKE',
+                      reason: resetReason.trim(),
+                    })
+                    setResetStakeOpen(false)
+                  }, `${account.name}'s deposit stake reset to 75 pts`)
+                }
+                className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+              >
+                Confirm Reset
+              </button>
+            </div>
+          </div>
+        </CenteredModal>
+      )}
+
+      {unsuspendOpen && (
+        <CenteredModal
+          title="Unsuspend Account"
+          subtitle={`Restore access for ${account.name}. Existing strikes remain on record (no waive).`}
+          onRequestClose={() => setUnsuspendOpen(false)}
+        >
+          <div className="space-y-4">
+            <label className="block space-y-1">
+              <span className="text-[12.5px] font-semibold text-[#0F172A]">
+                Mandatory Note <span className="text-red-600">*</span>
+              </span>
+              <textarea
+                rows={3}
+                value={unsuspendNote}
+                onChange={(e) => setUnsuspendNote(e.target.value)}
+                placeholder="Enter review note for unsuspending this account..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-[13px]"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setUnsuspendOpen(false)}
+                className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending || !unsuspendNote.trim()}
+                onClick={() =>
+                  run(async () => {
+                    await api.admin.account({
+                      id: account.id,
+                      action: 'UNSUSPEND',
+                      reason: unsuspendNote.trim(),
+                    })
+                    setUnsuspendOpen(false)
+                  }, `${account.name} unsuspended (strikes retained)`)
+                }
+                className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+              >
+                Confirm Unsuspend
+              </button>
+            </div>
+          </div>
+        </CenteredModal>
+      )}
     </div>
   )
 }

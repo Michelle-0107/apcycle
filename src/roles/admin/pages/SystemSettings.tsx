@@ -9,6 +9,8 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
   const { data, run, pending } = useWorkspace()
   const [draft, setDraft] = useState<Settings>(() => structuredClone(data.settings))
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [newRecName, setNewRecName] = useState('')
+  const [newRecContact, setNewRecContact] = useState('')
 
   useEffect(() => {
     setDraft(structuredClone(data.settings))
@@ -27,19 +29,21 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
   checkNum('Collector · Weekly Cap', pub.cap, draft.cap, 'slots')
   checkNum('Collector · No-Show Loss', pub.stakeLoss, draft.stakeLoss, 'pts')
   checkNum('Collector · Weekly Miss', pub.miss, draft.miss, 'pts')
+  checkNum('Collector · Grace Days', pub.collectorGraceDays, draft.collectorGraceDays, 'days')
   checkNum('Tech · Repaired to Reuse', pub.tech[0], draft.tech[0], 'pts')
   checkNum('Tech · Direct Reuse', pub.tech[1], draft.tech[1], 'pts')
   checkNum('Tech · Recycle', pub.tech[2], draft.tech[2], 'pts')
   checkNum('SLA · Normal Hours', pub.normalHours, draft.normalHours, 'h')
   checkNum('SLA · Hazardous Hours', pub.hazardHours, draft.hazardHours, 'h')
-  for (const k of Object.keys(pub.recyclers)) {
-    if (pub.recyclers[k] !== draft.recyclers[k]) {
-      diffs.push({
-        label: `Recycler · ${k}`,
-        before: pub.recyclers[k],
-        after: draft.recyclers[k],
-      })
-    }
+  if ((pub.guideSop ?? '') !== (draft.guideSop ?? '')) {
+    diffs.push({ label: 'Guide SOP', before: 'Previous text', after: 'Updated text' })
+  }
+  if (JSON.stringify(pub.recyclers) !== JSON.stringify(draft.recyclers)) {
+    diffs.push({
+      label: 'Authorized Recyclers',
+      before: `${pub.recyclers.filter((r) => r.isActive).length} active`,
+      after: `${draft.recyclers.filter((r) => r.isActive).length} active`,
+    })
   }
 
   const dirty = diffs.length > 0
@@ -160,13 +164,14 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           </div>
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Collector Duty Rules</h2>
         </div>
-        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {[
             { label: 'First Slot', key: 'first' as const, unit: 'pts' },
             { label: 'Extra Slot', key: 'extra' as const, unit: 'pts' },
             { label: 'Weekly Cap', key: 'cap' as const, unit: 'slots' },
             { label: 'No-Show Stake Loss', key: 'stakeLoss' as const, unit: 'pts' },
             { label: 'Weekly Miss Penalty', key: 'miss' as const, unit: 'pts' },
+            { label: 'Collector Grace Days', key: 'collectorGraceDays' as const, unit: 'days' },
           ].map(({ label, key, unit }) => (
             <div key={key}>
               <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
@@ -204,7 +209,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
             Technician Ops Rates &amp; SLA Hours
           </h2>
         </div>
-        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {[
             { label: 'Repaired to Reuse', idx: 0 },
             { label: 'Direct Reuse', idx: 1 },
@@ -267,32 +272,141 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
         </div>
       </section>
 
-      {/* CARD 4: APPROVED 3RD-PARTY RECYCLERS */}
+      {/* CARD 4: AUTHORIZED 3RD-PARTY RECYCLERS */}
       <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9]">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold text-[#0F172A]">
-            Certified 3rd-Party Recyclers (4 Active Slots)
+            Authorized 3rd-Party Recyclers (REC-xxx)
           </h2>
+          <span className="text-[12px] text-[#64748B] tabular-nums">
+            {draft.recyclers.filter((r) => r.isActive).length} active
+          </span>
         </div>
-        <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {Object.entries(draft.recyclers).map(([k, v]) => (
-            <div key={k}>
-              <label className="block text-[12px] font-semibold text-[#64748B] mb-1 tabular-nums">
-                {k}
-              </label>
-              <input
-                type="text"
-                value={v}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    recyclers: { ...draft.recyclers, [k]: e.target.value },
-                  })
-                }
-                className="w-full h-10 px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] text-[13.5px] font-medium text-[#0F172A] outline-none"
-              />
+        <div className="px-5 sm:px-6 py-5 space-y-4">
+          <div className="space-y-2.5">
+            {draft.recyclers.map((r, idx) => (
+              <div
+                key={r.id}
+                className={`rounded-xl border p-3.5 grid grid-cols-1 md:grid-cols-[100px_1fr_1fr_auto] gap-3 items-center ${
+                  r.isActive ? 'border-[#E2E8F0] bg-[#F8FAFC]' : 'border-slate-200 bg-slate-100 opacity-70'
+                }`}
+              >
+                <span className="font-mono text-[12.5px] font-bold text-[#0F172A]">{r.id}</span>
+                <input
+                  type="text"
+                  value={r.name}
+                  onChange={(e) => {
+                    const next = draft.recyclers.map((item, i) =>
+                      i === idx ? { ...item, name: e.target.value } : item,
+                    )
+                    setDraft({ ...draft, recyclers: next })
+                  }}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-medium text-[#0F172A]"
+                  placeholder="Recycler name"
+                />
+                <input
+                  type="text"
+                  value={r.contact ?? ''}
+                  onChange={(e) => {
+                    const next = draft.recyclers.map((item, i) =>
+                      i === idx ? { ...item, contact: e.target.value } : item,
+                    )
+                    setDraft({ ...draft, recyclers: next })
+                  }}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] text-[#475569]"
+                  placeholder="Contact (optional)"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = draft.recyclers.map((item, i) =>
+                      i === idx ? { ...item, isActive: !item.isActive } : item,
+                    )
+                    setDraft({ ...draft, recyclers: next })
+                  }}
+                  className={`h-9 px-3 rounded-lg text-[12px] font-semibold border whitespace-nowrap ${
+                    r.isActive
+                      ? 'border-red-200 bg-red-50 text-[#B91C1C]'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {r.isActive ? 'Deactivate' : 'Restore'}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+            <input
+              type="text"
+              value={newRecName}
+              onChange={(e) => setNewRecName(e.target.value)}
+              placeholder="New recycler name..."
+              className="flex-1 min-w-[180px] h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px]"
+            />
+            <input
+              type="text"
+              value={newRecContact}
+              onChange={(e) => setNewRecContact(e.target.value)}
+              placeholder="Contact email/phone (optional)"
+              className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px]"
+            />
+            <button
+              type="button"
+              disabled={!newRecName.trim()}
+              onClick={() => {
+                const maxNum = draft.recyclers.reduce(
+                  (m, r) => Math.max(m, Number(r.id.replace('REC-', '')) || 0),
+                  0,
+                )
+                const nextId = 'REC-' + String(maxNum + 1).padStart(3, '0')
+                setDraft({
+                  ...draft,
+                  recyclers: [
+                    ...draft.recyclers,
+                    {
+                      id: nextId,
+                      name: newRecName.trim(),
+                      contact: newRecContact.trim() || undefined,
+                      isActive: true,
+                    },
+                  ],
+                })
+                setNewRecName('')
+                setNewRecContact('')
+              }}
+              className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12.5px] font-semibold"
+            >
+              + Add Recycler
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* CARD 5: EDITABLE GUIDE SOP & FIXED BOOTH SCHEDULE */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card p-5 space-y-2.5">
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">Editable Guide SOP</h2>
+          <textarea
+            rows={4}
+            value={draft.guideSop ?? ''}
+            onChange={(e) => setDraft({ ...draft, guideSop: e.target.value })}
+            placeholder="Campus recycling and booth operating SOP..."
+            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] text-[#0F172A] focus:bg-white focus:border-[#2563EB] outline-none"
+          />
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card p-5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-slate-400" />
+            <h2 className="text-[15px] font-semibold text-[#0F172A]">Fixed Booth Schedule (Read-Only)</h2>
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] space-y-1.5">
+            <div className="font-bold text-[#0F172A]">Atrium Booth A · Level 3 Atrium</div>
+            <div className="text-[#475569]">Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT</div>
+            <div className="text-[12px] text-[#64748B]">
+              Single locked campus booth. Collector leave / MC exemptions are not supported.
             </div>
-          ))}
+          </div>
         </div>
       </section>
 

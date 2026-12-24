@@ -176,7 +176,7 @@ export function LeaderboardPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600">{getTier(r.points).name}</td>
+                    <td className="py-3.5 px-4 text-slate-600">{getTier(r.points).name ?? 'Starter'}</td>
                     <td className="py-3.5 px-4 text-right font-bold text-[#0F172A] tabular-nums">
                       {r[key].toLocaleString()} pts
                     </td>
@@ -210,7 +210,7 @@ export function LeaderboardPage() {
                       {r.mine ? ' (You)' : ''}
                     </div>
                     <div className="text-[11px] text-[#64748B]">
-                      {getTier(r.points).name} · {kg(r.recycledKg)}
+                      {getTier(r.points).name ?? 'Starter'} · {kg(r.recycledKg)}
                     </div>
                   </div>
                 </div>
@@ -234,6 +234,38 @@ export function LeaderboardPage() {
           )}
         </div>
       )}
+
+      {/* Pinned "You" Row */}
+      {(() => {
+        const me = sorted.find((a) => a.mine)
+        if (!me) return null
+        return (
+          <div className="sticky bottom-20 lg:bottom-4 z-10 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-5 py-3 shadow-md flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-sm font-extrabold text-[#1D4ED8] tabular-nums">
+                #{rank}
+              </span>
+              <span className="w-8 h-8 rounded-full bg-[#1D4ED8] text-white text-[11px] font-bold grid place-items-center shrink-0">
+                {initials(me.name)}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold text-[#0F172A] truncate">
+                  {me.name} <span className="text-[#1D4ED8]">(You)</span>
+                </div>
+                <div className="text-[11.5px] text-[#475569]">
+                  {getTier(me.points).name ?? 'Starter'} Tier · {kg(me.recycledKg)} recycled
+                </div>
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-[14px] font-extrabold text-[#1D4ED8] tabular-nums">
+                {me[key].toLocaleString()} pts
+              </div>
+              <div className="text-[11px] text-slate-600">{view} Eco-Points</div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

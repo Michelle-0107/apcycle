@@ -4,7 +4,7 @@ import type {
   Intake,
   Track,
   DataWipeStatus,
-  Part,
+  ISO,
   Materials,
   CatalogReward,
   Settings,
@@ -14,7 +14,7 @@ import type {
   Item,
   Handover,
   RecyclingBatch,
-  Pickup,
+  DigitalVoucher,
 } from '@/types'
 export interface Challenge {
   email: string
@@ -22,6 +22,8 @@ export interface Challenge {
 }
 export interface ApcycleApi {
   auth: {
+    resendVerification(input: { email: string }): Promise<Challenge>
+    verifyEmail(input: { email: string; token: string }): Promise<Account>
     recover(input: { email: string }): Promise<Challenge>
     resetPassword(input: { email: string; token: string; password: string }): Promise<void>
     login(input: { identity: string; password: string; remember?: boolean }): Promise<Account>
@@ -46,16 +48,21 @@ export interface ApcycleApi {
     read(): Promise<void>
   }
   campus: {
-    updateProfile(input:{name:string}):Promise<void>
-    book(input: { slotId: string; items: Device[] }): Promise<Booking>
+    leaveQueue(input: { id: string }): Promise<void>
+    reschedule(input: { id: string; slotId: string }): Promise<Booking>
+    updateProfile(input: { name: string }): Promise<void>
+    book(input: { slotId: string; items: Device[]; ownershipConfirmed: boolean }): Promise<Booking>
     cancel(input: { id: string }): Promise<void>
     join(input: { code: string }): Promise<Ticket>
     optIn(input: { id: string }): Promise<void>
-    redeem(input: { id: string }): Promise<Pickup>
+    redeem(input: { id: string }): Promise<DigitalVoucher>
   }
   collector: {
+    clearPendingPhoto(): Promise<void>
+    getPendingPhoto(): Promise<{ url: string; updatedAt: ISO } | null>
+    uploadPendingPhoto(input: { photo: string }): Promise<void>
     claim(input: { id: string }): Promise<void>
-    drop(input: { id: string }): Promise<void>
+    drop(input: { id: string; reason: string }): Promise<void>
     confirmOpening(input: { id: string }): Promise<void>
     open(input: { id: string }): Promise<void>
     call(input: { id: string }): Promise<void>
@@ -87,7 +94,7 @@ export interface ApcycleApi {
       id: string
       recycle: boolean
       wipe: DataWipeStatus
-      parts: Part[]
+      berInspectionConfirmed?: boolean
       materials?: Materials
     }): Promise<void>
     batch(input: {
@@ -103,22 +110,29 @@ export interface ApcycleApi {
     invite(input: {
       name: string
       email: string
-      role: 'COLLECTOR' | 'TECHNICIAN'
+      role: 'COLLECTOR' | 'TECHNICIAN' | 'ADMIN'
     }): Promise<Challenge>
     account(input: {
       id: string
-      action: 'REVOKE' | 'REACTIVATE' | 'DEACTIVATE' | 'RESET' | 'UNSUSPEND'
+      action: 'RESEND_INVITE' | 'REACTIVATE' | 'DEACTIVATE' | 'RESET_STAKE' | 'UNSUSPEND' | 'BAN'
+      reason?: string
+      passkey?: string
     }): Promise<void>
     schedule(input: {
       id: string
       action: 'REJECT' | 'RELEASE' | 'ASSIGN' | 'CLOSE'
       collectorId?: string
+      reason?: string
     }): Promise<void>
-    reassign(input: { id: string; techId: string }): Promise<void>
+    reassign(input: {
+      ids: string[]
+      targetType: 'HANDOVER' | 'ITEM'
+      techId: string
+      reason: string
+    }): Promise<void>
     confirm(input: { id: string }): Promise<void>
     saveReward(input: { reward: CatalogReward }): Promise<void>
     deleteReward(input: { id: string }): Promise<void>
-    pickup(input: { id: string }): Promise<void>
     settings(input: { settings: Settings }): Promise<void>
   }
 }

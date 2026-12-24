@@ -105,9 +105,9 @@ export function computeDashboardMetrics(data: Dashboard) {
   const co2SavedKg = divertedKg * CO2_FACTOR
   const confirmedBatches = data.batches.filter((b) => b.status === 'CONFIRMED')
   const pendingBatches = data.batches.filter((b) => b.status === 'PENDING_ADMIN')
-  const awaitingDrops = data.slots.filter((s) => s.status === 'DROP_REQUESTED')
+  const awaitingDrops = data.slots.filter((s) => s.status === 'PENDING_DROP')
   const lockedCollectors = data.accounts.filter(
-    (a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE' && a.depositStakePts < 25,
+    (a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE' && (a.depositStakePts ?? 0) < 25,
   )
   const suspendedUsers = data.accounts.filter(
     (a) => a.role === 'CAMPUS_USER' && a.status === 'SUSPENDED',

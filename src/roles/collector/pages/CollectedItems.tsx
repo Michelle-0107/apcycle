@@ -29,13 +29,14 @@ export function CollectedItems() {
   const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[] } | null>(null)
   const [cancelHandoverId, setCancelHandoverId] = useState<string | null>(null)
 
+  const donorOf = (i: Item) => i.donorName ?? i.donorUserId ?? 'Anonymous Guest'
   const slotOf = (i: Item) => data.tickets.find((t) => t.id === i.ticketId)?.slotId ?? 'UNASSIGNED'
 
   const q = search.trim().toLowerCase()
   const visible = data.items.filter((i) => {
     if (
       q &&
-      !`${i.id} ${i.model} ${i.visitor} ${i.category} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
+      !`${i.id} ${i.model} ${donorOf(i)} ${i.category} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
         .toLowerCase()
         .includes(q)
     ) {
@@ -52,26 +53,6 @@ export function CollectedItems() {
 
   const groups = useMemo(() => Array.from(new Set(visible.map(slotOf))).reverse(), [visible])
   const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
-
-  // Estimate least-loaded active tech for display inside HandoverModal
-  const nextTech = useMemo(() => {
-    const techs = data.accounts.filter((a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE')
-    if (!techs.length) return null
-    return techs
-      .map((t) => ({
-        tech: t,
-        load:
-          data.items.filter(
-            (i) =>
-              i.ownerTechId === t.id &&
-              ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
-          ).length +
-          data.handovers
-            .filter((h) => h.assignedTechId === t.id && h.status === 'AWAITING')
-            .reduce((s, h) => s + h.items.length, 0),
-      }))
-      .sort((a, b) => a.load - b.load || a.tech.id.localeCompare(b.tech.id))[0].tech
-  }, [data.accounts, data.items, data.handovers])
 
   const tabs: FilterTab[] = [
     'All',
@@ -235,7 +216,7 @@ export function CollectedItems() {
                           <span>·</span>
                           <span>{item.sizeTier}</span>
                           <span>·</span>
-                          <span>{item.visitor.startsWith('G-') ? 'Guest' : item.visitor}</span>
+                          <span>{donorOf(item)}</span>
                         </div>
                       </div>
                     </div>
@@ -269,12 +250,11 @@ export function CollectedItems() {
         })
       )}
 
-      {/* HandoverModal (2-Box Collapsible Verification + Auto-Assigned Tech) */}
+      {/* HandoverModal (2-Box Collapsible Verification, Auto-Assigned Tech) */}
       {handoverGroup && (
         <HandoverModal
           slotId={handoverGroup.slotId}
           items={handoverGroup.items}
-          nextTechLabel={nextTech ? `${nextTech.name} (${nextTech.id})` : 'Auto-assigned'}
           pending={pending}
           onClose={() => setHandoverGroup(null)}
           onConfirm={async () => {
@@ -332,21 +312,24 @@ export function CollectedItems() {
 function HandoverModal({
   slotId,
   items,
-  nextTechLabel,
   pending,
   onClose,
   onConfirm,
 }: {
   slotId: string
   items: Item[]
-  nextTechLabel: string
   pending: boolean
   onClose: () => void
   onConfirm: () => void
 }) {
   const [checked, setChecked] = useState(false)
+  const [query, setQuery] = useState('')
   const fireproofCount = items.filter((i) => i.isHazardous).length
   const normalCount = items.length - fireproofCount
+  const q = query.trim().toLowerCase()
+  const filteredItems = items.filter(
+    (i) => !q || `${i.id} ${i.model} ${i.category}`.toLowerCase().includes(q),
+  )
 
   return (
     <ConfirmDialog
@@ -371,9 +354,16 @@ function HandoverModal({
           </Pill>
         </div>
 
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="Search items inside boxes..."
+          className="w-full"
+        />
+
         <div className="max-h-[44vh] overflow-y-auto space-y-2.5 ap-scroll pr-1">
           {[true, false].map((flag) => {
-            const group = items.filter((i) => i.isHazardous === flag)
+            const group = filteredItems.filter((i) => i.isHazardous === flag)
             if (!group.length) return null
             return (
               <details
@@ -403,7 +393,7 @@ function HandoverModal({
                         <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
                         <div className="text-[#64748B] tabular-nums">
                           {it.id} · {it.category} · {it.sizeTier} ·{' '}
-                          {it.visitor.startsWith('G-') ? 'Guest' : it.visitor}
+                          {it.donorName ?? it.donorUserId ?? 'Anonymous Guest'}
                         </div>
                       </div>
                     </div>
@@ -417,7 +407,7 @@ function HandoverModal({
         <div className="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-[12px] text-[#1E40AF] flex items-center gap-2">
           <Info className="w-4 h-4 shrink-0" />
           <span>
-            Assigned Technician: <strong>{nextTechLabel}</strong> · Lowest active load
+            Technician assignment is automatic based on the lowest active lab workload.
           </span>
         </div>
 
@@ -539,7 +529,9 @@ function ItemDetailModal({
             </div>
             <div>
               <dt className="text-[11.5px] text-slate-500">Donor</dt>
-              <dd className="font-bold text-[#0F172A]">{item.visitor}</dd>
+              <dd className="font-bold text-[#0F172A]">
+                {item.donorName ?? item.donorUserId ?? 'Anonymous Guest'}
+              </dd>
             </div>
           </dl>
         </div>

@@ -34,6 +34,7 @@ export function Schedule({
   const [drawer, setDrawer] = useState<DrawerState>(null)
   const [decision, setDecision] = useState<'ASSIGN' | 'RELEASE' | 'REJECT'>('ASSIGN')
   const [replacementId, setReplacementId] = useState('')
+  const [reason, setReason] = useState('')
 
   useEffect(() => {
     if (!initialSlotId) return
@@ -41,7 +42,7 @@ export function Schedule({
     if (!target) return
     const idx = weeks.indexOf(target.week)
     if (idx >= 0) setWeekIdx(idx)
-    if (target.status === 'DROP_REQUESTED') setDrawer({ kind: 'review-drop', slot: target })
+    if (target.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: target })
     else if (target.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: target })
     else if (target.status === 'TEMPORARILY_CLOSED')
       setDrawer({ kind: 'closure-log', slot: target })
@@ -53,10 +54,10 @@ export function Schedule({
   const locked = activeWeek ? Date.now() >= Date.parse(activeWeek) - day : false
 
   const covered = weekSlots.filter((s) =>
-    ['CLAIMED', 'OPENING_CONFIRMED', 'OPEN', 'DROP_REQUESTED', 'COMPLETED'].includes(s.status),
+    ['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED', 'PENDING_DROP', 'COMPLETED'].includes(s.status),
   ).length
   const unclaimed = weekSlots.filter((s) => s.status === 'UNCLAIMED').length
-  const pendingDrops = weekSlots.filter((s) => s.status === 'DROP_REQUESTED').length
+  const pendingDrops = weekSlots.filter((s) => s.status === 'PENDING_DROP').length
   const closed = weekSlots.filter((s) => s.status === 'TEMPORARILY_CLOSED').length
 
   const collectors = data.accounts.filter((a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE')
@@ -65,10 +66,10 @@ export function Schedule({
 
   const q = search.trim().toLowerCase()
   const filtered = weekSlots.filter((s) => {
-    if (filter === 'pending' && s.status !== 'DROP_REQUESTED') return false
+    if (filter === 'pending' && s.status !== 'PENDING_DROP') return false
     if (
       filter === 'claimed' &&
-      !['CLAIMED', 'OPENING_CONFIRMED', 'OPEN'].includes(s.status)
+      !['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED'].includes(s.status)
     )
       return false
     if (filter === 'unclaimed' && s.status !== 'UNCLAIMED') return false
@@ -84,7 +85,8 @@ export function Schedule({
   const openSlotDrawer = (s: Slot) => {
     setReplacementId(collectors.find((c) => c.id !== s.collectorId)?.id ?? collectors[0]?.id ?? '')
     setDecision('ASSIGN')
-    if (s.status === 'DROP_REQUESTED') setDrawer({ kind: 'review-drop', slot: s })
+    setReason('')
+    if (s.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: s })
     else if (s.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: s })
     else if (s.status === 'TEMPORARILY_CLOSED') setDrawer({ kind: 'closure-log', slot: s })
     else setDrawer({ kind: 'manage-slot', slot: s })
@@ -252,9 +254,9 @@ export function Schedule({
                       ) : (
                         <span className="text-[#64748B]">Unassigned</span>
                       )}
-                      {s.status === 'DROP_REQUESTED' && (
+                      {s.status === 'PENDING_DROP' && (
                         <div className="text-[12px] font-medium text-[#A16207] mt-0.5">
-                          Drop requested
+                          Drop requested{s.dropReason ? ` · ${s.dropReason}` : ''}
                         </div>
                       )}
                     </td>
@@ -262,7 +264,7 @@ export function Schedule({
                       <AdminBadge value={s.status} />
                     </td>
                     <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
-                      {s.status === 'DROP_REQUESTED' ? (
+                      {s.status === 'PENDING_DROP' ? (
                         <button
                           type="button"
                           onClick={() => openSlotDrawer(s)}
@@ -333,15 +335,21 @@ export function Schedule({
               </button>
               <button
                 type="button"
-                disabled={pending || (decision === 'ASSIGN' && !replacementId)}
+                disabled={
+                  pending ||
+                  (decision === 'ASSIGN' && !replacementId) ||
+                  (decision === 'REJECT' && !reason.trim())
+                }
                 onClick={() =>
                   run(async () => {
                     await api.admin.schedule({
                       id: drawer.slot.id,
                       action: decision,
                       collectorId: decision === 'ASSIGN' ? replacementId : undefined,
+                      reason: reason.trim() || undefined,
                     })
                     setDrawer(null)
+                    setReason('')
                   }, `Drop request updated (${decision})`)
                 }
                 className={`h-[42px] px-5 rounded-[8px] text-white text-[13.5px] font-semibold disabled:opacity-50 ${
@@ -443,10 +451,24 @@ export function Schedule({
                 >
                   {collectors.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.depositStakePts}/75 stake)
+                      {c.name} ({c.depositStakePts ?? 0}/75 stake)
                     </option>
                   ))}
                 </select>
+              </div>
+            )}
+            {decision === 'REJECT' && (
+              <div>
+                <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
+                  Rejection Reason <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Provide reason for rejecting this drop request..."
+                  className="w-full rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-[13px] text-[#0F172A]"
+                />
               </div>
             )}
           </div>
@@ -495,24 +517,36 @@ export function Schedule({
             </div>
             {locked && (
               <div className="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-0.5">
+                <div className="space-y-0.5 flex-1">
                   <div className="text-[13px] font-bold text-[#B91C1C]">
-                    Zero-Strike Closure
+                    Zero-Strike Emergency Closure
                   </div>
                   <div className="text-[12px] text-[#991B1B]">
                     Closes slot temporarily and cancels active bookings with 0 strike.
                   </div>
                 </div>
+                <input
+                  type="text"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Mandatory closure reason..."
+                  className="w-full h-9 rounded-[8px] border border-[#FCA5A5] bg-white px-3 text-[12.5px] text-[#0F172A]"
+                />
                 <button
                   type="button"
-                  disabled={pending}
+                  disabled={pending || !reason.trim()}
                   onClick={() =>
                     run(async () => {
-                      await api.admin.schedule({ id: drawer.slot.id, action: 'CLOSE' })
+                      await api.admin.schedule({
+                        id: drawer.slot.id,
+                        action: 'CLOSE',
+                        reason: reason.trim(),
+                      })
                       setDrawer(null)
+                      setReason('')
                     }, 'Slot temporarily closed (0 strikes issued)')
                   }
-                  className="h-[36px] px-3.5 rounded-[8px] bg-white border border-[#FCA5A5] hover:bg-red-50 text-[#B91C1C] text-[12.5px] font-semibold"
+                  className="h-[36px] px-3.5 rounded-[8px] bg-white border border-[#FCA5A5] hover:bg-red-50 disabled:opacity-50 text-[#B91C1C] text-[12.5px] font-semibold"
                 >
                   Close Slot
                 </button>

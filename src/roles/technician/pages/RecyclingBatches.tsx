@@ -32,8 +32,16 @@ export function RecyclingBatches() {
   const [packSearch, setPackSearch] = useState('')
   const [histSearch, setHistSearch] = useState('')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const recyclerEntries = Object.entries(data.settings.recyclers)
-  const [recyclerId, setRecyclerId] = useState(recyclerEntries[0]?.[0] ?? '')
+  const activeRecyclers = useMemo(
+    () => data.settings.recyclers.filter((r) => r.isActive),
+    [data.settings.recyclers],
+  )
+  const recyclersMap = useMemo(
+    () => Object.fromEntries(data.settings.recyclers.map((r) => [r.id, r.name])),
+    [data.settings.recyclers],
+  )
+  const [recyclerId, setRecyclerId] = useState(activeRecyclers[0]?.id ?? '')
+  const [lockConfirmed, setLockConfirmed] = useState(false)
   const [photoUrl, setPhotoUrl] = useState('')
   const [photoName, setPhotoName] = useState('')
   const [photoCompressing, setPhotoCompressing] = useState(false)
@@ -61,8 +69,8 @@ export function RecyclingBatches() {
   }, [packableItems])
 
   useEffect(() => {
-    if (!recyclerId && recyclerEntries[0]?.[0]) setRecyclerId(recyclerEntries[0][0])
-  }, [recyclerId, recyclerEntries])
+    if (!recyclerId && activeRecyclers[0]?.id) setRecyclerId(activeRecyclers[0].id)
+  }, [recyclerId, activeRecyclers])
 
   const qPack = packSearch.trim().toLowerCase()
   const filteredPackable = packableItems.filter((it) => {
@@ -77,7 +85,7 @@ export function RecyclingBatches() {
   const selectedItems = packableItems.filter((i) => selectedIds.includes(i.id))
   const materialTotals = useMemo(() => aggregateMaterialsFromItems(selectedItems), [selectedItems])
   const totalBatchWeight = useMemo(() => sumMaterialWeights(materialTotals), [materialTotals])
-  const recyclerName = data.settings.recyclers[recyclerId] || recyclerId
+  const recyclerName = recyclersMap[recyclerId] || recyclerId
 
   const pendingCount = data.batches.filter((b) => b.status === 'PENDING_ADMIN').length
   const confirmedCount = data.batches.filter((b) => b.status === 'CONFIRMED').length
@@ -89,7 +97,7 @@ export function RecyclingBatches() {
       .filter((b) => {
         if (b.status !== tab) return false
         if (!qHist) return true
-        const recName = data.settings.recyclers[b.recyclerId] || ''
+        const recName = b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || ''
         return `${b.id} ${b.status} ${recName} ${b.recyclerId} ${b.receipt.id} ${b.items.join(' ')}`
           .toLowerCase()
           .includes(qHist)
@@ -253,9 +261,9 @@ export function RecyclingBatches() {
             }}
             className="w-full appearance-none h-10 pl-3 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-[13px] font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
           >
-            {recyclerEntries.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name} ({id})
+            {activeRecyclers.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} ({r.id})
               </option>
             ))}
           </select>
@@ -653,7 +661,7 @@ export function RecyclingBatches() {
                         <CopyIdButton value={b.id} label="Batch ID" />
                       </div>
                       <div className="text-[12px] font-medium text-slate-700 truncate mt-0.5">
-                        {data.settings.recyclers[b.recyclerId] || b.recyclerId}
+                        {b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || b.recyclerId}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 shrink-0 text-slate-500" />
@@ -713,7 +721,7 @@ export function RecyclingBatches() {
                       </td>
                       <td className="px-4 py-3.5 align-middle">
                         <div className="font-semibold text-[#0F172A]">
-                          {data.settings.recyclers[b.recyclerId] || b.recyclerId}
+                          {b.recyclerSnapshot?.name || recyclersMap[b.recyclerId] || b.recyclerId}
                         </div>
                         <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
                           {b.recyclerId}
@@ -753,17 +761,49 @@ export function RecyclingBatches() {
 
       {confirmOpen && (
         <ConfirmDialog
-          title="Submit Recycling Batch?"
+          title="Lock Recycling Batch & Generate Receipt?"
           tone="amber"
           icon={ShieldAlert}
-          description={`Permanently lock ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'} (${kg(totalBatchWeight)}) for handover to ${recyclerName}? A system-generated E-Receipt (RCP-RB-xxx) will be created immediately and this action cannot be undone.`}
+          description={`Permanently lock ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'} (${kg(totalBatchWeight)}) for handover to ${recyclerName} (${recyclerId})?`}
           cancelLabel="Keep reviewing"
-          confirmLabel="Submit & Lock Batch"
-          confirmDisabled={pending}
-          onCancel={() => setConfirmOpen(false)}
+          confirmLabel="Lock Batch & Generate Receipt"
+          confirmDisabled={pending || !lockConfirmed}
+          onCancel={() => {
+            setConfirmOpen(false)
+            setLockConfirmed(false)
+          }}
           onConfirm={submitBatch}
         >
-          <SortedWeights weights={materialTotals} total={totalBatchWeight} />
+          <div className="space-y-3 text-left">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[12px]">
+              <div className="font-bold text-[#0F172A] mb-1">
+                Items ({selectedIds.length}) · Recycler: {recyclerName}
+              </div>
+              <div className="font-mono text-slate-600">{selectedIds.join(', ')}</div>
+            </div>
+            <SortedWeights weights={materialTotals} total={totalBatchWeight} />
+            {photoUrl && (
+              <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 h-28">
+                <HandoverPhotoPreview
+                  photo={photoUrl}
+                  batchId="CONFIRM BATCH"
+                  recyclerName={recyclerName}
+                />
+              </div>
+            )}
+            <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[12px] text-amber-950 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={lockConfirmed}
+                onChange={(e) => setLockConfirmed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 shrink-0"
+              />
+              <span>
+                I confirm this handover photo, recycler snapshot, and 5-material totals are accurate.
+                Locking this batch generates <strong>RCP-RB-xxx</strong> and cannot be undone.
+              </span>
+            </label>
+          </div>
         </ConfirmDialog>
       )}
 
@@ -773,7 +813,7 @@ export function RecyclingBatches() {
           items={data.items}
           auditLogs={data.auditLogs}
           accounts={data.accounts}
-          recyclers={data.settings.recyclers}
+          recyclers={recyclersMap}
           onPreview={setLightboxMedia}
           onClose={() => setOpenBatchId('')}
         />

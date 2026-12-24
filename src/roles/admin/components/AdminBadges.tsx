@@ -16,10 +16,11 @@ const BADGE_CLASSES: Record<string, string> = {
   Protected: 'bg-[#FEF3C7] text-[#A16207]',
   // Slot statuses
   CLAIMED: 'bg-[#DCFCE7] text-[#15803D]',
-  OPENING_CONFIRMED: 'bg-[#DBEAFE] text-[#1D4ED8]',
+  CONFIRMED: 'bg-[#DCFCE7] text-[#15803D]',
   OPEN: 'bg-[#DCFCE7] text-[#15803D]',
+  PAUSED: 'bg-[#FEF9C3] text-[#854D0E]',
   UNCLAIMED: 'bg-[#FEE2E2] text-[#B91C1C]',
-  DROP_REQUESTED: 'bg-[#FEF9C3] text-[#854D0E]',
+  PENDING_DROP: 'bg-[#FEF9C3] text-[#854D0E]',
   TEMPORARILY_CLOSED: 'bg-[#F1F5F9] text-[#475569]',
   COMPLETED: 'bg-[#F1F5F9] text-[#475569]',
   // Item & batch statuses
@@ -31,7 +32,6 @@ const BADGE_CLASSES: Record<string, string> = {
   HANDOVER_SUBMITTED: 'bg-[#FEF3C7] text-[#92400E]',
   RECEIVED: 'bg-[#F1F5F9] text-[#475569]',
   PENDING_ADMIN: 'bg-[#FEF9C3] text-[#A16207]',
-  CONFIRMED: 'bg-[#DCFCE7] text-[#15803D]',
   // Severity / Pickup
   Urgent: 'bg-[#FEE2E2] text-[#DC2626]',
   Hazardous: 'bg-[#FEE2E2] text-[#DC2626]',
@@ -48,10 +48,11 @@ const LABELS: Record<string, string> = {
   SUSPENDED: 'Suspended',
   BANNED: 'Banned',
   CLAIMED: 'Claimed',
-  OPENING_CONFIRMED: 'Opening Confirmed',
+  CONFIRMED: 'Confirmed',
   OPEN: 'Live Open',
+  PAUSED: 'Paused',
   UNCLAIMED: 'Unclaimed',
-  DROP_REQUESTED: 'Pending Drop',
+  PENDING_DROP: 'Pending Drop',
   TEMPORARILY_CLOSED: 'Temp. Closed',
   COMPLETED: 'Completed',
   INSPECTING: 'Inspecting',
@@ -62,7 +63,6 @@ const LABELS: Record<string, string> = {
   HANDOVER_SUBMITTED: 'Handover Pending',
   RECEIVED: 'Received',
   PENDING_ADMIN: 'Pending review',
-  CONFIRMED: 'Confirmed',
   READY_FOR_PICKUP: 'Ready for Pickup',
   COLLECTED: 'Collected',
 }
@@ -134,7 +134,7 @@ export function StandingBadge({
       </div>
     )
   }
-  if (account.role === 'COLLECTOR' && account.depositStakePts < 25) {
+  if (account.role === 'COLLECTOR' && (account.depositStakePts ?? 0) < 25) {
     return (
       <div className="inline-flex flex-wrap items-center gap-1.5">
         <AdminBadge value="ACTIVE" />

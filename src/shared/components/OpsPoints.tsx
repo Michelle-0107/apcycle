@@ -37,15 +37,19 @@ const DATE_OPTIONS = [
 
 export function OpsPoints() {
   const {
-    data: { me, payouts, auditLogs, slots, settings, accounts },
+    data: { me, payouts, opsLedger, auditLogs, slots, settings, accounts },
     run,
     pending,
   } = useWorkspace()
 
   const tech = me.role === 'TECHNICIAN'
   const available = me.opsPointsBalance
+  const stakePts = me.depositStakePts ?? 0
+  const claimCap = Math.min(settings.cap, Math.floor(stakePts / 25))
   const paid = payouts.reduce((sum, p) => sum + p.amount, 0)
-  const earned = auditLogs.reduce((n, l) => n + Math.max(l.delta ?? 0, 0), 0)
+  const earned = opsLedger
+    .filter((l) => ['SHIFT_REWARD', 'TECH_DISPOSITION'].includes(l.type))
+    .reduce((n, l) => n + l.amount, 0)
 
   const [tab, setTab] = useState<'Ledger' | 'Attendance'>('Ledger')
   const [search, setSearch] = useState('')
@@ -56,31 +60,43 @@ export function OpsPoints() {
   const [confirmAmount, setConfirmAmount] = useState<number | null>(null)
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntryView | null>(null)
 
-  const ledgerEntries = useMemo<LedgerEntryView[]>(() => {
+  const LEDGER_LABELS: Record<string, string> = {
+    STAKE_TOP_UP: 'Stake Top-Up',
+    SHIFT_REWARD: 'Shift Reward',
+    NO_SHOW_PENALTY: 'NO_SHOW',
+    WEEKLY_MISS: 'WEEKLY_MISS',
+    STAKE_RESET: 'Stake Reset',
+    TECH_DISPOSITION: 'Tech Disposition',
+    PAYOUT: 'Payout (PAY)',
+  }
+
+  const ledgerEntries = useMemo<(LedgerEntryView & { debitAccount?: string; creditAccount?: string })[]>(() => {
     let running = available
-    return auditLogs
-      .filter((l) => l.delta !== undefined)
-      .map((l, idx) => {
-        const payout = payouts.find((p) => p.id === l.ref)
-        const delta = l.delta ?? 0
-        const afterBalance = running
-        const beforeBalance = running - delta
-        running = beforeBalance
-        return {
-          id: payout ? payout.id : `LED-${String(idx + 1).padStart(4, '0')}`,
-          eventLabel: payout ? 'Payout Redemption' : l.action.replaceAll('_', ' ').toLowerCase(),
-          info: payout ? `${rm(payout.amount)} · ${payout.status}` : l.detail,
-          refId: l.ref,
-          at: l.at,
-          delta,
-          beforeBalance,
-          afterBalance,
-          status: payout ? payout.status : 'POSTED',
-          actor: l.actor,
-          isPayout: Boolean(payout),
-        }
-      })
-  }, [auditLogs, payouts, available])
+    return opsLedger.map((l, idx) => {
+      const payout = payouts.find((p) => p.id === l.ref)
+      const isStake = l.type === 'STAKE_TOP_UP' || l.type === 'NO_SHOW_PENALTY' || l.type === 'STAKE_RESET'
+      const deduction = ['NO_SHOW_PENALTY', 'WEEKLY_MISS', 'PAYOUT'].includes(l.type)
+      const delta = deduction ? -l.amount : l.amount
+      const afterBalance = running
+      const beforeBalance = isStake ? running : running - delta
+      if (!isStake) running = beforeBalance
+      return {
+        id: payout ? payout.id : `LED-${String(idx + 1).padStart(4, '0')}`,
+        eventLabel: l.type === 'PAYOUT' && l.ref ? l.ref : (LEDGER_LABELS[l.type] ?? l.type),
+        info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status}` : ''}`,
+        refId: l.ref ?? l.id.slice(0, 8),
+        at: l.at,
+        delta,
+        beforeBalance,
+        afterBalance,
+        status: payout ? payout.status : isStake ? 'STAKE' : 'POSTED',
+        actor: l.userId,
+        isPayout: Boolean(payout),
+        debitAccount: l.debitAccount,
+        creditAccount: l.creditAccount,
+      }
+    })
+  }, [opsLedger, payouts, available])
 
   const mySlots = useMemo(() => slots.filter((s) => s.collectorId === me.id), [slots, me.id])
 
@@ -258,20 +274,33 @@ export function OpsPoints() {
         </div>
       ) : (
         <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-6 text-[13px]">
+          <div className="flex flex-wrap items-center gap-6 text-[13px] flex-1 min-w-0">
             <div>
-              <div className="text-[11.5px] font-semibold text-[#64748B]">Available Balance</div>
+              <div className="text-[11.5px] font-semibold text-[#64748B]">Redeemable Balance</div>
               <div className="text-[20px] font-extrabold text-emerald-700 tabular-nums">
                 {formatPts(available)}{' '}
                 <span className="text-[12.5px] font-medium text-slate-500">{rm(available)}</span>
               </div>
             </div>
-            <div>
-              <div className="text-[11.5px] font-semibold text-[#64748B]">Deposit Stake</div>
-              <div className="text-[16px] font-bold text-[#0F172A] tabular-nums">
-                {me.depositStakePts} / 75 pts
+            <div className="min-w-[180px] flex-1 max-w-[260px]">
+              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#64748B]">
+                <span>Virtual Deposit Stake</span>
+                <span className="tabular-nums text-[#0F172A]">{stakePts} / 75 pts</span>
               </div>
-              <div className="text-[11px] text-slate-500">Non-redeemable</div>
+              <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    stakePts >= 75 ? 'bg-emerald-500' : stakePts >= 25 ? 'bg-amber-500' : 'bg-red-500'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.round((stakePts / 75) * 100))}%` }}
+                />
+              </div>
+              <div className="mt-1 text-[11px] text-slate-500">
+                Un-redeemable · Weekly cap:{' '}
+                <strong className="text-[#0F172A]">
+                  {claimCap === 0 ? 'Locked (0)' : `${claimCap} slot${claimCap === 1 ? '' : 's'}`}
+                </strong>
+              </div>
             </div>
             <div>
               <div className="text-[11.5px] font-semibold text-[#64748B]">Total Redeemed</div>
@@ -280,10 +309,11 @@ export function OpsPoints() {
           </div>
           <button
             type="button"
+            disabled={available <= 0}
             onClick={() => setRedeemModalOpen(true)}
-            className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold transition-colors w-full sm:w-auto"
+            className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors w-full sm:w-auto"
           >
-            Redeem Payout
+            {available <= 0 ? 'No Balance to Withdraw' : 'Redeem Payout'}
           </button>
         </div>
       )}

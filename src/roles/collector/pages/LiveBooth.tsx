@@ -10,15 +10,14 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react'
-import { QRCodeSVG } from 'qrcode.react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { hour, myt } from '@/lib/format'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { QrCodeDisplay } from '@/shared/components/QrCodeDisplay'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
-import { APCycleLogo } from '@/shared/components/uiHelpers'
 
 export function LiveBooth({ go }: { go: (s: string) => void }) {
   const {
@@ -67,7 +66,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     ? bookings.find((b) => b.id === current.bookingId)
     : undefined
   const declaredTotal = currentBooking?.items.length ?? 0
-  const declaredResolved = currentBooking?.items.filter((x) => Boolean(x.result)).length ?? 0
+  const declaredResolved = currentBooking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
+  const rotateLeftSec = 45 - (Math.floor(now / 1000) % 45)
 
   const isLive = Boolean(code || current)
   const headerTone = !isLive ? 'slate' : paused ? 'amber' : 'emerald'
@@ -98,7 +98,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
             <p className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
               {openSlot.id} · Atrium Booth A · {myt(openSlot.start).slice(-5)}–
               {myt(Date.parse(openSlot.start) + 2 * hour).slice(-5)} MYT ·{' '}
-              {paused ? `Paused (${fmtHMS(shiftLeftMs)} left)` : `${fmtHMS(shiftLeftMs)} left`}
+              {paused ? `Paused (${fmtHMS(shiftLeftMs)} left)` : `${fmtHMS(shiftLeftMs)} left`} ·{' '}
+              2-hour auto-cutoff
             </p>
           )}
         </div>
@@ -300,8 +301,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                     No visitors currently waiting
                   </div>
                   <p className="text-[13px] text-[#64748B]">
-                    You can start a Direct Walk-In Collection by scanning a Personal Profile QR,
-                    entering an APU ID, or logging a Guest drop-off.
+                    You can start a Direct Walk-In Collection by entering an APU Student/Staff ID
+                    or logging a Guest Drop-Off (unlocks 5-item cap override).
                   </p>
                 </div>
                 <button
@@ -429,29 +430,18 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
             </button>
           }
         >
-          <div className="text-center space-y-4">
-            <div className="flex justify-center">
-              <Pill tone="emerald" icon={RefreshCw}>
-                Rotating Live Code
-              </Pill>
-            </div>
-            <div className="relative mx-auto w-[216px] p-3 rounded-xl border border-slate-200 bg-white shadow-sm flex items-center justify-center">
-              <QRCodeSVG value={code} size={192} marginSize={2} />
-              <div className="absolute inset-0 grid place-items-center pointer-events-none">
-                <div className="p-1 rounded-lg bg-white shadow-sm">
-                  <APCycleLogo size={26} />
-                </div>
-              </div>
-            </div>
-            <div className="bg-[#F2F4F5] border border-slate-200 rounded-lg py-3 px-4 flex items-center justify-center gap-2">
-              <span className="text-[28px] font-extrabold tracking-[0.18em] text-[#0F172A] tabular-nums leading-none pl-[0.18em]">
-                {code}
-              </span>
-              <CopyIdButton value={code} label="Check-in code" />
-            </div>
-            <p className="text-[12px] text-[#64748B] leading-relaxed">
-              Walk-in visitors scan this QR or enter the 4-character code to join the Normal queue.
-            </p>
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Pill tone="emerald" icon={RefreshCw}>
+              Rotating 45s Code · refreshes in {rotateLeftSec}s
+            </Pill>
+            <QrCodeDisplay
+              value={code}
+              code={code}
+              size={220}
+              label="Atrium Booth A Check-In"
+              sublabel="Scan or enter this 4-char code to join the Normal queue."
+            />
+            <CopyIdButton value={code} label="Check-in code" />
           </div>
         </CenteredModal>
       )}
@@ -516,7 +506,7 @@ function DirectWalkInModal({
                 : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            APU ID / Profile QR
+            APU Student / Staff ID
           </button>
           <button
             type="button"
@@ -536,7 +526,7 @@ function DirectWalkInModal({
           <div className="space-y-2">
             <label className="block">
               <span className="block text-[12px] font-semibold text-[#334155] mb-1">
-                APU ID (TPxxxxxx) or Personal QR payload
+                APU Student / Staff ID (e.g. TP068419)
               </span>
               <input
                 type="text"

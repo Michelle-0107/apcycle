@@ -13,6 +13,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { day, hour, midnight, myt } from '@/lib/format'
 import { categories, type Category, type Device, type SizeTier } from '@/types'
 import { Pill } from '@/shared/components/Pill'
+import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 interface DeclaredDraft {
@@ -36,7 +37,9 @@ export function BookSlot() {
   ])
   const [ownershipAccepted, setOwnershipAccepted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [cancelId, setCancelId] = useState<string | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; late: boolean } | null>(null)
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null)
+  const [rescheduleSlotId, setRescheduleSlotId] = useState('')
 
   const now = Date.now()
   const active = me.status === 'ACTIVE'
@@ -53,8 +56,8 @@ export function BookSlot() {
   )
 
   const selectedSlot = slots.find((x) => x.id === slotId)
-  const activeBookings = bookings.filter((b) => b.status === 'BOOKED' || b.status === 'JOINED')
-  const pastBookings = bookings.filter((b) => !['BOOKED', 'JOINED'].includes(b.status))
+  const activeBookings = bookings.filter((b) => b.status === 'CONFIRMED')
+  const pastBookings = bookings.filter((b) => b.status !== 'CONFIRMED')
   const validItems = drafts.every((d) => d.model.trim().length > 0)
   const canConfirm = Boolean(active && slotId && validItems && ownershipAccepted)
 
@@ -79,7 +82,8 @@ export function BookSlot() {
       {/* Active Booking Hero Cards */}
       {activeBookings.map((b) => {
         const s = slots.find((x) => x.id === b.slotId)
-        const canCancel = s && active && b.status === 'BOOKED' && now < midnight(Date.parse(s.start))
+        const beforeCutoff = Boolean(s && now < midnight(Date.parse(s.start)))
+        const canReschedule = Boolean(active && beforeCutoff)
         return (
           <section
             key={b.id}
@@ -91,7 +95,10 @@ export function BookSlot() {
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
                     Active Priority Booking
                   </span>
-                  <Pill tone={b.status === 'JOINED' ? 'emerald' : 'blue'}>{b.status}</Pill>
+                  <Pill tone="blue">{b.status}</Pill>
+                  {!beforeCutoff && (
+                    <Pill tone="amber">Past 23:59 MYT Cutoff</Pill>
+                  )}
                 </div>
                 <div className="text-[20px] font-extrabold text-[#0F172A] mt-1 tabular-nums">
                   {b.number}{' '}
@@ -102,16 +109,28 @@ export function BookSlot() {
                   )}
                 </div>
               </div>
-              {canCancel && (
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={pending}
-                  onClick={() => setCancelId(b.id)}
-                  className="h-9 px-3.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#B91C1C] text-[12.5px] font-semibold transition-colors"
+                  disabled={pending || !canReschedule}
+                  onClick={() => {
+                    setRescheduleId(b.id)
+                    setRescheduleSlotId('')
+                  }}
+                  title={beforeCutoff ? 'Move to another slot this week' : 'Reschedule disabled after 23:59 MYT the night before'}
+                  className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-[#0F172A] text-[12.5px] font-semibold transition-colors"
                 >
-                  Cancel Booking
+                  Reschedule Slot
                 </button>
-              )}
+                <button
+                  type="button"
+                  disabled={pending || !active}
+                  onClick={() => setCancelTarget({ id: b.id, late: !beforeCutoff })}
+                  className="h-9 px-3.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-[#B91C1C] text-[12.5px] font-semibold transition-colors"
+                >
+                  {beforeCutoff ? 'Cancel Booking (0 strikes)' : 'Cancel (+1 Strike)'}
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               {b.items.map((d) => (
@@ -181,15 +200,22 @@ export function BookSlot() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {visible.map((x) => {
               const free = x.availablePlaces ?? 0
+              const tempClosed = x.status === 'TEMPORARILY_CLOSED'
               const bookable =
                 active &&
                 x.status === 'CLAIMED' &&
                 now >= Date.parse(x.week) - day &&
                 now < midnight(Date.parse(x.start)) &&
-                !bookings.some((b) => b.slotId === x.id && b.status === 'BOOKED') &&
+                !bookings.some((b) => b.slotId === x.id && b.status === 'CONFIRMED') &&
                 free > 0
               const selected = x.id === slotId
-              const statusLabel = bookable ? 'Bookable' : free === 0 ? 'Full' : 'Closed'
+              const statusLabel = tempClosed
+                ? 'Temporarily Closed'
+                : bookable
+                  ? 'Bookable'
+                  : free === 0
+                    ? 'Full'
+                    : 'Closed'
               return (
                 <button
                   key={x.id}
@@ -396,7 +422,7 @@ export function BookSlot() {
               model: d.model.trim(),
             }))
             const ok = await run(
-              () => api.campus.book({ slotId, items: payload }),
+              () => api.campus.book({ slotId, items: payload, ownershipConfirmed: ownershipAccepted }),
               'Priority booking confirmed',
             )
             if (ok) {
@@ -410,24 +436,106 @@ export function BookSlot() {
         />
       )}
 
-      {cancelId && (
+      {cancelTarget && (
         <ConfirmDialog
-          title="Cancel Booking?"
+          title={cancelTarget.late ? 'Late Cancellation Warning (+1 Strike)' : 'Cancel Booking?'}
           tone="danger"
-          description={`Cancel priority booking ${cancelId} without receiving a strike?`}
+          description={
+            cancelTarget.late
+              ? `It is past 23:59 MYT the night before your slot. Cancelling booking ${cancelTarget.id} now will add +1 Strike (Late Cancellation) to your account.`
+              : `Cancel priority booking ${cancelTarget.id} without receiving a strike?`
+          }
           cancelLabel="Keep Booking"
-          confirmLabel="Cancel Booking"
+          confirmLabel={cancelTarget.late ? 'Cancel (+1 Strike)' : 'Cancel Booking'}
           confirmDisabled={pending}
-          onCancel={() => setCancelId(null)}
+          onCancel={() => setCancelTarget(null)}
           onConfirm={async () => {
             const ok = await run(
-              () => api.campus.cancel({ id: cancelId }),
-              `Booking ${cancelId} cancelled (0 strikes)`,
+              () => api.campus.cancel({ id: cancelTarget.id }),
+              cancelTarget.late
+                ? `Booking ${cancelTarget.id} cancelled (+1 Strike)`
+                : `Booking ${cancelTarget.id} cancelled (0 strikes)`,
             )
-            if (ok) setCancelId(null)
+            if (ok) setCancelTarget(null)
           }}
         />
       )}
+
+      {rescheduleId && (() => {
+        const current = bookings.find((b) => b.id === rescheduleId)
+        const currentSlot = current ? slots.find((x) => x.id === current.slotId) : undefined
+        const options = slots.filter(
+          (x) =>
+            currentSlot &&
+            x.week === currentSlot.week &&
+            x.id !== currentSlot.id &&
+            x.status === 'CLAIMED' &&
+            (x.availablePlaces ?? 0) > 0,
+        )
+        return (
+          <CenteredModal
+            title="Reschedule Slot"
+            subtitle={`Move ${rescheduleId} to another available slot in the same week (0 strikes).`}
+            onRequestClose={() => setRescheduleId(null)}
+          >
+            <div className="space-y-4">
+              {options.length === 0 ? (
+                <p className="text-sm text-slate-600">
+                  No other bookable slots are available in the same week.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {options.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setRescheduleSlotId(s.id)}
+                      className={`w-full rounded-lg border px-4 py-3 text-left text-[13px] flex items-center justify-between transition-colors ${
+                        rescheduleSlotId === s.id
+                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8] font-semibold'
+                          : 'border-slate-200 hover:border-blue-300'
+                      }`}
+                    >
+                      <span className="tabular-nums">
+                        {myt(s.start)}–{myt(Date.parse(s.start) + 2 * hour).slice(-5)} MYT
+                      </span>
+                      <span className="text-xs text-slate-500 tabular-nums">
+                        {s.availablePlaces ?? 0}/5 spots left
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleId(null)}
+                  className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!rescheduleSlotId || pending}
+                  onClick={async () => {
+                    const ok = await run(
+                      () => api.campus.reschedule({ id: rescheduleId, slotId: rescheduleSlotId }),
+                      'Booking rescheduled',
+                    )
+                    if (ok) {
+                      setRescheduleId(null)
+                      setRescheduleSlotId('')
+                    }
+                  }}
+                  className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+                >
+                  Confirm Reschedule
+                </button>
+              </div>
+            </div>
+          </CenteredModal>
+        )
+      })()}
     </div>
   )
 }

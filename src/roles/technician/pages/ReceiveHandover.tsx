@@ -35,7 +35,7 @@ export function ReceiveHandover() {
   const q = search.trim().toLowerCase()
   const filtered = tabRows.filter(({ h, items, collector }) => {
     if (!q) return true
-    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.visitor}`).join(' ')}`.toLowerCase()
+    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? i.donorUserId ?? 'Anonymous Guest'}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
   const totalItemCount = tabRows.reduce((s, r) => s + r.items.length, 0)
@@ -411,7 +411,8 @@ function HandoverReviewDrawer({
               <span className="min-w-0 flex-1">
                 <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
                 <span className="tabular-nums">
-                  {it.id} · {it.category} · {it.visitor || '—'}
+                  {it.id} · {it.category} · {it.sizeTier} ·{' '}
+                  {it.donorName ?? it.donorUserId ?? 'Anonymous Guest'} · Pending Weighing
                 </span>
               </span>
               <span className="flex flex-col shrink-0 items-end gap-1">

@@ -1,46 +1,70 @@
 import { useState } from 'react'
-import { CheckCircle2, Plus, QrCode, Search, Trash2 } from 'lucide-react'
+import { Plus, Search, Trash2, Ticket } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { myt } from '@/lib/format'
+import { myt, rm } from '@/lib/format'
 import type { Audit, CatalogReward } from '@/types'
 import { AdminBadge, EventPill } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 
+const REWARD_CATEGORIES: CatalogReward['category'][] = [
+  'Cafeteria Voucher',
+  'Bookshop Voucher',
+  'Workshop Pass',
+  'Digital Voucher',
+]
+
 export function RewardsLedger() {
   const { data, run, pending } = useWorkspace()
-  const [tab, setTab] = useState<'catalog' | 'ledger'>('catalog')
-  const [filter, setFilter] = useState<'All' | 'Low Stock'>('All')
+  const [tab, setTab] = useState<'catalog' | 'ledger' | 'payouts'>('catalog')
+  const [filter, setFilter] = useState<'All' | 'Low Stock' | 'Inactive'>('All')
   const [search, setSearch] = useState('')
-  const [pickupCode, setPickupCode] = useState('')
 
   const [editModal, setEditModal] = useState<CatalogReward | null>(null)
   const [draftName, setDraftName] = useState('')
-  const [draftCost, setDraftCost] = useState('20')
-  const [draftStock, setDraftStock] = useState('10')
+  const [draftCategory, setDraftCategory] = useState<CatalogReward['category']>('Digital Voucher')
+  const [draftCost, setDraftCost] = useState('200')
+  const [draftStock, setDraftStock] = useState('25')
+  const [draftValidity, setDraftValidity] = useState('30')
+  const [draftActive, setDraftActive] = useState(true)
 
   const [ledgerRole, setLedgerRole] = useState<'ALL' | 'CAMPUS_USER' | 'STAFF'>('ALL')
   const [ledgerDrawer, setLedgerDrawer] = useState<Audit | null>(null)
 
   const openAdd = () => {
-    setEditModal({ id: '', name: '', cost: 20, stock: 10 })
+    setEditModal({
+      id: '',
+      name: '',
+      cost: 200,
+      stock: 25,
+      category: 'Digital Voucher',
+      validityDays: 30,
+      isActive: true,
+    })
     setDraftName('')
-    setDraftCost('20')
-    setDraftStock('10')
+    setDraftCategory('Digital Voucher')
+    setDraftCost('200')
+    setDraftStock('25')
+    setDraftValidity('30')
+    setDraftActive(true)
   }
 
   const openEdit = (r: CatalogReward) => {
     setEditModal(r)
     setDraftName(r.name)
+    setDraftCategory(r.category)
     setDraftCost(String(r.cost))
     setDraftStock(String(r.stock))
+    setDraftValidity(String(r.validityDays))
+    setDraftActive(r.isActive)
   }
 
-  const lowStockCount = data.rewards.filter((r) => r.stock <= 5).length
+  const lowStockCount = data.rewards.filter((r) => r.isActive && r.stock <= 5).length
   const filteredRewards = data.rewards.filter((r) => {
-    if (filter === 'Low Stock' && r.stock > 5) return false
+    if (filter === 'Low Stock' && !(r.isActive && r.stock <= 5)) return false
+    if (filter === 'Inactive' && r.isActive) return false
     const q = search.trim().toLowerCase()
-    if (q && !`${r.id} ${r.name}`.toLowerCase().includes(q)) return false
+    if (q && !`${r.id} ${r.name} ${r.category}`.toLowerCase().includes(q)) return false
     return true
   })
 
@@ -60,12 +84,23 @@ export function RewardsLedger() {
     return true
   })
 
+  const filteredPayouts = data.payouts.filter((p) => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return `${p.id} ${p.userId} ${accById(p.userId)?.name ?? ''}`.toLowerCase().includes(q)
+  })
+
   return (
     <div className="space-y-5 max-w-[1156px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-extrabold text-[#0F172A] tracking-tight">
-          Rewards &amp; Ledger
-        </h1>
+        <div>
+          <h1 className="text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+            Rewards &amp; Ledger
+          </h1>
+          <p className="text-[12.5px] text-[#64748B] mt-0.5">
+            Digital vouchers &amp; passes catalog plus read-only points &amp; payout oversight.
+          </p>
+        </div>
         {tab === 'catalog' && (
           <button
             type="button"
@@ -73,258 +108,209 @@ export function RewardsLedger() {
             className="inline-flex items-center gap-1.5 px-4 py-[9px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold shadow-card transition-colors"
           >
             <Plus className="w-[15px] h-[15px]" />
-            <span>Add Reward Item</span>
+            <span>Add Digital Voucher</span>
           </button>
         )}
       </div>
 
       {/* Tabs */}
       <div className="flex items-center gap-1.5 border-b border-[#E2E8F0] pb-3">
-        <button
-          type="button"
-          onClick={() => setTab('catalog')}
-          className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all ${
-            tab === 'catalog'
-              ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-              : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] border border-transparent'
-          }`}
-        >
-          Rewards Catalog
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('ledger')}
-          className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all ${
-            tab === 'ledger'
-              ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-              : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] border border-transparent'
-          }`}
-        >
-          Points History
-        </button>
+        {(
+          [
+            ['catalog', 'Digital Voucher Catalog'],
+            ['ledger', 'Points Ledger (Read-Only)'],
+            ['payouts', `Staff Payouts (${data.payouts.length})`],
+          ] as const
+        ).map(([k, lbl]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all ${
+              tab === k
+                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] border border-transparent'
+            }`}
+          >
+            {lbl}
+          </button>
+        ))}
       </div>
 
       {tab === 'catalog' ? (
-        <div className="space-y-4">
-          {/* Admin QR Pickup Verification Card */}
-          <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card p-4 sm:p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
-                  <QrCode className="w-[18px] h-[18px]" />
-                </span>
-                <div>
-                  <h2 className="text-[14px] font-bold text-[#0F172A]">
-                    Admin Pickup QR Verification
-                  </h2>
-                  <p className="text-[12px] text-[#64748B]">
-                    Enter a student redemption code (e.g. RDM-00482) to confirm reward collection.
-                  </p>
-                </div>
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!pickupCode.trim()) return
-                  run(async () => {
-                    await api.admin.pickup({ id: pickupCode.trim() })
-                    setPickupCode('')
-                  }, `Pickup ${pickupCode.trim().toUpperCase()} verified & marked COLLECTED`)
-                }}
-                className="flex items-center gap-2 w-full sm:w-auto"
-              >
-                <input
-                  type="text"
-                  value={pickupCode}
-                  onChange={(e) => setPickupCode(e.target.value)}
-                  placeholder="RDM-00482"
-                  className="h-9 px-3 rounded-lg border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] w-full sm:w-[170px] uppercase tabular-nums outline-none focus:border-[#1D4ED8]"
-                />
-                <button
-                  type="submit"
-                  disabled={pending || !pickupCode.trim()}
-                  className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold whitespace-nowrap disabled:opacity-45"
-                >
-                  Verify Pickup
-                </button>
-              </form>
-            </div>
-
-            {data.pickups.length > 0 && (
-              <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9] pt-2">
-                {data.pickups.map((p) => (
-                  <div
-                    key={p.id}
-                    className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-bold text-[#1D4ED8] tabular-nums">{p.id}</span>
-                      <span className="text-[#0F172A] font-medium truncate">{p.name}</span>
-                      <span className="text-[#64748B] text-[12px]">
-                        ({accById(p.visitor)?.name ?? p.visitor})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <AdminBadge value={p.status} />
-                      {p.status === 'READY_FOR_PICKUP' && (
-                        <button
-                          type="button"
-                          disabled={pending}
-                          onClick={() =>
-                            run(
-                              () => api.admin.pickup({ id: p.id }),
-                              `${p.id} marked as COLLECTED`,
-                            )
-                          }
-                          className="h-7 px-2.5 rounded-md bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] text-[11.5px] font-semibold inline-flex items-center gap-1"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Confirm
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Catalog Table */}
-          <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
+        <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
+                {(['All', 'Low Stock', 'Inactive'] as const).map((f) => (
                   <button
+                    key={f}
                     type="button"
-                    onClick={() => setFilter('All')}
+                    onClick={() => setFilter(f)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-semibold ${
-                      filter === 'All'
+                      filter === f
                         ? 'bg-white text-[#0F172A] shadow-card'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
-                    All
-                    <span className="px-1.5 rounded-full text-[10.5px] font-bold tabular-nums bg-slate-200/80 text-slate-600">
-                      {data.rewards.length}
-                    </span>
+                    {f}
+                    {f === 'Low Stock' && (
+                      <span className="px-1.5 rounded-full text-[10.5px] font-bold tabular-nums bg-[#FFEDD5] text-[#9A3412]">
+                        {lowStockCount}
+                      </span>
+                    )}
                   </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFilter(filter === 'Low Stock' ? 'All' : 'Low Stock')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold ${
-                    filter === 'Low Stock'
-                      ? 'bg-[#F97316] text-white border-[#F97316]'
-                      : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      filter === 'Low Stock' ? 'bg-white' : 'bg-[#F97316]'
-                    }`}
-                  />
-                  Low Stock
-                  <span className="px-1.5 rounded-full text-[10.5px] font-bold tabular-nums bg-[#FFEDD5] text-[#9A3412]">
-                    {lowStockCount}
-                  </span>
-                </button>
-              </div>
-              <div className="relative w-full sm:w-[220px]">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search rewards..."
-                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
-                />
+                ))}
               </div>
             </div>
+            <div className="relative w-full sm:w-[220px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search vouchers..."
+                className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
+              />
+            </div>
+          </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
-                    <th className="px-5 py-3">Reward Item</th>
-                    <th className="px-5 py-3 text-right">Points Cost</th>
-                    <th className="px-5 py-3 text-right">Stock</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
-                  {filteredRewards.map((r) => {
-                    const low = r.stock <= 5
-                    return (
-                      <tr key={r.id} className="hover:bg-[#F8FAFC]">
-                        <td className="px-5 py-3.5">
-                          <div className="font-semibold text-[#0F172A]">{r.name}</div>
-                          <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
-                            {r.id}
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[#0F172A]">
-                          {r.cost} pts
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5 tabular-nums">
-                            {low && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#FFF7ED] text-[#C2410C] text-[10.5px] font-bold">
-                                Low
-                              </span>
-                            )}
-                            <span
-                              className={
-                                low
-                                  ? 'text-[#EA580C] font-bold'
-                                  : 'text-[#0F172A] font-medium'
-                              }
-                            >
-                              {r.stock}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <AdminBadge
-                            value={r.stock > 0 ? 'ACTIVE' : 'DEACTIVATED'}
-                            label={r.stock > 0 ? 'Active' : 'Out of Stock'}
-                          />
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(r)}
-                              className="px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#334155] text-[12px] font-semibold"
-                            >
-                              Edit
-                            </button>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
+                  <th className="px-5 py-3">Voucher / Pass</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3 text-right">Reward Cost</th>
+                  <th className="px-4 py-3 text-right">Stock</th>
+                  <th className="px-4 py-3 text-right">Validity</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+                {filteredRewards.map((r) => {
+                  const low = r.isActive && r.stock <= 5
+                  return (
+                    <tr key={r.id} className="hover:bg-[#F8FAFC]">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2 font-semibold text-[#0F172A]">
+                          <Ticket className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+                          <span>{r.name}</span>
+                        </div>
+                        <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
+                          {r.id}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-[#475569]">{r.category}</td>
+                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[#0F172A]">
+                        {r.cost.toLocaleString()} pts
+                      </td>
+                      <td className="px-4 py-3.5 text-right tabular-nums">
+                        <span className={low ? 'text-[#EA580C] font-bold' : 'text-[#0F172A]'}>
+                          {r.stock}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right text-[#475569] tabular-nums">
+                        {r.validityDays}d
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <AdminBadge
+                          value={r.isActive && r.stock > 0 ? 'ACTIVE' : 'DEACTIVATED'}
+                          label={!r.isActive ? 'Inactive' : r.stock > 0 ? 'Active' : 'Out of Stock'}
+                        />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(r)}
+                            className="px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#334155] text-[12px] font-semibold"
+                          >
+                            Edit
+                          </button>
+                          {r.isActive && (
                             <button
                               type="button"
                               disabled={pending}
-                              aria-label={`Delete ${r.name}`}
+                              aria-label={`Deactivate ${r.name}`}
                               onClick={() =>
                                 run(
                                   () => api.admin.deleteReward({ id: r.id }),
-                                  `Removed ${r.name}`,
+                                  `Deactivated ${r.name}`,
                                 )
                               }
                               className="p-1.5 rounded-lg border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2]"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : tab === 'payouts' ? (
+        <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] font-bold text-[#0F172A]">
+              Disbursed Staff Payouts (PAY-xxxx · Read-Only)
+            </span>
+            <div className="relative w-full sm:w-[220px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search PAY-xxxx or staff..."
+                className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
+              />
             </div>
-          </section>
-        </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
+                  <th className="px-5 py-3">Payout ID</th>
+                  <th className="px-4 py-3">Staff Member</th>
+                  <th className="px-4 py-3">Processed (MYT)</th>
+                  <th className="px-4 py-3 text-right">Amount</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+                {filteredPayouts.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-slate-500">
+                      No payouts recorded.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPayouts.map((p) => (
+                    <tr key={p.id} className="hover:bg-[#F8FAFC]">
+                      <td className="px-5 py-3.5 font-mono font-bold text-[#0F172A]">{p.id}</td>
+                      <td className="px-4 py-3.5 text-[#334155]">
+                        {accById(p.userId)?.name ?? p.userId}
+                      </td>
+                      <td className="px-4 py-3.5 text-[#475569] tabular-nums">{myt(p.at)}</td>
+                      <td className="px-4 py-3.5 text-right font-bold text-[#0F172A] tabular-nums">
+                        {rm(p.amount)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <AdminBadge value="CONFIRMED" label={p.status} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : (
-        /* TAB 2: POINTS HISTORY */
         <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
@@ -406,12 +392,12 @@ export function RewardsLedger() {
         </section>
       )}
 
-      {/* Add / Edit Reward Drawer */}
+      {/* Add / Edit Digital Voucher Drawer */}
       <AdminDrawer
         open={editModal !== null}
         onClose={() => setEditModal(null)}
-        title={editModal?.id ? 'Edit Reward Item' : 'Add Reward Item'}
-        subtitle={editModal?.id || 'Create a new Campus User Eco-Point reward'}
+        title={editModal?.id ? 'Edit Digital Voucher' : 'Add Digital Voucher'}
+        subtitle={editModal?.id || 'Create a new digital voucher or campus pass'}
         footer={
           <>
             <button
@@ -430,16 +416,19 @@ export function RewardsLedger() {
                     reward: {
                       id: editModal?.id ?? '',
                       name: draftName.trim(),
+                      category: draftCategory,
                       cost: Math.max(1, parseInt(draftCost, 10) || 1),
                       stock: Math.max(0, parseInt(draftStock, 10) || 0),
+                      validityDays: Math.max(1, parseInt(draftValidity, 10) || 30),
+                      isActive: draftActive,
                     },
                   })
                   setEditModal(null)
-                }, 'Reward item saved')
+                }, 'Digital voucher saved')
               }
               className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
-              Save Reward
+              Save Voucher
             </button>
           </>
         }
@@ -447,20 +436,34 @@ export function RewardsLedger() {
         <div className="space-y-4">
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
-              Reward Name
+              Voucher / Pass Name
             </label>
             <input
               type="text"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
-              placeholder="e.g. APCycle Bamboo Flask"
+              placeholder="e.g. RM 5 APU Cafeteria e-Voucher"
               className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] text-[#0F172A]"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Category</label>
+            <select
+              value={draftCategory}
+              onChange={(e) => setDraftCategory(e.target.value as CatalogReward['category'])}
+              className="w-full h-[42px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
+            >
+              {REWARD_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
-                Eco-Points Cost
+              <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">
+                Cost (pts)
               </label>
               <input
                 type="number"
@@ -471,9 +474,7 @@ export function RewardsLedger() {
               />
             </div>
             <div>
-              <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
-                Stock Qty
-              </label>
+              <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">Stock</label>
               <input
                 type="number"
                 min={0}
@@ -482,7 +483,28 @@ export function RewardsLedger() {
                 className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums"
               />
             </div>
+            <div>
+              <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">
+                Valid Days
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={draftValidity}
+                onChange={(e) => setDraftValidity(e.target.value)}
+                className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums"
+              />
+            </div>
           </div>
+          <label className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={draftActive}
+              onChange={(e) => setDraftActive(e.target.checked)}
+              className="w-4 h-4"
+            />
+            Active in Campus User catalog
+          </label>
         </div>
       </AdminDrawer>
 

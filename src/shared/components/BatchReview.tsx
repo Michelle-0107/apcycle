@@ -10,11 +10,15 @@ import { ItemLine } from '@/shared/components/ItemLine'
 export function BatchReview({ batch: b, close }: { batch: RecyclingBatch; close: () => void }) {
   const { data, ask } = useWorkspace(),
     items = data.items.filter((i) => b.items.includes(i.id))
+  const recyclerName =
+    b.recyclerSnapshot?.name ||
+    data.settings.recyclers.find((r) => r.id === b.recyclerId)?.name ||
+    b.recyclerId
   return (
     <OverlaySheet close={close} title={b.id}>
       <Pill value={b.status} />
       <strong>
-        {data.settings.recyclers[b.recyclerId]} · {b.recyclerId}
+        {recyclerName} · {b.recyclerId}
       </strong>
       <List>
         {items.map((i) => (

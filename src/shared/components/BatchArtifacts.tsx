@@ -58,9 +58,13 @@ export const DATA_WIPE_LABELS: Record<DataWipeStatus, string> = {
   DATA_WIPED: 'Data Wiped',
   STORAGE_REMOVED: 'Storage Removed',
   NO_STORAGE: 'No Storage',
+  EXEMPT: 'Exempt (Hazardous)',
 }
 
-export const DATA_WIPE_OPTIONS: { key: Exclude<DataWipeStatus, 'PENDING'>; label: string }[] = [
+export const DATA_WIPE_OPTIONS: {
+  key: Exclude<DataWipeStatus, 'PENDING' | 'EXEMPT'>
+  label: string
+}[] = [
   { key: 'DATA_WIPED', label: 'Data Wiped' },
   { key: 'STORAGE_REMOVED', label: 'Storage Removed' },
   { key: 'NO_STORAGE', label: 'No Storage' },

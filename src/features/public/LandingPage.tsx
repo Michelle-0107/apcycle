@@ -8,8 +8,8 @@ const landingIntro = 'm-0 text-[#202830] text-[15px] leading-[22px] max-[767px]:
 const sectionAccent = 'before:mx-auto before:mb-6 before:block before:h-[3px] before:w-full before:max-w-[1152px] before:rounded-full before:bg-[#231F66] max-[767px]:before:max-w-[200px]'
 
 const steps = [
-  { label: 'Registered', description: ['You tag the device', 'with its APCycle QR'], icon: 'registered' },
-  { label: 'Collected', description: ['A collector receives', 'it at the booth'], icon: 'collected' },
+  { label: 'Registered', description: ['Declare your device', 'for Atrium Booth A'], icon: 'registered' },
+  { label: 'Collected', description: ['A collector tags it', 'with a plain-text ID'], icon: 'collected' },
   { label: 'Assessed', description: ['A technician checks', 'what can be saved'], icon: 'assessed' },
   { label: 'Second life', description: ['Reused, repaired or responsibly recycled'], icon: 'second-life' },
 ]
@@ -111,7 +111,7 @@ const faqItems = [
   },
   {
     question: 'How do I track a device I have dropped off?',
-    answer: 'Sign in, register the device and attach its APCycle QR tag. You can then follow its collection and assessment status.',
+    answer: 'Sign in, declare your device for a drop-off slot, and our collector will attach a plain-text APC-XXXXXX tag at Atrium Booth A so you can follow its progress.',
   },
   {
     question: 'Can I join the queue without an account?',
@@ -236,8 +236,8 @@ export function LandingPage({
 
         <section id="booth-slots" className={`scroll-mt-[92px] ${sectionAccent}`}>
           <div className="text-center max-[767px]:text-left">
-            <h2 className={landingHeading}>Collection booth slots</h2>
-            <p className={`${landingIntro} mt-[2px] max-[767px]:mt-[3px]`}>Check the schedule before you visit.</p>
+            <h2 className={landingHeading}>Campus collection booth</h2>
+            <p className={`${landingIntro} mt-[2px] max-[767px]:mt-[3px]`}>Single fixed booth schedule at Level 3 Atrium.</p>
           </div>
           <ul className="m-0 mt-4 list-none rounded-[22px] bg-white p-0 shadow-[0_4px_13px_rgba(14,32,48,0.1)] max-[767px]:grid max-[767px]:gap-[10px] max-[767px]:rounded-none max-[767px]:bg-transparent max-[767px]:shadow-none">
             {booths.map(b => {

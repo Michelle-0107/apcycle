@@ -94,40 +94,60 @@ export function MyItemsPage() {
               No matching items.
             </div>
           ) : (
-            visible.map((i) => {
-              const pts = ecoPtsFor(i.id)
-              return (
-                <button
-                  key={i.id}
-                  type="button"
-                  onClick={() => setSelectedId(i.id)}
-                  className="w-full text-left bg-white rounded-lg border border-slate-200 p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-center gap-3">
-                    {i.photo ? (
-                      <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                    ) : (
-                      <ItemThumbnail item={i} size="sm" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
-                        {i.model}
+            <>
+              {visible.map((i) => {
+                const pts = ecoPtsFor(i.id)
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    onClick={() => setSelectedId(i.id)}
+                    className="w-full text-left bg-white rounded-lg border border-slate-200 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-3">
+                      {i.photo ? (
+                        <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
+                      ) : (
+                        <ItemThumbnail item={i} size="sm" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                          {i.model}
+                        </div>
+                        <div className="text-[12px] text-[#64748B] tabular-nums">
+                          {i.id} · {i.category}
+                        </div>
                       </div>
-                      <div className="text-[12px] text-[#64748B] tabular-nums">
-                        {i.id} · {i.category}
-                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[12px]">
+                      <StageBadge status={i.status} />
+                      <span className="font-bold text-[#1D4ED8] tabular-nums">
+                        {i.status === 'RECYCLED'
+                          ? 'Confirmed recycled'
+                          : pts
+                            ? `+${pts} pts`
+                            : 'Pending'}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+              {rejections.map((r) => (
+                <div
+                  key={r.id}
+                  className="w-full rounded-lg border border-red-200 bg-red-50/40 p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[13px] text-[#0F172A]">{r.reason}</span>
+                    <Pill tone="red">Rejected</Pill>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[12px]">
-                    <StageBadge status={i.status} />
-                    <span className="font-bold text-[#1D4ED8] tabular-nums">
-                      {pts ? `+${pts} pts` : 'Pending'}
-                    </span>
+                  <div className="text-[12px] text-[#64748B] tabular-nums">
+                    {r.id} · {r.notes}
                   </div>
-                </button>
-              )
-            })
+                </div>
+              ))}
+            </>
           )}
         </div>
 
@@ -184,6 +204,11 @@ export function MyItemsPage() {
                         </td>
                         <td className="px-3 py-3">
                           <StageBadge status={i.status} />
+                          {i.status === 'RECYCLED' && (
+                            <div className="mt-1 text-[11px] font-medium text-emerald-700">
+                              Confirmed recycled
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-[12.5px] text-slate-600 capitalize">
                           {i.isHazardous ? 'Exempt' : i.dataWipeStatus.toLowerCase().replaceAll('_', ' ')}
@@ -307,9 +332,13 @@ export function MyItemsPage() {
                     done: true,
                   },
                   {
-                    label: 'Handed Over to Lab',
-                    meta: selectedItem.handoverId || 'Waiting for shift handover',
+                    label: 'Handed Over',
+                    meta:
+                      selectedItem.status === 'HANDOVER_SUBMITTED'
+                        ? `Active · ${selectedItem.handoverId ?? 'In transit to lab'}`
+                        : selectedItem.handoverId || 'Waiting for shift handover',
                     done: Boolean(selectedItem.handoverId),
+                    active: selectedItem.status === 'HANDOVER_SUBMITTED',
                   },
                   {
                     label: 'Bench Inspection & Weighing',
@@ -332,7 +361,7 @@ export function MyItemsPage() {
                       selectedItem.status === 'REUSED'
                         ? 'Completed · Reused'
                         : selectedItem.status === 'RECYCLED'
-                          ? 'Completed · Recycled'
+                          ? 'Confirmed recycled'
                           : 'Final Disposition',
                     meta:
                       selectedItem.status === 'REUSED' || selectedItem.status === 'RECYCLED'
@@ -345,10 +374,22 @@ export function MyItemsPage() {
                   <div key={step.label} className="relative">
                     <span
                       className={`absolute -left-[22px] top-1.5 w-3 h-3 rounded-full ring-4 ring-white ${
-                        step.done ? 'bg-[#1D4ED8]' : 'bg-slate-300'
+                        step.active
+                          ? 'bg-amber-500'
+                          : step.done
+                            ? 'bg-[#1D4ED8]'
+                            : 'bg-slate-300'
                       }`}
                     />
-                    <div className={`font-semibold ${step.done ? 'text-[#0F172A]' : 'text-slate-400'}`}>
+                    <div
+                      className={`font-semibold ${
+                        step.active
+                          ? 'text-amber-700'
+                          : step.done
+                            ? 'text-[#0F172A]'
+                            : 'text-slate-400'
+                      }`}
+                    >
                       {step.label}
                     </div>
                     <div className="text-[12px] text-[#64748B] tabular-nums">{step.meta}</div>

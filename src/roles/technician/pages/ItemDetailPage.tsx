@@ -7,10 +7,7 @@ import {
   Clock,
   HardDrive,
   Lock,
-  Plus,
   Recycle,
-  Scissors,
-  Trash2,
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
@@ -43,13 +40,6 @@ import {
 } from '@/shared/components/BatchArtifacts'
 
 const trackName = (track?: Track) => (track === 'SOFTWARE' ? 'Software' : 'Hardware')
-
-interface SalvageDraftRow {
-  id: string
-  partName: string
-  qty: string
-  lineTotalWeightKg: string
-}
 
 const EMPTY_MATS = {
   metalsKg: '',
@@ -89,14 +79,13 @@ export function ItemDetailPage({
   const [expandedStep, setExpandedStep] = useState<1 | 2>(1)
   const [pickedTrack, setPickedTrack] = useState<Track | null>(null)
   const [berChecked, setBerChecked] = useState(false)
-  const [salvageRows, setSalvageRows] = useState<SalvageDraftRow[]>([])
   const [matDraft, setMatDraft] = useState(EMPTY_MATS)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [photoOpen, setPhotoOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
 
-  const activeRepairTrack = item.tracks.slice(-1)[0]
+  const activeRepairTrack = item.activeRepairTrack ?? undefined
   const softwareDone =
     item.tracks.includes('SOFTWARE') && activeRepairTrack !== 'SOFTWARE'
   const hardwareDone =
@@ -115,7 +104,6 @@ export function ItemDetailPage({
     setExpandedStep(1)
     setPickedTrack(null)
     setBerChecked(false)
-    setSalvageRows([])
     setMatDraft(EMPTY_MATS)
     if (!showInlineSoftwareWipe) setWipeDraft(item.dataWipeStatus)
   }
@@ -133,7 +121,6 @@ export function ItemDetailPage({
     setExpandedStep(1)
     setPickedTrack(null)
     setBerChecked(false)
-    setSalvageRows([])
     setMatDraft(EMPTY_MATS)
   }, [item.id, item.dataWipeStatus, item.status, activeRepairTrack, item.isHazardous])
 
@@ -166,36 +153,11 @@ export function ItemDetailPage({
       wipeDraft !== item.dataWipeStatus ||
       Boolean(pickedTrack) ||
       berChecked ||
-      salvageRows.length > 0 ||
       Object.values(matDraft).some(Boolean))
 
   const handleBack = () => {
     if (isDirty) setDiscardOpen(true)
     else back()
-  }
-
-  const addSalvageRow = () => {
-    setSalvageRows((prev) => [
-      ...prev,
-      {
-        id: `sr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        partName: '',
-        qty: '1',
-        lineTotalWeightKg: '',
-      },
-    ])
-  }
-
-  const updateSalvageRow = (
-    rowId: string,
-    field: keyof Omit<SalvageDraftRow, 'id'>,
-    value: string,
-  ) => {
-    setSalvageRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, [field]: value } : r)))
-  }
-
-  const removeSalvageRow = (rowId: string) => {
-    setSalvageRows((prev) => prev.filter((r) => r.id !== rowId))
   }
 
   const itemLogs = data.auditLogs.filter((l) => l.ref === item.id)
@@ -220,28 +182,7 @@ export function ItemDetailPage({
 
   // Exact integer-gram validation (toGrams = Math.round(kg * 100))
   const currentGrams = weightValid ? toGrams(effectiveWeight) : 0
-  const salvageParsed = salvageRows.map((r) => {
-    const q = Number(r.qty)
-    const w = parseFloat(r.lineTotalWeightKg)
-    const nameOk = r.partName.trim().length > 0
-    const qtyOk = Number.isInteger(q) && q >= 1
-    const wtOk = Number.isFinite(w) && toGrams(w) > 0
-    return {
-      ...r,
-      cleanName: r.partName.trim(),
-      cleanQty: q,
-      cleanWeight: wtOk ? round2(w) : 0,
-      grams: wtOk ? toGrams(w) : 0,
-      valid: nameOk && qtyOk && wtOk,
-    }
-  })
-  const allSalvageRowsValid = item.isHazardous || salvageParsed.every((r) => r.valid)
-  const totalSalvageGrams = item.isHazardous
-    ? 0
-    : salvageParsed.reduce((acc, r) => acc + r.grams, 0)
-  const remainingGrams = currentGrams - totalSalvageGrams
-  const salvageUnderLimit =
-    item.isHazardous || (totalSalvageGrams >= 0 && remainingGrams > 0)
+  const remainingGrams = currentGrams
 
   const parsedMats: Materials = {
     metalsKg: matDraft.metalsKg === '' ? 0 : round2(parseFloat(matDraft.metalsKg)),
@@ -299,9 +240,7 @@ export function ItemDetailPage({
     (starting && !pickedTrack) ||
     (isBer && !berChecked) ||
     (isRecycle &&
-      (!allSalvageRowsValid ||
-        !salvageUnderLimit ||
-        !matExactMatch ||
+      (!matExactMatch ||
         otherNoteMissing ||
         otherNoteTooLong))
 
@@ -330,14 +269,8 @@ export function ItemDetailPage({
         await api.tech.close({
           id: item.id,
           recycle: isRecycle,
-          wipe: item.isHazardous ? 'NO_STORAGE' : wipeDraft,
-          parts:
-            isRecycle && !item.isHazardous
-              ? salvageParsed.map((r) => ({
-                  name: r.cleanQty > 1 ? `${r.cleanName} ×${r.cleanQty}` : r.cleanName,
-                  kg: r.cleanWeight,
-                }))
-              : [],
+          wipe: item.isHazardous ? 'EXEMPT' : wipeDraft,
+          berInspectionConfirmed: isBer ? berChecked : undefined,
           materials: isRecycle ? parsedMats : undefined,
         })
       }
@@ -391,8 +324,6 @@ export function ItemDetailPage({
   const primaryBtn =
     'px-5 min-h-10 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-bold disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors'
   const cardCls = 'bg-white border border-slate-200/90 rounded-lg shadow-sm space-y-4 p-4 sm:p-5'
-  const salvageGrid =
-    'grid grid-cols-[minmax(0,5fr)_minmax(0,2fr)_minmax(0,4fr)_36px] gap-2 items-center'
 
   const renderChoices = (
     label: string,
@@ -454,6 +385,11 @@ export function ItemDetailPage({
 
   const summaryRows: [string, React.ReactNode][] = [
     ['Category', item.category],
+    ['Size Tier', item.sizeTier],
+    [
+      'Storage Box',
+      item.isHazardous ? 'Fireproof Box (Hazardous)' : 'Normal Box',
+    ],
     [
       'SLA Due (MYT)',
       <span
@@ -481,7 +417,12 @@ export function ItemDetailPage({
         '—'
       ),
     ],
-    ['Donor Student', item.visitor],
+    [
+      'Donor',
+      item.donorUserId === null
+        ? 'Anonymous Guest (0 pts)'
+        : (item.donorName ?? item.donorUserId),
+    ],
   ]
 
   return (
@@ -611,7 +552,7 @@ export function ItemDetailPage({
                 <Lock className="w-4 h-4 shrink-0" />
                 <span>
                   {batch.status === 'CONFIRMED'
-                    ? `Recycled in confirmed batch ${batch.id} (${data.settings.recyclers[batch.recyclerId] || batch.recyclerId})`
+                    ? `Recycled in confirmed batch ${batch.id} (${batch.recyclerSnapshot?.name || data.settings.recyclers.find((r) => r.id === batch.recyclerId)?.name || batch.recyclerId})`
                     : `Read-only · Locked in batch ${batch.id} awaiting Admin confirmation`}
                 </span>
               </div>
@@ -645,18 +586,6 @@ export function ItemDetailPage({
                   </div>
                 ))}
               </dl>
-              {item.parts.length > 0 && (
-                <div className="border-t border-slate-100 pt-3">
-                  <h3 className="font-bold text-[#0F172A] text-[13px]">Salvaged Parts</h3>
-                  <ul className="mt-1 space-y-1 pl-5 list-disc text-slate-700">
-                    {item.parts.map((part, idx) => (
-                      <li key={idx} className="tabular-nums">
-                        {part.name} · {kg(part.kg)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </section>
           )}
 
@@ -846,12 +775,6 @@ export function ItemDetailPage({
                         className={primaryBtn}
                         disabled={nextDisabled}
                         onClick={() => {
-                          if (item.isHazardous) {
-                            setMatDraft({
-                              ...EMPTY_MATS,
-                              batteriesKg: effectiveWeight.toFixed(2),
-                            })
-                          }
                           setExpandedStep(2)
                         }}
                       >
@@ -901,136 +824,6 @@ export function ItemDetailPage({
 
                   {isRecycle && (
                     <div className="space-y-3">
-                      {!item.isHazardous && (
-                        <div className="rounded-lg border border-slate-200/90 bg-[#F8FAFC] p-3 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#0F172A]">
-                              <Scissors className="w-3.5 h-3.5 text-slate-500" />
-                              Salvage Parts (Optional)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={addSalvageRow}
-                              className="h-7 px-2.5 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
-                            >
-                              <Plus className="w-3 h-3" />
-                              Add Part
-                            </button>
-                          </div>
-
-                          {salvageRows.length === 0 ? (
-                            <p className="text-[12px] text-[#64748B]">
-                              No parts deducted. Click <strong>+ Add Part</strong> to log harvested
-                              components before locking weights.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              <div className={`hidden sm:grid ${salvageGrid.slice(5)} text-[12px] font-semibold text-slate-600`}>
-                                <span>Part Name</span>
-                                <span className="text-center">Qty</span>
-                                <span>Line Total Weight (kg)</span>
-                                <span />
-                              </div>
-                              {salvageRows.map((row) => (
-                                <div
-                                  key={row.id}
-                                  className="border sm:border-0 rounded-lg p-2 sm:p-0 space-y-2 sm:space-y-0 bg-white sm:bg-transparent sm:grid sm:grid-cols-[minmax(0,5fr)_minmax(0,2fr)_minmax(0,4fr)_36px] sm:gap-2 sm:items-center"
-                                >
-                                  <div className="flex items-center gap-2 sm:contents">
-                                    <input
-                                      aria-label="Part name"
-                                      type="text"
-                                      placeholder="Part name (e.g. RAM)"
-                                      value={row.partName}
-                                      onChange={(e) =>
-                                        updateSalvageRow(row.id, 'partName', e.target.value)
-                                      }
-                                      className="min-w-0 w-full flex-1 h-9 px-2 rounded-md border border-slate-300 bg-white text-[13.5px]"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => removeSalvageRow(row.id)}
-                                      aria-label="Remove part row"
-                                      className="sm:hidden w-9 h-9 shrink-0 grid place-items-center text-slate-500 hover:text-red-700 rounded-md hover:bg-red-50"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                  <div className="grid grid-cols-2 gap-2 sm:contents">
-                                    <input
-                                      inputMode="decimal"
-                                      onWheel={(e) => e.currentTarget.blur()}
-                                      onKeyDown={guardNumberKey}
-                                      type="number"
-                                      min="1"
-                                      step="1"
-                                      placeholder="Qty"
-                                      aria-label="Salvage part quantity"
-                                      value={row.qty}
-                                      onChange={(e) => updateSalvageRow(row.id, 'qty', e.target.value)}
-                                      className="min-w-0 w-full h-9 px-2 rounded-md border border-slate-300 bg-white text-[13.5px] text-center tabular-nums"
-                                    />
-                                    <div className="relative min-w-0">
-                                      <input
-                                        inputMode="decimal"
-                                        onWheel={(e) => e.currentTarget.blur()}
-                                        onKeyDown={guardNumberKey}
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        placeholder="Weight"
-                                        aria-label="Line total weight in kg"
-                                        value={row.lineTotalWeightKg}
-                                        onChange={(e) =>
-                                          updateSalvageRow(row.id, 'lineTotalWeightKg', e.target.value)
-                                        }
-                                        className="min-w-0 w-full h-9 pl-2 pr-8 rounded-md border border-slate-300 bg-white text-[13.5px] text-right tabular-nums"
-                                      />
-                                      <span className="absolute right-2 top-2 text-slate-500 text-[12px] pointer-events-none">
-                                        kg
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeSalvageRow(row.id)}
-                                    aria-label="Remove part row"
-                                    className="hidden sm:grid w-9 h-9 shrink-0 place-items-center text-slate-500 hover:text-red-700 rounded-md hover:bg-red-50"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          <div
-                            className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[12px] tabular-nums ${
-                              !salvageUnderLimit || !allSalvageRowsValid
-                                ? 'text-[#B91C1C] font-semibold'
-                                : 'text-[#334155]'
-                            }`}
-                          >
-                            <span>
-                              Current: <strong>{weightValid ? kg(effectiveWeight) : '—'}</strong> ·
-                              Salvaged:{' '}
-                              <strong>
-                                {totalSalvageGrams > 0 ? '−' : ''}
-                                {kg(totalSalvageGrams / 100)}
-                              </strong>
-                            </span>
-                            <span>
-                              Remaining to Recycle:{' '}
-                              <strong
-                                className={salvageUnderLimit ? 'text-[#1D4ED8]' : 'text-[#B91C1C]'}
-                              >
-                                {kg(remainingGrams / 100)}
-                              </strong>
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
                       <div className="space-y-2">
                         <div className="flex items-center justify-between flex-wrap gap-1">
                           <span className="text-[12px] font-bold text-[#0F172A]">

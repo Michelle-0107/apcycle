@@ -28,15 +28,26 @@ export function Login({
     }
     setLoading(true)
     try {
-      onLogin(
-        await api.auth.login({
-          remember,
-          identity: String(data.get('identity')),
-          password: String(data.get('password')),
-        }),
-      )
+      const account = await api.auth.login({
+        remember,
+        identity: String(data.get('identity')),
+        password: String(data.get('password')),
+      })
+      if (account.status === 'BANNED') {
+        await api.auth.logout().catch(() => {})
+        setError(
+          'Your account has been permanently banned and can no longer access APCycle.',
+        )
+        return
+      }
+      onLogin(account)
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      setError(
+        /unavailable/i.test(msg)
+          ? 'This account is unavailable or permanently banned. Please contact an administrator if you believe this is an error.'
+          : msg,
+      )
     } finally {
       setLoading(false)
     }
@@ -131,6 +142,8 @@ export function Login({
         </>
       )}
       <p className="auth-switch">
+        <button onClick={() => onNavigate('verify-email')}>Verify campus email</button>
+        {' · '}
         <button onClick={() => onNavigate('activate')}>Activate staff account</button>
       </p>
       <p className="auth-switch">

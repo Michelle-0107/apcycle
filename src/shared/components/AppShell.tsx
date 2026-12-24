@@ -15,18 +15,24 @@ import { api } from '@/services'
 import { myt } from '@/lib/format'
 import { StaffUserMenu } from './StaffUserMenu'
 import { DemoControl } from './DemoControl'
+import { LiveQueueBanner } from './LiveQueueBanner'
 import { Action, List, Tabs } from './Controls'
 import { APCycleLogo } from './uiHelpers'
 
+const isQueueNotification = (n: { title?: string; message: string }) =>
+  /\b(queue|ticket\s+(?:called|skipped|evicted)|now calling)\b/i.test(`${n.title ?? ''} ${n.message}`)
+
 export function Notifications({ page = false }: { page?: boolean }) {
-  const { data, run, unread } = useWorkspace()
+  const { data, run } = useWorkspace()
   const [filter, setFilter] = useState<'All' | 'Unread'>('All')
   const admin = data.me.role === 'ADMIN'
-  const list = data.notifications.filter((n) => filter === 'All' || !n.read)
+  const notifications = data.notifications.filter((n) => !isQueueNotification(n))
+  const visibleUnread = notifications.filter((n) => !n.read).length
+  const list = notifications.filter((n) => filter === 'All' || !n.read)
   const markRead = (
     <Action
       secondary
-      disabled={!unread || data.me.status !== 'ACTIVE'}
+      disabled={!visibleUnread || data.me.status !== 'ACTIVE'}
       onClick={() => run(api.shared.read, 'All notifications marked as read')}
     >
       Mark all as read
@@ -49,8 +55,8 @@ export function Notifications({ page = false }: { page?: boolean }) {
       </div>
       <div className={admin ? 'grid gap-4' : 'grid max-w-[820px] gap-4'}>
         <Tabs
-          options={[`All (${data.notifications.length})`, `Unread (${unread})`]}
-          value={`${filter} (${filter === 'All' ? data.notifications.length : unread})`}
+          options={[`All (${notifications.length})`, `Unread (${visibleUnread})`]}
+          value={`${filter} (${filter === 'All' ? notifications.length : visibleUnread})`}
           set={(v) => setFilter(v.startsWith('Unread') ? 'Unread' : 'All')}
         />
         {!list.length && <List empty="No notifications match this filter.">{null}</List>}
@@ -112,8 +118,10 @@ function NotificationPopover({
   onViewAll?: () => void
   showViewAll?: boolean
 }) {
-  const { data, run, unread } = useWorkspace()
+  const { data, run } = useWorkspace()
   const ref = useRef<HTMLDivElement>(null)
+  const notifications = data.notifications.filter((n) => !isQueueNotification(n))
+  const unread = notifications.filter((n) => !n.read).length
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -156,10 +164,10 @@ function NotificationPopover({
       </div>
 
       <div className="max-h-[300px] overflow-y-auto ap-scroll divide-y divide-slate-100">
-        {data.notifications.length === 0 ? (
+        {notifications.length === 0 ? (
           <div className="py-8 text-center text-[12px] text-slate-500">No notifications</div>
         ) : (
-          data.notifications.slice(0, 12).map((n, idx) => {
+          notifications.slice(0, 12).map((n, idx) => {
             const [head, ...rest] = n.message.split(' · ')
             return (
               <div
@@ -253,12 +261,18 @@ export function AppShell({
   page: string
   set: (v: string) => void
 }) {
-  const { data, pending, signOut, switchUser, unread } = useWorkspace()
+  const { data, pending, signOut, switchUser } = useWorkspace()
   const { me, demoAccounts } = data
   const admin = me.role === 'ADMIN'
   const campus = me.role === 'CAMPUS_USER'
   const tech = me.role === 'TECHNICIAN'
   const collector = me.role === 'COLLECTOR'
+  const unread = data.notifications.filter((n) => !n.read && !isQueueNotification(n)).length
+  const activeCampusTicket = campus
+    ? data.tickets.find(
+        (t) => t.visitor === me.id && ['CALLED', 'SKIPPED', 'EVICTED'].includes(t.status),
+      ) ?? null
+    : null
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -635,7 +649,7 @@ export function AppShell({
                     Level:{' '}
                     <strong className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-bold">
                       <Award className="w-3 h-3" />
-                      {getTier(me.lifetimePoints).name}
+                      {getTier(me.ecoPoints).name ?? 'New Recycler'}
                     </strong>
                   </span>
                   <span>
@@ -653,11 +667,24 @@ export function AppShell({
           )}
 
           {me.status !== 'ACTIVE' && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900">
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900"
+            >
               {restricted
-                ? 'Account deactivated · Only remaining earned points can be redeemed.'
-                : 'Account suspended · Read-only access.'}
+                ? me.opsPointsBalance === 0
+                  ? 'Account deactivated · Navigation is restricted to Ops Points & Payouts (read-only payout history).'
+                  : 'Account deactivated · Navigation is restricted to Ops Points & Payouts. Only remaining earned points can be withdrawn.'
+                : 'Account suspended · Read-only mode. Booking, Live Queue Check-In, Reward Redemption, and Profile Name Editing are disabled.'}
             </div>
+          )}
+
+          {campus && activeCampusTicket && (
+            <LiveQueueBanner
+              ticket={activeCampusTicket}
+              roleLabel="campus"
+              onOpenQueue={page !== 'Live Queue' ? () => go('Live Queue') : undefined}
+            />
           )}
 
           {body}

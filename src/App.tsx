@@ -7,6 +7,7 @@ import { AuthLayout } from './features/auth/AuthLayout'
 import { Login } from './features/auth/Login'
 import { StaffActivateAccount } from './features/auth/StaffActivateAccount'
 import { Register } from './features/auth/Register'
+import { VerifyEmail } from './features/auth/VerifyEmail'
 import { Recovery } from './features/auth/Recovery'
 import { PublicPages, type PublicView } from './features/public/PublicPages'
 import type { PublicBooth } from './features/public/booths'
@@ -53,6 +54,28 @@ export default function App() {
   if (error) return <Failure message={error} retry={load} />
   if (me === undefined) return <Loading />
   if (me) {
+    if (me.status === 'BANNED') {
+      return (
+        <div className="apcycle-app min-h-dvh bg-[#F2F4F5] flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm space-y-4">
+            <h1 className="m-0 text-xl font-extrabold text-[#B91C1C]">Account Permanently Banned</h1>
+            <p className="m-0 text-sm text-slate-600 leading-relaxed">
+              Your APCycle campus account ({me.accountCode}) has been permanently banned due to
+              policy violations or reaching 5 strikes. Access to all APCycle services is blocked.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void api.auth.logout().finally(() => onSession(null))
+              }}
+              className="h-10 px-5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold"
+            >
+              Return to Home
+            </button>
+          </div>
+        </div>
+      )
+    }
     const RoleApp =
       me.role === 'ADMIN'
         ? Admin
@@ -94,6 +117,8 @@ export default function App() {
         <Login onNavigate={set} onLogin={session} />
       ) : view === 'register' ? (
         <Register onNavigate={set} onLogin={session} />
+      ) : view === 'verify-email' ? (
+        <VerifyEmail onLogin={session} back={() => set('login')} />
       ) : view === 'activate' ? (
         <StaffActivateAccount onLogin={session} back={() => set('login')} />
       ) : (

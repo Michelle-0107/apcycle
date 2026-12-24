@@ -16,8 +16,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const [nextWeek, setNextWeek] = useState(false)
   const [filter, setFilter] = useState<'All' | 'Mine' | 'Available'>('All')
   const [dropSlot, setDropSlot] = useState<Slot | null>(null)
+  const [dropReason, setDropReason] = useState('')
 
   const now = Date.now()
+  const stakePts = me.depositStakePts ?? 0
   const weekStart = monday(now) + (nextWeek ? 7 * day : 0)
   const locked = now >= weekStart - day
   const weekSlots = slots.filter((x) => x.week === iso(weekStart))
@@ -25,7 +27,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
     (x) => x.collectorId === me.id && x.status !== 'TEMPORARILY_CLOSED',
   )
   const availableSlots = weekSlots.filter((x) => x.status === 'UNCLAIMED')
-  const cap = Math.min(settings.cap, Math.floor(me.depositStakePts / 25))
+  const cap = Math.min(settings.cap, Math.floor(stakePts / 25))
   const compliant = mySlots.length >= 1
 
   const shown =
@@ -50,17 +52,17 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   }
 
   const stakeTone =
-    me.depositStakePts >= 75
+    stakePts >= 75
       ? 'emerald'
-      : me.depositStakePts >= 25
+      : stakePts >= 25
         ? 'amber'
         : 'red'
 
   const statusMeta = (s: Slot) => {
     const isMine = s.collectorId === me.id
     if (s.status === 'OPEN') return { label: 'Live Now', tone: 'emerald' as const }
-    if (s.status === 'OPENING_CONFIRMED') return { label: 'Opening Confirmed', tone: 'blue' as const }
-    if (s.status === 'DROP_REQUESTED') return { label: 'Drop Pending', tone: 'amber' as const }
+    if (s.status === 'CONFIRMED') return { label: 'Opening Confirmed', tone: 'blue' as const }
+    if (s.status === 'PENDING_DROP') return { label: 'Drop Pending', tone: 'amber' as const }
     if (s.status === 'TEMPORARILY_CLOSED') return { label: 'Closed', tone: 'red' as const }
     if (s.status === 'COMPLETED') return { label: 'Completed', tone: 'slate' as const }
     if (s.status === 'CLAIMED') {
@@ -92,7 +94,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         <button
           type="button"
           disabled={pending}
-          onClick={() => setDropSlot(s)}
+          onClick={() => {
+            setDropSlot(s)
+            setDropReason('')
+          }}
           className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] text-[12px] font-semibold transition-colors whitespace-nowrap"
         >
           Request Drop
@@ -113,7 +118,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </button>
       )
     }
-    if (isMine && s.status === 'OPENING_CONFIRMED') {
+    if (isMine && s.status === 'CONFIRMED') {
       return (
         <button
           type="button"
@@ -172,7 +177,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           <span className="text-slate-200 hidden sm:inline">|</span>
           <span className="inline-flex items-center gap-1.5 text-[#475569]">
             Stake:
-            <Pill tone={stakeTone}>{me.depositStakePts} / 75 pts</Pill>
+            <Pill tone={stakeTone}>{stakePts} / 75 pts</Pill>
           </span>
           <span className="text-slate-200 hidden sm:inline">|</span>
           <Pill
@@ -194,7 +199,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </div>
       )}
 
-      {me.depositStakePts < 25 && (
+      {stakePts < 25 && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-900 flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 text-[#B91C1C]" />
           <span>
@@ -382,19 +387,39 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           title="Request Shift Drop?"
           tone="amber"
           icon={ShieldAlert}
-          description={`Submit a drop request for ${fmtRange(dropSlot.start)} (${dropSlot.id})? You remain assigned to this shift until Admin approves the request (0 pts).`}
+          description={`Submit a drop request for ${fmtRange(dropSlot.start)} (${dropSlot.id})? Available Mon–Sat before Sunday 00:00 MYT lock.`}
           cancelLabel="Keep Shift"
           confirmLabel="Submit Drop Request"
-          confirmDisabled={pending}
-          onCancel={() => setDropSlot(null)}
+          confirmDisabled={pending || !dropReason.trim()}
+          onCancel={() => {
+            setDropSlot(null)
+            setDropReason('')
+          }}
           onConfirm={async () => {
             const ok = await run(
-              () => api.collector.drop({ id: dropSlot.id }),
+              () => api.collector.drop({ id: dropSlot.id, reason: dropReason.trim() }),
               `Drop request submitted for ${dropSlot.id}`,
             )
-            if (ok) setDropSlot(null)
+            if (ok) {
+              setDropSlot(null)
+              setDropReason('')
+            }
           }}
-        />
+        >
+          <label className="block space-y-1 text-left">
+            <span className="text-[12px] font-semibold text-[#334155]">
+              Mandatory Reason <span className="text-red-500">*</span>
+            </span>
+            <textarea
+              required
+              rows={3}
+              value={dropReason}
+              onChange={(e) => setDropReason(e.target.value)}
+              placeholder="Explain why you need to drop this duty slot..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-[#0F172A] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-700/20"
+            />
+          </label>
+        </ConfirmDialog>
       )}
     </div>
   )

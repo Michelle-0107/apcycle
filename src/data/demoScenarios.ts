@@ -1,7 +1,7 @@
 import type { UserRole } from '@/types'
 import { day, hour, iso, monday } from '@/lib/format'
 import { getRealNow, setDemoEnabled, setDemoTime } from '@/lib/demoClock'
-import { emptySeed, saveDemoDb, seed } from './mockDb'
+import { strikeHistory, expiry, emptySeed, saveDemoDb, seed } from './mockDb'
 
 export interface DemoScenario {
   id: string
@@ -25,7 +25,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
       {
         id: 'admin-full',
         label: 'Full Operational',
-        desc: '10 accounts, 19 items, 3 batches, 5 live alerts, 14 audit logs',
+        desc: '10 accounts, 19 items, 3 batches, 5 live alerts, 12 audit logs',
         apply: () => {
           setDemoEnabled(false)
           saveDemoDb(seed(getRealNow()))
@@ -49,6 +49,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           const db = seed(getRealNow())
           db.items = db.items.map((i) => ({
             ...i,
+            activeRepairTrack: null,
             status: i.outcome?.includes('REUSE') ? 'REUSED' : 'RECYCLED',
             slaDueAt: null,
           }))
@@ -58,11 +59,13 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
             receipt: { ...b.receipt, stamp: 'CONFIRMED' },
           }))
           db.slots = db.slots.map((s) =>
-            s.status === 'DROP_REQUESTED' ? { ...s, status: 'CLAIMED' } : s,
+            s.status === 'PENDING_DROP' ? { ...s, status: 'CLAIMED' } : s,
           )
           db.accounts = db.accounts.map((a) => ({
             ...a,
             depositStakePts: a.role === 'COLLECTOR' ? 75 : a.depositStakePts,
+            strikesPaused: false,
+            strikesExpireAt: a.strikesPaused ? iso(expiry(iso(getRealNow()))) : a.strikesExpireAt,
             status: a.status === 'SUSPENDED' ? 'ACTIVE' : a.status,
           }))
           saveDemoDb(db)
@@ -105,20 +108,22 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           openSlot.start = iso(slotStart)
           db.bookings = [
             {
-              id: 'B-9001',
+              id: 'BKG-' + iso(now + 8 * hour).slice(0, 4) + '-001',
               slotId: openSlot.id,
               visitor: 'TP068419',
               number: 'B001',
-              status: 'JOINED',
+              status: 'CONFIRMED',
               items: [
                 {
-                  id: 'DEC-01',
+                  status: 'PENDING',
+                  id: 'DEC-001',
                   model: 'Dell Latitude 5420',
                   category: 'Laptop',
                   sizeTier: 'LARGE',
                 },
                 {
-                  id: 'DEC-02',
+                  status: 'PENDING',
+                  id: 'DEC-002',
                   model: 'Anker PowerCore 10K',
                   category: 'Battery / Powerbank',
                   sizeTier: 'SMALL',
@@ -128,11 +133,13 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           ]
           db.tickets = [
             {
-              id: 'T-LIVE-1',
+              id: 'B001',
+              visitorType: 'PRIORITY',
+              donorUserId: 'TP068419',
               slotId: openSlot.id,
               visitor: 'TP068419',
               number: 'B001',
-              bookingId: 'B-9001',
+              bookingId: 'BKG-' + iso(now + 8 * hour).slice(0, 4) + '-001',
               status: 'CALLED',
               skips: 0,
               deadline: now + 60_000,
@@ -140,10 +147,12 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
               override: false,
             },
             {
-              id: 'T-LIVE-2',
+              id: 'Q001',
+              visitorType: 'WALK_IN',
+              donorUserId: 'TP068420',
               slotId: openSlot.id,
               visitor: 'TP068420',
-              number: 'W001',
+              number: 'Q001',
               status: 'WAITING',
               skips: 0,
               deadline: null,
@@ -151,10 +160,12 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
               override: false,
             },
             {
-              id: 'T-LIVE-3',
+              id: 'Q002',
+              visitorType: 'GUEST',
+              donorUserId: null,
               slotId: openSlot.id,
-              visitor: 'GUEST-1',
-              number: 'W002',
+              visitor: 'G-1',
+              number: 'Q002',
               status: 'WAITING',
               skips: 0,
               deadline: null,
@@ -172,9 +183,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
         apply: () => {
           setDemoEnabled(false)
           const db = seed(getRealNow())
-          db.accounts = db.accounts.map((a) =>
-            a.id === 'C01' ? { ...a, depositStakePts: 0 } : a,
-          )
+          db.accounts = db.accounts.map((a) => (a.id === 'C01' ? { ...a, depositStakePts: 0 } : a))
           saveDemoDb(db)
         },
       },
@@ -245,7 +254,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
     {
       id: 'user-active',
       label: 'Active (1/5 Strike)',
-      desc: '240 Eco-Points, 1/5 warning, pickup QR RDM-00482, history',
+      desc: '360 Eco-Points, 1/5 warning, voucher VCH-00482, history',
       apply: () => {
         setDemoEnabled(false)
         saveDemoDb(seed(getRealNow()))
@@ -254,7 +263,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
     {
       id: 'user-empty',
       label: 'Empty / New Student',
-      desc: '0 items, 0 strikes, 0 Eco-Points, 0 notifications, 0 pickups',
+      desc: '0 items, 0 strikes, 0 Eco-Points, 0 notifications, 0 vouchers',
       apply: () => {
         setDemoEnabled(false)
         saveDemoDb(emptySeed(getRealNow()))
@@ -274,14 +283,15 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
         openSlot.start = iso(slotStart)
         db.bookings = [
           {
-            id: 'B-9001',
+            id: 'BKG-' + iso(now + 8 * hour).slice(0, 4) + '-001',
             slotId: openSlot.id,
             visitor: 'TP068419',
             number: 'B001',
-            status: 'JOINED',
+            status: 'CONFIRMED',
             items: [
               {
-                id: 'DEC-01',
+                status: 'PENDING',
+                id: 'DEC-001',
                 model: 'ThinkPad T14s',
                 category: 'Laptop',
                 sizeTier: 'LARGE',
@@ -291,11 +301,13 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
         ]
         db.tickets = [
           {
-            id: 'T-LIVE-1',
+            id: 'B001',
+            visitorType: 'PRIORITY',
+            donorUserId: 'TP068419',
             slotId: openSlot.id,
             visitor: 'TP068419',
             number: 'B001',
-            bookingId: 'B-9001',
+            bookingId: 'BKG-' + iso(now + 8 * hour).slice(0, 4) + '-001',
             status: 'CALLED',
             skips: 0,
             deadline: now + 60_000,
@@ -320,7 +332,13 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
                 ...a,
                 status: 'SUSPENDED',
                 strikeCount: 3,
-                strikes: [iso(now - 60 * day), iso(now - 30 * day), iso(now - 3 * day)],
+                strikesPaused: true,
+                strikesExpireAt: null,
+                strikes: strikeHistory('TP068419', [
+                  iso(now - 60 * day),
+                  iso(now - 30 * day),
+                  iso(now - 3 * day),
+                ]),
               }
             : a,
         )
@@ -342,13 +360,15 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
                 status: 'BANNED',
                 strikeCount: 5,
                 ecoPoints: 0,
-                strikes: [
+                rewardPoints: 0,
+                strikesExpireAt: null,
+                strikes: strikeHistory('TP068419', [
                   iso(now - 100 * day),
                   iso(now - 80 * day),
                   iso(now - 55 * day),
                   iso(now - 25 * day),
                   iso(now - 2 * day),
-                ],
+                ]),
               }
             : a,
         )

@@ -12,6 +12,8 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
 }
 export const httpApi: ApcycleApi = {
   auth: {
+    resendVerification: (input) => request('auth/resendVerification', input),
+    verifyEmail: (input) => request('auth/verifyEmail', input),
     recover: (input) => request('auth/recover', input),
     resetPassword: (input) => request('auth/resetPassword', input),
     login: (input) => request('auth/login', input),
@@ -31,7 +33,9 @@ export const httpApi: ApcycleApi = {
     read: () => request('shared/read'),
   },
   campus: {
-    updateProfile: input=>request('campus/updateProfile',input),
+    leaveQueue: (input) => request('campus/leaveQueue', input),
+    reschedule: (input) => request('campus/reschedule', input),
+    updateProfile: (input) => request('campus/updateProfile', input),
     book: (input) => request('campus/book', input),
     cancel: (input) => request('campus/cancel', input),
     join: (input) => request('campus/join', input),
@@ -39,6 +43,9 @@ export const httpApi: ApcycleApi = {
     redeem: (input) => request('campus/redeem', input),
   },
   collector: {
+    clearPendingPhoto: () => request('collector/clearPendingPhoto'),
+    getPendingPhoto: () => request('collector/getPendingPhoto', undefined, 'GET'),
+    uploadPendingPhoto: (input) => request('collector/uploadPendingPhoto', input),
     claim: (input) => request('collector/claim', input),
     drop: (input) => request('collector/drop', input),
     confirmOpening: (input) => request('collector/confirmOpening', input),
@@ -76,7 +83,6 @@ export const httpApi: ApcycleApi = {
     confirm: (input) => request('admin/confirm', input),
     saveReward: (input) => request('admin/saveReward', input),
     deleteReward: (input) => request('admin/deleteReward', input),
-    pickup: (input) => request('admin/pickup', input),
     settings: (input) => request('admin/settings', input),
   },
 }

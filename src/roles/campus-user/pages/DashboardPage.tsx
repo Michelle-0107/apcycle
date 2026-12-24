@@ -17,6 +17,22 @@ import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
 
 const TIER_STYLES = {
+  Starter: {
+    title: 'New Recycler',
+    pill: 'Starter',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(241, 245, 249) 100%)',
+    cardBorder: '#CBD5E1',
+    avatarBorder: '#CBD5E1',
+    pillBg: '#F1F5F9',
+    pillColor: '#334155',
+    pillBorder: '#CBD5E1',
+    trackBg: 'rgba(203, 213, 225, 0.5)',
+    barBg: 'linear-gradient(to right, #94A3B8, #64748B)',
+    divider: '#E2E8F0',
+    emptyBadgeBorder: '#CBD5E1',
+    linkColor: '#1D4ED8',
+    dotColor: '#64748B',
+  },
   Bronze: {
     title: 'Bronze Recycler',
     pill: 'Bronze Tier',
@@ -65,22 +81,6 @@ const TIER_STYLES = {
     linkColor: '#92400E',
     dotColor: '#D97706',
   },
-  Champion: {
-    title: 'Champion Recycler',
-    pill: 'Champion Tier',
-    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(255, 243, 199) 100%)',
-    cardBorder: '#FCD34D',
-    avatarBorder: '#FCD34D',
-    pillBg: '#FFF3C7',
-    pillColor: '#92400E',
-    pillBorder: '#FCD34D',
-    trackBg: 'rgba(252, 211, 77, 0.6)',
-    barBg: 'linear-gradient(to right, #C27848, #D97706, #FCD34D)',
-    divider: '#FCD34D',
-    emptyBadgeBorder: '#FCD34D',
-    linkColor: '#92400E',
-    dotColor: '#D97706',
-  },
 }
 
 const BADGES = [
@@ -96,20 +96,25 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
     data: { me, items, bookings, slots, tickets, leaderboard },
   } = useWorkspace()
 
-  const tier = getTier(me.lifetimePoints)
-  const t = TIER_STYLES[tier.name]
-  const activeBooking = bookings.find((b) => b.status === 'BOOKED' || b.status === 'JOINED')
-  const activeTicket = tickets.find((tk) => !['DONE', 'REMOVED'].includes(tk.status))
+  const tier = getTier(me.ecoPoints)
+  const tierKey = tier.name ?? 'Starter'
+  const t = TIER_STYLES[tierKey]
+  const activeBooking = bookings.find((b) => b.status === 'CONFIRMED')
+  const activeTicket = tickets.find(
+    (tk) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(tk.status),
+  )
   const openSlot = slots.find((x) => x.status === 'OPEN')
   const nextSlot = activeBooking ? slots.find((x) => x.id === activeBooking.slotId) : undefined
 
   const completedItems = items.filter((i) => i.status === 'REUSED' || i.status === 'RECYCLED')
-  const reusedCount = items.filter((i) => i.status === 'REUSED').length
+  const reusedItems = items.filter((i) => i.status === 'REUSED')
+  const reusedCount = reusedItems.length
+  const repairedCount = reusedItems.filter((i) => i.outcome === 'REPAIRED_TO_REUSE').length
   const recycledCount = items.filter((i) => i.status === 'RECYCLED').length
   const inspectingCount = items.length - completedItems.length
   const divertedUnits = completedItems.reduce((n, i) => n + units(i.actualWeightKg ?? 0), 0)
   const divertedKg = divertedUnits / 100
-  const co2Saved = (divertedKg * 1.44).toFixed(1)
+  const co2Saved = (divertedKg * 1.39).toFixed(2)
   const monthPts = leaderboard.find((a) => a.mine)?.monthly ?? 0
   const initials = me.name
     .trim()
@@ -125,17 +130,19 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
     (items.length > 0 ? 1 : 0) +
       (divertedUnits > 0 ? 1 : 0) +
       ((me.strikeCount ?? 0) === 0 ? 1 : 0) +
-      (me.lifetimePoints >= 1000 ? 1 : 0) +
-      (me.lifetimePoints >= 1500 ? 1 : 0),
+      (me.ecoPoints >= 1000 ? 1 : 0) +
+      (me.ecoPoints >= 3000 ? 1 : 0),
   )
 
-  // Compute 3-node bar fill percentage (Bronze 0..1000 -> 50%, Silver 1000..1500 -> 100%)
+  // Compute 3-node bar fill percentage (Bronze 500, Silver 1,000, Gold 3,000)
   const barPct =
-    tier.name === 'Bronze'
-      ? Math.max(8, Math.min(48, Math.round((me.lifetimePoints / 1000) * 50)))
-      : tier.name === 'Silver'
-        ? Math.max(52, Math.min(96, 50 + Math.round(((me.lifetimePoints - 1000) / 500) * 50)))
-        : 100
+    me.ecoPoints < 500
+      ? Math.max(0, Math.round((me.ecoPoints / 500) * 10))
+      : me.ecoPoints < 1000
+        ? Math.max(10, Math.min(48, Math.round(((me.ecoPoints - 500) / 500) * 50)))
+        : me.ecoPoints < 3000
+          ? Math.max(50, Math.min(96, 50 + Math.round(((me.ecoPoints - 1000) / 2000) * 50)))
+          : 100
 
   const divertedPct = Math.min(100, Math.round((completedItems.length / Math.max(1, items.length)) * 100))
 
@@ -255,7 +262,15 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                   <div className="text-[12px] text-[#475569]">
                     {t.title} ·{' '}
                     <span className="tabular-nums font-semibold">
-                      {me.lifetimePoints.toLocaleString()} lifetime pts
+                      {me.ecoPoints.toLocaleString()} Eco-Points (lifetime)
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px]">
+                    <span className="rounded-md bg-white/80 border border-slate-200 px-2 py-0.5 font-semibold text-[#1D4ED8] tabular-nums">
+                      Eco-Points: {me.ecoPoints.toLocaleString()} pts (never deducted)
+                    </span>
+                    <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-semibold text-emerald-800 tabular-nums">
+                      Reward Points: {me.rewardPoints.toLocaleString()} pts (spendable)
                     </span>
                   </div>
                 </div>
@@ -312,14 +327,14 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                     <div style={{ color: '#6E3900', fontWeight: tier.name === 'Bronze' ? 700 : 500 }}>
                       Bronze
                     </div>
-                    <div className="font-semibold text-[#475569] tabular-nums">0 pts</div>
+                    <div className="font-semibold text-[#475569] tabular-nums">500 pts</div>
                   </div>
                 </div>
 
                 {/* Silver Node */}
                 <div className="relative z-10 flex flex-col items-center">
                   <div className="h-[32px] flex items-center justify-center">
-                    {tier.name === 'Bronze' ? (
+                    {tier.name === 'Bronze' || tier.name === null ? (
                       <div
                         className="w-[28px] h-[28px] rounded-full shadow-sm"
                         style={{ background: '#EDF2F7', border: '2px solid #94A3B8' }}
@@ -359,7 +374,7 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                 {/* Gold Node */}
                 <div className="relative z-10 flex flex-col items-end">
                   <div className="h-[32px] flex items-center justify-center">
-                    {tier.name === 'Gold' || tier.name === 'Champion' ? (
+                    {tier.name === 'Gold' ? (
                       <div
                         className="w-[32px] h-[32px] rounded-full flex items-center justify-center"
                         style={{
@@ -382,12 +397,12 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                     <div
                       style={{
                         color: '#92400E',
-                        fontWeight: tier.name === 'Gold' || tier.name === 'Champion' ? 700 : 500,
+                        fontWeight: tier.name === 'Gold' ? 700 : 500,
                       }}
                     >
                       Gold
                     </div>
-                    <div className="font-semibold text-[#475569] tabular-nums">1,500 pts</div>
+                    <div className="font-semibold text-[#475569] tabular-nums">3,000 pts</div>
                   </div>
                 </div>
               </div>
@@ -506,7 +521,9 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                   )}
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <Pill tone="amber">{inspectingCount} in progress</Pill>
-                    <Pill tone="emerald">{reusedCount} reused</Pill>
+                    <Pill tone="emerald">
+                      {reusedCount} reused{repairedCount > 0 ? ` (${repairedCount} repaired)` : ''}
+                    </Pill>
                     <Pill tone="blue">{recycledCount} recycled</Pill>
                   </div>
                 </div>

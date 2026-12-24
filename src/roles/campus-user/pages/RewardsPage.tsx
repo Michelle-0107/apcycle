@@ -1,26 +1,28 @@
 import { useState } from 'react'
-import { Award, ChevronDown, Coins, Gift, QrCode, ShoppingBag } from 'lucide-react'
-import { QRCodeSVG } from 'qrcode.react'
+import { Award, ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
 import { getTier } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { formatPoints, myt } from '@/lib/format'
-import type { CatalogReward, Pickup } from '@/types'
+import { formatDate, formatPoints, myt } from '@/lib/format'
+import type { CatalogReward, DigitalVoucher } from '@/types'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { Pill } from '@/shared/components/Pill'
+import { QrCodeDisplay } from '@/shared/components/QrCodeDisplay'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 export function RewardsPage() {
   const { data, run, pending } = useWorkspace()
-  const [view, setView] = useState<'Catalogue' | 'Redemptions' | 'History'>('Catalogue')
+  const [view, setView] = useState<'Catalogue' | 'Vouchers' | 'History'>('Catalogue')
   const [stockFilter, setStockFilter] = useState<'All' | 'In stock' | 'Low'>('All')
   const [sortBy, setSortBy] = useState<'Recommended' | 'Low to high' | 'High to low'>('Recommended')
   const [redeemTarget, setRedeemTarget] = useState<CatalogReward | null>(null)
-  const [qrPickup, setQrPickup] = useState<Pickup | null>(null)
+  const [qrVoucher, setQrVoucher] = useState<DigitalVoucher | null>(null)
 
-  const tier = getTier(data.me.lifetimePoints)
+  const tier = getTier(data.me.ecoPoints)
+  const activeAccount = data.me.status === 'ACTIVE'
   const visible = data.rewards
+    .filter((r) => r.isActive)
     .filter((r) => {
       if (stockFilter === 'All') return true
       if (stockFilter === 'In stock') return r.stock > 0
@@ -40,16 +42,22 @@ export function RewardsPage() {
             Rewards
           </h1>
           <p className="text-[12.5px] text-[#64748B] mt-0.5">
-            Redeem Eco-Points for campus merchandise &amp; vouchers. Present pickup QR to Admin.
+            Redeem Reward Points for digital vouchers &amp; passes only. Eco-Points and Recycler Tier never decrease.
           </p>
         </div>
-        <div className="flex items-center gap-3 bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
           <span>
-            Available: <strong className="text-[#1D4ED8]">{data.me.ecoPoints} pts</strong>
+            Reward Points:{' '}
+            <strong className="text-emerald-700">{data.me.rewardPoints.toLocaleString()} pts</strong>
+          </span>
+          <span className="text-slate-200">|</span>
+          <span>
+            Eco-Points:{' '}
+            <strong className="text-[#1D4ED8]">{data.me.ecoPoints.toLocaleString()} pts</strong>
           </span>
           <span className="text-slate-200">|</span>
           <Pill tone="slate" icon={Award}>
-            {tier.name} Tier
+            {tier.name ?? 'Starter'} Tier
           </Pill>
         </div>
       </div>
@@ -58,8 +66,8 @@ export function RewardsPage() {
       <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
         {(
           [
-            { key: 'Catalogue', label: 'Catalogue' },
-            { key: 'Redemptions', label: `My Redemptions (${data.pickups.length})` },
+            { key: 'Catalogue', label: 'Digital Vouchers' },
+            { key: 'Vouchers', label: `My Vouchers (${data.vouchers.length})` },
             { key: 'History', label: 'Points History' },
           ] as const
         ).map((t) => (
@@ -82,7 +90,7 @@ export function RewardsPage() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-[12.5px] text-[#64748B] tabular-nums">
-              Showing {visible.length} of {data.rewards.length} rewards
+              Showing {visible.length} digital voucher{visible.length === 1 ? '' : 's'} &amp; passes
             </span>
             <div className="flex items-center gap-2">
               <div className="relative">
@@ -116,12 +124,12 @@ export function RewardsPage() {
 
           {visible.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 py-12 text-center text-[13px] text-slate-500">
-              No rewards match this filter.
+              No digital vouchers match this filter.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {visible.map((r, i) => {
-                const affordable = data.me.ecoPoints >= r.cost
+                const affordable = data.me.rewardPoints >= r.cost
                 const outOfStock = r.stock <= 0
                 return (
                   <article
@@ -135,7 +143,7 @@ export function RewardsPage() {
                     >
                       <div className="absolute inset-x-3 top-3 flex justify-between text-[11px] font-semibold">
                         <span className="rounded-md bg-white/95 px-2 py-0.5 border border-slate-200/60 text-slate-700">
-                          Campus Pickup
+                          {r.category}
                         </span>
                         <span
                           className={`rounded-md bg-white/95 px-2 py-0.5 border tabular-nums ${
@@ -150,31 +158,36 @@ export function RewardsPage() {
                         </span>
                       </div>
                       <div className="grid size-14 place-items-center rounded-full bg-white text-[#1D4ED8] shadow-sm">
-                        {i % 2 ? <Gift className="w-6 h-6" /> : <ShoppingBag className="w-6 h-6" />}
+                        {i % 2 ? <Ticket className="w-6 h-6" /> : <Gift className="w-6 h-6" />}
                       </div>
                     </div>
                     <div className="p-4 flex-1 flex flex-col gap-3">
-                      <h2 className="text-[14.5px] font-bold text-[#0F172A] leading-snug flex-1">
-                        {r.name}
-                      </h2>
+                      <div className="flex-1 space-y-1">
+                        <h2 className="text-[14.5px] font-bold text-[#0F172A] leading-snug">
+                          {r.name}
+                        </h2>
+                        <div className="text-[11.5px] text-slate-500">
+                          Digital voucher · Valid {r.validityDays} day{r.validityDays === 1 ? '' : 's'}
+                        </div>
+                      </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 font-extrabold text-[15px] text-[#1D4ED8] tabular-nums">
+                        <span className="inline-flex items-center gap-1 font-extrabold text-[15px] text-emerald-700 tabular-nums">
                           <Coins className="w-4 h-4" />
-                          {r.cost} pts
+                          {r.cost.toLocaleString()} pts
                         </span>
                         {!affordable && !outOfStock && (
                           <span className="text-[11px] text-slate-500 tabular-nums">
-                            Need {r.cost - data.me.ecoPoints} more
+                            Need {(r.cost - data.me.rewardPoints).toLocaleString()} more
                           </span>
                         )}
                       </div>
                       <button
                         type="button"
-                        disabled={outOfStock || !affordable || data.me.status !== 'ACTIVE' || pending}
+                        disabled={outOfStock || !affordable || !activeAccount || pending}
                         onClick={() => setRedeemTarget(r)}
                         className="w-full h-9 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors"
                       >
-                        {outOfStock ? 'Out of Stock' : 'Redeem'}
+                        {outOfStock ? 'Out of Stock' : 'Redeem Voucher'}
                       </button>
                     </div>
                   </article>
@@ -185,49 +198,45 @@ export function RewardsPage() {
         </>
       )}
 
-      {view === 'Redemptions' && (
+      {view === 'Vouchers' && (
         <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100">
-            <h2 className="text-[14.5px] font-bold text-[#0F172A]">
-              My Redemptions &amp; Pickup QR
-            </h2>
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">My Vouchers</h2>
             <p className="text-[12px] text-[#64748B]">
-              Show your pickup QR to an Administrator at Atrium Booth A to claim your reward.
+              Present your digital voucher QR code at participating campus outlets before expiry.
             </p>
           </div>
-          {data.pickups.length === 0 ? (
+          {data.vouchers.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500">
-              No rewards redeemed yet.
+              No digital vouchers redeemed yet.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {data.pickups.map((p) => (
+              {data.vouchers.map((v) => (
                 <div
-                  key={p.id}
+                  key={v.id}
                   className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-[14px] text-[#0F172A]">{p.name}</div>
-                    <div className="flex items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums mt-0.5">
-                      <span>{p.id}</span>
-                      <CopyIdButton value={p.id} label="Redemption ID" />
-                      <span>· {p.cost} pts</span>
+                    <div className="font-bold text-[14px] text-[#0F172A]">{v.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                      <span className="font-mono font-semibold text-[#0F172A]">{v.code}</span>
+                      <CopyIdButton value={v.code} label="Voucher code" />
+                      <span>· {v.category}</span>
+                      <span>· {v.cost.toLocaleString()} pts</span>
+                      <span>· Expires {formatDate(v.expiresAt)}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <Pill tone={p.status === 'COLLECTED' ? 'emerald' : 'amber'}>
-                      {p.status === 'COLLECTED' ? 'Collected' : 'Ready for Pickup'}
-                    </Pill>
-                    {p.status === 'READY_FOR_PICKUP' && (
-                      <button
-                        type="button"
-                        onClick={() => setQrPickup(p)}
-                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold"
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        Show QR
-                      </button>
-                    )}
+                    <Pill tone={v.status === 'ACTIVE' ? 'emerald' : 'slate'}>{v.status}</Pill>
+                    <button
+                      type="button"
+                      onClick={() => setQrVoucher(v)}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      View QR
+                    </button>
                   </div>
                 </div>
               ))}
@@ -239,7 +248,7 @@ export function RewardsPage() {
       {view === 'History' && (
         <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100">
-            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Eco-Points History</h2>
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Points History</h2>
           </div>
           {ecoLogs.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500">
@@ -276,55 +285,58 @@ export function RewardsPage() {
 
       {redeemTarget && (
         <ConfirmDialog
-          title="Confirm Reward Redemption"
+          title="Confirm Digital Voucher Redemption"
           tone="primary"
-          icon={Gift}
-          description={`Spend ${redeemTarget.cost} Eco-Points to redeem "${redeemTarget.name}"? Remaining balance will be ${data.me.ecoPoints - redeemTarget.cost} pts.`}
+          icon={Ticket}
+          description={`Spend ${redeemTarget.cost.toLocaleString()} Reward Points for "${redeemTarget.name}"? Your remaining Reward Points will be ${(data.me.rewardPoints - redeemTarget.cost).toLocaleString()} pts. Your Eco-Points (${data.me.ecoPoints.toLocaleString()} pts) and ${tier.name ?? 'Starter'} Tier stay unchanged.`}
           cancelLabel="Cancel"
-          confirmLabel={`Redeem (${redeemTarget.cost} pts)`}
+          confirmLabel={`Redeem (${redeemTarget.cost.toLocaleString()} pts)`}
           confirmDisabled={pending}
           onCancel={() => setRedeemTarget(null)}
           onConfirm={async () => {
             const ok = await run(async () => {
-              const p = await api.campus.redeem({ id: redeemTarget.id })
+              const v = await api.campus.redeem({ id: redeemTarget.id })
               setRedeemTarget(null)
-              setView('Redemptions')
-              setQrPickup(p)
-            }, 'Reward redeemed! Show pickup QR to Admin.')
+              setView('Vouchers')
+              setQrVoucher(v)
+            }, 'Digital voucher issued!')
             if (!ok) setRedeemTarget(null)
           }}
         />
       )}
 
-      {qrPickup && (
+      {qrVoucher && (
         <CenteredModal
-          title="Reward Pickup QR"
-          subtitle={`${qrPickup.name} · ${qrPickup.id}`}
+          title="Digital Voucher QR"
+          subtitle={`${qrVoucher.name} · Expires ${formatDate(qrVoucher.expiresAt)}`}
           maxWidthCls="sm:max-w-[380px]"
-          onRequestClose={() => setQrPickup(null)}
+          onRequestClose={() => setQrVoucher(null)}
           footer={
             <button
               type="button"
-              onClick={() => setQrPickup(null)}
+              onClick={() => setQrVoucher(null)}
               className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[13.5px] text-[#334155]"
             >
               Close
             </button>
           }
         >
-          <div className="text-center space-y-4 py-2">
-            <div className="mx-auto w-[212px] p-3 rounded-xl border border-slate-200 bg-white shadow-sm grid place-items-center">
-              <QRCodeSVG value={qrPickup.id} size={184} marginSize={2} />
+          <div className="flex flex-col items-center gap-4 py-2 text-center">
+            <QrCodeDisplay
+              value={qrVoucher.code}
+              size={188}
+              label={qrVoucher.code}
+              sublabel={`${qrVoucher.category} · ${qrVoucher.status}`}
+            />
+            <div className="flex items-center justify-center gap-2">
+              <Pill tone={qrVoucher.status === 'ACTIVE' ? 'emerald' : 'slate'}>
+                {qrVoucher.status}
+              </Pill>
+              <CopyIdButton value={qrVoucher.code} label="Voucher code" />
             </div>
-            <div className="bg-[#F2F4F5] border border-slate-200 rounded-lg py-2.5 px-4 flex items-center justify-center gap-2">
-              <span className="font-mono text-[18px] font-extrabold text-[#0F172A] tabular-nums">
-                {qrPickup.id}
-              </span>
-              <CopyIdButton value={qrPickup.id} label="Pickup code" />
-            </div>
-            <p className="text-[12px] text-[#64748B]">
-              Present this QR code to an Administrator to collect your reward. Each code can only be
-              redeemed once.
+            <p className="m-0 text-[12px] text-[#64748B]">
+              Valid until <strong>{formatDate(qrVoucher.expiresAt)}</strong>. Issued{' '}
+              {myt(qrVoucher.redeemedAt)} MYT.
             </p>
           </div>
         </CenteredModal>

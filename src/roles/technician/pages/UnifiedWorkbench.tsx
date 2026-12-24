@@ -51,6 +51,10 @@ export function UnifiedWorkbench() {
     () => Object.fromEntries(data.batches.map((b) => [b.id, b])),
     [data.batches],
   )
+  const recyclersMap = useMemo(
+    () => Object.fromEntries(data.settings.recyclers.map((r) => [r.id, r.name])),
+    [data.settings.recyclers],
+  )
 
   const selectedItem = myItems.find((i) => i.id === selectedItemId)
   if (selectedItem) {
@@ -67,7 +71,7 @@ export function UnifiedWorkbench() {
             items={data.items}
             auditLogs={data.auditLogs}
             accounts={data.accounts}
-            recyclers={data.settings.recyclers}
+            recyclers={recyclersMap}
             onPreview={setLightboxMedia}
             onJumpToItem={(id) => {
               setOpenBatchId('')
@@ -553,7 +557,7 @@ export function UnifiedWorkbench() {
           items={data.items}
           auditLogs={data.auditLogs}
           accounts={data.accounts}
-          recyclers={data.settings.recyclers}
+          recyclers={recyclersMap}
           onPreview={setLightboxMedia}
           onJumpToItem={(id) => {
             setOpenBatchId('')
