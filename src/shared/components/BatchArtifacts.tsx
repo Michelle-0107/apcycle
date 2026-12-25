@@ -30,7 +30,7 @@ export const MATERIAL_FIELDS = [
 
 export const STAGE_LABELS: Record<string, string> = {
   RECEIVED: 'Received',
-  HANDOVER_SUBMITTED: 'Handed Over',
+  HANDOVER_SUBMITTED: 'Awaiting Tech',
   INSPECTING: 'Inspecting',
   UNDER_REPAIR: 'Under Repair',
   AWAITING_BATCH: 'Awaiting Batch',

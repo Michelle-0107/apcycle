@@ -58,7 +58,7 @@ const LABELS: Record<string, string> = {
   AWAITING_BATCH: 'Awaiting Batch',
   REUSED: 'Reused',
   RECYCLED: 'Recycled',
-  HANDOVER_SUBMITTED: 'Handed Over',
+  HANDOVER_SUBMITTED: 'Awaiting Tech',
   RECEIVED: 'Received',
   PENDING_ADMIN: 'Pending review',
 }

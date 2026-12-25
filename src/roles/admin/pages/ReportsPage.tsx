@@ -782,9 +782,6 @@ export function ReportsPage() {
             <h1 className="text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
               Reports &amp; Export
             </h1>
-            <p className="text-[12.5px] text-[#64748B] mt-0.5 hidden sm:block">
-              Generate sustainability PDF exports with visual charts and inspect historical runs.
-            </p>
           </div>
           <button
             type="button"

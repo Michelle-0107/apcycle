@@ -8,6 +8,7 @@ export function itemTone(status: string) {
         'UNDER_REPAIR',
         'AWAITING_BATCH',
         'Received',
+        'Awaiting Tech',
         'Handed Over',
         'Inspecting',
         'Under Repair',

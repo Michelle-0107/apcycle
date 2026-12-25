@@ -68,9 +68,6 @@ export function ItemTagLabelModal({
             <h2 id="apcycle-print-tag-title" className="text-[15px] font-extrabold text-[#0F172A]">
               Plain-Text Item Tag
             </h2>
-            <p className="text-[12px] text-[#64748B]">
-              Attach before cabinet handover · No QR code or barcode
-            </p>
           </div>
           <button
             type="button"
@@ -89,16 +86,25 @@ export function ItemTagLabelModal({
             sizeTier={item.sizeTier}
             isHazardous={item.isHazardous}
             model={item.model}
+            showPrintButton={false}
           />
         </div>
 
-        <div className="apcycle-no-print px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <div className="apcycle-no-print px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155]"
+            className="h-9 px-4 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] transition-colors"
           >
             Close
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Printer className="w-4 h-4" />
+            Print Tag
           </button>
         </div>
       </div>

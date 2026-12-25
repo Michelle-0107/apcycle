@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Coins, Download, Info } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { claimLimit, day, midnight, myt, precise, rm, units } from '@/lib/format'
@@ -46,10 +46,6 @@ export function OpsPoints() {
   const available = me.opsPointsBalance
   const stakePts = me.depositStakePts ?? 0
   const claimCap = claimLimit(stakePts)
-  const paid = payouts.reduce((sum, p) => sum + p.amount, 0)
-  const earned = opsLedger
-    .filter((l) => ['SHIFT_REWARD', 'TECH_DISPOSITION'].includes(l.type))
-    .reduce((n, l) => n + l.amount, 0)
 
   const [tab, setTab] = useState<'Ledger' | 'Attendance'>('Ledger')
   const [search, setSearch] = useState('')
@@ -59,6 +55,7 @@ export function OpsPoints() {
   const [redeemModalOpen, setRedeemModalOpen] = useState(false)
   const [confirmAmount, setConfirmAmount] = useState<number | null>(null)
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntryView | null>(null)
+  const redeemInputId = useId()
 
   const LEDGER_LABELS: Record<string, string> = {
     STAKE_TOP_UP: 'Stake Top-Up',
@@ -99,6 +96,9 @@ export function OpsPoints() {
   }, [opsLedger, payouts, available])
 
   const mySlots = useMemo(() => slots.filter((s) => s.collectorId === me.id), [slots, me.id])
+  const availableNumber = Number(available || 0)
+    .toFixed(2)
+    .replace(/\.00$/, '')
 
   // 4-week attendance summary bars for Collector Attendance tab
   const attendanceWeeks = useMemo(() => {
@@ -168,64 +168,39 @@ export function OpsPoints() {
     setTypeFilter('All')
   }
 
-  const redeemFormBody = (
-    <div className="space-y-3">
-      <div>
-        <span className="text-[13.5px] font-bold text-[#0F172A]">Redeem Payout</span>
-        <p className="text-[12px] font-medium text-slate-600 mt-0.5">
-          {tech
-            ? `Rates · Repair +${settings.tech[0]} · Reuse +${settings.tech[1]} · Recycle +${settings.tech[2]}`
-            : '1 pt = RM 1.00. Virtual deposit stake cannot be redeemed.'}
-        </p>
-      </div>
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="relative flex-1 min-w-[148px]">
-          <input
-            aria-label="Points to redeem"
-            inputMode="decimal"
-            onWheel={(e) => e.currentTarget.blur()}
-            onKeyDown={guardNumberKey}
-            type="number"
-            step="0.01"
-            min="0.01"
-            max={available > 0 ? available.toFixed(2) : undefined}
-            disabled={available <= 0}
-            value={redeemInput}
-            onChange={(e) => setRedeemInput(e.target.value)}
-            placeholder={
-              available <= 0 ? 'No balance available to redeem' : 'Enter points (e.g. 12.50)'
-            }
-            className="w-full h-10 pl-3 pr-14 rounded-lg border border-slate-200/90 bg-white text-[13.5px] text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8] disabled:bg-slate-50 disabled:text-slate-500"
-          />
-          <button
-            type="button"
-            disabled={available <= 0}
-            onClick={() => setRedeemInput(available.toFixed(2))}
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 rounded bg-blue-50 text-[#1D4ED8] text-[12px] font-semibold disabled:opacity-40"
-          >
-            Max
-          </button>
-        </div>
-        <button
-          type="button"
-          disabled={!canRedeem || pending}
-          onClick={() => {
-            setRedeemModalOpen(false)
-            setConfirmAmount(amount)
-          }}
-          className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0"
-        >
-          {canRedeem ? `Redeem ${rm(amount)}` : 'Redeem'}
-        </button>
-      </div>
-      {redeemInput && !canRedeem && (
-        <p className="text-[12px] text-red-700">
-          Enter an amount between 0.01 and {available.toFixed(2)} pts (up to 2 decimal places).
-        </p>
-      )}
-      <p className="text-[12px] text-slate-500">
-        Instant disbursement to registered staff payout account.
-      </p>
+  const remainingAfterRedeem = canRedeem ? Math.max(0, available - amount) : available
+  const redeemError =
+    trimmedRedeem !== '' && !canRedeem
+      ? `Enter an amount between 0.01 and ${available.toFixed(2)} pts (up to 2 decimal places).`
+      : null
+
+  const redeemInputField = (
+    <div className="relative flex-1 min-w-[148px]">
+      <input
+        id={redeemInputId}
+        data-autofocus=""
+        aria-label="Points to redeem"
+        inputMode="decimal"
+        onWheel={(e) => e.currentTarget.blur()}
+        onKeyDown={guardNumberKey}
+        type="number"
+        step="0.01"
+        min="0.01"
+        max={available > 0 ? available.toFixed(2) : undefined}
+        disabled={available <= 0}
+        value={redeemInput}
+        onChange={(e) => setRedeemInput(e.target.value)}
+        placeholder={available <= 0 ? 'No balance available' : 'e.g. 50.00'}
+        className="w-full h-10 pl-3 pr-16 rounded-lg border border-slate-200/90 bg-white text-[14px] font-medium text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8] disabled:bg-slate-50 disabled:text-slate-500"
+      />
+      <button
+        type="button"
+        disabled={available <= 0}
+        onClick={() => setRedeemInput(available.toFixed(2))}
+        className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] text-[11.5px] font-semibold transition-colors disabled:opacity-40"
+      >
+        Max
+      </button>
     </div>
   )
 
@@ -245,84 +220,63 @@ export function OpsPoints() {
         <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
           Ops Points &amp; Payouts
         </h1>
-        <Pill tone="emerald" icon={Coins}>
-          1 pt = RM 1.00
-        </Pill>
+        <div className="flex flex-wrap items-center gap-2">
+          {tech ? (
+            <Pill tone="slate">
+              Rates: Repair +{settings.tech[0]} · Reuse +{settings.tech[1]} · Recycle +
+              {settings.tech[2]}
+            </Pill>
+          ) : (
+            <span title="Non-redeemable virtual deposit stake" className="inline-flex">
+              <Pill tone={stakePts >= 75 ? 'slate' : stakePts >= 25 ? 'amber' : 'red'}>
+                Deposit Stake: {stakePts}/75 pts ·{' '}
+                {claimCap === 0 ? 'Locked' : `${claimCap} slot${claimCap === 1 ? '' : 's'}/wk`}
+              </Pill>
+            </span>
+          )}
+          <Pill tone="emerald" icon={Coins}>
+            1 pt = RM 1.00
+          </Pill>
+        </div>
       </div>
 
-      {tech ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3 min-w-0">
-            <div className="col-span-2 sm:col-span-1 bg-white rounded-lg border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
-              <div className="text-[12px] font-semibold text-[#64748B]">Available Balance</div>
-              <div className="text-[22px] font-bold text-emerald-700 tabular-nums mt-1">
-                {formatPts(available)}
-              </div>
-              <div className="text-[12px] text-slate-500 tabular-nums mt-0.5">{rm(available)}</div>
+      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span className="w-11 h-11 rounded-lg bg-[#E8EFFA] border border-blue-200/70 flex items-center justify-center text-[#1D4ED8] shrink-0">
+            <Wallet className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-semibold text-[#64748B]">Redeemable Balance</span>
+              <Pill tone={available > 0 ? 'emerald' : 'slate'} className="h-5 px-2 text-[11px]">
+                {available > 0 ? 'Ready to withdraw' : 'No balance'}
+              </Pill>
             </div>
-            <div className="bg-white rounded-lg border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
-              <div className="text-[12px] font-semibold text-[#64748B]">Total Earned</div>
-              <div className="text-[20px] font-bold text-[#0F172A] tabular-nums mt-1">
-                {formatPts(earned)}
-              </div>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 tabular-nums">
+              <span className="text-[26px] leading-none font-extrabold tracking-tight text-[#0F172A]">
+                {availableNumber}
+                <span className="ml-1 text-[14px] font-semibold text-[#64748B]">pts</span>
+              </span>
+              <span className="text-[13px] font-semibold text-emerald-700">= {rm(available)}</span>
             </div>
-            <div className="bg-white rounded-lg border border-slate-200/90 p-4 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
-              <div className="text-[12px] font-semibold text-[#64748B]">Total Redeemed</div>
-              <div className="text-[20px] font-bold text-[#0F172A] tabular-nums mt-1">
-                {rm(paid)}
-              </div>
-              <div className="text-[12px] text-slate-500 mt-0.5">Disbursed payouts</div>
-            </div>
-          </div>
-          <div className="lg:col-span-5 min-w-0 bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4">
-            {redeemFormBody}
           </div>
         </div>
-      ) : (
-        <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-6 text-[13px] flex-1 min-w-0">
-            <div>
-              <div className="text-[11.5px] font-semibold text-[#64748B]">Redeemable Balance</div>
-              <div className="text-[20px] font-extrabold text-emerald-700 tabular-nums">
-                {formatPts(available)}{' '}
-                <span className="text-[12.5px] font-medium text-slate-500">{rm(available)}</span>
-              </div>
-            </div>
-            <div className="min-w-[180px] flex-1 max-w-[260px]">
-              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#64748B]">
-                <span>Virtual Deposit Stake</span>
-                <span className="tabular-nums text-[#0F172A]">{stakePts} / 75 pts</span>
-              </div>
-              <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    stakePts >= 75 ? 'bg-emerald-500' : stakePts >= 25 ? 'bg-amber-500' : 'bg-red-500'
-                  }`}
-                  style={{ width: `${Math.min(100, Math.round((stakePts / 75) * 100))}%` }}
-                />
-              </div>
-              <div className="mt-1 text-[11px] text-slate-500">
-                Un-redeemable · Weekly cap:{' '}
-                <strong className="text-[#0F172A]">
-                  {claimCap === 0 ? 'Locked (0)' : `${claimCap} slot${claimCap === 1 ? '' : 's'}`}
-                </strong>
-              </div>
-            </div>
-            <div>
-              <div className="text-[11.5px] font-semibold text-[#64748B]">Total Redeemed</div>
-              <div className="text-[16px] font-bold text-[#0F172A] tabular-nums">{rm(paid)}</div>
-            </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 sm:pl-6 sm:border-l sm:border-slate-100 shrink-0">
+          <div className="text-[12px] text-[#64748B] sm:text-right leading-snug">
+            <div className="font-semibold text-[#334155]">Instant payout</div>
+            <div>To registered staff account</div>
           </div>
           <button
             type="button"
             disabled={available <= 0}
             onClick={() => setRedeemModalOpen(true)}
-            className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors w-full sm:w-auto"
+            className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 w-full sm:w-auto"
           >
-            {available <= 0 ? 'No Balance to Withdraw' : 'Redeem Payout'}
+            {available <= 0 ? 'No Balance' : 'Redeem Payout'}
           </button>
         </div>
-      )}
+      </div>
 
       {/* Collector Tabs (Ledger vs Attendance) */}
       {!tech && (
@@ -712,9 +666,89 @@ export function OpsPoints() {
         <CenteredModal
           title="Redeem Payout"
           subtitle="Convert earned Ops Points to cash (1 pt = RM 1.00)"
+          maxWidthCls="sm:max-w-[440px]"
           onRequestClose={() => setRedeemModalOpen(false)}
+          footer={
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRedeemModalOpen(false)}
+                className="h-10 px-4 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors w-full sm:w-auto"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!canRedeem || pending}
+                onClick={() => {
+                  setRedeemModalOpen(false)
+                  setConfirmAmount(amount)
+                }}
+                className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap tabular-nums w-full sm:w-auto"
+              >
+                {canRedeem ? `Redeem ${rm(amount)}` : 'Redeem'}
+              </button>
+            </div>
+          }
         >
-          {redeemFormBody}
+          <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[11.5px] font-semibold text-[#64748B]">Available to Redeem</div>
+              <div className="text-[18px] font-extrabold text-emerald-700 tabular-nums leading-snug mt-0.5">
+                {formatPts(available)}
+              </div>
+            </div>
+            {tech ? (
+              <div className="text-right">
+                <div className="text-[11.5px] font-semibold text-[#64748B]">Conversion Rate</div>
+                <div className="text-[12.5px] font-semibold text-[#334155] tabular-nums mt-0.5">
+                  1 pt = RM 1.00
+                </div>
+              </div>
+            ) : (
+              <div className="text-right">
+                <div className="text-[11.5px] font-semibold text-[#64748B]">Deposit Stake</div>
+                <div className="text-[12.5px] font-semibold text-[#334155] tabular-nums mt-0.5">
+                  {stakePts} / 75 pts · Locked
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor={redeemInputId} className="block text-[12.5px] font-semibold text-[#0F172A]">
+              Points to redeem
+            </label>
+            {redeemInputField}
+            {redeemError ? (
+              <p className="text-[12px] text-red-700">{redeemError}</p>
+            ) : (
+              <p className="text-[12px] text-slate-500">
+                {tech
+                  ? `Rates: Repair +${settings.tech[0]} · Reuse +${settings.tech[1]} · Recycle +${settings.tech[2]}`
+                  : 'Virtual deposit stake cannot be redeemed.'}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-slate-200/80 bg-white divide-y divide-slate-100 text-[12.5px]">
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[#64748B]">Payout amount</span>
+              <span className="font-bold text-[#0F172A] tabular-nums">
+                {canRedeem ? rm(amount) : 'RM 0.00'}
+              </span>
+            </div>
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[#64748B]">Remaining balance</span>
+              <span className="font-semibold text-[#334155] tabular-nums">
+                {formatPts(remainingAfterRedeem)}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[12px] text-slate-500">
+            Instant disbursement to your registered staff payout account.
+          </p>
         </CenteredModal>
       )}
 

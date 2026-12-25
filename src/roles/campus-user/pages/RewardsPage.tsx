@@ -42,9 +42,6 @@ export function RewardsPage() {
           <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             Rewards
           </h1>
-          <p className="text-[12.5px] text-[#64748B] mt-0.5">
-            Redeem Reward Points for digital vouchers &amp; passes only. Eco-Points and Recycler Tier never decrease.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
           <span>

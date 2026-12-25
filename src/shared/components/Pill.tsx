@@ -12,7 +12,7 @@ function inferTone(value: string): Tone {
   if (/Bookable|ACTIVE|CONFIRMED|REUSED|RECYCLED|OPEN$|PAID|COMPLETED|COLLECTED/i.test(value)) {
     return 'emerald'
   }
-  if (/PENDING|AWAITING|REQUESTED|TEMPORARILY/i.test(value)) {
+  if (/PENDING|AWAITING|REQUESTED|TEMPORARILY|HANDOVER_SUBMITTED/i.test(value)) {
     return 'amber'
   }
   if (/INSPECTING|UNDER_REPAIR|SERVING|CLAIMED|JOINED/i.test(value)) {
@@ -22,7 +22,7 @@ function inferTone(value: string): Tone {
 }
 
 const PILL_LABELS: Record<string, string> = {
-  HANDOVER_SUBMITTED: 'Handed Over',
+  HANDOVER_SUBMITTED: 'Awaiting Tech',
 }
 
 export function Pill({

@@ -35,7 +35,17 @@ export function CollectedItems() {
   const slotOf = (i: Item) => data.tickets.find((t) => t.id === i.ticketId)?.slotId ?? 'UNASSIGNED'
 
   const q = search.trim().toLowerCase()
-  const visible = data.items.filter((i) => {
+  const matchesTab = (i: Item, t: FilterTab) => {
+    if (t === 'All') return true
+    if (t === 'In Active Shift') {
+      return data.slots.some((x) => x.status === 'OPEN' && x.id === slotOf(i))
+    }
+    if (t === 'Pending Handover') return i.status === 'RECEIVED'
+    if (t === 'Awaiting Tech') return i.status === 'HANDOVER_SUBMITTED'
+    return !['RECEIVED', 'HANDOVER_SUBMITTED'].includes(i.status)
+  }
+
+  const scoped = data.items.filter((i) => {
     if (
       q &&
       !`${i.id} ${i.model} ${donorOf(i)} ${i.category} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
@@ -44,25 +54,20 @@ export function CollectedItems() {
     ) {
       return false
     }
-    if (tab === 'All') return true
-    if (tab === 'In Active Shift') {
-      return data.slots.some((x) => x.status === 'OPEN' && x.id === slotOf(i))
-    }
-    if (tab === 'Pending Handover') return i.status === 'RECEIVED'
-    if (tab === 'Awaiting Tech') return i.status === 'HANDOVER_SUBMITTED'
-    return !['RECEIVED', 'HANDOVER_SUBMITTED'].includes(i.status)
+    return true
   })
+
+  const visible = scoped.filter((i) => matchesTab(i, tab))
 
   const groups = useMemo(() => Array.from(new Set(visible.map(slotOf))).reverse(), [visible])
   const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
 
-  const tabs: FilterTab[] = [
-    'All',
-    'In Active Shift',
-    'Pending Handover',
-    'Awaiting Tech',
-    'Handed Over',
-  ]
+  const tabs: { key: FilterTab; count: number }[] = (
+    ['All', 'In Active Shift', 'Pending Handover', 'Awaiting Tech', 'Handed Over'] as FilterTab[]
+  ).map((key) => ({
+    key,
+    count: scoped.filter((i) => matchesTab(i, key)).length,
+  }))
 
   return (
     <div className="space-y-4">
@@ -70,9 +75,6 @@ export function CollectedItems() {
         <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
           Collected Items
         </h1>
-        <span className="text-[12.5px] text-[#64748B] tabular-nums">
-          {data.items.length} total logged
-        </span>
       </div>
 
       {/* Cancel Handover Banner if any AWAITING */}
@@ -84,9 +86,9 @@ export function CollectedItems() {
           <div className="flex items-center gap-2.5 min-w-0">
             <Info className="w-4 h-4 shrink-0 text-amber-700" />
             <span>
-              Handover <strong className="tabular-nums">{h.id}</strong> ({h.items.length} items) is
-              awaiting confirmation by <strong>{h.assignedTechId}</strong>. You may cancel before
-              receipt.
+              Handover <strong className="tabular-nums">{h.id}</strong> ({h.items.length} item
+              {h.items.length === 1 ? '' : 's'}) is awaiting confirmation by{' '}
+              <strong>{h.assignedTechId}</strong>. You may cancel before receipt.
             </span>
           </div>
           <button
@@ -116,19 +118,26 @@ export function CollectedItems() {
         <div className="overflow-x-auto ap-no-scrollbar">
           <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
             {tabs.map((t) => {
-              const active = tab === t
+              const active = tab === t.key
               return (
                 <button
-                  key={t}
+                  key={t.key}
                   type="button"
-                  onClick={() => setTab(t)}
-                  className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
+                  onClick={() => setTab(t.key)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
                     active
                       ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
                       : 'text-[#64748B] hover:text-[#0F172A]'
                   }`}
                 >
-                  {t}
+                  {t.key}
+                  <span
+                    className={`px-1.5 rounded-full text-[11px] font-bold tabular-nums ${
+                      active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
                 </button>
               )
             })}
@@ -148,14 +157,23 @@ export function CollectedItems() {
           const readyItems = data.items.filter(
             (i) => slotOf(i) === slotId && i.status === 'RECEIVED',
           )
+          const awaitingItems = data.items.filter(
+            (i) => slotOf(i) === slotId && i.status === 'HANDOVER_SUBMITTED',
+          )
           const groupTone =
-            slot?.status === 'OPEN' ? 'blue' : readyItems.length ? 'amber' : 'emerald'
+            slot?.status === 'OPEN'
+              ? 'blue'
+              : readyItems.length || awaitingItems.length
+                ? 'amber'
+                : 'emerald'
           const groupLabel =
             slot?.status === 'OPEN'
               ? 'In Active Shift'
               : readyItems.length
                 ? 'Pending Handover'
-                : 'Handed Over'
+                : awaitingItems.length
+                  ? 'Awaiting Tech'
+                  : 'Handed Over'
 
           return (
             <section
@@ -192,15 +210,22 @@ export function CollectedItems() {
                 )}
               </div>
 
+              <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_120px_132px_120px] lg:items-center lg:gap-4 px-5 py-2 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <span>Item</span>
+                <span>Box</span>
+                <span>Status</span>
+                <span className="text-right">Actions</span>
+              </div>
+
               <div className="divide-y divide-slate-100">
                 {groupItems.map((item) => (
                   <div
                     key={item.id}
-                    className={`px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+                    className={`px-4 sm:px-5 py-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_120px_132px_120px] lg:items-center lg:gap-4 ${
                       item.isHazardous ? 'bg-red-50/35 shadow-[inset_3px_0_0_#DC2626]' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-3 min-w-0">
                       {item.photo ? (
                         <ItemPhoto imageUrl={item.photo} alt={item.model} size="sm" />
                       ) : (
@@ -223,26 +248,36 @@ export function CollectedItems() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <Pill tone={item.isHazardous ? 'red' : 'blue'}>
-                        {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
-                      </Pill>
-                      <Pill value={item.status} />
-                      <button
-                        type="button"
-                        onClick={() => setPrintItem(item)}
-                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155] inline-flex items-center gap-1"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        Tag
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditItem(item)}
-                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#1D4ED8]"
-                      >
-                        {item.status === 'RECEIVED' ? 'Details / Edit' : 'Details'}
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 lg:contents">
+                      <div className="flex flex-wrap items-center gap-2 lg:contents">
+                        <div className="min-w-0">
+                          <Pill tone={item.isHazardous ? 'red' : 'blue'}>
+                            {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+                          </Pill>
+                        </div>
+                        <div className="min-w-0">
+                          <Pill value={item.status} />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPrintItem(item)}
+                          aria-label="Print Tag"
+                          title="Print Tag"
+                          className="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] inline-flex items-center justify-center transition-colors"
+                        >
+                          <Printer className="w-4 h-4 shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditItem(item)}
+                          className="h-8 w-[76px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#1D4ED8] inline-flex items-center justify-center whitespace-nowrap transition-colors"
+                        >
+                          {item.status === 'RECEIVED' ? 'Edit' : 'Details'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

@@ -77,7 +77,13 @@ export function AdminApp() {
     [
       'Rewards & Ledger',
       Gift,
-      <RewardsLedger />,
+      <RewardsLedger
+        key={`${navPayload?.rewardsTab ?? 'default'}-${navPayload?.ledgerRole ?? ''}-${navPayload?.ledgerUserId ?? ''}-${navPayload?.ledgerSearch ?? ''}`}
+        initialTab={navPayload?.rewardsTab}
+        initialLedgerRole={navPayload?.ledgerRole}
+        initialUserId={navPayload?.ledgerUserId}
+        initialSearch={navPayload?.ledgerSearch}
+      />,
       'Digital Vouchers, Points & Staff Payouts',
     ],
     [

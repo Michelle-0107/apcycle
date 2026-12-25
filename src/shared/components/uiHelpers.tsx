@@ -41,6 +41,11 @@ export function APCycleLogo({ size = 36 }: { size?: number }) {
 export const focusLayers: HTMLElement[] = []
 
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: () => void) {
+  const onEscapeRef = useRef(onEscape)
+  useLayoutEffect(() => {
+    onEscapeRef.current = onEscape
+  })
+
   useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return undefined
@@ -53,14 +58,19 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: ()
         ),
       ).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
     const focus = (el?: HTMLElement | null) => el?.focus({ preventScroll: true })
-    focus(controls()[0] || dialog)
+    const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)')
+    focus(
+      preferred && preferred.getClientRects().length > 0
+        ? preferred
+        : controls()[0] || dialog,
+    )
 
     function onKeyDown(e: KeyboardEvent) {
       if (focusLayers[focusLayers.length - 1] !== dialog) return
-      if (e.key === 'Escape' && onEscape && !e.defaultPrevented) {
+      if (e.key === 'Escape' && onEscapeRef.current && !e.defaultPrevented) {
         e.preventDefault()
         e.stopPropagation()
-        onEscape()
+        onEscapeRef.current()
         return
       }
       if (e.key !== 'Tab' || e.defaultPrevented) return
@@ -79,7 +89,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: ()
       document.removeEventListener('keydown', onKeyDown)
       if (trigger?.isConnected) focus(trigger)
     }
-  }, [ref, onEscape])
+  }, [ref])
 }
 
 export function guardNumberKey(e: ReactKeyboardEvent<HTMLInputElement>) {

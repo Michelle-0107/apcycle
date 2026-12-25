@@ -8,6 +8,10 @@ export interface AdminNavPayload {
   accountId?: string
   slotId?: string
   batchId?: string
+  rewardsTab?: 'catalog' | 'ledger' | 'payouts'
+  ledgerRole?: 'ALL' | 'CAMPUS_USER' | 'STAFF'
+  ledgerUserId?: string
+  ledgerSearch?: string
 }
 
 function Sparkline({ color, points }: { color: string; points: number[] }) {
@@ -217,9 +221,6 @@ export function DashboardPage({
           <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight leading-tight">
             Executive Dashboard
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-[3px]">
-            Campus environmental summary, live operational health, and urgent escalations
-          </p>
         </div>
         <button
           type="button"
@@ -309,20 +310,16 @@ export function DashboardPage({
 
       {/* LiveOperationalAlertFeed */}
       <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-        <div className="px-[20px] pt-[14px] pb-[12px] flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-          <div className="space-y-[3px] min-w-0">
+        <div className="px-[20px] py-[14px] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
             <div className="flex items-center gap-[8px] flex-wrap">
-              <h2 className="text-[15px] font-bold text-[#0F172A]">
+              <h2 className="m-0 text-[15px] font-bold text-[#0F172A] leading-tight">
                 Live Operational Alert Feed
               </h2>
-              <span className="px-[8px] py-[2px] rounded-full bg-[#FEE2E2] text-[#DC2626] text-[11px] font-semibold tabular-nums">
+              <span className="px-[8px] py-[2px] rounded-full bg-[#FEE2E2] text-[#DC2626] text-[11px] font-semibold leading-tight tabular-nums">
                 {alerts.length} active
               </span>
             </div>
-            <p className="text-[12px] text-[#64748B]">
-              Direct links to review pending recycling batches, drop requests, stake locks,
-              suspensions, and overdue hazardous items.
-            </p>
           </div>
           <div className="flex items-center gap-[16px] overflow-x-auto no-scrollbar shrink-0">
             {(['All', 'Urgent', 'Review', 'Pending'] as const).map((label) => {
@@ -332,7 +329,7 @@ export function DashboardPage({
                   key={label}
                   type="button"
                   onClick={() => setAlertTab(label)}
-                  className={`inline-flex items-center gap-[5px] pb-[8px] pt-[4px] px-[2px] border-b-2 text-[13px] whitespace-nowrap transition ${
+                  className={`inline-flex items-center gap-[5px] py-[6px] px-[2px] border-b-2 text-[13px] whitespace-nowrap transition ${
                     active
                       ? 'border-[#1D4ED8] text-[#1D4ED8] font-semibold'
                       : 'border-transparent text-[#64748B] font-medium hover:text-[#0F172A]'
@@ -422,9 +419,6 @@ export function DashboardPage({
       <section className="bg-white border border-[#E2E8F0] rounded-[12px] px-[22px] pt-[16px] pb-[18px] space-y-[14px]">
         <div className="space-y-[2px]">
           <h2 className="text-[15px] font-bold text-[#0F172A]">Operational Summary</h2>
-          <p className="text-[12px] text-[#64748B]">
-            Platform queue throughput and fulfillment SLA metrics
-          </p>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-[44px] gap-y-5">
           {/* Queue & Throughput */}

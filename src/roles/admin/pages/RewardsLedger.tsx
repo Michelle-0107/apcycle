@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Plus, Search, Trash2, Ticket } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Plus, Search, Trash2, Ticket, X } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { myt, rm } from '@/lib/format'
@@ -14,11 +14,21 @@ const REWARD_CATEGORIES: CatalogReward['category'][] = [
   'Digital Voucher',
 ]
 
-export function RewardsLedger() {
+export function RewardsLedger({
+  initialTab,
+  initialLedgerRole,
+  initialUserId,
+  initialSearch,
+}: {
+  initialTab?: 'catalog' | 'ledger' | 'payouts'
+  initialLedgerRole?: 'ALL' | 'CAMPUS_USER' | 'STAFF'
+  initialUserId?: string
+  initialSearch?: string
+} = {}) {
   const { data, run, pending } = useWorkspace()
-  const [tab, setTab] = useState<'catalog' | 'ledger' | 'payouts'>('catalog')
+  const [tab, setTab] = useState<'catalog' | 'ledger' | 'payouts'>(initialTab ?? 'catalog')
   const [filter, setFilter] = useState<'All' | 'Low Stock' | 'Inactive'>('All')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch ?? '')
 
   const [editModal, setEditModal] = useState<CatalogReward | null>(null)
   const [draftName, setDraftName] = useState('')
@@ -28,8 +38,18 @@ export function RewardsLedger() {
   const [draftValidity, setDraftValidity] = useState('30')
   const [draftActive, setDraftActive] = useState(true)
 
-  const [ledgerRole, setLedgerRole] = useState<'ALL' | 'CAMPUS_USER' | 'STAFF'>('ALL')
+  const [ledgerRole, setLedgerRole] = useState<'ALL' | 'CAMPUS_USER' | 'STAFF'>(
+    initialLedgerRole ?? 'ALL',
+  )
+  const [userFilter, setUserFilter] = useState<string | null>(initialUserId ?? null)
   const [ledgerDrawer, setLedgerDrawer] = useState<Audit | null>(null)
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab)
+    if (initialLedgerRole) setLedgerRole(initialLedgerRole)
+    if (initialUserId !== undefined) setUserFilter(initialUserId || null)
+    if (initialSearch !== undefined) setSearch(initialSearch)
+  }, [initialTab, initialLedgerRole, initialUserId, initialSearch])
 
   const openAdd = () => {
     setEditModal({
@@ -69,8 +89,10 @@ export function RewardsLedger() {
   })
 
   const accById = (id?: string) => data.accounts.find((a) => a.id === id)
+  const filteredUserAccount = userFilter ? accById(userFilter) : undefined
   const pointsLogs = data.auditLogs.filter((l) => l.delta !== undefined)
   const filteredLedger = pointsLogs.filter((l) => {
+    if (userFilter && l.beneficiary !== userFilter) return false
     if (ledgerRole === 'CAMPUS_USER' && accById(l.beneficiary)?.role !== 'CAMPUS_USER')
       return false
     if (
@@ -79,8 +101,8 @@ export function RewardsLedger() {
     )
       return false
     const q = search.trim().toLowerCase()
-    if (q && !`${l.ref} ${l.action} ${l.detail} ${l.beneficiary ?? ''}`.toLowerCase().includes(q))
-      return false
+    const hay = `${l.ref} ${l.action} ${l.detail} ${l.beneficiary ?? ''} ${accById(l.beneficiary)?.name ?? ''}`.toLowerCase()
+    if (q && !hay.includes(q)) return false
     return true
   })
 
@@ -313,27 +335,47 @@ export function RewardsLedger() {
       ) : (
         <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
-              {(
-                [
-                  ['ALL', 'All Roles'],
-                  ['CAMPUS_USER', 'Eco-Points'],
-                  ['STAFF', 'Ops Points'],
-                ] as const
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setLedgerRole(k)}
-                  className={`px-3 py-1 rounded-md text-[11.5px] font-semibold ${
-                    ledgerRole === k
-                      ? 'bg-white text-[#0F172A] shadow-card'
-                      : 'text-[#64748B] hover:text-[#0F172A]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
+                {(
+                  [
+                    ['ALL', 'All Roles'],
+                    ['CAMPUS_USER', 'Eco-Points'],
+                    ['STAFF', 'Ops Points'],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      setLedgerRole(k)
+                      if (userFilter) setUserFilter(null)
+                    }}
+                    className={`px-3 py-1 rounded-md text-[11.5px] font-semibold ${
+                      ledgerRole === k
+                        ? 'bg-white text-[#0F172A] shadow-card'
+                        : 'text-[#64748B] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              {userFilter && (
+                <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[12px] font-semibold text-[#1D4ED8]">
+                  <span>
+                    {filteredUserAccount?.name ?? userFilter} ({userFilter})
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Clear user filter"
+                    onClick={() => setUserFilter(null)}
+                    className="w-5 h-5 rounded-md hover:bg-[#DBEAFE] flex items-center justify-center transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
+              )}
             </div>
             <div className="relative w-full sm:w-[220px]">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
@@ -359,7 +401,33 @@ export function RewardsLedger() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
-                {filteredLedger.map((l, i) => (
+                {filteredLedger.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-slate-500">
+                      <div className="space-y-2">
+                        <div>
+                          {userFilter
+                            ? `No point ledger entries recorded for ${filteredUserAccount?.name ?? userFilter} (${userFilter}) yet.`
+                            : 'No point ledger entries match this filter.'}
+                        </div>
+                        {(userFilter || search.trim()) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserFilter(null)
+                              setSearch('')
+                              setLedgerRole('ALL')
+                            }}
+                            className="text-[12.5px] font-semibold text-[#1D4ED8] hover:underline"
+                          >
+                            Show all ledger entries
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLedger.map((l, i) => (
                   <tr
                     key={l.at + l.ref + i}
                     onClick={() => setLedgerDrawer(l)}
@@ -385,7 +453,7 @@ export function RewardsLedger() {
                       {(l.delta ?? 0) > 0 ? `+${l.delta}` : l.delta} pts
                     </td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
           </div>

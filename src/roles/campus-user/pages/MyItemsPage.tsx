@@ -179,7 +179,6 @@ export function MyItemsPage() {
               ) : (
                 <>
                   {visible.map((i) => {
-                    const ecoPts = ecoPtsFor(i)
                     const rewPts = rewardPtsFor(i)
                     const log = data.auditLogs.find((l) => l.ref === i.id)
                     return (
@@ -345,12 +344,17 @@ export function MyItemsPage() {
                     done: true,
                   },
                   {
-                    label: 'Handed Over',
+                    label:
+                      selectedItem.status === 'HANDOVER_SUBMITTED'
+                        ? 'Awaiting Tech Receipt'
+                        : 'Handed Over',
                     meta:
                       selectedItem.status === 'HANDOVER_SUBMITTED'
                         ? `Active · ${selectedItem.handoverId ?? 'In transit to lab'}`
                         : selectedItem.handoverId || 'Waiting for shift handover',
-                    done: Boolean(selectedItem.handoverId),
+                    done:
+                      Boolean(selectedItem.handoverId) &&
+                      selectedItem.status !== 'HANDOVER_SUBMITTED',
                     active: selectedItem.status === 'HANDOVER_SUBMITTED',
                   },
                   {

@@ -20,6 +20,7 @@ export function ItemTagPrint({
   isHazardous,
   model,
   onPrint,
+  showPrintButton = true,
 }: {
   id: string
   category: Category | string
@@ -27,6 +28,7 @@ export function ItemTagPrint({
   isHazardous: boolean
   model?: string
   onPrint?: () => void
+  showPrintButton?: boolean
 }) {
   const boxLabel = isHazardous ? 'Fireproof Box' : 'Normal Box'
 
@@ -41,7 +43,6 @@ export function ItemTagPrint({
           <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-600">
             APCycle Item Tag
           </span>
-          <span className="text-[11px] font-semibold text-slate-500">Plain-Text Only</span>
         </div>
 
         <div className="py-3.5 text-center border-b border-dashed border-slate-300">
@@ -92,18 +93,20 @@ export function ItemTagPrint({
         </div>
       </div>
 
-      <Button
-        type="button"
-        variant="secondary"
-        className="print:hidden"
-        onClick={() => {
-          window.print()
-          onPrint?.()
-        }}
-      >
-        <Printer className="w-4 h-4" />
-        Print Tag
-      </Button>
+      {showPrintButton && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="print:hidden"
+          onClick={() => {
+            window.print()
+            onPrint?.()
+          }}
+        >
+          <Printer className="w-4 h-4" />
+          Print Tag
+        </Button>
+      )}
     </div>
   )
 }

@@ -14,14 +14,14 @@ import {
 } from 'lucide-react'
 import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { myt } from '@/lib/format'
+import { claimLimit, myt } from '@/lib/format'
 import type { Account } from '@/types'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { CenteredModal } from '@/shared/components/CenteredModal'
-import { formatSlotWindow } from '../components/adminMetrics'
+import { formatSlotWindow, formatWeekRange, MONTH_SHORT } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
 function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned: boolean }) {
@@ -103,6 +103,7 @@ export function AccountDetailPage({
   const [auditOpen, setAuditOpen] = useState(false)
   const [techStageTab, setTechStageTab] = useState<string | null>(null)
   const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
+  const [selectedAttWeek, setSelectedAttWeek] = useState<string | null>(null)
   const [passkeyAction, setPasskeyAction] = useState<'DEACTIVATE' | 'BAN' | null>(null)
   const [resetStakeOpen, setResetStakeOpen] = useState(false)
   const [resetReason, setResetReason] = useState('')
@@ -111,6 +112,7 @@ export function AccountDetailPage({
   const [resentInvite, setResentInvite] = useState<{ token: string; url: string } | null>(null)
   const stakePts = account.depositStakePts ?? 0
 
+  const isAdmin = account.role === 'ADMIN'
   const isOps = account.role === 'TECHNICIAN' || account.role === 'COLLECTOR'
   const isTech = account.role === 'TECHNICIAN'
   const isCollector = account.role === 'COLLECTOR'
@@ -159,6 +161,38 @@ export function AccountDetailPage({
     collectorSlots.length === 0 &&
     collectorHandovers.length === 0 &&
     collectorReceivedItems.length === 0
+
+  const allSlotWeeks = Array.from(new Set(data.slots.map((s) => s.week))).sort()
+  const nowMs = Date.now()
+  const pastAndCurrentWeeks = allSlotWeeks.filter((w) => Date.parse(w) <= nowMs)
+  const last4WeekKeys = (pastAndCurrentWeeks.length >= 4
+    ? pastAndCurrentWeeks
+    : allSlotWeeks
+  ).slice(-4)
+  const attendanceWeeks = last4WeekKeys.map((weekIso) => {
+    const slots = data.slots
+      .filter((s) => s.week === weekIso && s.collectorId === account.id)
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    const completed = slots.filter((s) => !s.missed && s.status === 'COMPLETED').length
+    const missed = slots.filter((s) => Boolean(s.missed)).length
+    const pendingCount = slots.filter(
+      (s) =>
+        !s.missed &&
+        ['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED', 'PENDING_DROP'].includes(s.status),
+    ).length
+    const total = completed + pendingCount + missed
+    const d = new Date(Date.parse(weekIso) + 8 * 3600_000)
+    const wkNum = Math.ceil(d.getUTCDate() / 7)
+    const label = `${MONTH_SHORT[d.getUTCMonth()]} Wk ${wkNum}`
+    return { week: weekIso, label, slots, completed, pendingCount, missed, total }
+  })
+  const weeklyCap = claimLimit(stakePts)
+  const attScaleMax = Math.max(3, ...attendanceWeeks.map((w) => w.total))
+  const attYTicks = Array.from({ length: attScaleMax + 1 }, (_, i) => i)
+  const activeAttWeek =
+    attendanceWeeks.find((w) => w.week === selectedAttWeek) ??
+    attendanceWeeks[attendanceWeeks.length - 1] ??
+    null
 
   const isProtectedTech = isTech && account.status === 'ACTIVE' && !techCanDeactivate
 
@@ -341,6 +375,7 @@ export function AccountDetailPage({
           </div>
         </div>
       )}
+      {!isAdmin && (
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-5 min-w-0">
           {isCollector && (
@@ -482,6 +517,245 @@ export function AccountDetailPage({
                           <AdminBadge value="HANDOVER_SUBMITTED" label="Awaiting Tech" />
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Last 4 Weeks Attendance Bar Chart + Selected Week Record List */}
+              {attendanceWeeks.length > 0 && (
+                <div className="space-y-4">
+                  <div className="rounded-[10px] border border-[#E2E8F0] bg-white p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[12.5px] font-semibold text-[#0F172A]">
+                        Weekly Slots (max 3 / week{weeklyCap < 3 ? ` · current cap ${weeklyCap}` : ''}) — click a bar to inspect
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3.5 text-[11.5px] font-medium text-[#475569]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#1D4ED8]" />
+                          Completed
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#F59E0B]" />
+                          Pending
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#DC2626]" />
+                          Missed
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-5">
+                      <div className="flex gap-3">
+                        <div className="relative h-[168px] w-5 shrink-0 select-none">
+                          {attYTicks.map((t) => (
+                            <span
+                              key={t}
+                              className="absolute right-0 translate-y-1/2 text-[11px] font-medium text-[#94A3B8] tabular-nums leading-none"
+                              style={{ bottom: `${(t / attScaleMax) * 100}%` }}
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="relative flex-1 h-[168px]">
+                          {attYTicks.map((t) => (
+                            <div
+                              key={t}
+                              className={`absolute left-0 right-0 border-b ${
+                                t === 0
+                                  ? 'border-[#CBD5E1]'
+                                  : 'border-dashed border-[#E2E8F0]'
+                              }`}
+                              style={{ bottom: `${(t / attScaleMax) * 100}%` }}
+                            />
+                          ))}
+
+                          <div className="relative z-10 h-full grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-4">
+                            {attendanceWeeks.map((w) => {
+                              const isSelected = activeAttWeek?.week === w.week
+                              const barPct = (w.total / attScaleMax) * 100
+                              const compPct = w.total > 0 ? (w.completed / w.total) * 100 : 0
+                              const pendPct = w.total > 0 ? (w.pendingCount / w.total) * 100 : 0
+                              const missPct = w.total > 0 ? (w.missed / w.total) * 100 : 0
+                              return (
+                                <button
+                                  key={w.week}
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  onClick={() => setSelectedAttWeek(w.week)}
+                                  className="group relative flex flex-col items-center justify-end h-full w-full bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 rounded-[6px]"
+                                >
+                                  {w.total > 0 ? (
+                                    <div
+                                      className="relative w-10 sm:w-12"
+                                      style={{ height: `${Math.max(barPct, 4)}%` }}
+                                    >
+                                      <span
+                                        className={`absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 text-[11.5px] tabular-nums leading-none whitespace-nowrap ${
+                                          isSelected
+                                            ? 'font-bold text-[#0F172A]'
+                                            : 'font-medium text-[#475569] group-hover:text-[#0F172A]'
+                                        }`}
+                                      >
+                                        {w.total}/{attScaleMax}
+                                      </span>
+                                      <div className="w-full h-full rounded-t-[6px] overflow-hidden flex flex-col-reverse transition-colors duration-200">
+                                        {w.completed > 0 && (
+                                          <div
+                                            className={
+                                              isSelected
+                                                ? 'bg-[#1D4ED8]'
+                                                : 'bg-[#93B4F5] group-hover:bg-[#60A5FA]'
+                                            }
+                                            style={{ height: `${compPct}%` }}
+                                          />
+                                        )}
+                                        {w.pendingCount > 0 && (
+                                          <div
+                                            className={
+                                              isSelected
+                                                ? 'bg-[#F59E0B]'
+                                                : 'bg-[#FCD34D] group-hover:bg-[#FBBF24]'
+                                            }
+                                            style={{ height: `${pendPct}%` }}
+                                          />
+                                        )}
+                                        {w.missed > 0 && (
+                                          <div
+                                            className={
+                                              isSelected
+                                                ? 'bg-[#DC2626]'
+                                                : 'bg-[#FCA5A5] group-hover:bg-[#F87171]'
+                                            }
+                                            style={{ height: `${missPct}%` }}
+                                          />
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="relative w-10 sm:w-12">
+                                      <span
+                                        className={`absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 text-[11.5px] tabular-nums leading-none whitespace-nowrap ${
+                                          isSelected
+                                            ? 'font-bold text-[#0F172A]'
+                                            : 'font-medium text-[#94A3B8] group-hover:text-[#0F172A]'
+                                        }`}
+                                      >
+                                        0/{attScaleMax}
+                                      </span>
+                                      <div
+                                        className={`w-full h-[3px] rounded-full ${
+                                          isSelected ? 'bg-[#1D4ED8]' : 'bg-[#E2E8F0]'
+                                        }`}
+                                      />
+                                    </div>
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-3 mt-2">
+                        <div className="w-5 shrink-0" />
+                        <div className="flex-1 grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-4">
+                          {attendanceWeeks.map((w) => {
+                            const isSelected = activeAttWeek?.week === w.week
+                            return (
+                              <button
+                                key={w.week}
+                                type="button"
+                                onClick={() => setSelectedAttWeek(w.week)}
+                                className="flex flex-col items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer focus:outline-none"
+                              >
+                                <span
+                                  className={`text-[12px] whitespace-nowrap ${
+                                    isSelected
+                                      ? 'font-bold text-[#0F172A]'
+                                      : 'font-medium text-[#64748B] hover:text-[#0F172A]'
+                                  }`}
+                                >
+                                  {w.label}
+                                </span>
+                                <span
+                                  className={`h-[2px] w-10 rounded-full transition-colors ${
+                                    isSelected ? 'bg-[#1D4ED8]' : 'bg-transparent'
+                                  }`}
+                                />
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {activeAttWeek && (
+                    <div className="rounded-[10px] border border-[#E2E8F0] bg-white overflow-hidden">
+                      <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                          <span className="font-bold text-[#0F172A]">{activeAttWeek.label}</span>
+                          <span className="text-[#CBD5E1]">·</span>
+                          <span className="text-[#64748B] tabular-nums">
+                            {formatWeekRange(activeAttWeek.week)}
+                          </span>
+                        </div>
+                        <span className="text-[12.5px] font-semibold text-[#0F172A] tabular-nums">
+                          {activeAttWeek.total} / {attScaleMax} slots
+                        </span>
+                      </div>
+
+                      {activeAttWeek.slots.length === 0 ? (
+                        <div className="px-4 py-6 text-center text-[13px] text-[#64748B]">
+                          No attendance records for this week.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E2E8F0]">
+                          {activeAttWeek.slots.map((s) => {
+                            const win = formatSlotWindow(s.start)
+                            const bookingCount = data.bookings.filter(
+                              (b) => b.slotId === s.id,
+                            ).length
+                            const ticketCount = data.tickets.filter(
+                              (t) => t.slotId === s.id,
+                            ).length
+                            const activityText =
+                              bookingCount > 0 && ticketCount > 0
+                                ? `${bookingCount} booking${bookingCount === 1 ? '' : 's'} · ${ticketCount} visit${ticketCount === 1 ? '' : 's'}`
+                                : ticketCount > 0
+                                  ? `${ticketCount} visit${ticketCount === 1 ? '' : 's'}`
+                                  : `${bookingCount} booking${bookingCount === 1 ? '' : 's'}`
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => go?.('Schedule Oversight', { slotId: s.id })}
+                                className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-[13px] font-semibold text-[#0F172A] tabular-nums">
+                                    {s.id} · {win.dayDate} · {win.shortTime}
+                                  </div>
+                                  <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
+                                    Atrium Booth A · {activityText}
+                                  </div>
+                                </div>
+                                {s.missed ? (
+                                  <AdminBadge value="BANNED" label="Missed" />
+                                ) : s.status === 'COMPLETED' ? (
+                                  <AdminBadge value="ACTIVE" label="Completed" />
+                                ) : (
+                                  <AdminBadge value={s.status} />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -761,40 +1035,32 @@ export function AccountDetailPage({
 
         {/* Right Summary Rail */}
         <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-3">
-          <h2 className="text-[17px] font-bold text-[#0F172A]">
-            {isOps ? 'Account & Standing Summary' : 'Points & Rewards'}
+          <h2 className="m-0 text-[17px] font-bold text-[#0F172A]">
+            Points &amp; Rewards
           </h2>
           {isOps ? (
-            <dl className="divide-y divide-[#E2E8F0] text-[13px]">
-              <div className="py-3 flex items-center justify-between gap-2">
-                <dt className="text-[#64748B]">Ops Points Balance</dt>
-                <dd className="font-bold text-[#0F172A] tabular-nums">
+            <>
+              <div>
+                <div className="text-[12.5px] font-medium text-[#64748B]">Ops Points Balance</div>
+                <div className="text-[28px] font-bold tabular-nums mt-0.5 text-[#0F172A]">
                   {account.opsPointsBalance} pts
-                </dd>
-              </div>
-              {isCollector && (
-                <div className="py-3 flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B]">Deposit Stake</dt>
-                  <dd className="font-bold text-[#0F172A] tabular-nums">
-                    {account.depositStakePts} / 75 pts
-                  </dd>
                 </div>
-              )}
-              <div className="py-3 flex items-center justify-between gap-2">
-                <dt className="text-[#64748B]">Role</dt>
-                <dd className="font-semibold text-[#0F172A]">{RoleLabel(account.role)}</dd>
               </div>
-              <div className="py-3 flex items-center justify-between gap-2">
-                <dt className="text-[#64748B]">Email Verification</dt>
-                <dd
-                  className={`font-semibold ${
-                    account.verified ? 'text-[#15803D]' : 'text-[#A16207]'
-                  }`}
-                >
-                  {account.verified ? 'Verified' : 'Awaiting Activation'}
-                </dd>
-              </div>
-            </dl>
+              <button
+                type="button"
+                onClick={() =>
+                  go?.('Rewards & Ledger', {
+                    rewardsTab: 'ledger',
+                    ledgerRole: 'STAFF',
+                    ledgerUserId: account.id,
+                  })
+                }
+                className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+              >
+                View Rewards Ledger
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </>
           ) : (
             <>
               <div>
@@ -812,7 +1078,13 @@ export function AccountDetailPage({
               </div>
               <button
                 type="button"
-                onClick={() => go?.('Rewards & Ledger')}
+                onClick={() =>
+                  go?.('Rewards & Ledger', {
+                    rewardsTab: 'ledger',
+                    ledgerRole: 'CAMPUS_USER',
+                    ledgerUserId: account.id,
+                  })
+                }
                 className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
               >
                 View Rewards Ledger
@@ -822,6 +1094,7 @@ export function AccountDetailPage({
           )}
         </section>
       </div>
+      )}
 
       {/* Vertical Timeline Audit History Drawer */}
       <AdminDrawer
