@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useUrlPage } from '@/shared/components/useUrlPage'
 import { BoothGuide } from './pages/BoothGuide'
 import { AppShell, type Page } from '@/shared/components/AppShell'
 import { OpsPoints } from '@/shared/components/OpsPoints'
@@ -8,7 +8,7 @@ import { LiveBooth } from './pages/LiveBooth'
 import { CounterCollection } from './pages/CounterCollection'
 import { CollectedItems } from './pages/CollectedItems'
 export function CollectorApp() {
-  const [page, set] = useState('Duty Schedule')
+  const [page, set] = useUrlPage('Duty Schedule')
   const pages: Page[] = [
     [
       'Duty Schedule',

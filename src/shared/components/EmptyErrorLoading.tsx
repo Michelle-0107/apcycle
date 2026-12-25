@@ -1,4 +1,5 @@
 import { Inbox } from 'lucide-react'
+import { SkeletonCard, SkeletonRegion, SkeletonText } from './skeletons/SkeletonPrimitives'
 export function Empty({ text = 'No records yet.' }: { text?: string }) {
   return (
     <div className="grid justify-items-center gap-2 px-4 py-10 text-center text-sm text-slate-500">
@@ -7,11 +8,13 @@ export function Empty({ text = 'No records yet.' }: { text?: string }) {
     </div>
   )
 }
-export function Loading() {
+export function Loading({ label = 'Loading…' }: { label?: string } = {}) {
   return (
-    <div role="status" className="m-6 h-36 animate-pulse rounded-xl bg-slate-200 p-5">
-      Loading…
-    </div>
+    <SkeletonRegion label={label} className="m-6">
+      <SkeletonCard header className="p-5">
+        <SkeletonText lines={3} lineClassName="h-3.5" gapClassName="gap-3" lastLineWidth="58%" />
+      </SkeletonCard>
+    </SkeletonRegion>
   )
 }
 export function Failure({ message, retry }: { message: string; retry: () => void }) {

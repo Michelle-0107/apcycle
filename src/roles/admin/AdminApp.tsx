@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useUrlPage } from '@/shared/components/useUrlPage'
 import { AppShell, type Page } from '@/shared/components/AppShell'
 import {
   Bell,
@@ -24,7 +25,7 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { GuidePage } from './pages/GuidePage'
 
 export function AdminApp() {
-  const [page, setPage] = useState('Executive Dashboard')
+  const [page, setPage] = useUrlPage('Executive Dashboard')
   const [navPayload, setNavPayload] = useState<AdminNavPayload | undefined>()
 
   const go = (next: string, payload?: AdminNavPayload) => {

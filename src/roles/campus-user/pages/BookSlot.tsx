@@ -172,10 +172,6 @@ export function BookSlot() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[15px] font-bold text-[#0F172A]">1. Select Available Slot</h2>
-            <p className="text-[12px] text-[#64748B] mt-0.5">
-              Choose a bookable window below (no slot is pre-selected by default). Next week’s
-              roster unlocks every Sunday.
-            </p>
           </div>
           <Pill tone={selectedSlot ? 'blue' : 'slate'}>
             {selectedSlot ? myt(selectedSlot.start) : 'None selected'}
@@ -280,12 +276,8 @@ export function BookSlot() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[15px] font-bold text-[#0F172A]">
-              2. Declare Your E-Waste Items (1–5)
+              2. Declare Your E-Waste Items
             </h2>
-            <p className="text-[12px] text-[#64748B] mt-0.5">
-              Each declared device gets a <code className="font-mono">DEC-xxx</code> reference for
-              faster verification at the booth.
-            </p>
           </div>
           <button
             type="button"

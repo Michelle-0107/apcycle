@@ -98,6 +98,12 @@
   .apcycle-app .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  html:has(.public-site),
+  body:has(.public-site),
+  #root:has(.public-site) {
+    overflow-x: clip;
+  }
 }
 
 @keyframes apFadeIn {
@@ -188,6 +194,21 @@
   }
   .apcycle-app .rpt-skeleton {
     background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+    background-size: 200% 100%;
+    animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+  .ap-skeleton {
+    background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+    background-size: 200% 100%;
+    animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+  .ap-skeleton-dark {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 25%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.08) 75%);
+    background-size: 200% 100%;
+    animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+  .ap-skeleton-blue {
+    background: linear-gradient(90deg, #C7DCEE 25%, #DBEAF6 50%, #C7DCEE 75%);
     background-size: 200% 100%;
     animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
   }
@@ -302,6 +323,10 @@
   .apcycle-app .strike-label { font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; }
 
   @media (prefers-reduced-motion: reduce) {
+    .ap-skeleton,
+    .ap-skeleton-dark,
+    .ap-skeleton-blue,
+    .apcycle-app .rpt-skeleton,
     .apcycle-app .ap-sheet-or-drawer,
     .apcycle-app .ap-slide-up,
     .apcycle-app .ap-pop-in,

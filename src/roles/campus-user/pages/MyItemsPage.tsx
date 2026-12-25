@@ -45,13 +45,7 @@ export function MyItemsPage() {
           <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             My Items
           </h1>
-          <p className="text-[12.5px] text-[#64748B] mt-0.5">
-            Tracked via plain-text tag (APC-XXXXXX) — zero item QR codes required.
-          </p>
         </div>
-        <span className="text-[12.5px] font-semibold text-[#64748B] tabular-nums">
-          Total: {data.items.length} item{data.items.length === 1 ? '' : 's'}
-        </span>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
@@ -170,7 +164,6 @@ export function MyItemsPage() {
                 <th className="px-3 py-2.5">Stage</th>
                 <th className="px-3 py-2.5">Data Wipe</th>
                 <th className="px-3 py-2.5">Weight</th>
-                <th className="px-3 py-2.5">Eco-Points</th>
                 <th className="px-3 py-2.5">Reward Points</th>
                 <th className="px-3 py-2.5">Updated (MYT)</th>
                 <th className="px-4 py-2.5 w-10" />
@@ -227,9 +220,6 @@ export function MyItemsPage() {
                         </td>
                         <td className="px-3 py-3 tabular-nums text-slate-700">
                           {i.actualWeightKg !== null ? kg(i.actualWeightKg) : 'Pending'}
-                        </td>
-                        <td className="px-3 py-3 font-bold text-[#1D4ED8] tabular-nums">
-                          {ecoPts > 0 ? `+${ecoPts} pts` : 'Pending'}
                         </td>
                         <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums">
                           {rewPts > 0 ? `+${rewPts} pts` : 'Pending'}

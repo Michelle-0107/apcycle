@@ -9,6 +9,8 @@ import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { Checkbox } from '@/shared/components/Checkbox'
 import { ProgressBar } from '@/shared/components/ProgressBar'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
+import { AuthFormSkeleton } from './AuthFormSkeleton'
 
 export function Register({
   onNavigate,
@@ -23,6 +25,8 @@ export function Register({
   const [challenge, set] = useState<Challenge>(),
     [error, fail] = useState(''),
     [busy, loading] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
+  if (previewSkeleton) return <AuthFormSkeleton variant="register" />
   if (challenge)
     return (
       <VerifyEmail

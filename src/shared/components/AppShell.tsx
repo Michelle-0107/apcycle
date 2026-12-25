@@ -18,6 +18,7 @@ import { DemoControl } from './DemoControl'
 import { LiveQueueBanner } from './LiveQueueBanner'
 import { Action, List, Tabs } from './Controls'
 import { APCycleLogo } from './uiHelpers'
+import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
 
 const isQueueNotification = (n: { title?: string; message: string }) =>
   /\b(queue|ticket\s+(?:called|skipped|evicted)|now calling)\b/i.test(`${n.title ?? ''} ${n.message}`)
@@ -282,6 +283,7 @@ export function AppShell({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
 
   const restricted = me.status === 'DEACTIVATED'
   const nav = restricted ? pages.filter((p) => p[0] === 'Ops Points & Payouts') : pages
@@ -636,7 +638,7 @@ export function AppShell({
             admin ? 'max-w-[1156px]' : 'max-w-[1220px]'
           }`}
         >
-          {!HIDE_DEFAULT_HEADER.has(title) && (
+          {!HIDE_DEFAULT_HEADER.has(title) && !previewSkeleton && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h1
                 className={`m-0 tracking-tight text-[#0F172A] ${
@@ -692,7 +694,11 @@ export function AppShell({
             />
           )}
 
-          {body}
+          {previewSkeleton ? (
+            <WorkspaceContentSkeleton label={`Loading ${title}…`} />
+          ) : (
+            body
+          )}
         </main>
       </div>
 

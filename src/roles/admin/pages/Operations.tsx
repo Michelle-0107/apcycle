@@ -587,10 +587,6 @@ export function Operations({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h2 className="text-[16px] font-bold text-[#0F172A]">Audit Logs</h2>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B]">
-                  <Lock className="w-3 h-3" />
-                  Immutable · Read-Only
-                </span>
               </div>
               <button
                 type="button"

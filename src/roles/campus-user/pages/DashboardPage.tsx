@@ -1,14 +1,4 @@
-import {
-  Award,
-  CalendarDays,
-  ChevronRight,
-  Leaf,
-  Recycle,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
-  Zap,
-} from 'lucide-react'
+import { ArrowRight, Award, CalendarDays, ChevronRight, Leaf, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { kg, myt, units } from '@/lib/format'
 import { getTier } from '@/data/tiers'
@@ -16,80 +6,96 @@ import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
 
-const TIER_STYLES = {
-  Starter: {
-    title: 'New Recycler',
-    pill: 'Starter',
-    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(241, 245, 249) 100%)',
-    cardBorder: '#CBD5E1',
-    avatarBorder: '#CBD5E1',
-    pillBg: '#F1F5F9',
-    pillColor: '#334155',
-    pillBorder: '#CBD5E1',
-    trackBg: 'rgba(203, 213, 225, 0.5)',
-    barBg: 'linear-gradient(to right, #94A3B8, #64748B)',
-    divider: '#E2E8F0',
-    emptyBadgeBorder: '#CBD5E1',
-    linkColor: '#1D4ED8',
-    dotColor: '#64748B',
-  },
+type DisplayTier = 'Bronze' | 'Silver' | 'Gold'
+
+const TIER_STYLES: Record<
+  DisplayTier,
+  {
+    pill: string
+    cardBg: string
+    cardBorder: string
+    avatarBorder: string
+    pillBg: string
+    pillBorder: string
+    monthlyPillColor: string
+    tierPillColor: string
+    trackBg: string
+    barBg: string
+    barWidth: string
+    dotBg: string
+    dotPillColor: string
+    unreachedNodeBorder: string
+    divider: string
+    linkColor: string
+    bronzeLabelColor: string
+    silverLabelColor: string
+    goldLabelColor: string
+  }
+> = {
   Bronze: {
-    title: 'Bronze Recycler',
     pill: 'Bronze Tier',
     cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(251, 240, 228) 100%)',
     cardBorder: '#E5BA9E',
     avatarBorder: '#E5BA9E',
     pillBg: '#FBF0E4',
-    pillColor: '#6E3900',
     pillBorder: '#E5BA9E',
+    monthlyPillColor: '#6E3900',
+    tierPillColor: '#6E3900',
     trackBg: 'rgba(229, 186, 158, 0.5)',
     barBg: 'linear-gradient(to right, #C27848, #E5BA9E)',
+    barWidth: '33.33%',
+    dotBg: '#C27848',
+    dotPillColor: '#6E3900',
+    unreachedNodeBorder: '#E5BA9E',
     divider: '#E5BA9E',
-    emptyBadgeBorder: '#E5BA9E',
     linkColor: '#6E3900',
-    dotColor: '#C27848',
+    bronzeLabelColor: '#6E3900',
+    silverLabelColor: '#475569',
+    goldLabelColor: '#475569',
   },
   Silver: {
-    title: 'Silver Recycler',
     pill: 'Silver Tier',
-    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(237, 242, 247) 100%)',
+    cardBg: 'linear-gradient(154.12deg, rgb(248, 250, 252) 0%, rgb(237, 242, 247) 100%)',
     cardBorder: '#CBD5E1',
     avatarBorder: '#CBD5E1',
     pillBg: '#EDF2F7',
-    pillColor: '#1A1B23',
     pillBorder: '#CBD5E1',
+    monthlyPillColor: '#475569',
+    tierPillColor: '#1A1B23',
     trackBg: 'rgba(203, 213, 225, 0.6)',
     barBg: 'linear-gradient(to right, #C27848, #64748B, #CBD5E1)',
+    barWidth: '66.67%',
+    dotBg: '#64748B',
+    dotPillColor: '#1A1B23',
+    unreachedNodeBorder: '#CBD5E1',
     divider: '#CBD5E1',
-    emptyBadgeBorder: '#CBD5E1',
     linkColor: '#1D4ED8',
-    dotColor: '#64748B',
+    bronzeLabelColor: '#6E3900',
+    silverLabelColor: '#1A1B23',
+    goldLabelColor: '#475569',
   },
   Gold: {
-    title: 'Gold Recycler',
     pill: 'Gold Tier',
     cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(255, 243, 199) 100%)',
     cardBorder: '#FCD34D',
     avatarBorder: '#FCD34D',
     pillBg: '#FFF3C7',
-    pillColor: '#92400E',
     pillBorder: '#FCD34D',
+    monthlyPillColor: '#92400E',
+    tierPillColor: '#92400E',
     trackBg: 'rgba(252, 211, 77, 0.6)',
     barBg: 'linear-gradient(to right, #C27848, #D97706, #FCD34D)',
+    barWidth: '100%',
+    dotBg: '#D97706',
+    dotPillColor: '#92400E',
+    unreachedNodeBorder: '#FCD34D',
     divider: '#FCD34D',
-    emptyBadgeBorder: '#FCD34D',
     linkColor: '#92400E',
-    dotColor: '#D97706',
+    bronzeLabelColor: '#475569',
+    silverLabelColor: '#475569',
+    goldLabelColor: '#92400E',
   },
 }
-
-const BADGES = [
-  { icon: Leaf, bg: '#DCFCE7', color: '#15803D', border: '#86EFAC', label: 'First Drop-Off' },
-  { icon: Recycle, bg: '#DBEAFE', color: '#1D4ED8', border: '#93C5FD', label: 'Waste Diverter' },
-  { icon: ShieldCheck, bg: '#EDE9FE', color: '#6D28D9', border: '#C4B5FD', label: 'Zero-Strike' },
-  { icon: Zap, bg: '#FEF3C7', color: '#B45309', border: '#FCD34D', label: 'Fast Starter' },
-  { icon: Trophy, bg: '#FFE4E6', color: '#BE123C', border: '#FDA4AF', label: 'Eco Leader' },
-]
 
 export function DashboardPage({ go }: { go: (v: string) => void }) {
   const {
@@ -97,7 +103,7 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
   } = useWorkspace()
 
   const tier = getTier(me.ecoPoints)
-  const tierKey = tier.name ?? 'Starter'
+  const tierKey: DisplayTier = tier.name ?? 'Bronze'
   const t = TIER_STYLES[tierKey]
   const activeBooking = bookings.find((b) => b.status === 'CONFIRMED')
   const activeTicket = tickets.find(
@@ -123,26 +129,6 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
     .join('')
     .slice(0, 2)
     .toUpperCase()
-
-  // Compute badge count dynamically from real state
-  const earnedBadges = Math.min(
-    5,
-    (items.length > 0 ? 1 : 0) +
-      (divertedUnits > 0 ? 1 : 0) +
-      ((me.strikeCount ?? 0) === 0 ? 1 : 0) +
-      (me.ecoPoints >= 1000 ? 1 : 0) +
-      (me.ecoPoints >= 3000 ? 1 : 0),
-  )
-
-  // Compute 3-node bar fill percentage (Bronze 500, Silver 1,000, Gold 3,000)
-  const barPct =
-    me.ecoPoints < 500
-      ? Math.max(0, Math.round((me.ecoPoints / 500) * 10))
-      : me.ecoPoints < 1000
-        ? Math.max(10, Math.min(48, Math.round(((me.ecoPoints - 500) / 500) * 50)))
-        : me.ecoPoints < 3000
-          ? Math.max(50, Math.min(96, 50 + Math.round(((me.ecoPoints - 1000) / 2000) * 50)))
-          : 100
 
   const divertedPct = Math.min(100, Math.round((completedItems.length / Math.max(1, items.length)) * 100))
 
@@ -218,18 +204,18 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
         <div className="lg:col-span-7 flex flex-col gap-5">
           {/* Metallic Recycler Level & Progress Card */}
           <section
-            className="rounded-xl border p-5 shadow-[0_1px_3px_rgba(15,30,54,0.05)]"
+            className="rounded-2xl border p-5 flex flex-col gap-4 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
             style={{ background: t.cardBg, borderColor: t.cardBorder }}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[14.5px] font-bold text-[#0F172A]">
-                Recycler Level &amp; Progress
+              <h2 className="m-0 text-[16px] leading-[24px] font-semibold text-[#1A1B23] tracking-normal">
+                Recycler Level<span className="max-[767px]:hidden"> &amp; Progress</span>
               </h2>
               <span
-                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums border"
+                className="shrink-0 px-[11px] py-[5px] rounded-full text-[12px] leading-[16px] font-semibold tabular-nums border"
                 style={{
                   background: t.pillBg,
-                  color: t.pillColor,
+                  color: t.monthlyPillColor,
                   borderColor: t.pillBorder,
                 }}
               >
@@ -237,225 +223,267 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
               </span>
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="relative shrink-0">
                   <div
-                    className="w-11 h-11 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white font-bold text-xs flex items-center justify-center shadow-sm"
+                    className="w-11 h-11 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white font-bold text-xs flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
                     style={{ border: `2px solid ${t.avatarBorder}` }}
                   >
                     {initials}
                   </div>
                   <span
-                    className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center shadow-sm border"
+                    className="absolute -bottom-[2px] -right-[2px] w-5 h-5 rounded-full flex items-center justify-center shadow-[0_1px_1px_rgba(0,0,0,0.05)] border"
                     style={{
                       background: t.pillBg,
-                      color: t.pillColor,
+                      color: t.monthlyPillColor,
                       borderColor: t.pillBorder,
                     }}
                   >
-                    <Award className="w-3 h-3" />
+                    <Award className="w-3 h-3" aria-hidden="true" />
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[14.5px] font-bold text-[#0F172A] truncate">{me.name}</div>
-                  <div className="text-[12px] text-[#475569]">
-                    {t.title} ·{' '}
-                    <span className="tabular-nums font-semibold">
-                      {me.ecoPoints.toLocaleString()} Eco-Points (lifetime)
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px]">
-                    <span className="rounded-md bg-white/80 border border-slate-200 px-2 py-0.5 font-semibold text-[#1D4ED8] tabular-nums">
-                      Eco-Points: {me.ecoPoints.toLocaleString()} pts (never deducted)
-                    </span>
-                    <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-semibold text-emerald-800 tabular-nums">
-                      Reward Points: {me.rewardPoints.toLocaleString()} pts (spendable)
-                    </span>
+                  <div className="text-[14px] leading-[20px] font-semibold text-[#1A1B23] truncate">
+                    {me.name}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => go('Profile')}
-                className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 border hover:opacity-90 transition-opacity"
+                className="shrink-0 px-[11px] py-[5px] rounded-full text-[12px] leading-[16px] font-semibold inline-flex items-center gap-1 border hover:opacity-90 transition-opacity"
                 style={{
                   background: t.pillBg,
-                  color: t.pillColor,
+                  color: t.tierPillColor,
                   borderColor: t.pillBorder,
                 }}
               >
-                <Award className="w-3.5 h-3.5" />
+                <Award className="w-3.5 h-3.5" aria-hidden="true" />
                 {t.pill}
               </button>
             </div>
 
             {/* 3-Tier Metallic Progress Track */}
-            <div className="mt-6">
-              <div className="relative flex items-start justify-between">
+            <div>
+              <div className="relative h-[32px]">
                 <div
                   className="absolute left-[14px] right-[14px] top-[12px] h-[8px] rounded-full overflow-hidden"
                   style={{ background: t.trackBg }}
                 >
                   <div
                     className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${barPct}%`, background: t.barBg }}
+                    style={{ width: t.barWidth, background: t.barBg }}
                   />
                 </div>
 
-                {/* Bronze Node */}
-                <div className="relative z-10 flex flex-col items-start">
-                  <div className="h-[32px] flex items-center justify-center">
+                <div className="absolute inset-y-0 left-[14px] right-[14px] pointer-events-none">
+                  {/* Bronze Node */}
+                  <div className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2">
                     <div
                       className="rounded-full flex items-center justify-center"
                       style={{
-                        width: tier.name === 'Bronze' ? 32 : 28,
-                        height: tier.name === 'Bronze' ? 32 : 28,
+                        width: tierKey === 'Bronze' ? 32 : 28,
+                        height: tierKey === 'Bronze' ? 32 : 28,
                         border: '2px solid #C27848',
                         background:
                           'linear-gradient(135deg, rgb(251,240,228) 0%, rgb(194,120,72) 100%)',
                         boxShadow:
-                          tier.name === 'Bronze'
-                            ? '0 0 0 4px #FBF0E4, 0 4px 6px -1px rgba(0,0,0,0.1)'
+                          tierKey === 'Bronze'
+                            ? '0 0 0 4px #FBF0E4, 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)'
                             : '0 1px 1px rgba(0,0,0,0.05)',
                       }}
                     >
-                      <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
+                      <span
+                        className="w-[10px] h-[10px] rounded-full"
+                        style={{
+                          background:
+                            tierKey === 'Bronze'
+                              ? 'rgba(255,255,255,0.8)'
+                              : 'rgba(255,255,255,0.7)',
+                        }}
+                      />
                     </div>
                   </div>
-                  <div className="pt-1.5 text-[11.5px] leading-[15px]">
-                    <div style={{ color: '#6E3900', fontWeight: tier.name === 'Bronze' ? 700 : 500 }}>
-                      Bronze
-                    </div>
-                    <div className="font-semibold text-[#475569] tabular-nums">500 pts</div>
-                  </div>
-                </div>
 
-                {/* Silver Node */}
-                <div className="relative z-10 flex flex-col items-center">
-                  <div className="h-[32px] flex items-center justify-center">
-                    {tier.name === 'Bronze' || tier.name === null ? (
+                  {/* Current User Dot (Bronze state: 33.33%) */}
+                  {tierKey === 'Bronze' && (
+                    <div
+                      className="absolute left-[33.33%] top-1/2 -translate-x-1/2 -translate-y-1/2 w-[14px] h-[14px] rounded-full border-2 border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                      style={{ background: t.dotBg }}
+                    />
+                  )}
+
+                  {/* Silver Node */}
+                  <div
+                    className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+                    style={{
+                      left:
+                        tierKey === 'Bronze' ? '66.67%' : tierKey === 'Silver' ? '33.33%' : '50%',
+                    }}
+                  >
+                    {tierKey === 'Bronze' ? (
                       <div
-                        className="w-[28px] h-[28px] rounded-full shadow-sm"
-                        style={{ background: '#EDF2F7', border: '2px solid #94A3B8' }}
+                        className="w-[28px] h-[28px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                        style={{ border: `2px solid ${t.unreachedNodeBorder}` }}
                       />
                     ) : (
                       <div
                         className="rounded-full flex items-center justify-center"
                         style={{
-                          width: tier.name === 'Silver' ? 32 : 28,
-                          height: tier.name === 'Silver' ? 32 : 28,
+                          width: tierKey === 'Silver' ? 32 : 28,
+                          height: tierKey === 'Silver' ? 32 : 28,
                           border: '2px solid #64748B',
                           background:
                             'linear-gradient(135deg, rgb(255,255,255) 0%, rgb(100,116,139) 100%)',
                           boxShadow:
-                            tier.name === 'Silver'
-                              ? '0 0 0 4px #EDF2F7, 0 4px 6px -1px rgba(0,0,0,0.1)'
+                            tierKey === 'Silver'
+                              ? '0 0 0 4px #EDF2F7, 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)'
                               : '0 1px 1px rgba(0,0,0,0.05)',
                         }}
                       >
-                        <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
+                        <span
+                          className="w-[10px] h-[10px] rounded-full"
+                          style={{
+                            background:
+                              tierKey === 'Silver'
+                                ? 'rgba(255,255,255,0.8)'
+                                : 'rgba(255,255,255,0.7)',
+                          }}
+                        />
                       </div>
                     )}
                   </div>
-                  <div className="pt-1.5 text-[11.5px] leading-[15px] text-center">
-                    <div
-                      style={{
-                        color: tier.name === 'Silver' ? '#1A1B23' : '#475569',
-                        fontWeight: tier.name === 'Silver' ? 700 : 500,
-                      }}
-                    >
-                      Silver
-                    </div>
-                    <div className="font-semibold text-[#475569] tabular-nums">1,000 pts</div>
-                  </div>
-                </div>
 
-                {/* Gold Node */}
-                <div className="relative z-10 flex flex-col items-end">
-                  <div className="h-[32px] flex items-center justify-center">
-                    {tier.name === 'Gold' ? (
+                  {/* Current User Dot (Silver state: 66.67%) */}
+                  {tierKey === 'Silver' && (
+                    <div
+                      className="absolute left-[66.67%] top-1/2 -translate-x-1/2 -translate-y-1/2 w-[14px] h-[14px] rounded-full border-2 border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                      style={{ background: t.dotBg }}
+                    />
+                  )}
+
+                  {/* Gold Node */}
+                  <div className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2">
+                    {tierKey === 'Gold' ? (
                       <div
                         className="w-[32px] h-[32px] rounded-full flex items-center justify-center"
                         style={{
                           border: '2px solid #D97706',
                           background:
                             'linear-gradient(135deg, rgb(255,243,199) 0%, rgb(217,119,6) 100%)',
-                          boxShadow: '0 0 0 4px #FFF3C7, 0 4px 6px -1px rgba(0,0,0,0.1)',
+                          boxShadow:
+                            '0 0 0 4px #FFF3C7, 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)',
                         }}
                       >
                         <span className="w-[10px] h-[10px] rounded-full bg-white/80" />
                       </div>
                     ) : (
                       <div
-                        className="w-[28px] h-[28px] rounded-full shadow-sm"
-                        style={{ background: '#FFFBEB', border: '2px solid #F59E0B' }}
+                        className="w-[28px] h-[28px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                        style={{ border: `2px solid ${t.unreachedNodeBorder}` }}
                       />
                     )}
                   </div>
-                  <div className="pt-1.5 text-[11.5px] leading-[15px] text-right">
+                </div>
+              </div>
+
+              {/* Tier Labels & Current Points Pill */}
+              <div className="relative mt-[6px] h-[31px] text-[12px] whitespace-nowrap">
+                <div className="absolute left-0 top-0 text-left">
+                  <div
+                    className="leading-[15px]"
+                    style={{
+                      color: t.bronzeLabelColor,
+                      fontWeight: tierKey === 'Bronze' ? 600 : 400,
+                    }}
+                  >
+                    Bronze
+                  </div>
+                  <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
+                    500 pts
+                  </div>
+                </div>
+
+                <div className="absolute inset-x-[14px] top-0">
+                  {tierKey === 'Bronze' && (
                     <div
+                      className="absolute left-[33.33%] top-0 -translate-x-1/2 px-[7px] sm:px-[9px] py-[3px] rounded-full border text-[12px] leading-[16px] font-semibold text-center tabular-nums"
                       style={{
-                        color: '#92400E',
-                        fontWeight: tier.name === 'Gold' ? 700 : 500,
+                        background: t.pillBg,
+                        borderColor: t.pillBorder,
+                        color: t.dotPillColor,
                       }}
                     >
-                      Gold
+                      {me.ecoPoints.toLocaleString()} pts
                     </div>
-                    <div className="font-semibold text-[#475569] tabular-nums">3,000 pts</div>
+                  )}
+
+                  <div
+                    className="absolute top-0 -translate-x-1/2 text-center"
+                    style={{
+                      left:
+                        tierKey === 'Bronze' ? '66.67%' : tierKey === 'Silver' ? '33.33%' : '50%',
+                    }}
+                  >
+                    <div
+                      className="leading-[15px]"
+                      style={{
+                        color: t.silverLabelColor,
+                        fontWeight: tierKey === 'Silver' ? 600 : 400,
+                      }}
+                    >
+                      Silver
+                    </div>
+                    <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
+                      1,000 pts
+                    </div>
+                  </div>
+
+                  {tierKey === 'Silver' && (
+                    <div
+                      className="absolute left-[66.67%] top-0 -translate-x-1/2 px-[7px] sm:px-[9px] py-[3px] rounded-full border text-[12px] leading-[16px] font-semibold text-center tabular-nums"
+                      style={{
+                        background: t.pillBg,
+                        borderColor: t.pillBorder,
+                        color: t.dotPillColor,
+                      }}
+                    >
+                      {me.ecoPoints.toLocaleString()} pts
+                    </div>
+                  )}
+                </div>
+
+                <div className="absolute right-0 top-0 text-right">
+                  <div
+                    className="leading-[15px]"
+                    style={{
+                      color: t.goldLabelColor,
+                      fontWeight: tierKey === 'Gold' ? 600 : 400,
+                    }}
+                  >
+                    Gold
+                  </div>
+                  <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
+                    3,000 pts
                   </div>
                 </div>
               </div>
-              {tier.next && (
-                <p className="text-[12px] text-[#475569] mt-3 tabular-nums">
-                  <strong>{tier.remaining.toLocaleString()} pts</strong> more to reach{' '}
-                  <strong>{tier.next}</strong>.
-                </p>
-              )}
             </div>
 
-            {/* Colored Earned Badges Strip */}
+            {/* Footer - See Rewards only */}
             <div
-              className="mt-4 pt-3.5 flex flex-wrap items-center justify-between gap-2 border-t"
+              className="pt-[13px] flex items-center justify-end border-t"
               style={{ borderColor: t.divider }}
             >
-              <div className="flex items-center gap-2">
-                <span className="text-[12px] text-[#64748B]">Badges earned:</span>
-                <div className="flex items-center gap-1.5">
-                  {BADGES.map((b, i) => {
-                    const Icon = b.icon
-                    return i < earnedBadges ? (
-                      <span
-                        key={b.label}
-                        title={b.label}
-                        className="w-6 h-6 rounded-full flex items-center justify-center border"
-                        style={{
-                          background: b.bg,
-                          color: b.color,
-                          borderColor: b.border,
-                        }}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                      </span>
-                    ) : (
-                      <span
-                        key={b.label}
-                        title={`${b.label} (locked)`}
-                        className="w-6 h-6 rounded-full bg-white/50 border border-dashed"
-                        style={{ borderColor: t.emptyBadgeBorder }}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
               <button
                 type="button"
                 onClick={() => go('Rewards')}
                 style={{ color: t.linkColor }}
-                className="text-[12.5px] font-semibold hover:underline inline-flex items-center gap-0.5"
+                className="text-[14px] leading-[20px] font-medium hover:underline inline-flex items-center gap-1"
               >
                 See Rewards
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           </section>

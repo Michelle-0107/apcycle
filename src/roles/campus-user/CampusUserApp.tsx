@@ -1,6 +1,6 @@
 import { GuideScreen } from './pages/GuidePage'
 import {LeaderboardPage} from './pages/LeaderboardPage'
-import { useState } from 'react'
+import { useUrlPage } from '@/shared/components/useUrlPage'
 import { useWorkspace } from '@/state/AppContext'
 
 import { Panel } from '@/shared/components/Controls'
@@ -24,7 +24,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { RewardsPage } from './pages/RewardsPage'
 import { DashboardPage } from './pages/DashboardPage'
 export function CampusUserApp() {
-  const [page, set] = useState('Dashboard'),
+  const [page, set] = useUrlPage('Dashboard'),
     { data } = useWorkspace()
   const pages: Page[] = [
     ['Dashboard', Home, <DashboardPage go={set} />, 'Welcome back, ' + data.me.name],

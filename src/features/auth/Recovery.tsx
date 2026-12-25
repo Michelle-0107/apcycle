@@ -5,6 +5,8 @@ import { Bell, ChevronLeft, ShieldCheck } from 'lucide-react'
 import type { AuthView } from '@/types'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
+import { AuthFormSkeleton } from './AuthFormSkeleton'
 
 export function Recovery({
   view,
@@ -16,6 +18,7 @@ export function Recovery({
   const [challenge, set] = useState<Challenge>(),
     [error, fail] = useState(''),
     [pending, busy] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
   async function send(email: string) {
     busy(true)
     fail('')
@@ -31,6 +34,13 @@ export function Recovery({
   const isInbox = view === 'inbox'
   const isReset = view === 'reset'
   const isSuccess = view === 'reset-success'
+  if (previewSkeleton) {
+    return (
+      <AuthFormSkeleton
+        variant={isSuccess ? 'reset-success' : isInbox ? 'inbox' : isReset ? 'reset' : 'forgot'}
+      />
+    )
+  }
   if (isInbox || isSuccess)
     return (
       <div className="simple-state">

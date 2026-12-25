@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react'
 import { api } from '@/services'
 import { Panel, Action, form, str } from '@/shared/components/Controls'
 import { CodeInput } from '@/shared/components/CodeInput'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { booths, type PublicBooth } from './booths'
+import { GuestScannerSkeleton } from './skeletons'
 export function Scanner({
   onJoin,
   onHome,
@@ -12,6 +14,7 @@ export function Scanner({
 }) {
   const [error, fail] = useState(''),
     [busy, set] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
   useEffect(() => {
     api.guest
       .ticket()
@@ -28,6 +31,7 @@ export function Scanner({
       })
       .catch((e) => fail(e.message))
   }, [onJoin])
+  if (previewSkeleton) return <GuestScannerSkeleton />
   return (
     <main className="mx-auto w-full max-w-lg grow p-6">
       <Panel title="Join as a guest">

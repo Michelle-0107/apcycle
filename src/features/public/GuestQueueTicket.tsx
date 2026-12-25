@@ -5,7 +5,9 @@ import { Panel, Action } from '@/shared/components/Controls'
 import { Pill } from '@/shared/components/Pill'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { LiveQueueBanner } from '@/shared/components/LiveQueueBanner'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
 import type { PublicBooth } from './booths'
+import { GuestQueueTicketSkeleton } from './skeletons'
 
 function formatCountdown(ms: number) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000))
@@ -30,6 +32,7 @@ export function QueueTicket({
     [now, setNow] = useState(() => Date.now()),
     [registerPopupOpen, setRegisterPopupOpen] = useState(false)
   const shownEvictionIds = useRef<Set<string>>(new Set())
+  const previewSkeleton = useSkeletonPreview()
 
   const loadSerial = useRef(0)
 
@@ -90,8 +93,8 @@ export function QueueTicket({
             <p role="alert" className="text-sm font-medium text-[#B91C1C]">
               {error}
             </p>
-          ) : ticket === undefined ? (
-            'Loading…'
+          ) : ticket === undefined || previewSkeleton ? (
+            <GuestQueueTicketSkeleton embedded />
           ) : !ticket ? (
             <div className="text-center space-y-2">
               <p className="m-0 text-sm text-slate-600">Your visit has ended.</p>

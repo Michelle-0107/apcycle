@@ -5,6 +5,8 @@ import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
+import { AuthFormSkeleton } from './AuthFormSkeleton'
 
 type VerifyState = 'form' | 'success' | 'expired'
 
@@ -30,6 +32,7 @@ export function VerifyEmail({
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [resending, setResending] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
 
   useEffect(() => {
     if (initialChallenge) {
@@ -42,6 +45,8 @@ export function VerifyEmail({
       setToken(initialToken)
     }
   }, [initialChallenge, initialEmail, initialToken])
+
+  if (previewSkeleton) return <AuthFormSkeleton variant="verify-email" />
 
   async function handleVerify(e?: React.FormEvent) {
     e?.preventDefault()

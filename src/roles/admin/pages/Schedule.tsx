@@ -71,6 +71,9 @@ export function Schedule({
   const covered = weekSlots.filter((s) =>
     ['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED', 'PENDING_DROP', 'COMPLETED'].includes(s.status),
   ).length
+  const claimed = weekSlots.filter((s) =>
+    ['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED'].includes(s.status),
+  ).length
   const unclaimed = weekSlots.filter((s) => s.status === 'UNCLAIMED').length
   const pendingDrops = weekSlots.filter((s) => s.status === 'PENDING_DROP').length
   const closed = weekSlots.filter((s) => s.status === 'TEMPORARILY_CLOSED').length
@@ -130,8 +133,8 @@ export function Schedule({
           <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
             Schedule Oversight
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-0.5">
-            Atrium Booth A · Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT
+          <p className="text-[13px] text-[#64748B] mt-0.5 tabular-nums">
+            Atrium Booth A · Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT · {covered} / {weekSlots.length} covered
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -172,65 +175,47 @@ export function Schedule({
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
-          <div className="text-[12px] font-medium text-[#64748B]">Covered Slots</div>
-          <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-1">
-            {covered} / 6
-          </div>
-        </div>
-        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
-          <div className="text-[12px] font-medium text-[#64748B]">Unclaimed</div>
-          <div
-            className={`text-[24px] font-bold tabular-nums mt-1 ${
-              unclaimed > 0 ? 'text-[#B91C1C]' : 'text-[#0F172A]'
-            }`}
-          >
-            {unclaimed}
-          </div>
-        </div>
-        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
-          <div className="text-[12px] font-medium text-[#64748B]">Pending Drops</div>
-          <div
-            className={`text-[24px] font-bold tabular-nums mt-1 ${
-              pendingDrops > 0 ? 'text-[#A16207]' : 'text-[#0F172A]'
-            }`}
-          >
-            {pendingDrops}
-          </div>
-        </div>
-        <div className="bg-white border border-[#E2E8F0] rounded-[10px] px-[18px] py-[14px]">
-          <div className="text-[12px] font-medium text-[#64748B]">Closed</div>
-          <div className="text-[24px] font-bold text-[#475569] tabular-nums mt-1">{closed}</div>
-        </div>
-      </div>
-
-      {/* Filter Pills & Search */}
+      {/* Segmented Filter Tabs & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="tablist"
+          aria-label="Filter schedule slots by status"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]"
+        >
           {(
             [
-              ['all', `All (${weekSlots.length})`, 'bg-[#EFF6FF] border-[#93C5FD] text-[#1D4ED8]'],
-              ['pending', 'Pending Drops', 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E]'],
-              ['claimed', 'Claimed', 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'],
-              ['unclaimed', 'Unclaimed', 'bg-[#FEE2E2] border-[#FCA5A5] text-[#B91C1C]'],
-              ['closed', 'Temp. Closed', 'bg-slate-200 border-slate-300 text-slate-800'],
+              ['all', 'All', weekSlots.length],
+              ['pending', 'Pending Drops', pendingDrops],
+              ['claimed', 'Claimed', claimed],
+              ['unclaimed', 'Unclaimed', unclaimed],
+              ['closed', 'Temp. Closed', closed],
             ] as const
-          ).map(([k, lbl, onCls]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setFilter(k)}
-              className={`px-3 py-1.5 rounded-[8px] border text-[12.5px] font-semibold tabular-nums whitespace-nowrap transition ${
-                filter === k
-                  ? onCls
-                  : 'bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]'
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
+          ).map(([k, lbl, count]) => {
+            const active = filter === k
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(k)}
+                className={`px-4 py-2 rounded-[7px] text-[13px] font-semibold transition inline-flex items-center gap-2 whitespace-nowrap ${
+                  active
+                    ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
+                    : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
+                }`}
+              >
+                <span>{lbl}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
+                    active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            )
+          })}
         </div>
         <div className="relative w-full sm:w-[228px] shrink-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />

@@ -3,6 +3,8 @@ import { api } from '@/services'
 import { type Account } from '@/types'
 import { Action, form, field, str } from '@/shared/components/Controls'
 import type { Challenge } from '@/services/contract'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
+import { AuthFormSkeleton } from './AuthFormSkeleton'
 export function StaffActivateAccount({
   onLogin,
   back,
@@ -18,6 +20,8 @@ export function StaffActivateAccount({
 }) {
   const [error, fail] = useState(''),
     [busy, set] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
+  if (previewSkeleton) return <AuthFormSkeleton variant="activate" />
   return (
     <form
       className={form}

@@ -8,6 +8,8 @@ import { roleDetails } from '@/shared/config/roleDetails'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { Checkbox } from '@/shared/components/Checkbox'
+import { useSkeletonPreview } from '@/shared/components/skeletons'
+import { AuthFormSkeleton } from './AuthFormSkeleton'
 
 export function Login({
   onNavigate,
@@ -21,6 +23,8 @@ export function Login({
   const [error, setError] = useState('')
   const [banned, setBanned] = useState(false)
   const [loading, setLoading] = useState(false)
+  const previewSkeleton = useSkeletonPreview()
+  if (previewSkeleton) return <AuthFormSkeleton variant="login" showDemoAccess={mockMode} />
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const data = new FormData(e.currentTarget as HTMLFormElement)

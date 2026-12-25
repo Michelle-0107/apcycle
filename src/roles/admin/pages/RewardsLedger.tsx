@@ -118,7 +118,7 @@ export function RewardsLedger() {
         {(
           [
             ['catalog', 'Digital Voucher Catalog'],
-            ['ledger', 'Points Ledger (Read-Only)'],
+            ['ledger', 'Points Ledger'],
             ['payouts', `Staff Payouts (${data.payouts.length})`],
           ] as const
         ).map(([k, lbl]) => (

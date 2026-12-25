@@ -4,14 +4,17 @@ import { api } from './services'
 import { Workspace } from './state/AppContext'
 import type { Account, AuthView } from './types'
 import { AuthLayout } from './features/auth/AuthLayout'
+import { AuthFormSkeleton } from './features/auth/AuthFormSkeleton'
 import { Login } from './features/auth/Login'
 import { StaffActivateAccount } from './features/auth/StaffActivateAccount'
 import { Register } from './features/auth/Register'
 import { VerifyEmail } from './features/auth/VerifyEmail'
 import { Recovery } from './features/auth/Recovery'
 import { PublicPages, type PublicView } from './features/public/PublicPages'
-import type { PublicBooth } from './features/public/booths'
-import { Loading, Failure } from './shared/components/EmptyErrorLoading'
+import { booths, type PublicBooth } from './features/public/booths'
+import { Failure } from './shared/components/EmptyErrorLoading'
+import { AppShellSkeleton } from './shared/components/skeletons'
+import { getUrlPathname, readUrlParam, updateUrlParams } from './lib/urlState'
 const Campus = lazy(() =>
   import('./roles/campus-user/CampusUserApp').then((m) => ({ default: m.CampusUserApp })),
 )
@@ -22,38 +25,62 @@ const Tech = lazy(() =>
   import('./roles/technician/TechnicianApp').then((m) => ({ default: m.TechnicianApp })),
 )
 const Admin = lazy(() => import('./roles/admin/AdminApp').then((m) => ({ default: m.AdminApp })))
+function parseLocationState(): {
+  publicView: PublicView | null
+  view: AuthView
+  booth: PublicBooth | null
+  authLink: { email?: string; token?: string }
+} {
+  const path = getUrlPathname()
+  const rawView = (readUrlParam('view') ?? readUrlParam('action') ?? '').toLowerCase()
+  const email = readUrlParam('email') ?? undefined
+  const token = readUrlParam('token') ?? readUrlParam('code') ?? undefined
+
+  if (rawView === 'verify-email' || rawView === 'verify' || path === '/verify-email') {
+    return { publicView: null, view: 'verify-email', booth: null, authLink: { email, token } }
+  }
+  if (rawView === 'activate' || rawView === 'invite' || path === '/activate') {
+    return { publicView: null, view: 'activate', booth: null, authLink: { email, token } }
+  }
+  if (rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password') {
+    return { publicView: null, view: 'forgot', booth: null, authLink: { email, token } }
+  }
+  if (
+    rawView === 'login' ||
+    rawView === 'register' ||
+    rawView === 'forgot' ||
+    rawView === 'inbox' ||
+    rawView === 'reset-success'
+  ) {
+    return { publicView: null, view: rawView, booth: null, authLink: { email, token } }
+  }
+  if (rawView === 'scanner') {
+    return { publicView: 'scanner', view: 'login', booth: null, authLink: {} }
+  }
+  if (rawView === 'ticket') {
+    return { publicView: 'ticket', view: 'login', booth: booths[0], authLink: {} }
+  }
+  return { publicView: 'landing', view: 'login', booth: null, authLink: {} }
+}
+
 export default function App() {
-  const [publicView, setPublic] = useState<PublicView | null>('landing'),
-    [booth, select] = useState<PublicBooth | null>(null),
-    [view, set] = useState<AuthView>('login'),
-    [authLink, setAuthLink] = useState<{ email?: string; token?: string }>({})
+  const [initial] = useState(parseLocationState)
+  const [publicView, setPublic] = useState<PublicView | null>(initial.publicView),
+    [booth, select] = useState<PublicBooth | null>(initial.booth),
+    [view, set] = useState<AuthView>(initial.view),
+    [authLink, setAuthLink] = useState<{ email?: string; token?: string }>(initial.authLink)
   const [me, session] = useState<Account | null>(),
     [error, fail] = useState('')
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const path = window.location.pathname.replace(/\/+$/, '')
-    const rawView = (params.get('view') ?? params.get('action') ?? '').toLowerCase()
-    const email = params.get('email') ?? undefined
-    const token = params.get('token') ?? params.get('code') ?? undefined
-    const isVerify =
-      rawView === 'verify-email' || rawView === 'verify' || path === '/verify-email'
-    const isActivate =
-      rawView === 'activate' || rawView === 'invite' || path === '/activate'
-    const isReset =
-      rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password'
-    if (isVerify) {
-      setAuthLink({ email, token })
-      setPublic(null)
-      set('verify-email')
-    } else if (isActivate) {
-      setAuthLink({ email, token })
-      setPublic(null)
-      set('activate')
-    } else if (isReset) {
-      setAuthLink({ email, token })
-      setPublic(null)
-      set('forgot')
+    const sync = () => {
+      const next = parseLocationState()
+      setPublic(next.publicView)
+      set(next.view)
+      select(next.booth)
+      setAuthLink(next.authLink)
     }
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
   }, [])
   function load() {
     fail('')
@@ -69,17 +96,56 @@ export default function App() {
   const home = () => {
     setPublic('landing')
     set('login')
+    updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null })
   }
   const auth = (v: AuthView) => {
     setPublic(null)
     set(v)
+    updateUrlParams({ view: v, action: null, page: null })
+  }
+  const navigatePublic = (v: PublicView) => {
+    setPublic(v)
+    updateUrlParams({ view: v === 'landing' ? null : v, action: null, page: null })
+  }
+  const handleLogin = (a: Account) => {
+    session(a)
+    updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null }, 'replace')
   }
   const onSession = (a: Account | null) => {
+    if (a && me && a.id !== me.id) {
+      updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null }, 'replace')
+    }
     session(a)
     if (!a) home()
   }
   if (error) return <Failure message={error} retry={load} />
-  if (me === undefined) return <Loading />
+  if (me === undefined) {
+    if (readUrlParam('page')) {
+      return <AppShellSkeleton label="Loading workspace…" />
+    }
+    if (!publicView) {
+      return <AuthFormSkeleton withSplitLayout variant={view} />
+    }
+    return (
+      <PublicPages
+        view={publicView}
+        booth={booth}
+        loading
+        onHome={home}
+        onLogin={() => auth('login')}
+        onCreateAccount={() => auth('register')}
+        onScanner={() => navigatePublic(booth ? 'ticket' : 'scanner')}
+        onJoin={(b) => {
+          select(b)
+          navigatePublic('ticket')
+        }}
+        onLeave={() => {
+          select(null)
+          home()
+        }}
+      />
+    )
+  }
   if (me) {
     if (me.status === 'BANNED') {
       return (
@@ -112,7 +178,14 @@ export default function App() {
             ? Collector
             : Campus
     return (
-      <Suspense fallback={<Loading />}>
+      <Suspense
+        fallback={
+          <AppShellSkeleton
+            variant={me.role === 'ADMIN' ? 'admin' : 'default'}
+            label="Loading workspace…"
+          />
+        }
+      >
         <Workspace key={me.id} onSession={onSession}>
           <RoleApp />
         </Workspace>
@@ -127,10 +200,10 @@ export default function App() {
         onHome={home}
         onLogin={() => auth('login')}
         onCreateAccount={() => auth('register')}
-        onScanner={() => setPublic(booth ? 'ticket' : 'scanner')}
+        onScanner={() => navigatePublic(booth ? 'ticket' : 'scanner')}
         onJoin={(b) => {
           select(b)
-          setPublic('ticket')
+          navigatePublic('ticket')
         }}
         onLeave={() => {
           select(null)
@@ -141,25 +214,25 @@ export default function App() {
   return (
     <AuthLayout view={view} onHome={home}>
       {view === 'login' ? (
-        <Login onNavigate={set} onLogin={session} />
+        <Login onNavigate={auth} onLogin={handleLogin} />
       ) : view === 'register' ? (
-        <Register onNavigate={set} onLogin={session} />
+        <Register onNavigate={auth} onLogin={handleLogin} />
       ) : view === 'verify-email' ? (
         <VerifyEmail
           initialEmail={authLink.email}
           initialToken={authLink.token}
-          onLogin={session}
-          back={() => set('login')}
+          onLogin={handleLogin}
+          back={() => auth('login')}
         />
       ) : view === 'activate' ? (
         <StaffActivateAccount
           initialEmail={authLink.email}
           initialToken={authLink.token}
-          onLogin={session}
-          back={() => set('login')}
+          onLogin={handleLogin}
+          back={() => auth('login')}
         />
       ) : (
-        <Recovery view={view} onNavigate={set} />
+        <Recovery view={view} onNavigate={auth} />
       )}
     </AuthLayout>
   )
