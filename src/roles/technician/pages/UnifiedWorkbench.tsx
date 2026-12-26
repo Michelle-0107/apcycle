@@ -521,7 +521,7 @@ export function UnifiedWorkbench() {
               ) : (
                 filteredItems.map((item) => {
                   const sla = getLiveSlaMeta(item, nowMs)
-                  const activeTrack = item.tracks.slice(-1)[0]
+                  const activeTrack = item.activeRepairTrack
                   return (
                     <tr
                       key={item.id}

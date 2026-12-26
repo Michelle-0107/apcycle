@@ -67,25 +67,26 @@ export function OpsPoints() {
     PAYOUT: 'Payout (PAY)',
   }
 
-  const ledgerEntries = useMemo<(LedgerEntryView & { debitAccount?: string; creditAccount?: string })[]>(() => {
-    let running = available
-    return opsLedger.map((l, idx) => {
+  const ledgerEntries = useMemo<LedgerEntryView[]>(() => {
+    const sortedLedger = [...opsLedger].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    let runningUnits = units(available)
+    return sortedLedger.map((l) => {
       const payout = payouts.find((p) => p.id === l.ref)
       const isStake = l.type === 'STAKE_TOP_UP' || l.type === 'NO_SHOW_PENALTY' || l.type === 'STAKE_RESET'
       const deduction = ['NO_SHOW_PENALTY', 'WEEKLY_MISS', 'PAYOUT'].includes(l.type)
-      const delta = deduction ? -l.amount : l.amount
-      const afterBalance = running
-      const beforeBalance = isStake ? running : running - delta
-      if (!isStake) running = beforeBalance
+      const deltaUnits = deduction ? -units(l.amount) : units(l.amount)
+      const afterUnits = runningUnits
+      const beforeUnits = isStake ? runningUnits : runningUnits - deltaUnits
+      if (!isStake) runningUnits = beforeUnits
       return {
-        id: payout ? payout.id : `LED-${String(idx + 1).padStart(4, '0')}`,
+        id: l.id,
         eventLabel: l.type === 'PAYOUT' && l.ref ? l.ref : (LEDGER_LABELS[l.type] ?? l.type),
         info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status}` : ''}`,
         refId: l.ref ?? l.id.slice(0, 8),
         at: l.at,
-        delta,
-        beforeBalance,
-        afterBalance,
+        delta: deltaUnits / 100,
+        beforeBalance: beforeUnits / 100,
+        afterBalance: afterUnits / 100,
         status: payout ? payout.status : isStake ? 'STAKE' : 'POSTED',
         actor: l.userId,
         isPayout: Boolean(payout),
@@ -168,7 +169,9 @@ export function OpsPoints() {
     setTypeFilter('All')
   }
 
-  const remainingAfterRedeem = canRedeem ? Math.max(0, available - amount) : available
+  const remainingAfterRedeem = canRedeem
+    ? Math.max(0, units(available) - units(amount)) / 100
+    : available
   const redeemError =
     trimmedRedeem !== '' && !canRedeem
       ? `Enter an amount between 0.01 and ${available.toFixed(2)} pts (up to 2 decimal places).`

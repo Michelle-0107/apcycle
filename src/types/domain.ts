@@ -1,7 +1,6 @@
 export type ISODateString = string
 export type TierName = 'Bronze' | 'Silver' | 'Gold'
 export type UserRole = 'ADMIN' | 'COLLECTOR' | 'TECHNICIAN' | 'CAMPUS_USER'
-export type AccountStatus = 'INVITED' | 'ACTIVE' | 'DEACTIVATED' | 'SUSPENDED' | 'BANNED'
 export type ISO = string
 export type EmailPurpose =
   | 'SIGNUP_VERIFICATION'
@@ -53,7 +52,7 @@ export const categories = [
 ] as const
 export type Category = (typeof categories)[number]
 export type SizeTier = 'SMALL' | 'MEDIUM' | 'LARGE'
-export type ItemStatus =
+type ItemStatus =
   | 'RECEIVED'
   | 'HANDOVER_SUBMITTED'
   | 'INSPECTING'

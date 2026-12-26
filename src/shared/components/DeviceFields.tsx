@@ -1,5 +1,5 @@
-import { categories, type Device, type SizeTier, type Category } from '@/types'
-import { form, field, str } from '@/shared/components/Controls'
+import { categories, type Device, type SizeTier } from '@/types'
+import { form, field } from '@/shared/components/Controls'
 export const SIZE_TIER_LABELS: Record<SizeTier, string> = {
   SMALL: 'Small · ≤ 10 × 10 cm',
   MEDIUM: 'Medium · ≤ 30 × 30 cm',
@@ -51,11 +51,4 @@ export function DeviceFields({ device, index = 0 }: { device?: Device; index?: n
       </label>
     </div>
   )
-}
-export function readDevice(f: FormData, index = 0): Device {
-  return {
-    category: str(f, 'category' + index) as Category,
-    sizeTier: str(f, 'size' + index) as SizeTier,
-    model: str(f, 'model' + index),
-  }
 }

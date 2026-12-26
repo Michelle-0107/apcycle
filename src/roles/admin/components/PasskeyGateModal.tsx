@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { ShieldAlert, Lock, KeyRound } from 'lucide-react'
+import { mockMode } from '@/services'
+import { useWorkspace } from '@/state/AppContext'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 
-const LOCKOUT_KEY = 'apcycle_admin_passkey_state'
 const MAX_ATTEMPTS = 5
 const LOCKOUT_MS = 30 * 60 * 1000
 
@@ -13,9 +14,13 @@ interface LockState {
   lockedUntil: number
 }
 
-function readLockState(): LockState {
+function getLockoutKey(userId: string) {
+  return `apcycle_admin_passkey_state_${mockMode ? 'mock' : 'api'}_${userId}`
+}
+
+function readLockState(storageKey: string): LockState {
   try {
-    const raw = localStorage.getItem(LOCKOUT_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (!raw) return { failures: 0, lockedUntil: 0 }
     return JSON.parse(raw) as LockState
   } catch {
@@ -23,9 +28,9 @@ function readLockState(): LockState {
   }
 }
 
-function writeLockState(state: LockState) {
+function writeLockState(storageKey: string, state: LockState) {
   try {
-    localStorage.setItem(LOCKOUT_KEY, JSON.stringify(state))
+    localStorage.setItem(storageKey, JSON.stringify(state))
   } catch {
     // ignore storage quota errors
   }
@@ -48,12 +53,18 @@ export function PasskeyGateModal({
   onCancel: () => void
   onSubmit: (payload: { reason: string; passkey: string }) => Promise<boolean | string | void>
 }) {
+  const workspace = useWorkspace()
+  const lockoutKey = getLockoutKey(workspace?.data.me.id ?? 'anonymous')
   const [reason, setReason] = useState('')
   const [passkey, setPasskey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [lockState, setLockState] = useState<LockState>(() => readLockState())
+  const [lockState, setLockState] = useState<LockState>(() => readLockState(lockoutKey))
   const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    setLockState(readLockState(lockoutKey))
+  }, [lockoutKey])
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -81,13 +92,13 @@ export function PasskeyGateModal({
     try {
       const res = await onSubmit({ reason: reason.trim(), passkey })
       if (res === true || res === undefined) {
-        writeLockState({ failures: 0, lockedUntil: 0 })
+        writeLockState(lockoutKey, { failures: 0, lockedUntil: 0 })
         return
       }
       const msg = typeof res === 'string' ? res : 'Invalid passkey.'
       if (/locked/i.test(msg)) {
         const next = { failures: MAX_ATTEMPTS, lockedUntil: Date.now() + LOCKOUT_MS }
-        writeLockState(next)
+        writeLockState(lockoutKey, next)
         setLockState(next)
         setError('Passkey locked for 30 minutes due to 5 failed attempts.')
       } else if (/passkey/i.test(msg)) {
@@ -96,7 +107,7 @@ export function PasskeyGateModal({
           nextFailures >= MAX_ATTEMPTS
             ? { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
             : { failures: nextFailures, lockedUntil: 0 }
-        writeLockState(next)
+        writeLockState(lockoutKey, next)
         setLockState(next)
         setError(
           next.lockedUntil > Date.now()
@@ -112,7 +123,7 @@ export function PasskeyGateModal({
       const msg = (err as Error).message || 'Verification failed.'
       if (/locked/i.test(msg)) {
         const next = { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
-        writeLockState(next)
+        writeLockState(lockoutKey, next)
         setLockState(next)
       } else if (/passkey/i.test(msg)) {
         const nextFailures = lockState.failures + 1
@@ -120,7 +131,7 @@ export function PasskeyGateModal({
           nextFailures >= MAX_ATTEMPTS
             ? { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
             : { failures: nextFailures, lockedUntil: 0 }
-        writeLockState(next)
+        writeLockState(lockoutKey, next)
         setLockState(next)
       }
       setError(msg)
@@ -189,7 +200,7 @@ export function PasskeyGateModal({
             setError('')
           }}
           placeholder="Enter admin passkey"
-          hint="Demo passkey: APCycle-Demo-2026"
+          hint={mockMode ? 'Demo passkey: APCycle-Demo-2026' : undefined}
         />
 
         {error && !isLocked && (

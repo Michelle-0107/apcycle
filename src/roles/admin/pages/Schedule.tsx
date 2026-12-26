@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
@@ -50,6 +50,40 @@ export function Schedule({
     }
   }, [])
 
+  const collectors = useMemo(
+    () => data.accounts.filter((a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE'),
+    [data.accounts],
+  )
+  const getEligibleCollectors = useCallback(
+    (slot: Slot) =>
+      collectors.filter((c) => {
+        if (c.id === slot.collectorId) return false
+        const cap = claimLimit(c.depositStakePts ?? 0)
+        if (cap <= 0) return false
+        const weekCount = data.slots.filter(
+          (y) => y.week === slot.week && y.collectorId === c.id && y.status !== 'TEMPORARILY_CLOSED',
+        ).length
+        return weekCount < cap
+      }),
+    [collectors, data.slots],
+  )
+  const resolveReplacementId = (eligible: typeof collectors) =>
+    eligible.some((c) => c.id === replacementId) ? replacementId : (eligible[0]?.id ?? '')
+
+  const openSlotDrawer = useCallback(
+    (s: Slot) => {
+      const eligible = getEligibleCollectors(s)
+      setReplacementId(eligible[0]?.id ?? '')
+      setDecision('ASSIGN')
+      setReason('')
+      if (s.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: s })
+      else if (s.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: s })
+      else if (s.status === 'TEMPORARILY_CLOSED') setDrawer({ kind: 'closure-log', slot: s })
+      else setDrawer({ kind: 'manage-slot', slot: s })
+    },
+    [getEligibleCollectors],
+  )
+
   useEffect(() => {
     if (!initialSlotId || consumedSlotRef.current === initialSlotId) return
     const target = data.slots.find((s) => s.id === initialSlotId)
@@ -57,12 +91,8 @@ export function Schedule({
     consumedSlotRef.current = initialSlotId
     const idx = weeks.indexOf(target.week)
     if (idx >= 0) setWeekIdx(idx)
-    if (target.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: target })
-    else if (target.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: target })
-    else if (target.status === 'TEMPORARILY_CLOSED')
-      setDrawer({ kind: 'closure-log', slot: target })
-    else setDrawer({ kind: 'manage-slot', slot: target })
-  }, [initialSlotId, data.slots, weeks])
+    openSlotDrawer(target)
+  }, [initialSlotId, data.slots, weeks, openSlotDrawer])
 
   const activeWeek = weeks[Math.min(weekIdx, weeks.length - 1)]
   const weekSlots = data.slots.filter((s) => s.week === activeWeek)
@@ -78,17 +108,6 @@ export function Schedule({
   const pendingDrops = weekSlots.filter((s) => s.status === 'PENDING_DROP').length
   const closed = weekSlots.filter((s) => s.status === 'TEMPORARILY_CLOSED').length
 
-  const collectors = data.accounts.filter((a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE')
-  const getEligibleCollectors = (slot: Slot) =>
-    collectors.filter((c) => {
-      if (c.id === slot.collectorId) return false
-      const cap = claimLimit(c.depositStakePts ?? 0)
-      if (cap <= 0) return false
-      const weekCount = data.slots.filter(
-        (y) => y.week === slot.week && y.collectorId === c.id && y.status !== 'TEMPORARILY_CLOSED',
-      ).length
-      return weekCount < cap
-    })
   const canReassignSlotWindow = (slot: Slot) => now < Date.parse(slot.start) + hour / 4
   const getCollectorWeekUsage = (slot: Slot, collectorId: string) =>
     data.slots.filter(
@@ -114,17 +133,6 @@ export function Schedule({
     }
     return true
   })
-
-  const openSlotDrawer = (s: Slot) => {
-    const eligible = getEligibleCollectors(s)
-    setReplacementId(eligible[0]?.id ?? '')
-    setDecision('ASSIGN')
-    setReason('')
-    if (s.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: s })
-    else if (s.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: s })
-    else if (s.status === 'TEMPORARILY_CLOSED') setDrawer({ kind: 'closure-log', slot: s })
-    else setDrawer({ kind: 'manage-slot', slot: s })
-  }
 
   return (
     <div className="space-y-5 max-w-[1156px]">
@@ -335,7 +343,8 @@ export function Schedule({
           drawer?.kind === 'closure-log' ? (() => {
             const eligible = getEligibleCollectors(drawer.slot)
             const inWindow = canReassignSlotWindow(drawer.slot)
-            const validChoice = eligible.some((c) => c.id === replacementId)
+            const selectedCollectorId = resolveReplacementId(eligible)
+            const validChoice = Boolean(selectedCollectorId)
             return (
             <>
               <button
@@ -353,7 +362,7 @@ export function Schedule({
                     await api.admin.schedule({
                       id: drawer.slot.id,
                       action: 'ASSIGN',
-                      collectorId: replacementId,
+                      collectorId: selectedCollectorId,
                       reason: reason.trim() || 'Emergency backup reassignment',
                     })
                     setDrawer(null)
@@ -369,7 +378,8 @@ export function Schedule({
           })() : drawer?.kind === 'review-drop' ? (() => {
             const eligible = getEligibleCollectors(drawer.slot)
             const inWindow = canReassignSlotWindow(drawer.slot)
-            const validAssign = inWindow && eligible.some((c) => c.id === replacementId)
+            const selectedCollectorId = resolveReplacementId(eligible)
+            const validAssign = inWindow && Boolean(selectedCollectorId)
             return (
             <>
               <button
@@ -388,12 +398,12 @@ export function Schedule({
                   (decision === 'REJECT' && !reason.trim())
                 }
                 onClick={() => {
-                  if (decision === 'ASSIGN' && (!canReassignSlotWindow(drawer.slot) || !getEligibleCollectors(drawer.slot).some((c) => c.id === replacementId))) return
+                  if (decision === 'ASSIGN' && (!canReassignSlotWindow(drawer.slot) || !selectedCollectorId)) return
                   void run(async () => {
                     await api.admin.schedule({
                       id: drawer.slot.id,
                       action: decision,
-                      collectorId: decision === 'ASSIGN' ? replacementId : undefined,
+                      collectorId: decision === 'ASSIGN' ? selectedCollectorId : undefined,
                       reason: reason.trim() || undefined,
                     })
                     setDrawer(null)
@@ -417,7 +427,8 @@ export function Schedule({
           })() : drawer ? (() => {
             const eligible = getEligibleCollectors(drawer.slot)
             const inWindow = canReassignSlotWindow(drawer.slot)
-            const validAssign = eligible.some((c) => c.id === replacementId)
+            const selectedCollectorId = resolveReplacementId(eligible)
+            const validAssign = Boolean(selectedCollectorId)
             return (
             <>
               <button
@@ -431,12 +442,12 @@ export function Schedule({
                 type="button"
                 disabled={pending || !locked || !inWindow || !validAssign}
                 onClick={() => {
-                  if (!canReassignSlotWindow(drawer.slot) || !getEligibleCollectors(drawer.slot).some((c) => c.id === replacementId)) return
+                  if (!canReassignSlotWindow(drawer.slot) || !selectedCollectorId) return
                   void run(async () => {
                     await api.admin.schedule({
                       id: drawer.slot.id,
                       action: 'ASSIGN',
-                      collectorId: replacementId,
+                      collectorId: selectedCollectorId,
                     })
                     setDrawer(null)
                   }, 'Collector assigned to slot')
@@ -502,7 +513,7 @@ export function Schedule({
                   Replacement Collector
                 </label>
                 <select
-                  value={replacementId}
+                  value={resolveReplacementId(eligible)}
                   disabled={eligible.length === 0}
                   onChange={(e) => setReplacementId(e.target.value)}
                   className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
@@ -575,7 +586,7 @@ export function Schedule({
                 Assign Collector
               </label>
               <select
-                value={replacementId}
+                value={resolveReplacementId(eligible)}
                 disabled={!locked || !inWindow || eligible.length === 0}
                 onChange={(e) => setReplacementId(e.target.value)}
                 className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
@@ -679,7 +690,7 @@ export function Schedule({
                   Backup Collector
                 </label>
                 <select
-                  value={replacementId}
+                  value={resolveReplacementId(eligible)}
                   disabled={!inWindow || eligible.length === 0}
                   onChange={(e) => setReplacementId(e.target.value)}
                   className="w-full h-[40px] rounded-[8px] border border-[#93C5FD] bg-white px-3 text-[13.5px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"

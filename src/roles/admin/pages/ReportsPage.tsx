@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import '@/shared/components/print.css'
+import { mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { isDemoModeEnabled as isDemoMode } from '@/lib/demoClock'
 import {
@@ -27,8 +28,8 @@ import {
   RPT_MONTH_SHORT,
   RPT_PERIOD_META,
   RPT_PLATFORM_START,
-  RPT_SIM_TODAY,
   RPT_WEEKDAYS,
+  getRptSimToday,
   rptAddDays,
   rptComputeNiceMax,
   rptDaysBetween,
@@ -226,27 +227,48 @@ function OutcomeDonutSvg({
   )
 }
 
+function getNextExportSeq(list: readonly ExportRecord[]): number {
+  let maxSeq = 0
+  for (const rec of list) {
+    const match = /-(\d+)$/.exec(rec.id)
+    if (match) maxSeq = Math.max(maxSeq, Number(match[1]))
+  }
+  return maxSeq + 1
+}
+
 export function ReportsPage() {
   const { data } = useWorkspace()
+  const [demoMode, setDemoMode] = useState(() => mockMode && isDemoMode())
+  const [, setClockTick] = useState(0)
   const [period, setPeriod] = useState<ReportPeriod>('Monthly')
-  const [selectedMonth, setSelectedMonth] = useState({ year: 2026, month: 10 })
-  const [selectedYear, setSelectedYear] = useState(2026)
-  const [selectedWeekStart, setSelectedWeekStart] = useState(() => new Date(2026, 10, 2))
-  const [customStart, setCustomStart] = useState(() => rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -6)))
-  const [customEnd, setCustomEnd] = useState(() => rptFormatYMD(RPT_SIM_TODAY))
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const t = getRptSimToday()
+    return { year: t.getFullYear(), month: t.getMonth() }
+  })
+  const [selectedYear, setSelectedYear] = useState(() => getRptSimToday().getFullYear())
+  const [selectedWeekStart, setSelectedWeekStart] = useState(() => rptGetMonday(getRptSimToday()))
+  const [customStart, setCustomStart] = useState(() =>
+    rptFormatYMD(rptAddDays(getRptSimToday(), -6)),
+  )
+  const [customEnd, setCustomEnd] = useState(() => rptFormatYMD(getRptSimToday()))
   const [customCalTarget, setCustomCalTarget] = useState<'start' | 'end'>('start')
-  const [pickerYearView, setPickerYearView] = useState(2026)
-  const [calViewMonth, setCalViewMonth] = useState({ year: 2026, month: 11 })
+  const [pickerYearView, setPickerYearView] = useState(() => getRptSimToday().getFullYear())
+  const [calViewMonth, setCalViewMonth] = useState(() => {
+    const t = getRptSimToday()
+    return { year: t.getFullYear(), month: t.getMonth() }
+  })
   const [genError, setGenError] = useState<string | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
 
   const [openMenu, setOpenMenu] = useState<'period' | 'context' | 'custom' | null>(null)
   const [exports, setExports] = useState<ExportRecord[]>(() =>
-    isDemoMode() ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : [],
+    mockMode && isDemoMode() ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : [],
   )
-  const [nextSeq, setNextSeq] = useState(65)
+  const [nextSeq, setNextSeq] = useState(() =>
+    mockMode && isDemoMode() ? getNextExportSeq(RPT_INITIAL_EXPORTS) : 1,
+  )
   const [historyMode, setHistoryMode] = useState<'ready' | 'loading' | 'empty' | 'error'>(() =>
-    isDemoMode() ? 'ready' : 'empty',
+    mockMode && isDemoMode() ? 'ready' : 'empty',
   )
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -263,17 +285,57 @@ export function ReportsPage() {
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null)
 
   const genRef = useRef<HTMLDivElement>(null)
+  const exportsRef = useRef(exports)
+  exportsRef.current = exports
+  const nextSeqRef = useRef(nextSeq)
+  nextSeqRef.current = nextSeq
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
   const pageSize = 4
+
+  const today = getRptSimToday()
+  const maxYear = Math.max(today.getFullYear(), new Date(Date.now()).getFullYear())
+  const selectableYears = Array.from(
+    { length: Math.max(1, maxYear - 2022 + 1) },
+    (_, i) => maxYear - i,
+  )
+
+  const scheduleTimeout = (fn: () => void, ms: number) => {
+    const handle = setTimeout(() => {
+      timersRef.current.delete(handle)
+      fn()
+    }, ms)
+    timersRef.current.add(handle)
+    return handle
+  }
+
+  useEffect(() => {
+    const timers = timersRef.current
+    return () => {
+      timers.forEach((h) => clearTimeout(h))
+      timers.clear()
+    }
+  }, [])
 
   useEffect(() => {
     const syncDemo = () => {
-      const demo = isDemoMode()
-      setExports(demo ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : [])
+      const demo = mockMode && isDemoMode()
+      const initial = demo ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : []
+      const next = demo ? getNextExportSeq(initial) : 1
+      setDemoMode(demo)
+      setExports(initial)
+      nextSeqRef.current = next
+      setNextSeq(next)
       setHistoryMode(demo ? 'ready' : 'empty')
       setCurrentPage(1)
+      if (!demo) setAuditOpen(false)
     }
+    const syncClock = () => setClockTick((t) => t + 1)
     window.addEventListener('apcycle-demo', syncDemo)
-    return () => window.removeEventListener('apcycle-demo', syncDemo)
+    window.addEventListener('apcycle-clock', syncClock)
+    return () => {
+      window.removeEventListener('apcycle-demo', syncDemo)
+      window.removeEventListener('apcycle-clock', syncClock)
+    }
   }, [])
 
   useEffect(() => {
@@ -332,7 +394,7 @@ export function ReportsPage() {
     if (period === 'Weekly') {
       const s = rptGetMonday(selectedWeekStart)
       const e = rptAddDays(s, 6)
-      const capped = e > RPT_SIM_TODAY ? RPT_SIM_TODAY : e
+      const capped = e > today ? today : e
       const sameMonth =
         s.getMonth() === capped.getMonth() && s.getFullYear() === capped.getFullYear()
       const shortWeek = sameMonth
@@ -350,8 +412,8 @@ export function ReportsPage() {
       return {
         start: 'First record',
         end: 'Today',
-        label: 'All-Time (2023–26)',
-        display: `01 Jan 2023 – ${rptFormatShortDisplay(RPT_SIM_TODAY)}`,
+        label: `All-Time (2023–${String(today.getFullYear()).slice(-2)})`,
+        display: `01 Jan 2023 – ${rptFormatShortDisplay(today)}`,
         shortWeek: '',
       }
     }
@@ -373,11 +435,12 @@ export function ReportsPage() {
   }
 
   const validateCustom = (sStr: string, eStr: string) => {
+    const liveToday = getRptSimToday()
     const s = rptParseYMD(sStr)
     const e = rptParseYMD(eStr)
     if (!s || !e) return 'Select both a start date and an end date.'
     if (s > e) return 'Start Date cannot be later than End Date.'
-    if (e > RPT_SIM_TODAY) return `End Date must be on or before ${rptFormatShortDisplay(RPT_SIM_TODAY)} (MYT).`
+    if (e > liveToday) return `End Date must be on or before ${rptFormatShortDisplay(liveToday)} (MYT).`
     const span = rptDaysBetween(sStr, eStr)
     if (span > 366) return `${span} days exceeds the 366-day limit. Choose All-Time or Yearly.`
     return null
@@ -388,28 +451,35 @@ export function ReportsPage() {
   const executeGenerate = (range = activeRange) => {
     setModal(null)
     setIsGenerating(true)
-    setTimeout(() => {
-      const newId = `EXP-2026-0${nextSeq}`
-      setNextSeq((n) => n + 1)
-      const now = new Date()
-      const newRec = rptBuildExportFromItems(data.items, {
-        id: newId,
-        periodType: period,
-        periodLabel: range.label,
-        dateStart: range.start === 'First record' ? '2023-01-01' : range.start,
-        dateEnd: range.end === 'Today' ? rptFormatYMD(RPT_SIM_TODAY) : range.end,
-        dateDisplay: range.display,
-        requestedBy: data.me.name,
-        requestedAt: `${rptPad2(RPT_SIM_TODAY.getDate())} ${RPT_MONTH_SHORT[RPT_SIM_TODAY.getMonth()]}, ${rptPad2(now.getHours())}:${rptPad2(now.getMinutes())}`,
-        status: 'In Progress',
-        progress: 22,
-      })
+    scheduleTimeout(() => {
+      const liveToday = getRptSimToday()
+      const seq = Math.max(nextSeqRef.current, getNextExportSeq(exportsRef.current))
+      nextSeqRef.current = seq + 1
+      setNextSeq(seq + 1)
+      const newId = `EXP-${liveToday.getFullYear()}-${String(seq).padStart(3, '0')}`
+      const now = new Date(Date.now())
+      const newRec = rptBuildExportFromItems(
+        data.items,
+        {
+          id: newId,
+          periodType: period,
+          periodLabel: range.label,
+          dateStart: range.start === 'First record' ? '2023-01-01' : range.start,
+          dateEnd: range.end === 'Today' ? rptFormatYMD(liveToday) : range.end,
+          dateDisplay: range.display,
+          requestedBy: data.me.name,
+          requestedAt: `${rptPad2(liveToday.getDate())} ${RPT_MONTH_SHORT[liveToday.getMonth()]}, ${rptPad2(now.getHours())}:${rptPad2(now.getMinutes())}`,
+          status: 'In Progress',
+          progress: 22,
+        },
+        data.batches,
+      )
       setExports((prev) => [newRec, ...prev])
       setHistoryMode('ready')
       setCurrentPage(1)
       setIsGenerating(false)
       showToast('info', `${newId} queued.`)
-      setTimeout(() => {
+      scheduleTimeout(() => {
         setExports((prev) =>
           prev.map((x) =>
             x.id === newId && x.status === 'In Progress'
@@ -455,18 +525,30 @@ export function ReportsPage() {
     setActivePreset(preset)
 
     if (preset === 'normal') {
+      const liveToday = getRptSimToday()
       setPeriod('Monthly')
-      setSelectedMonth({ year: 2026, month: 10 })
+      setSelectedMonth({ year: liveToday.getFullYear(), month: liveToday.getMonth() })
       setDrawerOpen(false)
+      if (demoMode && exportsRef.current.length === 0) {
+        const restored = RPT_INITIAL_EXPORTS.map((x) => ({ ...x }))
+        setExports(restored)
+        const next = getNextExportSeq(restored)
+        nextSeqRef.current = next
+        setNextSeq(next)
+        setHistoryMode('ready')
+      } else if (exportsRef.current.length === 0) {
+        setHistoryMode('empty')
+      }
     } else if (preset === 'charts') {
       setDrawerExportId('EXP-2026-064')
       setDrawerMode('ready')
       setDrawerOpen(true)
     } else if (preset === 'custom-error') {
+      const liveToday = getRptSimToday()
       setDrawerOpen(false)
       setPeriod('Custom')
-      const errStart = rptFormatYMD(RPT_SIM_TODAY)
-      const errEnd = rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -6))
+      const errStart = rptFormatYMD(liveToday)
+      const errEnd = rptFormatYMD(rptAddDays(liveToday, -6))
       setCustomStart(errStart)
       setCustomEnd(errEnd)
       setGenError(validateCustom(errStart, errEnd))
@@ -519,7 +601,7 @@ export function ReportsPage() {
       ),
     )
     showToast('info', `Retrying ${id}...`)
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setExports((prev) =>
         prev.map((x) => (x.id === id && x.status === 'Retrying' ? { ...x, status: 'Completed' } : x)),
       )
@@ -530,14 +612,15 @@ export function ReportsPage() {
   const regenerateExport = (id: string) => {
     setExports((prev) => prev.map((x) => (x.id === id ? { ...x, status: 'In Progress' } : x)))
     showToast('info', `Regenerating ${id}...`)
-    setTimeout(() => {
+    scheduleTimeout(() => {
+      const liveToday = getRptSimToday()
       setExports((prev) =>
         prev.map((x) =>
           x.id === id && x.status === 'In Progress'
             ? {
                 ...x,
                 status: 'Completed',
-                requestedAt: `${rptPad2(RPT_SIM_TODAY.getDate())} ${RPT_MONTH_SHORT[RPT_SIM_TODAY.getMonth()]}, Just now`,
+                requestedAt: `${rptPad2(liveToday.getDate())} ${RPT_MONTH_SHORT[liveToday.getMonth()]}, Just now`,
               }
             : x,
         ),
@@ -549,9 +632,9 @@ export function ReportsPage() {
   const triggerRefresh = () => {
     setRefreshing(true)
     setHistoryMode('loading')
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setRefreshing(false)
-      setHistoryMode('ready')
+      setHistoryMode(exportsRef.current.length === 0 ? 'empty' : 'ready')
       setActivePreset('normal')
       showToast('info', 'Export history refreshed.')
     }, 650)
@@ -783,41 +866,45 @@ export function ReportsPage() {
               Reports &amp; Export
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={() => setAuditOpen(true)}
-            className="px-2.5 py-1.5 text-[11.5px] font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 whitespace-nowrap inline-flex items-center gap-1.5 transition"
-          >
-            <ClipboardCheck className="w-3.5 h-3.5" />
-            State Catalog (17)
-          </button>
+          {demoMode && (
+            <button
+              type="button"
+              onClick={() => setAuditOpen(true)}
+              className="px-2.5 py-1.5 text-[11.5px] font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 whitespace-nowrap inline-flex items-center gap-1.5 transition"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              State Catalog (17)
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <span className="text-[10.5px] uppercase tracking-wider text-slate-400 font-semibold mr-1 shrink-0">
-            States:
-          </span>
-          {presets.map((p) => {
-            const active = activePreset === p.key
-            const cls = active
-              ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
-              : p.tone === 'emerald'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : p.tone === 'amber'
-                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-            return (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => applyPreset(p.key)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border whitespace-nowrap transition ${cls}`}
-              >
-                {p.label}
-              </button>
-            )
-          })}
-        </div>
+        {demoMode && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="text-[10.5px] uppercase tracking-wider text-slate-400 font-semibold mr-1 shrink-0">
+              States:
+            </span>
+            {presets.map((p) => {
+              const active = activePreset === p.key
+              const cls = active
+                ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                : p.tone === 'emerald'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : p.tone === 'amber'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => applyPreset(p.key)}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border whitespace-nowrap transition ${cls}`}
+                >
+                  {p.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* CARD 1: GENERATE NEW EXPORT */}
@@ -918,8 +1005,8 @@ export function ReportsPage() {
                     <span className="text-[13px] font-bold text-[#0F172A]">{pickerYearView}</span>
                     <button
                       type="button"
-                      disabled={pickerYearView >= 2026}
-                      onClick={() => setPickerYearView((y) => Math.min(2026, y + 1))}
+                      disabled={pickerYearView >= maxYear}
+                      onClick={() => setPickerYearView((y) => Math.min(maxYear, y + 1))}
                       className="p-1 rounded-md hover:bg-slate-100 text-slate-600 disabled:text-slate-300"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -931,9 +1018,9 @@ export function ReportsPage() {
                         selectedMonth.year === pickerYearView && selectedMonth.month === idx
                       const dis =
                         pickerYearView < 2023 ||
-                        pickerYearView > RPT_SIM_TODAY.getFullYear() ||
-                        (pickerYearView === RPT_SIM_TODAY.getFullYear() &&
-                          idx > RPT_SIM_TODAY.getMonth())
+                        pickerYearView > today.getFullYear() ||
+                        (pickerYearView === today.getFullYear() &&
+                          idx > today.getMonth())
                       return (
                         <button
                           key={name}
@@ -967,7 +1054,7 @@ export function ReportsPage() {
                   <div className="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 mb-1">
                     Select year
                   </div>
-                  {[2026, 2025, 2024, 2023, 2022].map((y) => {
+                  {selectableYears.map((y) => {
                     const dis = y < 2023
                     const active = selectedYear === y
                     return (
@@ -1025,7 +1112,7 @@ export function ReportsPage() {
                       onClick={() =>
                         setCalViewMonth((v) =>
                           v.month === 11
-                            ? { year: Math.min(2026, v.year + 1), month: 0 }
+                            ? { year: Math.min(maxYear, v.year + 1), month: 0 }
                             : { year: v.year, month: v.month + 1 },
                         )
                       }
@@ -1045,7 +1132,7 @@ export function ReportsPage() {
                     {[0, 1, 2, 3, 4, 5].map((w) => {
                       const wkStart = calCells[w * 7]
                       const wkEnd = calCells[w * 7 + 6]
-                      const dis = wkStart > RPT_SIM_TODAY || wkEnd < RPT_PLATFORM_START
+                      const dis = wkStart > today || wkEnd < RPT_PLATFORM_START
                       const sel = rptSameDay(wkStart, rptGetMonday(selectedWeekStart))
                       return (
                         <button
@@ -1089,7 +1176,7 @@ export function ReportsPage() {
                     })}
                   </div>
                   <div className="mt-2.5 pt-2 border-t border-slate-100 text-[10.5px] text-slate-400">
-                    Latest available date · {rptFormatShortDisplay(RPT_SIM_TODAY)} (MYT)
+                    Latest available date · {rptFormatShortDisplay(today)} (MYT)
                   </div>
                 </div>
               )}
@@ -1188,7 +1275,7 @@ export function ReportsPage() {
                     onClick={() =>
                       setCalViewMonth((v) =>
                         v.month === 11
-                          ? { year: Math.min(2026, v.year + 1), month: 0 }
+                          ? { year: Math.min(maxYear, v.year + 1), month: 0 }
                           : { year: v.year, month: v.month + 1 },
                       )
                     }
@@ -1209,7 +1296,7 @@ export function ReportsPage() {
                     const ymd = rptFormatYMD(dt)
                     const sDt = rptParseYMD(customStart)
                     const eDt = rptParseYMD(customEnd)
-                    const dis = dt < RPT_PLATFORM_START || dt > RPT_SIM_TODAY
+                    const dis = dt < RPT_PLATFORM_START || dt > today
                     const isEdge = rptSameDay(dt, sDt) || rptSameDay(dt, eDt)
                     const inRange = Boolean(sDt && eDt && sDt <= eDt && dt > sDt && dt < eDt)
                     return (
@@ -1253,8 +1340,8 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        const s = rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -6))
-                        const e = rptFormatYMD(RPT_SIM_TODAY)
+                        const s = rptFormatYMD(rptAddDays(today, -6))
+                        const e = rptFormatYMD(today)
                         setCustomStart(s)
                         setCustomEnd(e)
                         setGenError(null)
@@ -1267,8 +1354,8 @@ export function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        const s = rptFormatYMD(rptAddDays(RPT_SIM_TODAY, -29))
-                        const e = rptFormatYMD(RPT_SIM_TODAY)
+                        const s = rptFormatYMD(rptAddDays(today, -29))
+                        const e = rptFormatYMD(today)
                         setCustomStart(s)
                         setCustomEnd(e)
                         setGenError(null)
@@ -1395,7 +1482,7 @@ export function ReportsPage() {
               </div>
             ))}
           </div>
-        ) : historyMode === 'empty' ? (
+        ) : historyMode === 'empty' || (historyMode === 'ready' && exports.length === 0 && !q) ? (
           <div className="px-6 py-12 text-center">
             <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
               <FileText className="w-6 h-6" />
@@ -1405,13 +1492,15 @@ export function ReportsPage() {
               Choose a report period and select Generate PDF Export to create your first
               sustainability report.
             </p>
-            <button
-              type="button"
-              onClick={() => applyPreset('normal')}
-              className="mt-4 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12.5px] font-semibold"
-            >
-              Restore sample history
-            </button>
+            {demoMode && (
+              <button
+                type="button"
+                onClick={() => applyPreset('normal')}
+                className="mt-4 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[12.5px] font-semibold"
+              >
+                Restore sample history
+              </button>
+            )}
           </div>
         ) : historyMode === 'error' ? (
           <div className="px-6 py-12 text-center">
@@ -1512,7 +1601,7 @@ export function ReportsPage() {
         {/* Pagination */}
         <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[12px] text-slate-500">
           <span className="tnum">
-            {historyMode === 'empty'
+            {historyMode === 'empty' || (historyMode === 'ready' && exports.length === 0 && !q)
               ? '0 exports'
               : historyMode === 'error'
                 ? 'Connection interrupted'
@@ -1525,7 +1614,7 @@ export function ReportsPage() {
                     </>
                   )}
           </span>
-          {historyMode === 'ready' && filtered.length > 0 && !searchQuery.trim() && (
+          {historyMode === 'ready' && totalPages > 1 && (
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -1798,7 +1887,7 @@ export function ReportsPage() {
                   const target = drawerRec
                   setDrawerOpen(false)
                   setPreviewRec(target)
-                  setTimeout(() => window.print(), 120)
+                  scheduleTimeout(() => window.print(), 120)
                 }}
                 className="flex-1 h-10 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
               >
@@ -1991,7 +2080,7 @@ export function ReportsPage() {
       )}
 
       {/* STATE CATALOG MODAL */}
-      {auditOpen && (
+      {demoMode && auditOpen && (
         <div
           className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4"
           onClick={() => setAuditOpen(false)}

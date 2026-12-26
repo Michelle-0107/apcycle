@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, Boxes, Image as ImageIcon, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react'
+import { AlertTriangle, Image as ImageIcon, RotateCcw, ShieldCheck, X } from 'lucide-react'
 
 export type Tone = 'stage' | 'slate' | 'blue' | 'indigo' | 'amber' | 'emerald' | 'red'
 
@@ -38,7 +38,7 @@ export function APCycleLogo({ size = 36 }: { size?: number }) {
   )
 }
 
-export const focusLayers: HTMLElement[] = []
+const focusLayers: HTMLElement[] = []
 
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: () => void) {
   const onEscapeRef = useRef(onEscape)
@@ -190,20 +190,6 @@ export function ItemThumbnail({
       >
         <path d={categoryPaths[category] || categoryPaths['E-Waste']} />
       </svg>
-    </span>
-  )
-}
-
-export function BoxPill({ isHazardous }: { isHazardous: boolean }) {
-  const Icon = isHazardous ? ShieldAlert : Boxes
-  return (
-    <span
-      className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[12px] font-semibold leading-none whitespace-nowrap tabular-nums ${
-        isHazardous ? TONE_CLASSES.red : TONE_CLASSES.blue
-      }`}
-    >
-      <Icon className="w-3 h-3 shrink-0" />
-      {isHazardous ? 'Fireproof Box' : 'Normal Box'}
     </span>
   )
 }

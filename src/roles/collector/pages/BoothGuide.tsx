@@ -30,7 +30,7 @@ const sections = [
     '60-second skip lock: Each called visitor locks Skip for 60 seconds. Pausing the booth preserves the exact remaining milliseconds.',
     'Priority rotation (3 skips max): Skips 1 and 2 rotate behind the first Normal visitor and any consecutive Priority visitors there (or the back if none). Skip 3 issues a no-show, +1 strike, and Normal queue opt-in.',
     'Normal walk-ins: Registered APU users (2 skips max) move to the back once, then get +1 strike and a 5-minute account cooldown. Guests leave on skip 1 with a registration prompt and 5-minute browser cooldown (0 strikes).',
-    'Strike expiry & penalties: Each strike expires individually after 6 months. Strike 3 freezes the user in read-only mode until Admin unsuspends (keeping all 3 strikes). Strike 5 permanently bans the account.',
+    'Strike expiry & penalties: All active strikes reset together 6 months after the latest strike (or unsuspension date; clock paused during suspension). Strike 3 freezes the user in read-only mode until Admin unsuspends (keeping all 3 strikes). Strike 5 permanently bans the account.',
     'No manual waiving: Automated queue strikes and cooldowns cannot be waived manually.',
   ],
 ]

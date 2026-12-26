@@ -2,29 +2,35 @@
 
 React + Vite + Tailwind CSS project.
 
+## Mandatory Reading Before Any UI/Styling Task
+
+Before making any UI/UX, layout, responsive, Tailwind styling, skeleton, or copy change, **you MUST read `docs/ui-guardrails.md`** (alongside `docs/styling-conventions.md`). It defines the frozen backend/data files (Zone A), high-risk mixed presentation files (Zone B), API contract integrity rules, zero-dead-code rules, and mandatory pre-completion verification gates.
+
 ## Project Structure
 
 This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
 
 - `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
 - `src/App.tsx` - Primary application component; routes between the public landing/queue flow (`src/features/public`), the auth flow (`src/features/auth`), and one of the four role apps (`src/roles/*`) based on signed-in role state
-- `src/index.css` - Global CSS entrypoint; declares `@layer theme, base, components, utilities;`, imports Tailwind's `theme.css`/`utilities.css` layers and `src/styles/base/foundation.css` into `layer(base)`
-- `src/types/` - Navigation/role types (`index.ts`, e.g. `Role`, `AuthView`, `CampusPage`) and shared domain types (`domain.ts`), re-exported via `@/types`
-- `src/data/` - Mock seed data backing the mock API (`seed.ts`, `tiers.ts`)
-- `src/services/` - Mock backend layer (`mockApi.ts`) standing in for real HTTP calls
-- `src/state/` - App-wide React context (`AppContext.tsx`)
-- `src/lib/` - Small framework-agnostic helpers (`format.ts`, `itemTone.ts`)
-- `src/features/auth/` - Sign-in/sign-up flow shown before a role is chosen (`AuthLayout.tsx`, `Login.tsx`, `Register.tsx`, `Recovery.tsx`, `SuccessScreen.tsx`)
-- `src/features/public/` - Public landing page, guest QR scanner, and guest queue ticket flow (`PublicPages.tsx`, `PublicChrome.tsx`, `LandingPage.tsx`, `GuestScanner.tsx`, `GuestQueueTicket.tsx`, `booths.ts`, `classNames.ts`)
-- `src/roles/<role>/` - One folder per role (`admin`, `campus-user`, `collector`, `technician`), each with its own `*App.tsx` entry point, `components/`, `pages/`, and a role-scoped `data.ts`; `admin`, `collector`, and `technician` also have their own `types.ts` (`campus-user` imports its types from `@/types` instead)
-- `src/shared/components/` - Reusable UI building blocks used across features and roles (`Button.tsx`, `Card.tsx`, `Modal.tsx`, `PageHeading.tsx`, etc.)
+- `src/index.css` - Global CSS entrypoint; declares `@layer theme, base, components, utilities;`, imports Tailwind's `theme.css`/`utilities.css` layers, `@fontsource-variable/plus-jakarta-sans`, and `src/styles/base/foundation.css` into `layer(base)`
+- `src/types/` - Navigation/role types (`index.ts`, e.g. `Role`, `AuthView`) and canonical v3 domain types (`domain.ts`), re-exported via `@/types`
+- `src/data/` - Browser-persisted mock seed database (`mockDb.ts`), demo scenario presets (`demoScenarios.ts`), and lifetime Eco-Points tier thresholds (`tiers.ts`)
+- `src/services/` - API contract (`contract.ts`), live fetch/SSE HTTP client (`httpApi.ts`), browser-persisted mock backend (`mockApi.ts`), and mode-switching entrypoint (`index.ts`, controlled by `VITE_DATA_MODE`)
+- `src/state/` - App-wide React `Workspace` context (`AppContext.tsx`) managing dashboard state, `run()`/`refresh()`, and realtime `watchQueue` subscriptions
+- `src/lib/` - Framework-agnostic helpers (`demoClock.ts`, `format.ts`, `image.ts`, `itemTone.ts`, `reporting.ts`, `urlState.ts`)
+- `src/features/auth/` - Auth flow shown before a role session is active (`AuthLayout.tsx`, `AuthFormSkeleton.tsx`, `Login.tsx`, `Register.tsx`, `Recovery.tsx`, `VerifyEmail.tsx`, `StaffActivateAccount.tsx`)
+- `src/features/public/` - Public landing page, guest QR scanner, guest queue ticket flow, and skeletons (`PublicPages.tsx`, `PublicChrome.tsx`, `LandingPage.tsx`, `GuestScanner.tsx`, `GuestQueueTicket.tsx`, `booths.ts`, `classNames.ts`, `skeletons.tsx`)
+- `src/roles/<role>/` - One folder per role (`admin`, `campus-user`, `collector`, `technician`), each with its own `*App.tsx` entry point and `pages/`; `admin` also includes a role-scoped `components/` folder (`AdminBadges.tsx`, `AdminDrawer.tsx`, `adminMetrics.ts`, `PasskeyGateModal.tsx`, `reportUtils.ts`). All roles import domain types from `@/types` and workspace/API helpers from `@/state/AppContext` and `@/services`
+- `src/shared/components/` - Reusable UI building blocks used across features and roles (`AppShell.tsx`, `Button.tsx`, `Card.tsx`, `CenteredModal.tsx`, `OverlaySheet.tsx`, `ConfirmDialog.tsx`, `Modal.tsx`, `OpsPoints.tsx`, `BatchArtifacts.tsx`, `DemoControl.tsx`, `StaffUserMenu.tsx`, `skeletons/`, etc.)
 - `src/shared/config/` - Shared static configuration (`roleDetails.tsx`)
 - `src/styles/` - Contains `base/foundation.css` (design tokens, base element resets, keyframes, and shared base rules), imported into `layer(base)` from `src/index.css`
+- `scripts/` - Contract check and verification scripts (`api-contract.mjs`, `smoke.mjs`, `browser.mjs`)
+- `docs/` - Repository governance and technical documentation (`ui-guardrails.md`, `api-contract.md`, `data-layer.md`, `styling-conventions.md`, `code-conventions.md`, `formatting.md`)
 - `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
-- `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
+- `package.json` - Project dependencies and scripts (`dev`, `build`, `preview`, `format`, `typecheck`, `contract`, `test:smoke`, `test:browser`)
 - `vite.config.ts` - Vite configuration with React and Tailwind CSS v4 plugins plus the `@` alias (`@` → `./src`)
 
-Imports that cross from one top-level `src/` folder into another (e.g. a file under `src/roles/**` or `src/features/**` reaching into `shared/`, `types/`, `state/`, `lib/`, or `services/`) use the `@` alias, e.g. `@/shared/components/Button`. Imports within the same role or feature folder (e.g. `../data`, `./types`) stay relative. See `docs/code-conventions.md` for the full alias rule, the `noUnusedLocals`/`noUnusedParameters` tsconfig policy, and why `tsconfig.json` has no `baseUrl`.
+Imports that cross from one top-level `src/` folder into another (e.g. a file under `src/roles/**` or `src/features/**` reaching into `shared/`, `types/`, `state/`, `lib/`, or `services/`) use the `@` alias, e.g. `@/shared/components/Button`. Imports within the same role or feature folder (e.g. `../components/AdminDrawer`, `./DashboardPage`) stay relative. See `docs/code-conventions.md` for the full alias rule, the `noUnusedLocals`/`noUnusedParameters` tsconfig policy, and why `tsconfig.json` has no `baseUrl`.
 
 ## Dependencies
 

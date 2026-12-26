@@ -99,7 +99,7 @@ export function AccountDetailPage({
   onBack: () => void
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, refresh, pending } = useWorkspace()
   const [auditOpen, setAuditOpen] = useState(false)
   const [techStageTab, setTechStageTab] = useState<string | null>(null)
   const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
@@ -261,7 +261,7 @@ export function AccountDetailPage({
                   if (mockMode && res && res.demoToken) {
                     setResentInvite({
                       token: res.demoToken,
-                      url: `${window.location.origin}/activate?email=${encodeURIComponent(account.email)}&token=${encodeURIComponent(res.demoToken)}`,
+                      url: `${window.location.origin}/?view=activate&email=${encodeURIComponent(account.email)}&token=${encodeURIComponent(res.demoToken)}`,
                     })
                   }
                 }, `Invitation resent to ${account.email}`)
@@ -310,7 +310,7 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {!isOps && isSuspended && (
+          {account.role === 'CAMPUS_USER' && isSuspended && (
             <button
               type="button"
               disabled={pending}
@@ -325,7 +325,7 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {!isOps && !isBanned && (
+          {account.role === 'CAMPUS_USER' && !isBanned && (
             <button
               type="button"
               disabled={pending}
@@ -337,7 +337,7 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {!isOps && isBanned && (
+          {account.role === 'CAMPUS_USER' && isBanned && (
             <button
               type="button"
               disabled
@@ -1161,6 +1161,7 @@ export function AccountDetailPage({
                 reason,
                 passkey,
               })
+              await refresh()
               setPasskeyAction(null)
               return true
             } catch (e) {

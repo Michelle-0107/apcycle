@@ -10,15 +10,4 @@ export type AuthView =
   | 'reset'
   | 'reset-success'
 
-export type CampusPage =
-  | 'Dashboard'
-  | 'Book Slot'
-  | 'Live Queue'
-  | 'My Items'
-  | 'Rewards'
-  | 'Leaderboard'
-  | 'Guide'
-  | 'Profile'
-  | 'Notifications'
-
 export * from './domain'

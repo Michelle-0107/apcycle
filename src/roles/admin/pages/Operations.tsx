@@ -164,6 +164,9 @@ export function Operations({
 
   const batchWeight = (b: RecyclingBatch) => b.totalWeightKg
 
+  const batchRecyclerName = (b: RecyclingBatch & { recyclerName?: string }) =>
+    b.recyclerSnapshot?.name ?? b.recyclerName ?? 'Unknown recycler'
+
   const uniqueEvents = Array.from(new Set(data.auditLogs.map((l) => l.action))).sort()
 
   const filteredAudit = data.auditLogs.filter((l) => {
@@ -209,7 +212,7 @@ export function Operations({
     a.href = url
     a.download = 'apcycle-audit-logs.csv'
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const tabs: { name: OpsTab; badge: string | number }[] = [
@@ -542,7 +545,7 @@ export function Operations({
                     <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
                       <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
                       <td className="py-4 px-4 text-[#334155]">
-                        {b.recyclerSnapshot.name}
+                        {batchRecyclerName(b)}
                       </td>
                       <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
                       <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
@@ -953,7 +956,7 @@ export function Operations({
                 <div>
                   <div className="text-[11.5px] text-[#64748B]">Recycler</div>
                   <div className="font-bold text-[#0F172A] mt-0.5">
-                    {batchDrawer.recyclerSnapshot.name}
+                    {batchRecyclerName(batchDrawer)}
                   </div>
                 </div>
                 <div>

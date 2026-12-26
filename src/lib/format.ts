@@ -11,18 +11,6 @@ export const formatDate = (iso: ISODateString) =>
 export const formatPoints = (n: number) =>
   `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString()}`
 
-export function timeAgo(iso: ISODateString, now = Date.now()) {
-  const minutes = Math.round((now - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return 'Just now'
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
-  const days = Math.round(hours / 24)
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days} days ago`
-  return formatDate(iso)
-}
-
 export const units = (kg: number) => Math.round(kg * 100)
 export const kg = (n: number) => n.toFixed(2) + ' kg'
 export const rm = (n: number) => 'RM ' + n.toFixed(2)
@@ -48,6 +36,11 @@ export const beforeBookingCutoff = (now: number, start: string) =>
 export const claimLimit = (stake: number) => Math.min(3, Math.floor(stake / 25))
 export const precise = (n: number) =>
   Number.isFinite(n) && n >= 0 && Number.isSafeInteger(units(n)) && units(n) / 100 === n
+
+export const isQueueNotification = (n: { title?: string; message: string }) =>
+  /\b(queue|ticket\s+(?:called|skipped|evicted)|now calling)\b/i.test(
+    `${n.title ?? ''} ${n.message}`,
+  )
 
 export function settlement(
   i: Pick<Item, 'actualWeightKg' | 'outcome' | 'donorUserId' | 'slaDueAt'>,

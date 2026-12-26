@@ -1,12 +1,12 @@
 import type { TierName } from '@/types'
 
-export const TIERS: { name: TierName; min: number }[] = [
+const TIERS: { name: TierName; min: number }[] = [
   { name: 'Bronze', min: 500 },
   { name: 'Silver', min: 1000 },
   { name: 'Gold', min: 3000 },
 ]
 
-export interface TierInfo {
+interface TierInfo {
   name: TierName | null
   next: TierName | null
   /** Lifetime points needed for the next tier, or null at the top tier. */
@@ -32,4 +32,9 @@ export function getTier(ecoPoints: number): TierInfo {
     remaining: next.min - ecoPoints,
     progress: Math.min(100, Math.round((ecoPoints / next.min) * 100)),
   }
+}
+
+/** Pure display label helper unifying pre-Bronze (< 500 pts) naming. */
+export function getTierLabel(ecoPoints: number): string {
+  return getTier(ecoPoints).name ?? 'Starter'
 }

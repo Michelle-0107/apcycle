@@ -30,7 +30,13 @@ export function MyItemsPage() {
     return !['RECEIVED', 'REUSED', 'RECYCLED'].includes(i.status)
   })
 
-  const rejections = stage === 'All' || stage === 'Rejected' ? data.rejections : []
+  const rejections =
+    stage === 'All' || stage === 'Rejected'
+      ? data.rejections.filter((r) =>
+          q ? `${r.id} ${r.reason} ${r.notes}`.toLowerCase().includes(q) : true,
+        )
+      : []
+  const totalDisplayed = visible.length + rejections.length
   const selectedItem = data.items.find((i) => i.id === selectedId)
 
   const filters: StageFilter[] = ['All', 'At Booth', 'In Lab', 'Completed', 'Rejected']
@@ -58,7 +64,7 @@ export function MyItemsPage() {
               className="w-full sm:flex-1 sm:max-w-[380px]"
             />
             <span className="text-[12px] text-[#64748B] tabular-nums">
-              Showing {visible.length} item{visible.length === 1 ? '' : 's'}
+              Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
             </span>
           </div>
           <div className="overflow-x-auto ap-no-scrollbar">
@@ -172,7 +178,7 @@ export function MyItemsPage() {
             <tbody className="divide-y divide-slate-100 text-[13px]">
               {visible.length === 0 && rejections.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
                     No matching items.
                   </td>
                 </tr>
@@ -245,9 +251,10 @@ export function MyItemsPage() {
                       </td>
                       <td className="px-3 py-3 text-slate-400">—</td>
                       <td className="px-3 py-3 text-slate-400">—</td>
-                      <td className="px-3 py-3 text-slate-400">0 pts</td>
-                      <td className="px-3 py-3 text-slate-400">0 pts</td>
-                      <td className="px-3 py-3 text-slate-400 tabular-nums">{myt(r.createdAt)}</td>
+                      <td className="px-3 py-3 text-slate-400 tabular-nums">0 pts</td>
+                      <td className="px-3 py-3 text-slate-400 tabular-nums whitespace-nowrap">
+                        {myt(r.createdAt)}
+                      </td>
                       <td className="px-4 py-3" />
                     </tr>
                   ))}

@@ -1,4 +1,4 @@
-import type { Dashboard, Item } from '@/types'
+import type { Account, Dashboard, Item } from '@/types'
 
 export const CO2_FACTOR = 1.39
 
@@ -40,7 +40,7 @@ export const MONTH_SHORT = [
   'Dec',
 ] as const
 
-export function sumItemWeight(items: Item[]) {
+function sumItemWeight(items: Item[]) {
   return items.reduce((acc, i) => acc + (i.actualWeightKg ?? i.initialWeightKg ?? 0), 0)
 }
 
@@ -53,43 +53,6 @@ export function mytDateParts(isoStr: string) {
     ymd: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(
       d.getUTCDate(),
     ).padStart(2, '0')}`,
-  }
-}
-
-export function computeMaterialTotals(items: Item[]) {
-  const totals = { metalsKg: 0, pcbKg: 0, plasticsKg: 0, batteriesKg: 0, otherKg: 0 }
-  for (const item of items) {
-    if (!item.materials) continue
-    totals.metalsKg += item.materials.metalsKg
-    totals.pcbKg += item.materials.pcbKg
-    totals.plasticsKg += item.materials.plasticsKg
-    totals.batteriesKg += item.materials.batteriesKg
-    totals.otherKg += item.materials.otherKg
-  }
-  const grandTotal =
-    totals.metalsKg + totals.pcbKg + totals.plasticsKg + totals.batteriesKg + totals.otherKg
-  const maxVal = Math.max(
-    totals.metalsKg,
-    totals.pcbKg,
-    totals.plasticsKg,
-    totals.batteriesKg,
-    totals.otherKg,
-    0.01,
-  )
-  return {
-    grandTotal,
-    rows: MATERIAL_META.map((m) => {
-      const value = totals[m.key]
-      const pct = grandTotal > 0 ? (value / grandTotal) * 100 : 0
-      const bar = value > 0 ? Math.max(4, (value / maxVal) * 100) : 0
-      return {
-        ...m,
-        value,
-        kgText: `${value.toFixed(2)} kg`,
-        pctText: `${pct.toFixed(1)}%`,
-        bar,
-      }
-    }),
   }
 }
 
@@ -136,6 +99,39 @@ export function computeDashboardMetrics(data: Dashboard) {
     suspendedUsers,
     overdueHazardous,
     rejectedCount: data.rejections.length,
+  }
+}
+
+export function getTechCustodySummary(account: Account, data: Dashboard) {
+  const activeTechs = data.accounts.filter(
+    (a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE',
+  )
+  const hasBackup = activeTechs.filter((t) => t.id !== account.id).length >= 1
+  const openItems = data.items.filter(
+    (i) =>
+      i.ownerTechId === account.id &&
+      ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+  )
+  const pendingBatches = data.batches.filter(
+    (b) => b.techId === account.id && b.status === 'PENDING_ADMIN',
+  )
+  const awaitingHandovers = data.handovers.filter(
+    (h) => h.status === 'AWAITING' && h.assignedTechId === account.id,
+  )
+  const canDeactivate =
+    hasBackup &&
+    openItems.length === 0 &&
+    pendingBatches.length === 0 &&
+    awaitingHandovers.length === 0
+  const isProtected =
+    account.role === 'TECHNICIAN' && account.status === 'ACTIVE' && !canDeactivate
+  return {
+    hasBackup,
+    openItems,
+    pendingBatches,
+    awaitingHandovers,
+    canDeactivate,
+    isProtected,
   }
 }
 

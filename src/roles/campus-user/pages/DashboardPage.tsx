@@ -1,12 +1,12 @@
 import { ArrowRight, Award, CalendarDays, ChevronRight, Leaf, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { kg, myt, units } from '@/lib/format'
-import { getTier } from '@/data/tiers'
+import { getTier, getTierLabel } from '@/data/tiers'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
 
-type DisplayTier = 'Bronze' | 'Silver' | 'Gold'
+type DisplayTier = 'Starter' | 'Bronze' | 'Silver' | 'Gold'
 
 const TIER_STYLES: Record<
   DisplayTier,
@@ -32,6 +32,27 @@ const TIER_STYLES: Record<
     goldLabelColor: string
   }
 > = {
+  Starter: {
+    pill: 'Starter Tier',
+    cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(239, 246, 255) 100%)',
+    cardBorder: '#CBD5E1',
+    avatarBorder: '#CBD5E1',
+    pillBg: '#F1F5F9',
+    pillBorder: '#CBD5E1',
+    monthlyPillColor: '#334155',
+    tierPillColor: '#334155',
+    trackBg: 'rgba(203, 213, 225, 0.6)',
+    barBg: 'linear-gradient(to right, #1D4ED8, #60A5FA)',
+    barWidth: '0%',
+    dotBg: '#1D4ED8',
+    dotPillColor: '#1E40AF',
+    unreachedNodeBorder: '#CBD5E1',
+    divider: '#E2E8F0',
+    linkColor: '#1D4ED8',
+    bronzeLabelColor: '#475569',
+    silverLabelColor: '#475569',
+    goldLabelColor: '#475569',
+  },
   Bronze: {
     pill: 'Bronze Tier',
     cardBg: 'linear-gradient(153.43deg, rgb(248, 250, 252) 0%, rgb(251, 240, 228) 100%)',
@@ -103,8 +124,11 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
   } = useWorkspace()
 
   const tier = getTier(me.ecoPoints)
-  const tierKey: DisplayTier = tier.name ?? 'Bronze'
+  const tierLabel = getTierLabel(me.ecoPoints)
+  const tierKey: DisplayTier = tier.name ?? 'Starter'
   const t = TIER_STYLES[tierKey]
+  const starterPct = Math.max(0, Math.min(25, (me.ecoPoints / 500) * 25))
+  const barWidth = tierKey === 'Starter' ? `${starterPct}%` : t.barWidth
   const activeBooking = bookings.find((b) => b.status === 'CONFIRMED')
   const activeTicket = tickets.find(
     (tk) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(tk.status),
@@ -247,6 +271,11 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                   <div className="text-[14px] leading-[20px] font-semibold text-[#1A1B23] truncate">
                     {me.name}
                   </div>
+                  {tierKey === 'Starter' && (
+                    <div className="text-[12px] leading-[16px] text-[#475569] tabular-nums">
+                      {me.ecoPoints.toLocaleString()} pts · {tier.remaining.toLocaleString()} pts to Bronze
+                    </div>
+                  )}
                 </div>
               </div>
               <button
@@ -260,7 +289,7 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                 }}
               >
                 <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                {t.pill}
+                {tierLabel} Tier
               </button>
             </div>
 
@@ -273,37 +302,57 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                 >
                   <div
                     className="h-full rounded-full transition-all duration-500"
-                    style={{ width: t.barWidth, background: t.barBg }}
+                    style={{ width: barWidth, background: t.barBg }}
                   />
                 </div>
 
                 <div className="absolute inset-y-0 left-[14px] right-[14px] pointer-events-none">
-                  {/* Bronze Node */}
-                  <div className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                  {/* Current User Dot (Starter state: proportional 0%–25% before Bronze) */}
+                  {tierKey === 'Starter' && (
                     <div
-                      className="rounded-full flex items-center justify-center"
-                      style={{
-                        width: tierKey === 'Bronze' ? 32 : 28,
-                        height: tierKey === 'Bronze' ? 32 : 28,
-                        border: '2px solid #C27848',
-                        background:
-                          'linear-gradient(135deg, rgb(251,240,228) 0%, rgb(194,120,72) 100%)',
-                        boxShadow:
-                          tierKey === 'Bronze'
-                            ? '0 0 0 4px #FBF0E4, 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)'
-                            : '0 1px 1px rgba(0,0,0,0.05)',
-                      }}
-                    >
-                      <span
-                        className="w-[10px] h-[10px] rounded-full"
-                        style={{
-                          background:
-                            tierKey === 'Bronze'
-                              ? 'rgba(255,255,255,0.8)'
-                              : 'rgba(255,255,255,0.7)',
-                        }}
+                      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-[14px] h-[14px] rounded-full border-2 border-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] z-10"
+                      style={{ left: `${starterPct}%`, background: t.dotBg }}
+                    />
+                  )}
+
+                  {/* Bronze Node */}
+                  <div
+                    className={`absolute top-1/2 -translate-y-1/2 ${
+                      tierKey === 'Starter' ? '-translate-x-1/2' : 'left-0 -translate-x-1/2'
+                    }`}
+                    style={tierKey === 'Starter' ? { left: '25%' } : undefined}
+                  >
+                    {tierKey === 'Starter' ? (
+                      <div
+                        className="w-[28px] h-[28px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                        style={{ border: `2px solid ${t.unreachedNodeBorder}` }}
                       />
-                    </div>
+                    ) : (
+                      <div
+                        className="rounded-full flex items-center justify-center"
+                        style={{
+                          width: tierKey === 'Bronze' ? 32 : 28,
+                          height: tierKey === 'Bronze' ? 32 : 28,
+                          border: '2px solid #C27848',
+                          background:
+                            'linear-gradient(135deg, rgb(251,240,228) 0%, rgb(194,120,72) 100%)',
+                          boxShadow:
+                            tierKey === 'Bronze'
+                              ? '0 0 0 4px #FBF0E4, 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)'
+                              : '0 1px 1px rgba(0,0,0,0.05)',
+                        }}
+                      >
+                        <span
+                          className="w-[10px] h-[10px] rounded-full"
+                          style={{
+                            background:
+                              tierKey === 'Bronze'
+                                ? 'rgba(255,255,255,0.8)'
+                                : 'rgba(255,255,255,0.7)',
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Current User Dot (Bronze state: 33.33%) */}
@@ -319,10 +368,16 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                     className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
                     style={{
                       left:
-                        tierKey === 'Bronze' ? '66.67%' : tierKey === 'Silver' ? '33.33%' : '50%',
+                        tierKey === 'Starter'
+                          ? '62.5%'
+                          : tierKey === 'Bronze'
+                            ? '66.67%'
+                            : tierKey === 'Silver'
+                              ? '33.33%'
+                              : '50%',
                     }}
                   >
-                    {tierKey === 'Bronze' ? (
+                    {tierKey === 'Starter' || tierKey === 'Bronze' ? (
                       <div
                         className="w-[28px] h-[28px] rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
                         style={{ border: `2px solid ${t.unreachedNodeBorder}` }}
@@ -390,22 +445,38 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
 
               {/* Tier Labels & Current Points Pill */}
               <div className="relative mt-[6px] h-[31px] text-[12px] whitespace-nowrap">
-                <div className="absolute left-0 top-0 text-left">
-                  <div
-                    className="leading-[15px]"
-                    style={{
-                      color: t.bronzeLabelColor,
-                      fontWeight: tierKey === 'Bronze' ? 600 : 400,
-                    }}
-                  >
-                    Bronze
+                {tierKey !== 'Starter' && (
+                  <div className="absolute left-0 top-0 text-left">
+                    <div
+                      className="leading-[15px]"
+                      style={{
+                        color: t.bronzeLabelColor,
+                        fontWeight: tierKey === 'Bronze' ? 600 : 400,
+                      }}
+                    >
+                      Bronze
+                    </div>
+                    <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
+                      500 pts
+                    </div>
                   </div>
-                  <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
-                    500 pts
-                  </div>
-                </div>
+                )}
 
                 <div className="absolute inset-x-[14px] top-0">
+                  {tierKey === 'Starter' && (
+                    <div
+                      className="absolute top-0 -translate-x-1/2 text-center"
+                      style={{ left: '25%' }}
+                    >
+                      <div className="leading-[15px]" style={{ color: t.bronzeLabelColor }}>
+                        Bronze
+                      </div>
+                      <div className="leading-[16px] font-semibold text-[#475569] tabular-nums">
+                        500 pts
+                      </div>
+                    </div>
+                  )}
+
                   {tierKey === 'Bronze' && (
                     <div
                       className="absolute left-[33.33%] top-0 -translate-x-1/2 px-[7px] sm:px-[9px] py-[3px] rounded-full border text-[12px] leading-[16px] font-semibold text-center tabular-nums"
@@ -423,7 +494,13 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                     className="absolute top-0 -translate-x-1/2 text-center"
                     style={{
                       left:
-                        tierKey === 'Bronze' ? '66.67%' : tierKey === 'Silver' ? '33.33%' : '50%',
+                        tierKey === 'Starter'
+                          ? '62.5%'
+                          : tierKey === 'Bronze'
+                            ? '66.67%'
+                            : tierKey === 'Silver'
+                              ? '33.33%'
+                              : '50%',
                     }}
                   >
                     <div

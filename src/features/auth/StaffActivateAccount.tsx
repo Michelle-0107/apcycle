@@ -2,19 +2,16 @@ import { useState } from 'react'
 import { api } from '@/services'
 import { type Account } from '@/types'
 import { Action, form, field, str } from '@/shared/components/Controls'
-import type { Challenge } from '@/services/contract'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { AuthFormSkeleton } from './AuthFormSkeleton'
 export function StaffActivateAccount({
   onLogin,
   back,
-  challenge,
   initialEmail,
   initialToken,
 }: {
   onLogin: (a: Account) => void
   back: () => void
-  challenge?: Challenge
   initialEmail?: string
   initialToken?: string
 }) {
@@ -27,6 +24,7 @@ export function StaffActivateAccount({
       className={form}
       onSubmit={async (e) => {
         e.preventDefault()
+        fail('')
         set(true)
         const f = new FormData(e.currentTarget)
         try {
@@ -44,7 +42,7 @@ export function StaffActivateAccount({
         }
       }}
     >
-      <h2>{challenge ? 'Verify your APU email' : 'Activate staff account'}</h2>
+      <h2>Activate staff account</h2>
       <label>
         Email
         <input
@@ -52,24 +50,20 @@ export function StaffActivateAccount({
           type="email"
           required
           name="email"
-          defaultValue={challenge?.email ?? initialEmail ?? ''}
-          readOnly={!!challenge}
+          defaultValue={initialEmail ?? ''}
         />
       </label>
-      {challenge?.demoToken && <strong>Mock email code · {challenge.demoToken}</strong>}
       <label>
         Verification code
         <input required name="token" defaultValue={initialToken ?? ''} className={field} />
       </label>
-      {!challenge && (
-        <label>
-          New password
-          <input required minLength={8} name="password" type="password" className={field} />
-        </label>
-      )}
+      <label>
+        New password
+        <input required minLength={8} name="password" type="password" className={field} />
+      </label>
       {error && <span role="alert">{error}</span>}
       <Action type="submit" disabled={busy}>
-        {challenge ? 'Verify email' : 'Activate account'}
+        Activate account
       </Action>
       <Action secondary onClick={back}>
         Back to sign in

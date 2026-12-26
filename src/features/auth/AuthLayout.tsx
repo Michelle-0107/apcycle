@@ -78,9 +78,14 @@ function getLoginTheme(): keyof typeof loginThemes {
   return value === 'v2' || value === 'v3' ? value : 'v1'
 }
 
+const END_NODE_CLASSES: Record<keyof typeof loginThemes, string> = {
+  v1: '!bg-[var(--auth-second)] !text-[#456F9D]',
+  v2: '!bg-[#C7E6FF] !text-[#173F62]',
+  v3: '!bg-[#B9E0EF] !text-[#173F62]',
+}
+
 export function AuthLayout({ children, view, onHome }: { children: ReactNode; view: AuthView; onHome: () => void }) {
   const theme = getLoginTheme()
-  const endNodeBg = theme === 'v2' ? 'bg-[#C7E6FF]' : theme === 'v3' ? 'bg-[#B9E0EF]' : 'bg-[var(--auth-second)]'
   return (
     <main
       style={AUTH_THEME_VARS[theme] as React.CSSProperties}
@@ -96,7 +101,7 @@ export function AuthLayout({ children, view, onHome }: { children: ReactNode; vi
             <li><span className="journey-node"><QrCode size={18} /></span><span><strong>Registered</strong><small>Declare your device and get a plain-text ID tag</small></span></li>
             <li><span className="journey-node"><PackageCheck size={18} /></span><span><strong>Collected</strong><small>A collector receives it at the booth</small></span></li>
             <li><span className="journey-node"><ShieldCheck size={18} /></span><span><strong>Assessed</strong><small>A technician checks what can be saved</small></span></li>
-            <li className="journey-end"><span className={`journey-node !text-[#fff] !${endNodeBg} !border-[var(--auth-line)]`}><Recycle size={18} /></span><span><strong>Second life</strong><small>Reused, repaired or responsibly recycled</small></span></li>
+            <li className="journey-end"><span className={`journey-node ${END_NODE_CLASSES[theme]} !border-[var(--auth-line)]`}><Recycle size={18} /></span><span><strong>Second life</strong><small>Reused, repaired or responsibly recycled</small></span></li>
           </ol>
         </div>
         <div className="auth-impact gap-6 flex-wrap max-[900px]:grid max-[900px]:grid-cols-3 max-[900px]:gap-[6px] max-[900px]:mt-0 [&_strong]:text-[var(--auth-title)] [&_strong]:text-[26px] max-[900px]:[&_strong]:text-[20px] max-[350px]:[&_strong]:text-[17px] [&_small]:text-[var(--auth-copy)] [&_small]:text-[14px] max-[900px]:[&_small]:text-[11px]">

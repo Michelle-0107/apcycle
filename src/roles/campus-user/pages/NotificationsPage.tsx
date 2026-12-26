@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { myt } from '@/lib/format'
+import { isQueueNotification, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Pill } from '@/shared/components/Pill'
 
@@ -13,7 +13,8 @@ export function NotificationsPage() {
     null,
   )
 
-  const list = data.notifications.filter((n) => filter === 'All' || !n.read)
+  const notifications = data.notifications.filter((n) => !isQueueNotification(n))
+  const list = notifications.filter((n) => filter === 'All' || !n.read)
   const todayKey = myt(Date.now()).slice(0, -5)
 
   return (
@@ -35,7 +36,7 @@ export function NotificationsPage() {
 
       <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
         {(['All', 'Unread'] as const).map((f) => {
-          const count = f === 'All' ? data.notifications.length : unread
+          const count = f === 'All' ? notifications.length : unread
           return (
             <button
               key={f}

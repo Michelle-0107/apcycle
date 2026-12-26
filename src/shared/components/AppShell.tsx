@@ -9,106 +9,15 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { getTier } from '@/data/tiers'
+import { getTierLabel } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { myt } from '@/lib/format'
+import { isQueueNotification, myt } from '@/lib/format'
 import { StaffUserMenu } from './StaffUserMenu'
 import { DemoControl } from './DemoControl'
 import { LiveQueueBanner } from './LiveQueueBanner'
-import { Action, List, Tabs } from './Controls'
 import { APCycleLogo } from './uiHelpers'
 import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
-
-const isQueueNotification = (n: { title?: string; message: string }) =>
-  /\b(queue|ticket\s+(?:called|skipped|evicted)|now calling)\b/i.test(`${n.title ?? ''} ${n.message}`)
-
-export function Notifications({ page = false }: { page?: boolean }) {
-  const { data, run } = useWorkspace()
-  const [filter, setFilter] = useState<'All' | 'Unread'>('All')
-  const admin = data.me.role === 'ADMIN'
-  const notifications = data.notifications.filter((n) => !isQueueNotification(n))
-  const visibleUnread = notifications.filter((n) => !n.read).length
-  const list = notifications.filter((n) => filter === 'All' || !n.read)
-  const markRead = (
-    <Action
-      secondary
-      disabled={!visibleUnread || data.me.status !== 'ACTIVE'}
-      onClick={() => run(api.shared.read, 'All notifications marked as read')}
-    >
-      Mark all as read
-    </Action>
-  )
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {page && (
-          <h1
-            className={`m-0 font-extrabold tracking-tight text-[#0F172A] ${
-              admin ? 'text-[24px]' : 'text-[22px]'
-            }`}
-          >
-            Notifications
-          </h1>
-        )}
-        {markRead}
-      </div>
-      <div className={admin ? 'grid gap-4' : 'grid max-w-[820px] gap-4'}>
-        <Tabs
-          options={[`All (${notifications.length})`, `Unread (${visibleUnread})`]}
-          value={`${filter} (${filter === 'All' ? notifications.length : visibleUnread})`}
-          set={(v) => setFilter(v.startsWith('Unread') ? 'Unread' : 'All')}
-        />
-        {!list.length && <List empty="No notifications match this filter.">{null}</List>}
-        {(['Today', 'Earlier'] as const).map((label) => {
-          const todayKey = myt(Date.now()).slice(0, -5)
-          const group = list.filter((n) => (myt(n.at).slice(0, -5) === todayKey) === (label === 'Today'))
-          if (!group.length) return null
-          return (
-            <section key={label}>
-              <h2 className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
-                {label}
-              </h2>
-              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
-                {group.map((n, i) => {
-                  const [head, ...rest] = n.message.split(' · ')
-                  return (
-                    <div
-                      key={`${n.at}-${i}`}
-                      className={`flex gap-3 px-4 py-3.5 ${
-                        !n.read ? 'border-l-[3px] border-l-[#1D4ED8] bg-blue-50/30' : ''
-                      }`}
-                    >
-                      <div className="w-8 h-8 shrink-0 rounded-lg bg-blue-50 text-[#1D4ED8] flex items-center justify-center mt-0.5">
-                        <Bell className="w-4 h-4" />
-                      </div>
-                      <div className="grow min-w-0">
-                        <div className="flex flex-wrap justify-between gap-2">
-                          <span className={`text-[13px] ${!n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'}`}>
-                            {head}
-                          </span>
-                          <span className="text-[11.5px] text-slate-500 tabular-nums">
-                            {myt(n.at)}
-                          </span>
-                        </div>
-                        {rest.length > 0 && (
-                          <p className="mt-0.5 text-[12.5px] text-[#64748B] leading-snug">
-                            {rest.join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
 function NotificationPopover({
   onClose,
@@ -262,13 +171,12 @@ export function AppShell({
   page: string
   set: (v: string) => void
 }) {
-  const { data, pending, signOut, switchUser } = useWorkspace()
+  const { data, unread, pending, signOut, switchUser } = useWorkspace()
   const { me, demoAccounts } = data
   const admin = me.role === 'ADMIN'
   const campus = me.role === 'CAMPUS_USER'
   const tech = me.role === 'TECHNICIAN'
   const collector = me.role === 'COLLECTOR'
-  const unread = data.notifications.filter((n) => !n.read && !isQueueNotification(n)).length
   const nowMs = Date.now()
   const activeCampusTicket = campus
     ? data.tickets.find(
@@ -656,7 +564,7 @@ export function AppShell({
                     Level:{' '}
                     <strong className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-bold">
                       <Award className="w-3 h-3" />
-                      {getTier(me.ecoPoints).name ?? 'New Recycler'}
+                      {getTierLabel(me.ecoPoints)}
                     </strong>
                   </span>
                   <span>

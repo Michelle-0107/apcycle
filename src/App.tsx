@@ -43,7 +43,7 @@ function parseLocationState(): {
     return { publicView: null, view: 'activate', booth: null, authLink: { email, token } }
   }
   if (rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password') {
-    return { publicView: null, view: 'forgot', booth: null, authLink: { email, token } }
+    return { publicView: null, view: 'reset', booth: null, authLink: { email, token } }
   }
   if (
     rawView === 'login' ||
@@ -232,7 +232,12 @@ export default function App() {
           back={() => auth('login')}
         />
       ) : (
-        <Recovery view={view} onNavigate={auth} />
+        <Recovery
+          view={view}
+          initialEmail={authLink.email}
+          initialToken={authLink.token}
+          onNavigate={auth}
+        />
       )}
     </AuthLayout>
   )

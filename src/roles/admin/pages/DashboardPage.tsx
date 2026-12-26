@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
+import { units } from '@/lib/format'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 
 export interface AdminNavPayload {
@@ -65,6 +66,34 @@ export function DashboardPage({
   const [alertTab, setAlertTab] = useState<'All' | 'Urgent' | 'Review' | 'Pending'>('All')
 
   const m = computeDashboardMetrics(data)
+  const confirmedSnapshotIds = new Set(
+    m.confirmedBatches.flatMap((b) =>
+      b.itemSnapshots?.length ? b.itemSnapshots.map((i) => i.id) : b.items,
+    ),
+  )
+  const confirmedBatchWeightUnits = m.confirmedBatches.reduce((sum, b) => {
+    const w =
+      typeof b.totalWeightKg === 'number'
+        ? b.totalWeightKg
+        : (b.itemSnapshots ?? []).reduce((acc, it) => acc + (it.actualWeightKg ?? 0), 0)
+    return sum + units(w)
+  }, 0)
+  const unbatchedRecycled = m.recycled.filter((i) => !confirmedSnapshotIds.has(i.id))
+  const unbatchedRecycledUnits = unbatchedRecycled.reduce(
+    (sum, i) => sum + units(i.actualWeightKg ?? i.initialWeightKg ?? 0),
+    0,
+  )
+  const reusedUnits = m.reused.reduce(
+    (sum, i) => sum + units(i.actualWeightKg ?? i.initialWeightKg ?? 0),
+    0,
+  )
+  const recycledCount = confirmedSnapshotIds.size + unbatchedRecycled.length
+  const recycledUnits = confirmedBatchWeightUnits + unbatchedRecycledUnits
+  const divertedCount = m.reused.length + recycledCount
+  const divertedUnits = reusedUnits + recycledUnits
+  const recycledKg = recycledUnits / 100
+  const divertedKg = divertedUnits / 100
+  const co2SavedKg = (divertedUnits * 139) / 10000
   const accName = (id: string | null) =>
     data.accounts.find((a) => a.id === id)?.name ?? (id || 'Unassigned')
 
@@ -89,17 +118,17 @@ export function DashboardPage({
   }
 
   for (const b of m.pendingBatches) {
-    const bItems = data.items.filter((i) => b.items.includes(i.id))
-    const weight = bItems.reduce((s, i) => s + (i.actualWeightKg ?? 0), 0)
-    const recycler =
-      b.recyclerSnapshot?.name ||
-      data.settings.recyclers.find((r) => r.id === b.recyclerId)?.name ||
-      b.recyclerId
+    const itemCount = b.itemSnapshots?.length ?? b.items.length
+    const weight =
+      typeof b.totalWeightKg === 'number'
+        ? b.totalWeightKg
+        : (b.itemSnapshots ?? []).reduce((s, i) => s + (i.actualWeightKg ?? 0), 0)
+    const recycler = b.recyclerSnapshot?.name ?? b.recyclerId
     alerts.push({
       id: `batch-${b.id}`,
       tab: 'Review',
       type: 'Pending Recycling Batch',
-      record: `${b.id} · ${bItems.length} items · ${weight.toFixed(2)} kg`,
+      record: `${b.id} · ${itemCount} items · ${weight.toFixed(2)} kg`,
       owner: recycler,
       severity: 'Review',
       sevCls: 'bg-[#FEF3C7] text-[#B45309]',
@@ -175,7 +204,6 @@ export function DashboardPage({
   const totalSlots = data.slots.filter((s) => s.status !== 'TEMPORARILY_CLOSED').length || 1
   const itemsPerSlot = data.items.length / totalSlots
   const reusedCount = m.reused.length
-  const recycledCount = m.recycled.length
   const finalizedTotal = Math.max(reusedCount + recycledCount, 1)
   const reusePct = Math.round((reusedCount / finalizedTotal) * 100)
   const recyclePct = 100 - reusePct
@@ -244,16 +272,16 @@ export function DashboardPage({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-[8px] flex-wrap">
               <span className="text-[24px] font-bold text-[#0F172A] leading-none tabular-nums">
-                {m.divertedKg.toFixed(2)} kg
+                {divertedKg.toFixed(2)} kg
               </span>
               <span className="px-[8px] py-[3px] rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-semibold whitespace-nowrap">
-                {m.divertedItems.length} finalized
+                {divertedCount} finalized
               </span>
             </div>
             <Sparkline color="#16A34A" points={[4, 7, 6, 11, 10, 15, 17]} />
           </div>
           <span className="text-[12px] text-[#64748B]">
-            {m.reused.length} reused · {m.recycled.length} recycled · Atrium Booth A
+            {m.reused.length} reused · {recycledCount} recycled · Atrium Booth A
           </span>
         </div>
 
@@ -268,7 +296,7 @@ export function DashboardPage({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-[8px] flex-wrap">
               <span className="text-[24px] font-bold text-[#0F172A] leading-none tabular-nums">
-                {m.co2SavedKg.toFixed(1)} kg
+                {co2SavedKg.toFixed(1)} kg
               </span>
               <span className="px-[8px] py-[3px] rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-semibold whitespace-nowrap">
                 Factor v3.4 · 1.39 kg/kg
@@ -303,7 +331,7 @@ export function DashboardPage({
             <Sparkline color="#D97706" points={[3, 6, 9, 8, 13, 14, 17]} />
           </div>
           <span className="text-[12px] text-[#64748B]">
-            {m.recycledKg.toFixed(2)} kg confirmed recycled · {m.inLab.length} in pipeline
+            {recycledKg.toFixed(2)} kg confirmed recycled · {m.inLab.length} in pipeline
           </span>
         </div>
       </section>

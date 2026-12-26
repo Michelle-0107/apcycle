@@ -12,7 +12,8 @@ This document describes the frontend data layer shared across Campus User, Colle
 | `src/services/mockApi.ts` | Browser-persisted mock backend implementing all v3 invariants (MYT cutoffs, row-like guards, 2-decimal precision, immutable batch snapshots). |
 | `src/services/httpApi.ts` | Fetch client targeting `/api/v3/*` with cookie credentials, plus `watchQueue()` realtime invalidation with 2.5s polling fallback. |
 | `src/state/AppContext.tsx` | `Workspace` context subscribing via `watchQueue`, exposing `data`, `run()`, `ask()`, `pending`, `unread`, `signOut`, and `switchUser`. |
-| `src/lib/format.ts` | Shared helpers: `beforeBookingCutoff`, `claimLimit`, `precise`, `units`, `settlement`, `environmentalReport`, `myt`, `kg`, `rm`. |
+| `src/lib/format.ts` | Shared helpers: `beforeBookingCutoff`, `claimLimit`, `precise`, `units`, `settlement`, `myt`, `kg`, `rm`. |
+| `src/lib/reporting.ts` | Environmental reporting helpers: `mytWindow`, `environmentalReport`. |
 | `src/data/tiers.ts` | Lifetime Eco-Points Recycler tier thresholds (`Bronze` 500, `Silver` 1,000, `Gold` 3,000). |
 
 ## Points & Balances Model
@@ -42,6 +43,6 @@ This document describes the frontend data layer shared across Campus User, Colle
 
 ## Environmental Impact & Reports
 
-- Impact dashboards, CSV exports, and printable PDF reports all reuse `environmentalReport()` from `src/lib/format.ts`.
+- Impact dashboards, CSV exports, and printable PDF reports all reuse `environmentalReport()` from `src/lib/reporting.ts`.
 - Only `REUSED` (nested `directReuse` + `repaired`) and `RECYCLED` items are aggregated, with `1.39 kg CO₂ / kg`, 9 canonical categories, 3 size tiers, hazardous item count, and 5 recyclable materials (`metalsKg`, `plasticsKg`, `pcbKg`, `batteriesKg`, `otherKg`).
 - No salvage parts, DOE manifest filings, or monetary revenue fields exist in APCycle v3.

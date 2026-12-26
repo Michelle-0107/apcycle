@@ -28,7 +28,7 @@ export const MATERIAL_FIELDS = [
   { key: 'otherKg', label: 'Other (kg)', shortLabel: 'Other' },
 ] as const
 
-export const STAGE_LABELS: Record<string, string> = {
+const STAGE_LABELS: Record<string, string> = {
   RECEIVED: 'Received',
   HANDOVER_SUBMITTED: 'Awaiting Tech',
   INSPECTING: 'Inspecting',
@@ -38,7 +38,7 @@ export const STAGE_LABELS: Record<string, string> = {
   RECYCLED: 'Recycled',
 }
 
-export const STAGE_DOTS: Record<string, string> = {
+const STAGE_DOTS: Record<string, string> = {
   INSPECTING: 'bg-blue-600',
   UNDER_REPAIR: 'bg-violet-600',
   AWAITING_BATCH: 'bg-amber-500',
@@ -70,7 +70,6 @@ export const DATA_WIPE_OPTIONS: {
   { key: 'NO_STORAGE', label: 'No Storage' },
 ]
 
-export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 export const toGrams = (n: number) => Math.round((Number(n) || 0) * 100)
 
 export function sumMaterialWeights(mw?: Partial<Materials> | null): number {
@@ -78,11 +77,6 @@ export function sumMaterialWeights(mw?: Partial<Materials> | null): number {
   return (
     MATERIAL_FIELDS.reduce((sum, f) => sum + toGrams(Number(mw[f.key] ?? 0)), 0) / 100
   )
-}
-
-export function sumMaterialGrams(mw?: Partial<Materials> | null): number {
-  if (!mw) return 0
-  return MATERIAL_FIELDS.reduce((sum, f) => sum + toGrams(Number(mw[f.key] ?? 0)), 0)
 }
 
 export function aggregateMaterialsFromItems(items: Item[]): Materials {
@@ -133,11 +127,12 @@ export function formatMYTShort(value: string | number | null | undefined): strin
 }
 
 export function dataUrlBytes(dataUrl: string): number {
+  if (!dataUrl.startsWith('data:')) return 0
   const b64 = dataUrl.split(',')[1] ?? ''
   return Math.round((b64.length * 3) / 4)
 }
 
-export interface LiveSlaMeta {
+interface LiveSlaMeta {
   label: string
   tone: 'red' | 'amber' | 'emerald' | 'slate'
   isAtRisk: boolean
@@ -200,7 +195,7 @@ export function StageBadge({ status }: { status: string }) {
   )
 }
 
-export function BatchBadge({ status }: { status: RecyclingBatch['status'] }) {
+function BatchBadge({ status }: { status: RecyclingBatch['status'] }) {
   return status === 'CONFIRMED' ? (
     <Pill tone="emerald">Confirmed</Pill>
   ) : (
@@ -263,7 +258,7 @@ export function PackagingAlert({ items }: { items: Item[] }) {
   )
 }
 
-export function SystemReceiptGraphic({
+function SystemReceiptGraphic({
   receipt,
   batchId,
   recyclerId,
@@ -381,7 +376,7 @@ export function HandoverPhotoPreview({
   )
 }
 
-export function DrawerTabs({
+function DrawerTabs({
   count,
   view,
   onChange,
@@ -638,7 +633,9 @@ export function BatchDetailDrawer({
                 />
               </button>
               <div className="text-[12px] text-[#64748B] tabular-nums">
-                {formatKB(dataUrlBytes(batch.handoverPhoto))} · Verified &lt; 500 KB
+                {batch.handoverPhoto.startsWith('data:')
+                  ? `${formatKB(dataUrlBytes(batch.handoverPhoto))} · Verified < 500 KB`
+                  : 'Verified < 500 KB'}
               </div>
             </div>
           )}
@@ -763,6 +760,8 @@ export interface LedgerEntryView {
   status: string
   actor: string
   isPayout?: boolean
+  debitAccount?: string
+  creditAccount?: string
 }
 
 export function LedgerDetailDrawer({
@@ -905,13 +904,18 @@ export function LedgerDetailDrawer({
                 <div className="py-2.5 flex items-center justify-between gap-3">
                   <span className="text-[#64748B]">Debit Account</span>
                   <span className="font-semibold text-slate-800 text-right">
-                    {isPos ? 'APCycle Ops Pool' : 'Staff Ops Payable'}
+                    {entry.debitAccount ?? (isPos ? 'SYSTEM_OPS_POOL' : 'STAFF_OPS_POINTS')}
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
                   <span className="text-[#64748B]">Credit Account</span>
                   <span className="font-semibold text-slate-800 text-right">
-                    {isPos ? 'Staff Ops Payable' : 'Bank Disbursement Clearing'}
+                    {entry.creditAccount ??
+                      (entry.isPayout
+                        ? 'PAYOUT_DISBURSED'
+                        : isPos
+                          ? 'STAFF_OPS_POINTS'
+                          : 'SYSTEM_OPS_POOL')}
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">

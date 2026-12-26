@@ -1,9 +1,38 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, CalendarCheck, Lock, User, Wrench, X } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Lock, User, Wrench } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import type { Settings } from '@/types'
+import { CenteredModal } from '@/shared/components/CenteredModal'
 import { CO2_FACTOR } from '../components/adminMetrics'
+
+function buildEcoText(s: Settings) {
+  return {
+    directReuse: String(s.eco.directReuse),
+    repairedToReuse: String(s.eco.repairedToReuse),
+    recycled: String(s.eco.recycled),
+  }
+}
+
+function buildCollectorText(s: Settings) {
+  return {
+    first: String(s.first),
+    extra: String(s.extra),
+    stakeLoss: String(s.stakeLoss),
+    miss: String(s.miss),
+    collectorGraceDays: String(s.collectorGraceDays),
+  }
+}
+
+function buildTechText(s: Settings) {
+  return {
+    tech0: String(s.tech[0]),
+    tech1: String(s.tech[1]),
+    tech2: String(s.tech[2]),
+    normalHours: String(s.normalHours),
+    hazardHours: String(s.hazardHours),
+  }
+}
 
 export function SystemSettings({ go }: { go?: (page: string) => void }) {
   const { data, run, pending } = useWorkspace()
@@ -11,11 +40,9 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [newRecName, setNewRecName] = useState('')
   const [newRecContact, setNewRecContact] = useState('')
-  const [ecoText, setEcoText] = useState(() => ({
-    directReuse: String(data.settings.eco.directReuse),
-    repairedToReuse: String(data.settings.eco.repairedToReuse),
-    recycled: String(data.settings.eco.recycled),
-  }))
+  const [ecoText, setEcoText] = useState(() => buildEcoText(data.settings))
+  const [collectorText, setCollectorText] = useState(() => buildCollectorText(data.settings))
+  const [techText, setTechText] = useState(() => buildTechText(data.settings))
 
   const computeDiffs = (pub: Settings, cur: Settings) => {
     const out: { label: string; before: string; after: string }[] = []
@@ -52,33 +79,48 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
     structuredClone(data.settings),
   )
   const [remoteConflict, setRemoteConflict] = useState(false)
-  const ecoTextDirty =
-    ecoText.directReuse !== String(syncedBaseline.eco.directReuse) ||
-    ecoText.repairedToReuse !== String(syncedBaseline.eco.repairedToReuse) ||
-    ecoText.recycled !== String(syncedBaseline.eco.recycled)
-  const diffs = computeDiffs(syncedBaseline, draft)
-  const dirty = diffs.length > 0 || ecoTextDirty
-
   const parsePositiveInt = (raw: string) => {
     const trimmed = raw.trim()
     if (!/^\d+$/.test(trimmed)) return null
     const n = Number(trimmed)
     return Number.isSafeInteger(n) && n >= 1 ? n : null
   }
+  const parseNonNegInt = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!/^\d+$/.test(trimmed)) return null
+    const n = Number(trimmed)
+    return Number.isSafeInteger(n) && n >= 0 ? n : null
+  }
+
   const ecoValid =
     parsePositiveInt(ecoText.directReuse) !== null &&
     parsePositiveInt(ecoText.repairedToReuse) !== null &&
     parsePositiveInt(ecoText.recycled) !== null
+  const collectorValid =
+    parseNonNegInt(collectorText.first) !== null &&
+    parseNonNegInt(collectorText.extra) !== null &&
+    parseNonNegInt(collectorText.stakeLoss) !== null &&
+    parseNonNegInt(collectorText.miss) !== null &&
+    parseNonNegInt(collectorText.collectorGraceDays) !== null
+  const techValid =
+    parseNonNegInt(techText.tech0) !== null &&
+    parseNonNegInt(techText.tech1) !== null &&
+    parseNonNegInt(techText.tech2) !== null &&
+    parsePositiveInt(techText.normalHours) !== null &&
+    parsePositiveInt(techText.hazardHours) !== null
+  const allNumericValid = ecoValid && collectorValid && techValid
+
+  const diffs = computeDiffs(syncedBaseline, draft)
+  const dirty = diffs.length > 0 || !allNumericValid
+  const canPublish = diffs.length > 0 && ecoValid && collectorValid && techValid && !pending
 
   const syncFromRemote = () => {
     const fresh = structuredClone(data.settings)
     setSyncedBaseline(fresh)
     setDraft(structuredClone(data.settings))
-    setEcoText({
-      directReuse: String(data.settings.eco.directReuse),
-      repairedToReuse: String(data.settings.eco.repairedToReuse),
-      recycled: String(data.settings.eco.recycled),
-    })
+    setEcoText(buildEcoText(data.settings))
+    setCollectorText(buildCollectorText(data.settings))
+    setTechText(buildTechText(data.settings))
     setRemoteConflict(false)
   }
 
@@ -92,11 +134,8 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
     if (!dirty) {
       setSyncedBaseline(structuredClone(data.settings))
       setDraft(structuredClone(data.settings))
-      setEcoText({
-        directReuse: String(data.settings.eco.directReuse),
-        repairedToReuse: String(data.settings.eco.repairedToReuse),
-        recycled: String(data.settings.eco.recycled),
-      })
+      setEcoText(buildEcoText(data.settings))
+      setCollectorText(buildCollectorText(data.settings))
       setRemoteConflict(false)
     } else {
       setRemoteConflict(true)
@@ -111,7 +150,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
             System Settings &amp; Rates
           </h1>
-          {dirty && (
+          {diffs.length > 0 && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[11.5px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
               {diffs.length} unsaved
@@ -130,10 +169,10 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           )}
           <button
             type="button"
-            disabled={!dirty || !ecoValid || pending}
+            disabled={!canPublish}
             onClick={() => setConfirmOpen(true)}
             className={`h-10 px-5 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
-              dirty && ecoValid
+              canPublish
                 ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
                 : 'bg-[#E2E8F0]/80 text-[#94A3B8] cursor-not-allowed'
             }`}
@@ -229,7 +268,13 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     setEcoText((prev) => ({ ...prev, [key]: raw }))
                     const parsed = parsePositiveInt(raw)
                     if (parsed !== null) {
-                      setDraft({ ...draft, eco: { ...draft.eco, [key]: parsed } })
+                      setDraft((prev) => ({ ...prev, eco: { ...prev.eco, [key]: parsed } }))
+                    }
+                  }}
+                  onBlur={() => {
+                    const parsed = parsePositiveInt(ecoText[key])
+                    if (parsed !== null) {
+                      setEcoText((prev) => ({ ...prev, [key]: String(parsed) }))
                     }
                   }}
                   className="w-full px-3.5 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
@@ -261,29 +306,51 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
             { label: 'No-Show Stake Loss', key: 'stakeLoss' as const, unit: 'pts' },
             { label: 'Weekly Miss Penalty', key: 'miss' as const, unit: 'pts' },
             { label: 'Collector Grace Days', key: 'collectorGraceDays' as const, unit: 'days' },
-          ].map(({ label, key, unit }) => (
-            <div key={key}>
-              <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
-                {label}
-              </label>
-              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
-                <input
-                  type="number"
-                  min={0}
-                  value={draft[key]}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10) || 0
-                    setDraft({
-                      ...draft,
-                      [key]: Math.max(0, v),
-                    })
-                  }}
-                  className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
-                />
-                <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">{unit}</span>
+          ].map(({ label, key, unit }) => {
+            const invalid = parseNonNegInt(collectorText[key]) === null
+            return (
+              <div key={key}>
+                <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+                  {label}
+                </label>
+                <div
+                  className={`flex items-center h-10 rounded-xl border bg-[#F8FAFC] focus-within:bg-white ${
+                    invalid
+                      ? 'border-red-400 focus-within:border-red-500'
+                      : 'border-[#E2E8F0] focus-within:border-[#2563EB]'
+                  }`}
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={collectorText[key]}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setCollectorText((prev) => ({ ...prev, [key]: raw }))
+                      const parsed = parseNonNegInt(raw)
+                      if (parsed !== null) {
+                        setDraft((prev) => ({ ...prev, [key]: parsed }))
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseNonNegInt(collectorText[key])
+                      if (parsed !== null) {
+                        setCollectorText((prev) => ({ ...prev, [key]: String(parsed) }))
+                      }
+                    }}
+                    className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                  />
+                  <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">{unit}</span>
+                </div>
+                {invalid && (
+                  <p className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">
+                    Enter a whole number (&ge; 0).
+                  </p>
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
           <div>
             <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#334155] mb-1.5">
               <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
@@ -307,65 +374,111 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           </h2>
         </div>
         <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {[
-            { label: 'Repaired to Reuse', idx: 0 },
-            { label: 'Direct Reuse', idx: 1 },
-            { label: 'Recycle Split', idx: 2 },
-          ].map(({ label, idx }) => (
-            <div key={label}>
-              <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
-                {label}
-              </label>
-              <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
-                <input
-                  type="number"
-                  min={0}
-                  value={draft.tech[idx]}
-                  onChange={(e) => {
-                    const next = [...draft.tech] as [number, number, number]
-                    next[idx] = Math.max(0, parseInt(e.target.value, 10) || 0)
-                    setDraft({ ...draft, tech: next })
-                  }}
-                  className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
-                />
-                <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">pts</span>
+          {(
+            [
+              { label: 'Repaired to Reuse', idx: 0, textKey: 'tech0' },
+              { label: 'Direct Reuse', idx: 1, textKey: 'tech1' },
+              { label: 'Recycle Split', idx: 2, textKey: 'tech2' },
+            ] as const
+          ).map(({ label, idx, textKey }) => {
+            const invalid = parseNonNegInt(techText[textKey]) === null
+            return (
+              <div key={label}>
+                <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+                  {label}
+                </label>
+                <div
+                  className={`flex items-center h-10 rounded-xl border bg-[#F8FAFC] focus-within:bg-white ${
+                    invalid
+                      ? 'border-red-400 focus-within:border-red-500'
+                      : 'border-[#E2E8F0] focus-within:border-[#2563EB]'
+                  }`}
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={techText[textKey]}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setTechText((prev) => ({ ...prev, [textKey]: raw }))
+                      const parsed = parseNonNegInt(raw)
+                      if (parsed !== null) {
+                        setDraft((prev) => {
+                          const next = [...prev.tech] as [number, number, number]
+                          next[idx] = parsed
+                          return { ...prev, tech: next }
+                        })
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseNonNegInt(techText[textKey])
+                      if (parsed !== null) {
+                        setTechText((prev) => ({ ...prev, [textKey]: String(parsed) }))
+                      }
+                    }}
+                    className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                  />
+                  <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">pts</span>
+                </div>
+                {invalid && (
+                  <p className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">
+                    Enter a whole number (&ge; 0).
+                  </p>
+                )}
               </div>
-            </div>
-          ))}
-          <div>
-            <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
-              Normal SLA
-            </label>
-            <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
-              <input
-                type="number"
-                min={1}
-                value={draft.normalHours}
-                onChange={(e) =>
-                  setDraft({ ...draft, normalHours: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                }
-                className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
-              />
-              <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">hrs</span>
-            </div>
-          </div>
-          <div>
-            <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
-              Hazardous SLA
-            </label>
-            <div className="flex items-center h-10 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus-within:bg-white focus-within:border-[#2563EB]">
-              <input
-                type="number"
-                min={1}
-                value={draft.hazardHours}
-                onChange={(e) =>
-                  setDraft({ ...draft, hazardHours: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                }
-                className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
-              />
-              <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">hrs</span>
-            </div>
-          </div>
+            )
+          })}
+          {(
+            [
+              { label: 'Normal SLA', key: 'normalHours' },
+              { label: 'Hazardous SLA', key: 'hazardHours' },
+            ] as const
+          ).map(({ label, key }) => {
+            const invalid = parsePositiveInt(techText[key]) === null
+            return (
+              <div key={key}>
+                <label className="block text-[12.5px] font-medium text-[#334155] mb-1.5">
+                  {label}
+                </label>
+                <div
+                  className={`flex items-center h-10 rounded-xl border bg-[#F8FAFC] focus-within:bg-white ${
+                    invalid
+                      ? 'border-red-400 focus-within:border-red-500'
+                      : 'border-[#E2E8F0] focus-within:border-[#2563EB]'
+                  }`}
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={techText[key]}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setTechText((prev) => ({ ...prev, [key]: raw }))
+                      const parsed = parsePositiveInt(raw)
+                      if (parsed !== null) {
+                        setDraft((prev) => ({ ...prev, [key]: parsed }))
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parsePositiveInt(techText[key])
+                      if (parsed !== null) {
+                        setTechText((prev) => ({ ...prev, [key]: String(parsed) }))
+                      }
+                    }}
+                    className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
+                  />
+                  <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">hrs</span>
+                </div>
+                {invalid && (
+                  <p className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">
+                    Enter a positive integer (&ge; 1).
+                  </p>
+                )}
+              </div>
+            )
+          })}
         </div>
       </section>
 
@@ -509,48 +622,12 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
 
       {/* Publish Diff Confirmation Modal */}
       {confirmOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4"
-          onClick={() => setConfirmOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-[520px] overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
-              <h3 className="text-[17px] font-bold text-[#0F172A]">
-                Publish System Settings ({diffs.length} change{diffs.length === 1 ? '' : 's'})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="w-8 h-8 rounded-lg hover:bg-[#F1F5F9] flex items-center justify-center text-[#475569]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="px-6 py-4 space-y-2.5 max-h-[55vh] overflow-y-auto nice-scroll">
-              <p className="text-[13px] text-[#475569]">
-                New rates apply strictly to future outcomes without mutating historical ledgers.
-              </p>
-              <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
-                {diffs.map((d) => (
-                  <div
-                    key={d.label}
-                    className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
-                  >
-                    <span className="font-medium text-[#0F172A]">{d.label}</span>
-                    <span className="tabular-nums whitespace-nowrap">
-                      <span className="text-[#64748B] line-through mr-1.5">{d.before}</span>
-                      <span className="font-bold text-[#1D4ED8]">→ {d.after}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="px-6 py-4 bg-[#F8FAFC] border-t border-[#E2E8F0] flex justify-end gap-2.5">
+        <CenteredModal
+          title={`Publish System Settings (${diffs.length} change${diffs.length === 1 ? '' : 's'})`}
+          maxWidthCls="sm:max-w-[520px]"
+          onRequestClose={() => setConfirmOpen(false)}
+          footer={
+            <div className="flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
@@ -560,11 +637,14 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               </button>
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || !canPublish}
                 onClick={() =>
                   run(async () => {
                     await api.admin.settings({ settings: draft })
                     setSyncedBaseline(structuredClone(draft))
+                    setEcoText(buildEcoText(draft))
+                    setCollectorText(buildCollectorText(draft))
+                    setTechText(buildTechText(draft))
                     setRemoteConflict(false)
                     setConfirmOpen(false)
                   }, 'System settings published')
@@ -574,8 +654,26 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                 Confirm &amp; Publish
               </button>
             </div>
+          }
+        >
+          <p className="text-[13px] text-[#475569]">
+            New rates apply strictly to future outcomes without mutating historical ledgers.
+          </p>
+          <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
+            {diffs.map((d) => (
+              <div
+                key={d.label}
+                className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
+              >
+                <span className="font-medium text-[#0F172A]">{d.label}</span>
+                <span className="tabular-nums whitespace-nowrap">
+                  <span className="text-[#64748B] line-through mr-1.5">{d.before}</span>
+                  <span className="font-bold text-[#1D4ED8]">→ {d.after}</span>
+                </span>
+              </div>
+            ))}
           </div>
-        </div>
+        </CenteredModal>
       )}
     </div>
   )

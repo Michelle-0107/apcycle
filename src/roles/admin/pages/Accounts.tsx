@@ -5,6 +5,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
+import { getTechCustodySummary } from '../components/adminMetrics'
 import { AccountDetailPage } from './AccountDetailPage'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -55,10 +56,6 @@ export function Accounts({
       />
     )
   }
-
-  const activeTechCount = data.accounts.filter(
-    (a) => a.role === 'TECHNICIAN' && a.status === 'ACTIVE',
-  ).length
 
   const counts: Record<string, number> = {
     ALL: data.accounts.length,
@@ -233,15 +230,7 @@ export function Accounts({
               <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filtered.map((u) => {
                   const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
-                  const isProtectedTech =
-                    u.role === 'TECHNICIAN' &&
-                    u.status === 'ACTIVE' &&
-                    (activeTechCount <= 1 ||
-                      data.items.some(
-                        (i) =>
-                          i.ownerTechId === u.id &&
-                          ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
-                      ))
+                  const isProtectedTech = getTechCustodySummary(u, data).isProtected
                   return (
                     <tr
                       key={u.id}
@@ -267,7 +256,11 @@ export function Accounts({
                         ) : (
                           <span
                             className={
-                              (u.strikeCount ?? 0) >= 3 ? 'text-[#B91C1C]' : 'text-[#C2410C]'
+                              (u.strikeCount ?? 0) >= 3
+                                ? 'text-[#B91C1C]'
+                                : (u.strikeCount ?? 0) > 0
+                                  ? 'text-[#C2410C]'
+                                  : 'text-[#64748B]'
                             }
                           >
                             {u.strikeCount ?? 0} / 5

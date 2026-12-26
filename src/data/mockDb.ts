@@ -16,7 +16,7 @@ export type Database = Omit<Dashboard, 'me' | 'code' | 'leaderboard'> & {
 
 export const dbKey = 'apcycle.v3.3'
 export const REAL_DB_KEY = 'apcycle.real.v3'
-export const DEMO_DB_KEY = 'apcycle.demo.v3'
+const DEMO_DB_KEY = 'apcycle.demo.v3'
 export const DEMO_MODE_KEY = 'apcycle.demoMode'
 
 export function isDemoMode(): boolean {
@@ -1371,6 +1371,7 @@ export function reconcileSettlements(db: Database) {
   }
   for (const v of db.vouchers) db.accounts.find((a) => a.id === v.userId)!.rewardPoints -= v.cost
   db.auditLogs.sort((a, b) => b.at.localeCompare(a.at))
+  db.opsLedger.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
 export function setDemoMode(enabled: boolean) {
@@ -1397,17 +1398,6 @@ export function saveDemoDb(db: Database) {
 export function resetDemoDb() {
   localStorage.setItem(DEMO_MODE_KEY, 'true')
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(seed(Date.now())))
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
-}
-
-export function resetMockDb() {
-  localStorage.removeItem(dbKey + '.remember')
-  localStorage.removeItem(dbKey + '.guest')
-  localStorage.setItem(
-    activeDbKey(),
-    JSON.stringify(isDemoMode() ? seed(Date.now()) : emptySeed(Date.now())),
-  )
-  sessionStorage.removeItem(dbKey)
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 

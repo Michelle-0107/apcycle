@@ -250,8 +250,18 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
   }, [])
 
   const summary = useMemo(
-    () => buildRealReport(data.items, period, year, month, customStart, customEnd, MONTH_SHORT),
-    [data.items, period, year, month, customStart, customEnd],
+    () =>
+      buildRealReport(
+        data.items,
+        period,
+        year,
+        month,
+        customStart,
+        customEnd,
+        MONTH_SHORT,
+        data.batches,
+      ),
+    [data.items, data.batches, period, year, month, customStart, customEnd],
   )
 
   const { report, totalItems, totalKg, rangeText, periodLabel, bars } = summary
@@ -261,7 +271,24 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
     ...MATERIAL_META.map((m) => report.materials[m.key]),
     0.01,
   )
-  const confirmedBatchesCount = data.batches.filter((b) => b.status === 'CONFIRMED').length
+  const activeBatchIds = new Set(
+    summary.filteredItems
+      .filter((i) => i.status === 'RECYCLED' && i.batchId)
+      .map((i) => i.batchId!),
+  )
+  const confirmedBatchesCount = data.batches.filter((b) => {
+    if (b.status !== 'CONFIRMED') return false
+    if (activeBatchIds.has(b.id)) return true
+    if (summary.window && (b.itemSnapshots?.length ?? b.items.length) === 0) {
+      const ts = Date.parse(b.submittedAt || b.receipt.createdAt)
+      return Number.isFinite(ts) && ts >= summary.window.start && ts < summary.window.endExclusive
+    }
+    return false
+  }).length
+  const selectableYears = Array.from(
+    { length: Math.max(3, nowYear - 2023 + 1) },
+    (_, i) => nowYear - i,
+  )
   const reusedPct = totalItems > 0 ? Math.round((report.REUSED.count / totalItems) * 100) : 0
   const maxCategoryKg = Math.max(...categories.map((c) => report.categories[c].kg), 0.01)
   const activeCategoryCount = categories.filter(
@@ -347,7 +374,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           )}
         </div>
 
-        {period === 'Yearly' && (
+        {(period === 'Yearly' || period === 'Monthly') && (
           <div className="relative">
             <button
               type="button"
@@ -359,7 +386,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             </button>
             {openMenu === 'year' && (
               <div className="absolute left-0 top-[calc(100%+6px)] w-[140px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[5px] z-30">
-                {[nowYear, nowYear - 1, nowYear - 2].map((y) => (
+                {selectableYears.map((y) => (
                   <button
                     key={y}
                     type="button"

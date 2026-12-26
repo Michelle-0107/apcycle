@@ -3,7 +3,7 @@ import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
 import { VerifyEmail } from './VerifyEmail'
 import React, { useState } from 'react'
-import { ChevronLeft, Eye } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff } from 'lucide-react'
 import type { AuthView } from '@/types'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
@@ -11,6 +11,21 @@ import { Checkbox } from '@/shared/components/Checkbox'
 import { ProgressBar } from '@/shared/components/ProgressBar'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { AuthFormSkeleton } from './AuthFormSkeleton'
+
+function getPasswordStrength(pw: string): { value: number; label: string; hint: string } {
+  if (!pw) return { value: 0, label: 'None', hint: 'Use 8+ characters, a number and symbol' }
+  let score = 0
+  if (pw.length >= 8) score += 25
+  if (pw.length >= 12) score += 15
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 20
+  if (/\d/.test(pw)) score += 20
+  if (/[^A-Za-z0-9]/.test(pw)) score += 20
+  const value = Math.min(100, score)
+  if (value < 40) return { value, label: 'Weak', hint: 'Use 8+ characters, a number and symbol' }
+  if (value < 70) return { value, label: 'Fair', hint: 'Add uppercase, a number, or a symbol' }
+  if (value < 90) return { value, label: 'Good', hint: 'Solid password strength' }
+  return { value, label: 'Strong', hint: 'Strong password' }
+}
 
 export function Register({
   onNavigate,
@@ -20,11 +35,14 @@ export function Register({
   onNavigate: (v: AuthView) => void
 }) {
   const [showPassword, setShowPassword] = useState(false)
+  const [password, setPassword] = useState('')
   const [terms, setTerms] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [challenge, set] = useState<Challenge>(),
     [error, fail] = useState(''),
+    [confirmError, setConfirmError] = useState(''),
     [busy, loading] = useState(false)
+  const strength = getPasswordStrength(password)
   const previewSkeleton = useSkeletonPreview()
   if (previewSkeleton) return <AuthFormSkeleton variant="register" />
   if (challenge)
@@ -38,9 +56,14 @@ export function Register({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
+    fail('')
+    setConfirmError('')
     if (!terms) return
     const f = new FormData(e.currentTarget as HTMLFormElement)
-    if (f.get('password') !== f.get('confirm')) return fail('Passwords do not match.')
+    if (f.get('password') !== f.get('confirm')) {
+      setConfirmError('Passwords do not match.')
+      return
+    }
     loading(true)
     try {
       set(
@@ -91,22 +114,31 @@ export function Register({
             required
             name="password"
             minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             type={showPassword ? 'text' : 'password'}
             placeholder="Create a strong password"
             action={
               <button
                 type="button"
                 className="icon-button input-eye"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(!showPassword)}
               >
-                <Eye size={18} />
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             }
           />
           <div className="password-strength grid-cols-[110px_1fr]">
-            <ProgressBar value={72} />
+            <ProgressBar value={strength.value} />
             <span>
-              <strong>Good</strong> · Use 8+ characters, a number and symbol
+              {password ? (
+                <>
+                  <strong>{strength.label}</strong> · {strength.hint}
+                </>
+              ) : (
+                strength.hint
+              )}
             </span>
           </div>
         </div>
@@ -117,6 +149,7 @@ export function Register({
             required
             type="password"
             placeholder="Enter password again"
+            error={confirmError}
           />
         </div>
         <div className="col-span-full">

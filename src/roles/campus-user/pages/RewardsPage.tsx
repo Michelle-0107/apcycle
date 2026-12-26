@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Award, ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
-import { getTier } from '@/data/tiers'
+import { getTierLabel } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { formatDate, formatPoints, myt } from '@/lib/format'
@@ -20,7 +20,7 @@ export function RewardsPage() {
   const [qrVoucherId, setQrVoucherId] = useState<string | null>(null)
   const qrVoucher = qrVoucherId ? data.vouchers.find((v) => v.id === qrVoucherId) ?? null : null
 
-  const tier = getTier(data.me.ecoPoints)
+  const tierLabel = getTierLabel(data.me.ecoPoints)
   const activeAccount = data.me.status === 'ACTIVE'
   const visible = data.rewards
     .filter((r) => r.isActive)
@@ -55,7 +55,7 @@ export function RewardsPage() {
           </span>
           <span className="text-slate-200">|</span>
           <Pill tone="slate" icon={Award}>
-            {tier.name ?? 'Starter'} Tier
+            {tierLabel} Tier
           </Pill>
         </div>
       </div>
@@ -287,7 +287,7 @@ export function RewardsPage() {
           title="Confirm Digital Voucher Redemption"
           tone="primary"
           icon={Ticket}
-          description={`Spend ${redeemTarget.cost.toLocaleString()} Reward Points for "${redeemTarget.name}"? Your remaining Reward Points will be ${(data.me.rewardPoints - redeemTarget.cost).toLocaleString()} pts. Your Eco-Points (${data.me.ecoPoints.toLocaleString()} pts) and ${tier.name ?? 'Starter'} Tier stay unchanged.`}
+          description={`Spend ${redeemTarget.cost.toLocaleString()} Reward Points for "${redeemTarget.name}"? Your remaining Reward Points will be ${(data.me.rewardPoints - redeemTarget.cost).toLocaleString()} pts. Your Eco-Points (${data.me.ecoPoints.toLocaleString()} pts) and ${tierLabel} Tier stay unchanged.`}
           cancelLabel="Cancel"
           confirmLabel={`Redeem (${redeemTarget.cost.toLocaleString()} pts)`}
           confirmDisabled={pending}

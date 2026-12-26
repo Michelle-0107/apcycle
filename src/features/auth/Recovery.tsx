@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '@/services'
 import type { Challenge } from '@/services/contract'
 import { Bell, ChevronLeft, ShieldCheck } from 'lucide-react'
@@ -10,20 +10,46 @@ import { AuthFormSkeleton } from './AuthFormSkeleton'
 
 export function Recovery({
   view,
+  initialEmail,
+  initialToken,
   onNavigate,
 }: {
   view: AuthView
+  initialEmail?: string
+  initialToken?: string
   onNavigate: (v: AuthView) => void
 }) {
   const [challenge, set] = useState<Challenge>(),
+    [email, setEmail] = useState(initialEmail ?? ''),
+    [token, setToken] = useState(initialToken ?? ''),
     [error, fail] = useState(''),
     [pending, busy] = useState(false)
   const previewSkeleton = useSkeletonPreview()
-  async function send(email: string) {
+
+  useEffect(() => {
+    if (initialEmail) setEmail(initialEmail)
+    if (initialToken) setToken(initialToken)
+  }, [initialEmail, initialToken])
+
+  useEffect(() => {
+    fail('')
+  }, [view])
+
+  const resolvedEmail = (challenge?.email ?? email).trim()
+
+  async function send(rawEmail: string) {
+    const targetEmail = rawEmail.trim()
+    if (!targetEmail) {
+      fail('Enter your APU email address first.')
+      onNavigate('forgot')
+      return
+    }
     busy(true)
     fail('')
     try {
-      set(await api.auth.recover({ email }))
+      const next = await api.auth.recover({ email: targetEmail })
+      set(next)
+      setEmail(next.email)
       onNavigate('inbox')
     } catch (e) {
       fail((e as Error).message)
@@ -53,8 +79,8 @@ export function Recovery({
             'Your password has been reset successfully. You can now sign in with your new password.'
           ) : (
             <>
-              If <strong>{challenge?.email}</strong> is registered, a reset code will arrive
-              shortly. It expires in 15 minutes.{' '}
+              If {resolvedEmail ? <strong>{resolvedEmail}</strong> : 'your APU email'} is
+              registered, a reset code will arrive shortly. It expires in 15 minutes.{' '}
               {challenge?.demoToken && <strong>Mock code · {challenge.demoToken}</strong>}
             </>
           )}
@@ -63,8 +89,19 @@ export function Recovery({
           {isSuccess ? 'Back to sign in' : 'Enter reset code'}
         </Button>
         {!isSuccess && (
-          <button className="link-button" disabled={pending} onClick={() => send(challenge!.email)}>
-            Send again
+          <button
+            type="button"
+            className="link-button"
+            disabled={pending}
+            onClick={() => {
+              if (!resolvedEmail) {
+                onNavigate('forgot')
+                return
+              }
+              void send(resolvedEmail)
+            }}
+          >
+            {resolvedEmail ? 'Send again' : 'Request a new reset code'}
           </button>
         )}
         {error && <p role="alert">{error}</p>}
@@ -72,7 +109,7 @@ export function Recovery({
     )
   return (
     <>
-      <button className="back-link" onClick={() => onNavigate('login')}>
+      <button type="button" className="back-link" onClick={() => onNavigate('login')}>
         <ChevronLeft size={17} /> Back to sign in
       </button>
       <div className="auth-heading auth-heading--left">
@@ -88,15 +125,21 @@ export function Recovery({
         onSubmit={async (e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
-          if (!isReset) return send(String(f.get('email')))
-          if (f.get('password') !== f.get('confirm')) return fail('Passwords do not match.')
+          if (!isReset) return send(String(f.get('email') ?? email))
+          const targetEmail = (challenge?.email ?? String(f.get('email') ?? email)).trim()
+          const targetToken = String(f.get('token') ?? token).trim()
+          const password = String(f.get('password') ?? '')
+          const confirm = String(f.get('confirm') ?? '')
+          if (!targetEmail) return fail('Enter your APU email address.')
+          if (!targetToken) return fail('Enter your reset code.')
+          if (password !== confirm) return fail('Passwords do not match.')
           busy(true)
           fail('')
           try {
             await api.auth.resetPassword({
-              email: challenge!.email,
-              token: String(f.get('token')),
-              password: String(f.get('password')),
+              email: targetEmail,
+              token: targetToken,
+              password,
             })
             onNavigate('reset-success')
           } catch (e) {
@@ -108,7 +151,23 @@ export function Recovery({
       >
         {isReset ? (
           <>
-            <Field label="Reset code" name="token" required />
+            <Field
+              label="APU email"
+              type="email"
+              placeholder="Enter APU email"
+              name="email"
+              value={challenge?.email ?? email}
+              readOnly={Boolean(challenge?.email)}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <Field
+              label="Reset code"
+              name="token"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              required
+            />
             <Field
               name="password"
               required
@@ -131,6 +190,8 @@ export function Recovery({
             type="email"
             placeholder="Enter APU email"
             name="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
           />
         )}

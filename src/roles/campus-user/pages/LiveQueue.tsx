@@ -20,7 +20,10 @@ export function LiveQueue() {
     return () => clearInterval(t)
   }, [])
 
-  const openSlot = data.slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
+  const openSlot = data.slots.find((x) => x.status === 'OPEN')
+  const pausedSlot = data.slots.find((x) => x.status === 'PAUSED')
+  const activeSlot = openSlot ?? pausedSlot
+  const isPaused = Boolean(!openSlot && pausedSlot)
   const myTicket = data.tickets.find(
     (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
   )
@@ -117,27 +120,50 @@ export function LiveQueue() {
         <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
           Live Queue
         </h1>
-        <Pill tone={openSlot ? 'emerald' : 'slate'}>
+        <Pill tone={openSlot ? 'emerald' : isPaused ? 'amber' : 'slate'}>
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              openSlot ? 'bg-emerald-500 ap-pulse-dot' : 'bg-slate-400'
+              openSlot
+                ? 'bg-emerald-500 ap-pulse-dot'
+                : isPaused
+                  ? 'bg-amber-500'
+                  : 'bg-slate-400'
             }`}
           />
-          {openSlot ? 'Booth OPEN' : 'Booth Closed'}
+          {openSlot ? 'Booth OPEN' : isPaused ? 'Booth Paused' : 'Booth Closed'}
         </Pill>
         <span className="text-[12.5px] text-[#64748B]">Atrium Booth A · Level 3 Atrium</span>
       </div>
 
       {/* Connection Status Bar */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/90 bg-white px-4 py-3 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)]">
-        <Wifi className={`w-4 h-4 ${openSlot ? 'text-emerald-600' : 'text-slate-400'}`} />
+        <Wifi
+          className={`w-4 h-4 ${
+            openSlot ? 'text-emerald-600' : isPaused ? 'text-amber-600' : 'text-slate-400'
+          }`}
+        />
         <span className="grow font-medium text-[#334155]">
           {openSlot
             ? 'Connected to Atrium Booth A queue stream'
-            : 'Booth is currently closed — check Book Slot for next operating window'}
+            : isPaused
+              ? 'Atrium Booth A is temporarily paused — check-in resumes when reopened'
+              : 'Booth is currently closed — check Book Slot for next operating window'}
         </span>
         <span className="text-[#64748B] tabular-nums">Rotating booth code</span>
       </div>
+
+      {isPaused && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-950"
+        >
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
+          <span>
+            <strong>Booth Paused.</strong> Queue check-ins are temporarily paused. Check-in
+            controls will re-enable once the collector resumes Atrium Booth A.
+          </span>
+        </div>
+      )}
 
       {/* Ownership Transfer Notice */}
       <div className="flex gap-3 rounded-lg border border-blue-200 bg-blue-50/70 p-4 text-[13px] text-blue-950">
@@ -173,7 +199,7 @@ export function LiveQueue() {
       )}
 
       {/* Now Calling / Up Next Summary */}
-      {openSlot && (
+      {activeSlot && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
@@ -382,7 +408,7 @@ export function LiveQueue() {
             <CodeInput camera={mode === 'scan'} label="Four-character booth code" />
             <button
               type="submit"
-              disabled={pending || data.me.status !== 'ACTIVE'}
+              disabled={!openSlot || pending || data.me.status !== 'ACTIVE'}
               className="w-full h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold"
             >
               Join Queue

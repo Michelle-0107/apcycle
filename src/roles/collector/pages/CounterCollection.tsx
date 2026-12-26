@@ -233,24 +233,57 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const combinedCount = accepted.length + rejected.length
   const atCap = Boolean(ticket && !ticket.override && combinedCount >= 5)
 
-  const [activeDec, setActiveDec] = useState<string | undefined>(undefined)
+  const pendingDecs = booking ? booking.items.filter((x) => x.status === 'PENDING') : []
+  const initialPendingDec = pendingDecs[0]
+
+  const [activeDec, setActiveDec] = useState<string | undefined>(initialPendingDec?.id)
   const [mode, setMode] = useState<'accept' | 'reject'>('accept')
-  const [category, setCategory] = useState<Category>('Laptop')
-  const [sizeTier, setSizeTier] = useState<SizeTier>('MEDIUM')
-  const [model, setModel] = useState('')
-  const [isHazardous, setIsHazardous] = useState(false)
+  const [category, setCategory] = useState<Category>(initialPendingDec?.category ?? 'Laptop')
+  const [sizeTier, setSizeTier] = useState<SizeTier>(initialPendingDec?.sizeTier ?? 'MEDIUM')
+  const [model, setModel] = useState(initialPendingDec?.model ?? '')
+  const [isHazardous, setIsHazardous] = useState(
+    initialPendingDec?.category === 'Battery / Powerbank',
+  )
   const [reason, setReason] = useState<string>(REJECTION_REASONS[0])
   const [notes, setNotes] = useState('')
   const [photo, setPhoto] = useState('')
   const [photoName, setPhotoName] = useState('')
+  const [photoNotice, setPhotoNotice] = useState('')
   const [printItem, setPrintItem] = useState<Item | null>(null)
   const [finishConfirm, setFinishConfirm] = useState(false)
   const [missingDecId, setMissingDecId] = useState<string | null>(null)
-  const formId = ticket ? (activeDec ?? ticket.id) : ''
+  const activeDecPending = Boolean(activeDec && pendingDecs.some((d) => d.id === activeDec))
+  const firstPendingDecId = pendingDecs[0]?.id
+  const formId = ticket ? (booking ? (activeDecPending ? activeDec! : '') : ticket.id) : ''
   const photoVersionRef = useRef<number>(0)
   const hasSyncedVersionRef = useRef<boolean>(false)
   const activeFormIdRef = useRef<string>(formId)
   activeFormIdRef.current = formId
+
+  useEffect(() => {
+    if (!booking) {
+      if (activeDec !== undefined) setActiveDec(undefined)
+      return
+    }
+    if (activeDec && booking.items.some((d) => d.id === activeDec && d.status === 'PENDING')) {
+      return
+    }
+    const nextDec = booking.items.find((d) => d.status === 'PENDING')
+    if (nextDec) {
+      setActiveDec(nextDec.id)
+      setMode('accept')
+      setCategory(nextDec.category)
+      setSizeTier(nextDec.sizeTier)
+      setModel(nextDec.model)
+      setIsHazardous(nextDec.category === 'Battery / Powerbank')
+      setPhoto('')
+      setPhotoName('')
+      setPhotoNotice('')
+      setNotes('')
+    } else if (activeDec !== undefined) {
+      setActiveDec(undefined)
+    }
+  }, [booking, activeDec, firstPendingDecId])
 
   useEffect(() => {
     photoVersionRef.current = 0
@@ -293,7 +326,12 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   }, [formId])
 
   const handlePhotoChange = async (url: string, name: string) => {
+    setPhotoNotice('')
     if (!formId) {
+      if (booking) {
+        setPhotoNotice('Select a pending declaration before uploading an evidence photo.')
+        return
+      }
       setPhoto(url)
       setPhotoName(name)
       return
@@ -344,6 +382,11 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
           setPhoto(latest.url ?? '')
           setPhotoName(latest.url ? 'phone_sync.jpg' : '')
         }
+        setPhotoNotice(
+          'Photo was updated on another device. Latest preview loaded — review before submitting.',
+        )
+      } else {
+        setPhotoNotice((e as Error).message || 'Could not sync evidence photo. Please try again.')
       }
     }
   }
@@ -351,14 +394,18 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const back = () => go('Live Booth & Queue')
 
   const loadDeclared = (d: Device & { id: string }, targetMode: 'accept' | 'reject') => {
+    const switchingDec = activeDec !== d.id
     setActiveDec(d.id)
     setMode(targetMode)
     setCategory(d.category)
     setSizeTier(d.sizeTier)
     setModel(d.model)
     setIsHazardous(d.category === 'Battery / Powerbank')
-    setPhoto('')
-    setPhotoName('')
+    if (switchingDec) {
+      setPhoto('')
+      setPhotoName('')
+    }
+    setPhotoNotice('')
     setNotes('')
   }
 
@@ -367,6 +414,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
     setModel('')
     setPhoto('')
     setPhotoName('')
+    setPhotoNotice('')
     setNotes('')
     setIsHazardous(false)
     photoVersionRef.current = 0
@@ -374,7 +422,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!ticket || !photo) return
+    if (!ticket || !photo || (booking && !activeDecPending)) return
     const expectedVersion = photoVersionRef.current
     if (mode === 'accept') {
       const device: Intake = {
@@ -384,16 +432,15 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
         isHazardous,
         photo,
       }
-      await run(async () => {
+      let created: Item | null = null
+      const ok = await run(async () => {
         try {
-          const created = await api.collector.accept({
+          created = await api.collector.accept({
             id: ticket.id,
             declaration: activeDec,
             device,
             expectedVersion,
           })
-          setPrintItem(created)
-          resetForm()
         } catch (err) {
           if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
             const latest = await api.collector.getPendingPhoto({ formId }).catch(() => null)
@@ -402,12 +449,19 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               setPhoto(latest.url ?? '')
               setPhotoName(latest.url ? 'phone_sync.jpg' : '')
             }
+            setPhotoNotice(
+              'Photo updated from another device. Review the latest preview and submit again.',
+            )
           }
           throw err
         }
       }, 'Item accepted & plain-text tag generated')
+      if (ok) {
+        if (created) setPrintItem(created)
+        resetForm()
+      }
     } else {
-      await run(async () => {
+      const ok = await run(async () => {
         try {
           await api.collector.reject({
             id: ticket.id,
@@ -417,7 +471,6 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             photo,
             expectedVersion,
           })
-          resetForm()
         } catch (err) {
           if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
             const latest = await api.collector.getPendingPhoto({ formId }).catch(() => null)
@@ -426,10 +479,14 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               setPhoto(latest.url ?? '')
               setPhotoName(latest.url ? 'phone_sync.jpg' : '')
             }
+            setPhotoNotice(
+              'Photo updated from another device. Review the latest preview and submit again.',
+            )
           }
           throw err
         }
       }, 'Item rejected & logged')
+      if (ok) resetForm()
     }
   }
 
@@ -670,15 +727,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                   Reject Non-E-Waste (COL-15)
                 </button>
               </div>
-              {activeDec && (
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="text-[12px] font-semibold text-slate-500 hover:text-slate-800"
-                >
-                  Clear linked {activeDec}
-                </button>
-              )}
+              {activeDec && booking && <Pill tone="blue">Verifying {activeDec}</Pill>}
             </div>
 
             {mode === 'accept' ? (
@@ -838,6 +887,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               photoName={photoName}
               onChange={handlePhotoChange}
               label={mode === 'accept' ? 'Intake Evidence Photo' : 'Rejection Evidence Photo'}
+              error={photoNotice}
             />
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -847,6 +897,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                   pending ||
                   !photo ||
                   atCap ||
+                  Boolean(booking && !activeDecPending) ||
                   (mode === 'accept' && !model.trim()) ||
                   (mode === 'reject' && !notes.trim())
                 }

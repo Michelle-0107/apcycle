@@ -122,11 +122,6 @@
   from { transform: scale(0.97) translateY(6px); opacity: 0; }
   to { transform: scale(1) translateY(0); opacity: 1; }
 }
-@keyframes apScanLine {
-  0% { top: 12%; opacity: 0.2; }
-  50% { top: 84%; opacity: 1; }
-  100% { top: 12%; opacity: 0.2; }
-}
 @keyframes apPulseDot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.55; transform: scale(0.88); }
@@ -217,10 +212,8 @@
   }
 
   .apcycle-app .ap-fade-in { animation: apFadeIn 150ms ease-out; }
-  .apcycle-app .ap-slide-up { animation: apSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1); }
   .apcycle-app .ap-pop-in { animation: apPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1); }
   .apcycle-app .ap-pulse-dot { animation: apPulseDot 1.8s ease-in-out infinite; }
-  .apcycle-app .ap-scan-line { animation: apScanLine 1.5s ease-in-out infinite; }
   .apcycle-app .ap-sheet-or-drawer { animation: apSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1); }
   @media (min-width: 640px) {
     .apcycle-app .ap-sheet-or-drawer { animation: apSlideRight 200ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -281,14 +274,6 @@
     .apcycle-app main table :is(td, th) { padding-inline: 7px; }
     .apcycle-app main table th { letter-spacing: 0; }
     .apcycle-app main .ap-stages button { padding-inline: 4px; gap: 3px; }
-    .apcycle-app main.ap-desktop { padding-inline: 16px; }
-    .apcycle-app main.ap-desktop .ap-stages { gap: 2px; }
-    .apcycle-app main.ap-desktop .ap-summary { padding: 12px; }
-    .apcycle-app main.ap-desktop .ap-summary dl { column-gap: 8px; }
-    .apcycle-app main.ap-desktop .ap-summary dd { font-size: 12px; }
-    .apcycle-app main.ap-desktop .ap-summary .ap-copy { flex-shrink: 1; min-width: 17px; }
-    .apcycle-app main.ap-desktop .ap-summary dd .inline-flex { max-width: 100%; white-space: nowrap; }
-    .apcycle-app main.ap-desktop .ap-summary dt { min-height: 2.5em; }
     .apcycle-app main .ap-stages button span:last-child { padding-inline: 3px; }
     .apcycle-app main .ap-quick button { padding-inline: 6px; gap: 4px; }
     .apcycle-app main .ap-handover-items { flex-direction: column; align-items: start; gap: 4px; }
@@ -314,25 +299,15 @@
     .apcycle-app main .ap-history td:nth-child(2) { width: 25%; }
   }
 
-  /* Campus User Strike Escalation Scale */
-  .apcycle-app .strike-panel { container-type: inline-size; }
-  .apcycle-app .strike-scale { position: relative; margin: 0 34px; height: 52px; }
-  .apcycle-app .strike-rail { position: absolute; inset: 14px 0 auto; height: 4px; background: #e2e8f0; border-radius: 2px; overflow: hidden; }
-  .apcycle-app .strike-mark { position: absolute; top: 4px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; width: 72px; }
-  .apcycle-app .strike-dot { width: 24px; height: 24px; }
-  .apcycle-app .strike-label { font-size: 12px; font-weight: 500; line-height: 16px; text-align: center; }
-
   @media (prefers-reduced-motion: reduce) {
     .ap-skeleton,
     .ap-skeleton-dark,
     .ap-skeleton-blue,
     .apcycle-app .rpt-skeleton,
     .apcycle-app .ap-sheet-or-drawer,
-    .apcycle-app .ap-slide-up,
     .apcycle-app .ap-pop-in,
     .apcycle-app .ap-fade-in,
-    .apcycle-app .ap-pulse-dot,
-    .apcycle-app .ap-scan-line {
+    .apcycle-app .ap-pulse-dot {
       animation: none;
     }
   }

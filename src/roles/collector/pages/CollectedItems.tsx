@@ -311,11 +311,22 @@ export function CollectedItems() {
           pending={pending}
           onClose={() => setEditItem(null)}
           onPrint={() => setPrintItem(editItem)}
-          onSave={async (device, reason, expectedVersion) => {
-            const ok = await run(
-              () => api.collector.edit({ id: editItem.id, device, reason, expectedVersion }),
-              `Updated ${editItem.id}`,
-            )
+          onSave={async (device, reason, expectedVersion, onPhotoConflict) => {
+            const ok = await run(async () => {
+              try {
+                await api.collector.edit({ id: editItem.id, device, reason, expectedVersion })
+              } catch (err) {
+                if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
+                  await onPhotoConflict()
+                  throw new ApiError(
+                    err.status,
+                    'Photo updated from another device. Review the refreshed preview and save again.',
+                    err.code,
+                  )
+                }
+                throw err
+              }
+            }, `Updated ${editItem.id}`)
             if (ok) setEditItem(null)
           }}
         />
@@ -486,7 +497,8 @@ function ItemDetailModal({
     },
     reason: string,
     expectedVersion: number,
-  ) => void
+    onPhotoConflict: () => Promise<void>,
+  ) => Promise<void> | void
 }) {
   const editable = item.status === 'RECEIVED'
   const [category, setCategory] = useState<Category>(item.category)
@@ -495,8 +507,26 @@ function ItemDetailModal({
   const [isHazardous, setIsHazardous] = useState(item.isHazardous)
   const [photo, setPhoto] = useState(item.photo)
   const [photoName, setPhotoName] = useState('intake_photo.jpg')
+  const [photoNotice, setPhotoNotice] = useState('')
   const [reason, setReason] = useState('')
   const versionRef = useRef<number>(0)
+
+  const syncLatestAfterConflict = async (message: string) => {
+    const latest = await api.collector.getPendingPhoto({ formId: item.id }).catch(() => null)
+    if (latest && latest.version >= versionRef.current) {
+      versionRef.current = latest.version
+      if (latest.url) {
+        setPhoto(latest.url)
+        setPhotoName(
+          latest.updatedAt ? `phone_sync_${latest.updatedAt.slice(11, 16)}.jpg` : 'phone_sync.jpg',
+        )
+      } else {
+        setPhoto(item.photo)
+        setPhotoName('intake_photo.jpg')
+      }
+    }
+    setPhotoNotice(message)
+  }
 
   useEffect(() => {
     if (!editable) return
@@ -528,6 +558,7 @@ function ItemDetailModal({
   }, [editable, item.id, item.photo])
 
   const handlePhotoChange = async (url: string, name: string) => {
+    setPhotoNotice('')
     try {
       if (url) {
         const next = await api.collector.uploadPendingPhoto({
@@ -549,12 +580,11 @@ function ItemDetailModal({
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === 'PHOTO_VERSION_CONFLICT') {
-        const latest = await api.collector.getPendingPhoto({ formId: item.id }).catch(() => null)
-        if (latest) {
-          versionRef.current = latest.version
-          setPhoto(latest.url ?? '')
-          setPhotoName(latest.url ? 'phone_sync.jpg' : '')
-        }
+        await syncLatestAfterConflict(
+          'Photo was updated on another device. Latest preview loaded — review before saving.',
+        )
+      } else {
+        setPhotoNotice((e as Error).message || 'Could not sync evidence photo. Please try again.')
       }
     }
   }
@@ -586,6 +616,10 @@ function ItemDetailModal({
                   { category, sizeTier, model: model.trim(), isHazardous, photo },
                   reason.trim(),
                   versionRef.current,
+                  () =>
+                    syncLatestAfterConflict(
+                      'Photo updated from another device. Review the refreshed preview and save again to confirm.',
+                    ),
                 )
               }
               className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold"
@@ -702,6 +736,7 @@ function ItemDetailModal({
             photoName={photoName}
             onChange={handlePhotoChange}
             label="Evidence Photo"
+            error={photoNotice}
           />
           <label className="block">
             <span className="block text-[12px] font-semibold text-[#334155] mb-1">

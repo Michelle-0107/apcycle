@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { api, watchQueue } from '@/services'
+import { isQueueNotification } from '@/lib/format'
 import type { Dashboard, Account } from '@/types'
 import { Loading, Failure } from '@/shared/components/EmptyErrorLoading'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -17,6 +18,7 @@ interface WorkspaceState {
   pending: boolean
   unread: number
   run: (job: () => Promise<unknown>, message?: string) => Promise<boolean>
+  refresh: () => Promise<void>
   ask: (title: string, detail: string, job: () => Promise<unknown>) => void
   switchUser: (id: string) => void
   signOut: () => void
@@ -107,8 +109,9 @@ export function Workspace({
       value={{
         data,
         run,
+        refresh,
         pending,
-        unread: data.notifications.filter((n) => !n.read).length,
+        unread: data.notifications.filter((n) => !n.read && !isQueueNotification(n)).length,
         ask: (title, detail, job) => show({ title, detail, job }),
         signOut,
         switchUser,
