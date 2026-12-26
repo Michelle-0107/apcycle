@@ -1,0 +1,18 @@
+import type { ExportRecord } from '@/roles/admin/components/reportUtils'
+import type { ApcycleApi, QueueSubscription, RealtimeScope } from './contract'
+import { createSseSubscription, httpApi } from './httpApi'
+
+export const runtimeMode: 'mock' | 'api' = 'api'
+export const runtimeApi: ApcycleApi = httpApi
+
+export function initRuntime(): void {
+  // Production API builds never install virtual clock overrides.
+}
+
+export function createScopeSubscription(scope: RealtimeScope): QueueSubscription {
+  return createSseSubscription(scope)
+}
+
+export function getDemoSeedExports(): ExportRecord[] {
+  return []
+}

@@ -51,6 +51,15 @@ export const categories = [
   'E-Waste / Metal',
 ] as const
 export type Category = (typeof categories)[number]
+export const rejectionReasons = [
+  'Household plastic / packaging',
+  'Cardboard / paper box',
+  'General household trash',
+  'Non-electronic glass / metal',
+  'Liquid / chemical container',
+  'Other non-e-waste',
+] as const
+export type RejectionReason = (typeof rejectionReasons)[number]
 export type SizeTier = 'SMALL' | 'MEDIUM' | 'LARGE'
 type ItemStatus =
   | 'RECEIVED'
@@ -87,7 +96,7 @@ export interface Item extends Intake, Settlement {
   id: string
   donorUserId: string | null
   donorName?: string
-  collectorId: string
+  collectorId: string | null
   ticketId: string
   createdAt: ISO
   status: ItemStatus
@@ -103,6 +112,38 @@ export interface Item extends Intake, Settlement {
   activeRepairTrack: Track | null
   outcome: Outcome | null
 }
+export type CampusItem = Omit<
+  Item,
+  'collectorId' | 'ownerTechId' | 'batchId' | 'materials' | 'slaOutcome' | 'settledOpsPoints'
+> & {
+  collectorId: null
+  ownerTechId: null
+  batchId: null
+  materials: null
+  slaOutcome: null
+  settledOpsPoints: 0
+}
+export interface CampusSlot {
+  id: string
+  start: ISO
+  week: ISO
+  status:
+    | 'UNCLAIMED'
+    | 'CLAIMED'
+    | 'CONFIRMED'
+    | 'OPEN'
+    | 'PAUSED'
+    | 'TEMPORARILY_CLOSED'
+    | 'COMPLETED'
+  availablePlaces: number
+  handoverRevision?: undefined
+  collectorId?: null
+  collectorName?: undefined
+  dropReason?: undefined
+  missed?: undefined
+  emptySlotsAtLock?: undefined
+  emergencyReady?: undefined
+}
 export interface Slot {
   handoverRevision: number
   collectorName?: string
@@ -111,15 +152,7 @@ export interface Slot {
   start: ISO
   week: ISO
   collectorId: string | null
-  status:
-    | 'UNCLAIMED'
-    | 'CLAIMED'
-    | 'PENDING_DROP'
-    | 'CONFIRMED'
-    | 'OPEN'
-    | 'PAUSED'
-    | 'TEMPORARILY_CLOSED'
-    | 'COMPLETED'
+  status: CampusSlot['status'] | 'PENDING_DROP'
   dropReason?: string
   missed?: boolean
   emptySlotsAtLock?: number
@@ -138,11 +171,24 @@ export interface Booking {
     rejectionId?: string
   })[]
 }
+export interface BoothStatus {
+  slotId: string | null
+  status: 'OPEN' | 'PAUSED' | 'CLOSED'
+  checkInOpen: boolean
+  checkInUntil: ISO | null
+  codeExpiresAt: ISO | null
+}
 export interface QueueBoard {
   nowCalling: string | null
   position: number | null
   upNext: string[]
 }
+export type VisitorType = 'PRIORITY' | 'WALK_IN' | 'GUEST'
+export type EntrySource =
+  | 'PRE_BOOKED'
+  | 'QR_WALK_IN'
+  | 'DIRECT_WALK_IN'
+  | 'MISSED_BOOKING_OPT_IN'
 export interface Ticket {
   ticketCode: string
   id: string
@@ -159,7 +205,8 @@ export interface Ticket {
     | 'NO_SHOW'
     | 'EVICTED'
     | 'LEFT'
-  visitorType: 'PRIORITY' | 'WALK_IN' | 'GUEST'
+  visitorType: VisitorType
+  entrySource: EntrySource
   donorUserId: string | null
   skips: number
   deadline: number | null
@@ -230,7 +277,14 @@ export interface Audit {
   delta?: number
   beneficiary?: string
 }
+export interface AuthorizedRecycler {
+  id: string
+  name: string
+  contact: string
+  isActive: boolean
+}
 export interface Settings {
+  version: number
   first: number
   extra: number
   stakeLoss: number
@@ -241,7 +295,7 @@ export interface Settings {
   eco: { directReuse: number; repairedToReuse: number; recycled: number }
   collectorGraceDays: number
   guideSop?: string
-  recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
+  recyclers: AuthorizedRecycler[]
 }
 type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
 export interface Impact {
@@ -267,11 +321,97 @@ export interface PendingPhoto {
   url: string | null
   updatedAt: ISO | null
 }
-export interface Dashboard {
-  queueBoard?: QueueBoard
+export type NotificationKind =
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_RESCHEDULED'
+  | 'BOOKING_CANCELLED'
+  | 'STRIKE_ISSUED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_UNSUSPENDED'
+  | 'URGENT_BOOTH_CLOSURE'
+  | 'ITEM_RECEIVED'
+  | 'ITEM_RECYCLED'
+  | 'POINTS_AWARDED'
+  | 'OPS_POINTS_SETTLED'
+  | 'VOUCHER_ISSUED'
+  | 'DROP_REQUESTED'
+  | 'DROP_DECISION'
+  | 'SLOT_ASSIGNED'
+  | 'BOOTH_CLOSED_ALERT'
+  | 'HANDOVER_AWAITING'
+  | 'HANDOVER_CONFIRMED'
+  | 'CUSTODY_ASSIGNED'
+  | 'BATCH_PENDING_ADMIN'
+  | 'BATCH_CONFIRMED'
+  | 'STAKE_LOCKED'
+  | 'STAKE_RESET'
+  | 'STAFF_INVITE_PENDING'
+  | 'SLA_RISK'
+export type NotificationCategory = 'OPERATIONS' | 'SCHEDULE_COMPLIANCE' | 'ACCOUNTS_REWARDS'
+export type LiveQueueEventType = 'QUEUE_CALLED' | 'QUEUE_SKIPPED' | 'QUEUE_EVICTED'
+export interface AppNotification {
+  id: string
+  kind: NotificationKind
+  category: NotificationCategory
+  title: string
+  targetUrl: string
+  refId?: string
+  userId: string
+  message: string
+  read: boolean
+  at: ISO
+}
+export interface Payout {
+  id: string
+  userId: string
+  amount: number
+  status: 'PAID'
+  at: ISO
+}
+export interface Rejection {
+  id: string
+  ticketId: string
+  collectorId: string | null
+  visitorType: VisitorType
+  entrySource: EntrySource
+  donorUserId: string | null
+  createdAt: ISO
+  reason: RejectionReason
+  notes: string
+  photo: string
+}
+export type CampusRejection = Omit<Rejection, 'collectorId'> & { collectorId: null }
+export interface OpsLedgerEntry {
+  id: string
+  userId: string
+  type:
+    | 'STAKE_TOP_UP'
+    | 'SHIFT_REWARD'
+    | 'NO_SHOW_PENALTY'
+    | 'WEEKLY_MISS'
+    | 'STAKE_RESET'
+    | 'TECH_DISPOSITION'
+    | 'PAYOUT'
+  dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
+  debitAccount: OpsAccount
+  creditAccount: OpsAccount
+  amount: number
+  ref?: string
+  note: string
+  at: ISO
+}
+export interface LeaderboardEntry {
+  name: string
+  points: number
+  monthly: number
+  recycledKg: number
+  mine: boolean
+}
+export interface StaffDashboard {
+  booth?: BoothStatus
+  queueBoard?: undefined
   report?: EnvironmentalReport
-  demoAccounts?: Pick<Account, 'id' | 'name'>[]
-  me: Account
+  me: StaffAccount & { status: 'ACTIVE' }
   accounts: Account[]
   slots: Slot[]
   bookings: Booking[]
@@ -283,52 +423,57 @@ export interface Dashboard {
   vouchers: DigitalVoucher[]
   auditLogs: Audit[]
   settings: Settings
-  notifications: {
-    id: string
-    title: string
-    targetUrl: string
-    userId: string
-    message: string
-    read: boolean
-    at: ISO
-  }[]
-  payouts: { id: string; userId: string; amount: number; status: 'PAID'; at: ISO }[]
-  rejections: {
-    id: string
-    ticketId: string
-    collectorId: string
-    visitorType: Ticket['visitorType']
-    donorUserId: string | null
-    createdAt: ISO
-    reason: string
-    notes: string
-    photo: string
-  }[]
-  opsLedger: {
-    id: string
-    userId: string
-    type:
-      | 'STAKE_TOP_UP'
-      | 'SHIFT_REWARD'
-      | 'NO_SHOW_PENALTY'
-      | 'WEEKLY_MISS'
-      | 'STAKE_RESET'
-      | 'TECH_DISPOSITION'
-      | 'PAYOUT'
-    dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
-    debitAccount: OpsAccount
-    creditAccount: OpsAccount
-    amount: number
-    ref?: string
-    note: string
-    at: ISO
-  }[]
-  leaderboard: {
-    name: string
-    points: number
-    monthly: number
-    recycledKg: number
-    mine: boolean
-  }[]
+  notifications: AppNotification[]
+  payouts: Payout[]
+  rejections: Rejection[]
+  opsLedger: OpsLedgerEntry[]
+  leaderboard: LeaderboardEntry[]
   code: string
 }
+export interface CampusDashboard {
+  booth?: BoothStatus
+  queueBoard: QueueBoard
+  report: EnvironmentalReport
+  me: CampusAccount
+  accounts: Account[]
+  slots: CampusSlot[]
+  bookings: Booking[]
+  tickets: Ticket[]
+  items: CampusItem[]
+  handovers: Handover[]
+  batches: RecyclingBatch[]
+  rewards: CatalogReward[]
+  vouchers: DigitalVoucher[]
+  auditLogs: Audit[]
+  settings: null
+  notifications: AppNotification[]
+  payouts: Payout[]
+  rejections: CampusRejection[]
+  opsLedger: OpsLedgerEntry[]
+  leaderboard: LeaderboardEntry[]
+  code: ''
+}
+export interface DeactivatedStaffDashboard {
+  booth?: undefined
+  queueBoard?: undefined
+  report?: undefined
+  me: StaffAccount & { status: 'DEACTIVATED' }
+  accounts: Account[]
+  slots: Slot[]
+  bookings: Booking[]
+  tickets: Ticket[]
+  items: Item[]
+  handovers: Handover[]
+  batches: RecyclingBatch[]
+  rewards: CatalogReward[]
+  vouchers: DigitalVoucher[]
+  auditLogs: Audit[]
+  settings: null
+  notifications: AppNotification[]
+  payouts: Payout[]
+  rejections: Rejection[]
+  opsLedger: OpsLedgerEntry[]
+  leaderboard: LeaderboardEntry[]
+  code: ''
+}
+export type Dashboard = StaffDashboard | CampusDashboard | DeactivatedStaffDashboard

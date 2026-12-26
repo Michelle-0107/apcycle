@@ -1,5 +1,6 @@
 import type {
   Account,
+  BoothStatus,
   Device,
   Intake,
   Track,
@@ -16,8 +17,32 @@ import type {
   Handover,
   RecyclingBatch,
   DigitalVoucher,
+  RejectionReason,
+  Payout,
+  ISO,
 } from '@/types'
-export type QueueTicket = Ticket & { queueBoard: QueueBoard }
+export type QueueTicket = Ticket & { queueBoard: QueueBoard; booth?: BoothStatus }
+export interface GuestQueueTicket {
+  id: string
+  slotId: string
+  ticketCode: string
+  number: string
+  status: Ticket['status']
+  visitorType: 'GUEST'
+  entrySource: Ticket['entrySource']
+  donorUserId: null
+  skips: number
+  deadline: number | null
+  remaining: number
+  override: boolean
+  cooldownUntil?: ISO
+  queueBoard: QueueBoard
+  booth?: BoothStatus
+}
+export type RealtimeScope =
+  | { topic: 'dashboard' }
+  | { topic: 'guest' }
+  | { topic: 'pending-photo'; formId: string }
 export type QueueSubscription = (
   refresh: () => void,
   disconnected: () => void,
@@ -50,8 +75,9 @@ export interface ApcycleApi {
     demo(input: { id: string }): Promise<Account>
   }
   guest: {
-    join(input: { code: string }): Promise<QueueTicket>
-    ticket(): Promise<QueueTicket | null>
+    booth(): Promise<BoothStatus>
+    join(input: { code: string }): Promise<GuestQueueTicket>
+    ticket(): Promise<GuestQueueTicket | null>
     leave(): Promise<void>
   }
   shared: {
@@ -101,7 +127,7 @@ export interface ApcycleApi {
     reject(input: {
       id: string
       declaration?: string
-      reason: string
+      reason: RejectionReason
       notes: string
       photo: string
       expectedVersion: number
@@ -144,7 +170,7 @@ export interface ApcycleApi {
     }): Promise<RecyclingBatch>
   }
   staff: {
-    payout(input: { amount: number; idempotencyKey: string }): Promise<Dashboard['payouts'][number]>
+    payout(input: { amount: number; idempotencyKey: string }): Promise<Payout>
   }
   admin: {
     invite(input: {
@@ -153,20 +179,19 @@ export interface ApcycleApi {
       role: 'COLLECTOR' | 'TECHNICIAN' | 'ADMIN'
     }): Promise<Challenge>
     account(
-      input: { id: string; passkey?: string } & (
-        | { action: 'UNSUSPEND'; reason: string }
-        | {
-            action: 'RESEND_INVITE' | 'REACTIVATE' | 'DEACTIVATE' | 'RESET_STAKE' | 'BAN'
-            reason?: string
-          }
+      input: { id: string } & (
+        | { action: 'RESEND_INVITE' | 'REACTIVATE' }
+        | { action: 'UNSUSPEND' | 'RESET_STAKE'; reason: string }
+        | { action: 'DEACTIVATE' | 'BAN'; reason: string; passkey: string }
       ),
     ): Promise<Challenge | void>
-    schedule(input: {
-      id: string
-      action: 'REJECT' | 'RELEASE' | 'ASSIGN' | 'CLOSE'
-      collectorId?: string
-      reason?: string
-    }): Promise<void>
+    schedule(
+      input: { id: string } & (
+        | { action: 'RELEASE' }
+        | { action: 'REJECT' | 'CLOSE'; reason: string }
+        | { action: 'ASSIGN'; collectorId: string; reason?: string }
+      ),
+    ): Promise<void>
     reassign(input: {
       ids: string[]
       targetType: 'HANDOVER' | 'ITEM'
@@ -184,11 +209,20 @@ export interface ApcycleApi {
     settings(input: { settings: Settings }): Promise<void>
   }
 }
+export type ApiErrorCode =
+  | 'ACCOUNT_BANNED'
+  | 'CUTOFF_CHANGED'
+  | 'PHOTO_VERSION_CONFLICT'
+  | 'PASSKEY_INVALID'
+  | 'PASSKEY_LOCKED'
+  | 'SETTINGS_VERSION_CONFLICT'
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    public code?: 'ACCOUNT_BANNED' | 'CUTOFF_CHANGED' | 'PHOTO_VERSION_CONFLICT',
+    public code?: ApiErrorCode,
+    public lockedUntil?: ISO,
+    public remainingAttempts?: number,
   ) {
     super(message)
   }

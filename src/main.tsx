@@ -1,10 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { installDemoClock } from './lib/demoClock'
+import { initRuntime } from './services'
 import App from './App'
 import './index.css'
 
-installDemoClock()
+initRuntime()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
