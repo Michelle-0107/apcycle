@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CalendarCheck, Lock, User, Wrench } from 'lucide-react'
 import { api } from '@/services'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import type { Settings } from '@/types'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { CO2_FACTOR } from '../components/adminMetrics'
@@ -34,8 +34,30 @@ function buildTechText(s: Settings) {
   }
 }
 
+// Reapply only local edits whose original value still matches the server.
+// Treat the recycler list as a unit so a remote removal cannot be undone.
+function mergeSettings(base: Settings, local: Settings, remote: Settings) {
+  const merged = structuredClone(remote)
+  let conflict = false
+  function choose<T>(before: T, draft: T, latest: T): T {
+    const same = (a: T, b: T) => JSON.stringify(a) === JSON.stringify(b)
+    if (same(before, draft)) return latest
+    if (!same(before, latest) && !same(latest, draft)) conflict = true
+    return draft
+  }
+  for (const key of ['first','extra','stakeLoss','miss','normalHours','hazardHours','collectorGraceDays'] as const)
+    merged[key] = choose(base[key], local[key], remote[key])
+  for (const key of ['directReuse','repairedToReuse','recycled'] as const)
+    merged.eco[key] = choose(base.eco[key], local.eco[key], remote.eco[key])
+  for (const i of [0,1,2] as const)
+    merged.tech[i] = choose(base.tech[i], local.tech[i], remote.tech[i])
+  merged.guideSop = choose(base.guideSop, local.guideSop, remote.guideSop)
+  merged.recyclers = choose(base.recyclers, local.recyclers, remote.recyclers)
+  return conflict ? null : merged
+}
+
 export function SystemSettings({ go }: { go?: (page: string) => void }) {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const [draft, setDraft] = useState<Settings>(() => structuredClone(data.settings))
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [newRecName, setNewRecName] = useState('')
@@ -112,15 +134,16 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
 
   const diffs = computeDiffs(syncedBaseline, draft)
   const dirty = diffs.length > 0 || !allNumericValid
-  const canPublish = diffs.length > 0 && ecoValid && collectorValid && techValid && !pending
+  const validRecyclers = draft.recyclers.every(r => r.name.trim() && r.contact.trim())
+  const canPublish = validRecyclers && !remoteConflict && draft.version === data.settings.version && diffs.length > 0 && ecoValid && collectorValid && techValid && !pending
 
-  const syncFromRemote = () => {
-    const fresh = structuredClone(data.settings)
-    setSyncedBaseline(fresh)
-    setDraft(structuredClone(data.settings))
-    setEcoText(buildEcoText(data.settings))
-    setCollectorText(buildCollectorText(data.settings))
-    setTechText(buildTechText(data.settings))
+  const merged = remoteConflict && allNumericValid ? mergeSettings(syncedBaseline, draft, data.settings) : null
+  const syncFromRemote = (next: Settings) => {
+    setSyncedBaseline(structuredClone(data.settings))
+    setDraft(structuredClone(next))
+    setEcoText(buildEcoText(next))
+    setCollectorText(buildCollectorText(next))
+    setTechText(buildTechText(next))
     setRemoteConflict(false)
   }
 
@@ -132,15 +155,12 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
       return
     }
     if (!dirty) {
-      setSyncedBaseline(structuredClone(data.settings))
-      setDraft(structuredClone(data.settings))
-      setEcoText(buildEcoText(data.settings))
-      setCollectorText(buildCollectorText(data.settings))
-      setRemoteConflict(false)
+      syncFromRemote(data.settings)
     } else {
+      if (!pending) setConfirmOpen(false)
       setRemoteConflict(true)
     }
-  }, [data.settings, syncedBaseline, dirty, remoteConflict])
+  }, [data.settings, syncedBaseline, dirty, remoteConflict, pending])
 
   return (
     <div className="max-w-[1156px] space-y-5">
@@ -161,7 +181,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           {dirty && (
             <button
               type="button"
-              onClick={syncFromRemote}
+              onClick={() => syncFromRemote(data.settings)}
               className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] text-[13px] font-medium"
             >
               Discard
@@ -191,9 +211,11 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <span>
             <strong>Remote settings changed</strong> while you have unsaved edits. Your local draft is preserved.
           </span>
+          {merged && <button type="button" onClick={() => syncFromRemote(merged)}
+            className="h-8 px-3 rounded-lg border border-amber-300 bg-white text-xs">Review merged changes</button>}
           <button
             type="button"
-            onClick={syncFromRemote}
+            onClick={() => syncFromRemote(data.settings)}
             className="h-8 px-3 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-[12px] font-semibold text-amber-900"
           >
             Load Latest Remote
@@ -524,7 +546,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     setDraft({ ...draft, recyclers: next })
                   }}
                   className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] text-[#475569]"
-                  placeholder="Contact (optional)"
+                  placeholder="Registration or contact (required)"
                 />
                 <button
                   type="button"
@@ -558,12 +580,12 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               type="text"
               value={newRecContact}
               onChange={(e) => setNewRecContact(e.target.value)}
-              placeholder="Contact email/phone (optional)"
+              placeholder="Registration or contact (required)"
               className="flex-1 min-w-[160px] h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px]"
             />
             <button
               type="button"
-              disabled={!newRecName.trim()}
+              disabled={!newRecName.trim() || !newRecContact.trim() || draft.recyclers.some(r => r.id === 'REC-999')}
               onClick={() => {
                 const maxNum = draft.recyclers.reduce(
                   (m, r) => Math.max(m, Number(r.id.replace('REC-', '')) || 0),
@@ -577,7 +599,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     {
                       id: nextId,
                       name: newRecName.trim(),
-                      contact: newRecContact.trim() || undefined,
+                      contact: newRecContact.trim(),
                       isActive: true,
                     },
                   ],
@@ -638,17 +660,20 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               <button
                 type="button"
                 disabled={pending || !canPublish}
-                onClick={() =>
-                  run(async () => {
-                    await api.admin.settings({ settings: draft })
-                    setSyncedBaseline(structuredClone(draft))
+                onClick={async () => {
+                  if (!canPublish) return
+                  const ok = await run(() => api.admin.settings({settings: draft}), 'System settings published')
+                  if (ok) {
+                    const published = {...draft, version: draft.version + 1}
+                    setDraft(published)
+                    setSyncedBaseline(structuredClone(published))
                     setEcoText(buildEcoText(draft))
                     setCollectorText(buildCollectorText(draft))
                     setTechText(buildTechText(draft))
                     setRemoteConflict(false)
                     setConfirmOpen(false)
-                  }, 'System settings published')
-                }
+                  }
+                }}
                 className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold disabled:opacity-50"
               >
                 Confirm &amp; Publish

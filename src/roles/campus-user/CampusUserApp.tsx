@@ -31,7 +31,7 @@ export function CampusUserApp() {
     [
       'Book Slot',
       CalendarDays,
-      <BookSlot />,
+      <BookSlot go={set} />,
       'Atrium Booth A · Monday, Wednesday and Friday · MYT',
     ],
     ['Live Queue', ScanLine, <LiveQueue />],
@@ -73,7 +73,7 @@ export function CampusUserApp() {
     [
       'Notifications',
       Bell,
-      <NotificationsPage />,
+      <NotificationsPage go={set} />,
     ],
     ['Profile', User, <ProfilePage go={set} />],['Account Status', User, <ProfilePage status go={set} />],
   ]

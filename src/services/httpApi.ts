@@ -3,11 +3,20 @@ import {
   type ApcycleApi,
   type GuestQueueTicket,
   type QueueSubscription,
+  type QueueTicket,
   type RealtimeScope,
 } from './contract'
-import { projectGuestTicket, sanitizeDashboardDto } from './projection'
-import { imageTypes } from '@/lib/image'
-import type { Dashboard } from '@/types'
+import {
+  projectAccount,
+  projectBooking,
+  projectBooth,
+  projectTicket,
+  projectGuestTicket,
+  sanitizeDashboardDto,
+} from './projection'
+import { rejectionReasons, type RejectionReason, type Settings } from '@/types'
+import { evidenceDataUrl } from '@/lib/image'
+import type { Account, Booking, BoothStatus, Dashboard } from '@/types'
 
 function evidenceUrl(value: unknown) {
   if (typeof value !== 'string' || !value.startsWith('https://') || !URL.canParse(value))
@@ -17,15 +26,35 @@ function evidenceUrl(value: unknown) {
 }
 
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
+  const fields = body as Record<string, unknown> | undefined
+  if (path === 'collector/reject' && !rejectionReasons.includes(fields?.reason as RejectionReason))
+    throw new ApiError(422, 'Choose a listed rejection reason.')
+  if (path === 'tech/close' && typeof fields?.recycle !== 'boolean')
+    throw new ApiError(422, 'Choose reuse or recycling.')
+  if (path === 'admin/settings') {
+    const settings = fields?.settings as Settings | undefined
+    if (
+      !settings ||
+      !Number.isSafeInteger(settings.version) ||
+      settings.version < 1 ||
+      !Array.isArray(settings.recyclers) ||
+      !settings.recyclers.every(
+        (r) =>
+          typeof r?.contact === 'string' &&
+          r.contact.trim() &&
+          typeof r.name === 'string' &&
+          r.name.trim(),
+      )
+    )
+      throw new ApiError(
+        422,
+        'Supply a settings version and recycler name and registration or contact.',
+      )
+  }
   const upload = path === 'uploads/evidence'
   let query = ''
   if (upload) {
-    if (
-      !(body instanceof Blob) ||
-      !imageTypes.includes(body.type) ||
-      !body.size ||
-      body.size >= 500000
-    )
+    if (!(body instanceof Blob) || !(await evidenceDataUrl(body)))
       throw new ApiError(422, 'Invalid evidence file.')
     const form = new FormData()
     form.append('file', body)
@@ -100,14 +129,29 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
     )
       throw new ApiError(502, 'Invalid evidence object reference.')
   }
+  if (value && typeof value === 'object') {
+    if (['auth/login', 'auth/session', 'auth/activate', 'auth/verifyEmail'].includes(path))
+      return projectAccount(value as unknown as Account) as T
+    if (path === 'guest/booth') return projectBooth(value as unknown as BoothStatus) as T
+    if (path === 'campus/book' || path === 'campus/reschedule')
+      return projectBooking(value as unknown as Booking) as T
+    if (path === 'campus/join') {
+      const row = value as unknown as QueueTicket
+      const { nowCalling, position, upNext } = row.queueBoard
+      return {
+        ...projectTicket(row),
+        queueBoard: { nowCalling, position, upNext },
+        booth: row.booth && projectBooth(row.booth),
+      } as T
+    }
+  }
   if (path === 'shared/dashboard' && value && typeof value === 'object') {
     return sanitizeDashboardDto(value as unknown as Dashboard) as unknown as T
   }
   if ((path === 'guest/join' || path === 'guest/ticket') && value && typeof value === 'object') {
     const guestVal = value as unknown as GuestQueueTicket
-    if (guestVal.queueBoard) {
-      return projectGuestTicket(guestVal, guestVal.queueBoard, guestVal.booth) as unknown as T
-    }
+    if (!guestVal.queueBoard) throw new ApiError(502, 'Missing guest queue board.')
+    return projectGuestTicket(guestVal, guestVal.queueBoard, guestVal.booth) as T
   }
   return value as unknown as T
 }
@@ -208,11 +252,19 @@ export function createSseSubscription(scope: RealtimeScope): QueueSubscription {
       return () => {}
     }
     const onInvalidate = () => refresh()
-    source.onopen = () => connected()
+    const timeout = setTimeout(disconnected, 5000)
+    source.onopen = () => {
+      clearTimeout(timeout)
+      connected()
+    }
     source.onmessage = onInvalidate
     source.addEventListener('invalidate', onInvalidate)
-    source.onerror = () => disconnected()
+    source.onerror = () => {
+      clearTimeout(timeout)
+      disconnected()
+    }
     return () => {
+      clearTimeout(timeout)
       source.removeEventListener('invalidate', onInvalidate)
       source.close()
     }
@@ -224,7 +276,11 @@ export function watchQueue(
   refresh: () => Promise<void>,
   onError: (error: unknown) => void,
   subscribe?: QueueSubscription,
-  options?: { intervalMs?: number; onStateChange?: (connected: boolean) => void },
+  options?: {
+    versioned?: boolean
+    intervalMs?: number
+    onStateChange?: (connected: boolean) => void
+  },
 ) {
   const intervalMs = options?.intervalMs ?? 2500
   let timer: ReturnType<typeof setInterval> | undefined
@@ -233,7 +289,7 @@ export function watchQueue(
     dirty = false
   async function update() {
     if (closed) return
-    if (busy) {
+    if (busy && !options?.versioned) {
       dirty = true
       return
     }
@@ -256,13 +312,15 @@ export function watchQueue(
     timer ??= setInterval(update, intervalMs)
   }
   let stop: (() => void) | undefined
+  let subscribed = false
   if (subscribe) {
     try {
-      stop = subscribe(update, poll, () => {
+      stop = subscribe(update, poll, (pollForDeadlines = false) => {
         if (closed) return
+        subscribed = true
         options?.onStateChange?.(true)
         if (timer !== undefined) clearInterval(timer)
-        timer = undefined
+        timer = pollForDeadlines ? setInterval(update, intervalMs) : undefined
         void update()
       })
     } catch (error) {
@@ -270,7 +328,7 @@ export function watchQueue(
       onError(error)
     }
   } else poll()
-  void update()
+  if (!subscribed) void update()
   return () => {
     if (closed) return
     closed = true

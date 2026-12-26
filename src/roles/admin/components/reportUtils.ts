@@ -8,7 +8,7 @@ import {
 } from '@/types'
 import { units } from '@/lib/format'
 import {
-  environmentalReport,
+  aggregateReport,
   mytWindow,
   resolveVerifiedReportItems,
 } from '@/lib/reporting'
@@ -195,15 +195,13 @@ export function resolveReportItems(
 }
 
 function filterFinalizedItems(
-  items: readonly Item[],
+  sourceItems: readonly Item[],
   period: 'Monthly' | 'Yearly' | 'Custom',
   year: number,
   month: number,
   customStart: string,
   customEnd: string,
-  batches?: readonly RecyclingBatch[],
 ): Item[] {
-  const sourceItems = resolveReportItems(items, batches)
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const firstDay =
     period === 'Yearly'
@@ -257,16 +255,8 @@ export function buildRealReport(
         ? `${year}-${rptPad2(month + 1)}-${rptPad2(lastDay)}`
         : customEnd
   const win = safeMytWindow(firstDay, endDay)
-  const filteredItems = filterFinalizedItems(
-    items,
-    period,
-    year,
-    month,
-    customStart,
-    customEnd,
-    batches,
-  )
-  const report = win ? environmentalReport(sourceItems, win) : environmentalReport([])
+  const filteredItems = filterFinalizedItems(sourceItems, period, year, month, customStart, customEnd)
+  const report = win ? aggregateReport(sourceItems, win) : aggregateReport([])
   const totalItems = report.totalItems
   const totalKg = report.totalKg
 
@@ -274,7 +264,7 @@ export function buildRealReport(
   if (period === 'Yearly') {
     bars = monthShort.map((lbl, idx) => {
       const mItems = filteredItems.filter((i) => mytDateParts(i.disposedAt ?? i.createdAt).month === idx)
-      const mRep = environmentalReport(mItems)
+      const mRep = aggregateReport(mItems)
       const mKg = (units(mRep.REUSED.kg) + units(mRep.RECYCLED.kg)) / 100
       return { label: lbl, kg: mKg, co2: mRep.co2Kg }
     })
@@ -290,7 +280,7 @@ export function buildRealReport(
         const d = mytDateParts(i.disposedAt ?? i.createdAt).day
         return d >= w.from && d <= w.to
       })
-      const wRep = environmentalReport(wItems)
+      const wRep = aggregateReport(wItems)
       const wKg = (units(wRep.REUSED.kg) + units(wRep.RECYCLED.kg)) / 100
       return { label: w.label, kg: wKg, co2: wRep.co2Kg }
     })
@@ -306,7 +296,7 @@ export function buildRealReport(
     bars =
       buckets.size > 0
         ? Array.from(buckets.entries()).map(([label, arr]) => {
-            const bRep = environmentalReport(arr)
+            const bRep = aggregateReport(arr)
             const bKg = (units(bRep.REUSED.kg) + units(bRep.RECYCLED.kg)) / 100
             return { label, kg: bKg, co2: bRep.co2Kg }
           })
@@ -365,7 +355,7 @@ export function downloadReportCsv(summary: ComputedReportSummary) {
 
 /**
  * Builds a real v3 ExportRecord strictly from finalized REUSED & RECYCLED items
- * using the shared environmentalReport() aggregation (1.39 kg CO2/kg, 5 materials, 2 outcomes).
+ * using the shared aggregateReport() aggregation (1.39 kg CO2/kg, 5 materials, 2 outcomes).
  */
 export function rptBuildExportFromItems(
   items: readonly Item[],
@@ -398,10 +388,10 @@ export function rptBuildExportFromItems(
   })
   const rep =
     meta.periodType === 'All-Time'
-      ? environmentalReport(sourceItems)
+      ? aggregateReport(sourceItems)
       : win
-        ? environmentalReport(sourceItems, win)
-        : environmentalReport([])
+        ? aggregateReport(sourceItems, win)
+        : aggregateReport([])
   const totalWeight = rep.totalKg
   const totalItems = rep.totalItems
 
@@ -432,7 +422,7 @@ export function rptBuildExportFromItems(
   const weeklyTrend: TrendPoint[] =
     buckets.size > 0
       ? Array.from(buckets.entries()).map(([label, arr]) => {
-          const bRep = environmentalReport(arr)
+          const bRep = aggregateReport(arr)
           const bKg = (units(bRep.REUSED.kg) + units(bRep.RECYCLED.kg)) / 100
           return {
             label,

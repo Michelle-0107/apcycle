@@ -20,9 +20,10 @@ export function LiveQueue() {
     return () => clearInterval(t)
   }, [])
 
-  const openSlot = data.slots.find((x) => x.status === 'OPEN')
+  const openSlot = data.booth?.checkInOpen && now < Date.parse(data.booth.checkInUntil ?? '')
+    ? data.slots.find(x => x.status === 'OPEN' && x.id === data.booth?.slotId) : undefined
   const pausedSlot = data.slots.find((x) => x.status === 'PAUSED')
-  const activeSlot = openSlot ?? pausedSlot
+  const activeSlot = data.slots.find(s => s.id === data.booth?.slotId)
   const isPaused = Boolean(!openSlot && pausedSlot)
   const myTicket = data.tickets.find(
     (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
@@ -30,7 +31,8 @@ export function LiveQueue() {
   const miss = data.bookings.find(
     (b) =>
       b.status === 'NO_SHOW' &&
-      data.slots.some((x) => x.id === b.slotId && (x.status === 'OPEN' || x.status === 'PAUSED')) &&
+      openSlot?.id === b.slotId && data.me.status === 'ACTIVE' && data.me.verified && !myTicket &&
+      !data.tickets.some(t => t.cooldownUntil && Date.parse(t.cooldownUntil) > now) &&
       !data.tickets.some((t) => t.slotId === b.slotId && !t.bookingId),
   )
   useEffect(() => {
@@ -104,9 +106,10 @@ export function LiveQueue() {
     })),
   ]
   const joinedCode = digits.join('').toUpperCase()
-  const activeAccount = data.me.status === 'ACTIVE'
+  const activeAccount = data.me.status === 'ACTIVE' && data.me.verified
 
   const submitCode = async (code: string) => {
+    if (!openSlot || !activeAccount || cooldownSec || myTicket) return
     const ok = await run(() => api.campus.join({ code }), 'Joined Live Queue')
     if (ok) {
       setMode('')
@@ -246,7 +249,7 @@ export function LiveQueue() {
             <div className="text-[13px] text-[#475569] tabular-nums">
               Skips used:{' '}
               <strong>
-                {myTicket.skips} / {myTicket.bookingId ? 3 : 2}
+                {myTicket.skips} / {myTicket.visitorType === 'PRIORITY' ? 3 : 2}
               </strong>
             </div>
             {myTicket.status === 'CALLED' && (
@@ -408,7 +411,7 @@ export function LiveQueue() {
             <CodeInput camera={mode === 'scan'} label="Four-character booth code" />
             <button
               type="submit"
-              disabled={!openSlot || pending || data.me.status !== 'ACTIVE'}
+              disabled={!openSlot || pending || !activeAccount || cooldownSec > 0}
               className="w-full h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold"
             >
               Join Queue

@@ -10,7 +10,7 @@ export function LiveQueueBanner({
   onOpenQueue,
   roleLabel = 'campus',
 }: {
-  ticket: Ticket | null | undefined
+  ticket: Pick<Ticket, 'status' | 'visitorType' | 'number' | 'skips'> | null | undefined
   onOpenQueue?: () => void
   roleLabel?: 'campus' | 'guest'
 }) {

@@ -37,10 +37,8 @@ export const claimLimit = (stake: number) => Math.min(3, Math.floor(stake / 25))
 export const precise = (n: number) =>
   Number.isFinite(n) && n >= 0 && Number.isSafeInteger(units(n)) && units(n) / 100 === n
 
-export const isQueueNotification = (n: { title?: string; message: string }) =>
-  /\b(queue|ticket\s+(?:called|skipped|evicted)|now calling)\b/i.test(
-    `${n.title ?? ''} ${n.message}`,
-  )
+export const isQueueNotification = (n: { kind: string }) =>
+  ['QUEUE_CALLED', 'QUEUE_SKIPPED', 'QUEUE_EVICTED', 'CALLED', 'SKIPPED', 'EVICTED'].includes(n.kind)
 
 export function donorPoints(weightKg: number, rate: number) {
   return Math.max(1, Math.floor((units(weightKg) * rate + 50) / 100))

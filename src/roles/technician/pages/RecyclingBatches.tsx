@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Camera, ChevronDown, ChevronRight, ShieldAlert, Upload } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { api, mockMode } from '@/services'
 import { kg } from '@/lib/format'
 import { compressImage, simulateCameraPhoto } from '@/lib/image'
@@ -27,7 +27,7 @@ import {
 type ConditionTab = 'AWAITING' | 'PENDING_ADMIN' | 'CONFIRMED'
 
 export function RecyclingBatches() {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const [tab, setTab] = useState<ConditionTab>('AWAITING')
   const [packSearch, setPackSearch] = useState('')
   const [histSearch, setHistSearch] = useState('')

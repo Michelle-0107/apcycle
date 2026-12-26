@@ -1,11 +1,12 @@
 import { keys } from '@/types'
-import type { Account, Dashboard, UserRole, Slot, Item, Materials } from '@/types'
+import type { Account, StaffDashboard, UserRole, Slot, Item, Materials } from '@/types'
 import { settlement, units, day, hour, iso, monday } from '@/lib/format'
 
-export type Database = Omit<Dashboard, 'me' | 'code' | 'leaderboard'> & {
+export type Database = Omit<StaffDashboard, 'me' | 'code' | 'leaderboard'> & {
   registrations: Record<string, { id: string; name: string; email: string; credential: string }>
   emails: { purpose: import('@/types').EmailPurpose; email: string; at: string; ref: string }[]
   serial: number
+  sequences?: Record<string, number>
   credentials: Record<string, string>
   tokens: Record<string, { token: string; expires: string }>
   pendingPhotos: Record<string, import('@/types').PendingPhoto>
@@ -19,7 +20,7 @@ export type Database = Omit<Dashboard, 'me' | 'code' | 'leaderboard'> & {
     week: string
     at: string
     outcome: 'COMPLETED' | 'NO_SHOW'
-    policy: Pick<Dashboard['settings'], 'first' | 'extra' | 'stakeLoss'>
+    policy: Pick<StaffDashboard['settings'], 'first' | 'extra' | 'stakeLoss'>
     awarded: number
   }[]
   weeklyEvaluations: {
@@ -67,8 +68,9 @@ export function expiry(date: string) {
 export function strikeHistory(userId: string, dates: string[]): Account['strikes'] {
   return dates.map((at, i) => ({ id: userId + '-' + (i + 1), at, reason: 'BOOKING_NO_SHOW' }))
 }
-function defaultSettings(): Dashboard['settings'] {
+function defaultSettings(): StaffDashboard['settings'] {
   return {
+    version: 1,
     first: 30,
     extra: 20,
     stakeLoss: 25,
@@ -79,16 +81,16 @@ function defaultSettings(): Dashboard['settings'] {
     collectorGraceDays: 28,
     eco: { directReuse: 30, repairedToReuse: 26, recycled: 15 },
     recyclers: [
-      { id: 'REC-001', name: 'GreenTech Certified Recycling', isActive: true },
-      { id: 'REC-002', name: 'Eco Recovery Sdn Bhd', isActive: true },
-      { id: 'REC-003', name: 'Urban Metals Recovery', isActive: true },
-      { id: 'REC-004', name: 'Renew Resources MY', isActive: true },
+      { id: 'REC-001', contact: 'recycler1@example.org', name: 'GreenTech Certified Recycling', isActive: true },
+      { id: 'REC-002', contact: 'recycler2@example.org', name: 'Eco Recovery Sdn Bhd', isActive: true },
+      { id: 'REC-003', contact: 'recycler3@example.org', name: 'Urban Metals Recovery', isActive: true },
+      { id: 'REC-004', contact: 'recycler4@example.org', name: 'Renew Resources MY', isActive: true },
     ],
   }
 }
 // Opaque change detector for the local mock. Hash the persisted JSON representation,
 // including evidence and notes, so even a well-formed replacement invalidates review.
-export function batchRevision(batch: Omit<Dashboard['batches'][number], 'revision'>) {
+export function batchRevision(batch: Omit<StaffDashboard['batches'][number], 'revision'>) {
   const content = JSON.stringify({ ...batch, revision: undefined })
   let hash = 2166136261
   for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619)
@@ -98,10 +100,10 @@ export function batchRevision(batch: Omit<Dashboard['batches'][number], 'revisio
 export function batchTotals(
   items: Item[],
   ids: string[],
-  recycler: Dashboard['batches'][number]['recyclerSnapshot'],
+  recycler: StaffDashboard['batches'][number]['recyclerSnapshot'],
 ) {
   const materialsTotal = mat(0, 0, 0, 0, 0)
-  const itemSnapshots: Dashboard['batches'][number]['itemSnapshots'][number][] = []
+  const itemSnapshots: StaffDashboard['batches'][number]['itemSnapshots'][number][] = []
   let weight = 0
   for (const id of ids) {
     const item = items.find((i) => i.id === id)
@@ -222,7 +224,7 @@ export function account(
 export function roster(week: number, staffed = false) {
   return [9, 15, 57, 63, 105, 111].map((h, i): Slot => ({
     handoverRevision: 0,
-    id: 'SLT-' + String((Math.floor(week / (7 * day)) * 6 + i) % 10000).padStart(4, '0'),
+    id: 'SLT-' + String(Math.floor(week / (7 * day)) * 6 + i - 10000).padStart(4, '0'),
     week: iso(week),
     start: iso(week + h * hour),
     collectorId: staffed ? (i % 2 ? 'C02' : 'C01') : null,
@@ -925,10 +927,11 @@ export function seed(now: number): Database {
     tickets: items.map((i) => ({
       id: i.ticketId,
       ticketCode: 'Q' + i.ticketId.slice(-3),
-      slotId: visitSlot(i.createdAt, i.collectorId),
+      slotId: visitSlot(i.createdAt, i.collectorId!),
       visitor: i.donorUserId!,
       donorUserId: i.donorUserId,
       visitorType: 'WALK_IN',
+      entrySource: 'QR_WALK_IN',
       number: 'Q' + i.ticketId.slice(-3),
       status: 'COMPLETED',
       skips: 0,
@@ -1105,6 +1108,7 @@ export function seed(now: number): Database {
         collectorId: 'C02',
         donorUserId: 'TP068420',
         visitorType: 'WALK_IN',
+        entrySource: 'QR_WALK_IN',
         createdAt: iso(oct2),
         reason: 'Household plastic / packaging',
         notes: 'Plastic laptop carrying sleeve submitted without device.',
@@ -1116,6 +1120,7 @@ export function seed(now: number): Database {
         collectorId: 'C01',
         donorUserId: null,
         visitorType: 'GUEST',
+        entrySource: 'QR_WALK_IN',
         createdAt: iso(nov),
         reason: 'Other non-e-waste',
         notes: 'Box of 18 fluorescent tubes — redirected to campus facility.',
@@ -1221,6 +1226,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-1',
+        kind: 'BATCH_PENDING_ADMIN', category: 'OPERATIONS', refId: 'RB-005',
         targetUrl: '/admin/batches',
         title: 'Recycling batch pending review',
         message:
@@ -1231,6 +1237,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-2',
+        kind: 'DROP_REQUESTED', category: 'SCHEDULE_COMPLIANCE', refId: nextWeekSlots[1].id,
         targetUrl: '/admin/schedule',
         title: 'Drop request submitted',
         message:
@@ -1241,6 +1248,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-3',
+        kind: 'SLA_RISK', category: 'OPERATIONS', refId: 'APC-000119',
         targetUrl: '/admin/items',
         title: 'Hazardous item SLA overdue',
         message: 'Hazardous item SLA overdue · APC-000119 · Swollen Power Bank 20,000mAh',
@@ -1250,6 +1258,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-4',
+        kind: 'STAKE_LOCKED', category: 'ACCOUNTS_REWARDS', refId: 'C02',
         targetUrl: '/admin/accounts',
         title: 'Collector stake locked',
         message: 'Collector stake locked · Farah Nabila (0 pts) · Reset required before claiming',
@@ -1259,6 +1268,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-5',
+        kind: 'ACCOUNT_SUSPENDED', category: 'ACCOUNTS_REWARDS', refId: 'TP068421',
         targetUrl: '/admin/accounts',
         title: 'Account suspended at 3/5 strikes',
         message: 'Account suspended at 3/5 strikes · Daniel Wong (TP068421) · Eco-Points frozen',
@@ -1268,6 +1278,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-6',
+        kind: 'VOUCHER_ISSUED', category: 'ACCOUNTS_REWARDS', refId: 'VCH-00482',
         targetUrl: '/admin/rewards',
         title: 'Digital voucher issued',
         message: 'Digital voucher issued · VCH-00482 · Bookshop Voucher (Aisyah Rahman)',
@@ -1277,6 +1288,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-7',
+        kind: 'BATCH_CONFIRMED', category: 'OPERATIONS', refId: 'RB-002',
         targetUrl: '/admin/batches',
         title: 'Recycling batch confirmed',
         message: 'Recycling batch confirmed · RB-002 (12.40 kg) · RCP-RB-002',
@@ -1286,6 +1298,7 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-8',
+        kind: 'STAFF_INVITE_PENDING', category: 'ACCOUNTS_REWARDS', refId: 'T02',
         targetUrl: '/admin/accounts',
         title: 'Technician invitation pending',
         message: 'Technician invitation pending · Nurul Aina (T02) · Awaiting self-activation',
@@ -1295,6 +1308,7 @@ export function seed(now: number): Database {
       {
         userId: 'TP068419',
         id: 'N-9',
+        kind: 'POINTS_AWARDED', category: 'ACCOUNTS_REWARDS', refId: 'APC-000110',
         targetUrl: '/campus/items',
         title: 'MacBook Air M1',
         message:
@@ -1305,6 +1319,7 @@ export function seed(now: number): Database {
       {
         userId: 'T01',
         id: 'N-10',
+        kind: 'HANDOVER_AWAITING', category: 'OPERATIONS', refId: 'HND-201',
         targetUrl: '/technician/handovers',
         title: 'Handover awaiting intake',
         message: 'Handover awaiting intake · HND-201 · 1 item from Ahmad Faiz',
@@ -1345,6 +1360,7 @@ export function seed(now: number): Database {
     slotId: visitSlot(iso(nov), 'C01'),
     visitor: 'G-109',
     visitorType: 'GUEST',
+    entrySource: 'QR_WALK_IN',
     donorUserId: null,
     status: 'COMPLETED',
     skips: 0,
@@ -1356,8 +1372,8 @@ export function seed(now: number): Database {
     if (!i.handoverId || db.handovers.some((h) => h.id === i.handoverId)) continue
     db.handovers.push({
       id: i.handoverId,
-      slotId: visitSlot(i.createdAt, i.collectorId),
-      collectorId: i.collectorId,
+      slotId: visitSlot(i.createdAt, i.collectorId!),
+      collectorId: i.collectorId!,
       assignedTechId: i.ownerTechId!,
       status: 'CONFIRMED',
       submittedAt: iso(Date.parse(i.createdAt) + hour),
@@ -1454,7 +1470,7 @@ export function resetDemoDb() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 
-export function ledgerDimension(type: Dashboard['opsLedger'][number]['type']) {
+export function ledgerDimension(type: StaffDashboard['opsLedger'][number]['type']) {
   return ['STAKE_TOP_UP', 'STAKE_RESET', 'NO_SHOW_PENALTY'].includes(type)
     ? ('DEPOSIT_STAKE_PTS' as const)
     : ('STAFF_OPS_POINTS' as const)
@@ -1465,6 +1481,19 @@ export function loadDb(now: number): Database {
   const raw = localStorage.getItem(key)
   if (raw) {
     const db: Database = JSON.parse(raw)
+    if (db.settings.version === undefined) {
+      db.settings.version = 1
+      for (const recycler of db.settings.recyclers)
+        if (!recycler.contact?.trim()) recycler.contact = recycler.id.toLowerCase() + '@example.org'
+      for (const ticket of db.tickets)
+        ticket.entrySource ??= ticket.bookingId ? 'PRE_BOOKED' : ticket.override ? 'DIRECT_WALK_IN' : 'UNKNOWN'
+      for (const row of db.rejections)
+        row.entrySource ??= db.tickets.find(t => t.id === row.ticketId)?.entrySource ?? 'UNKNOWN'
+      for (const n of db.notifications) {
+        n.kind ??= 'LEGACY'
+        n.category ??= 'OPERATIONS'
+      }
+    }
     // Upgrade pre-revision browser databases once. Never regenerate a missing lock on review.
     if (!db.operations) {
       db.operations = []

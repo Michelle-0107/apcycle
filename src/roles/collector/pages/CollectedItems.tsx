@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePendingPhoto } from '../usePendingPhoto'
+import { useMemo, useState } from 'react'
 import {
   Boxes,
   ChevronDown,
@@ -6,7 +7,7 @@ import {
   Printer,
   ShieldAlert,
 } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { ApiError } from '@/services/contract'
 import { hour, myt } from '@/lib/format'
@@ -23,7 +24,7 @@ import { EvidencePhotoPanel, ItemTagLabelModal } from './CounterCollection'
 type FilterTab = 'All' | 'In Active Shift' | 'Pending Handover' | 'Awaiting Tech' | 'Handed Over'
 
 export function CollectedItems() {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<FilterTab>('All')
   const [editItem, setEditItem] = useState<Item | null>(null)
@@ -314,7 +315,8 @@ export function CollectedItems() {
       {/* ItemDetailModal (pre-handover edit + reason + Print Tag) */}
       {editItem && (
         <ItemDetailModal
-          item={editItem}
+          key={editItem.id}
+          item={data.items.find(i => i.id === editItem.id) ?? editItem}
           pending={pending}
           onClose={() => setEditItem(null)}
           onPrint={() => setPrintItem(editItem)}
@@ -323,7 +325,7 @@ export function CollectedItems() {
               try {
                 await api.collector.edit({ id: editItem.id, device, reason, expectedVersion })
               } catch (err) {
-                if (err instanceof ApiError && err.code === 'PHOTO_VERSION_CONFLICT') {
+                if (err instanceof ApiError && err.status === 409 && err.code === 'PHOTO_VERSION_CONFLICT') {
                   await onPhotoConflict()
                   throw new ApiError(
                     err.status,
@@ -512,89 +514,10 @@ function ItemDetailModal({
   const [sizeTier, setSizeTier] = useState<SizeTier>(item.sizeTier)
   const [model, setModel] = useState(item.model)
   const [isHazardous, setIsHazardous] = useState(item.isHazardous)
-  const [photo, setPhoto] = useState(item.photo)
-  const [photoName, setPhotoName] = useState('intake_photo.jpg')
-  const [photoNotice, setPhotoNotice] = useState('')
   const [reason, setReason] = useState('')
-  const versionRef = useRef<number>(0)
-
-  const syncLatestAfterConflict = async (message: string) => {
-    const latest = await api.collector.getPendingPhoto({ formId: item.id }).catch(() => null)
-    if (latest && latest.version >= versionRef.current) {
-      versionRef.current = latest.version
-      if (latest.url) {
-        setPhoto(latest.url)
-        setPhotoName(
-          latest.updatedAt ? `phone_sync_${latest.updatedAt.slice(11, 16)}.jpg` : 'phone_sync.jpg',
-        )
-      } else {
-        setPhoto(item.photo)
-        setPhotoName('intake_photo.jpg')
-      }
-    }
-    setPhotoNotice(message)
-  }
-
-  useEffect(() => {
-    if (!editable) return
-    versionRef.current = 0
-    let cancelled = false
-    const sync = async () => {
-      try {
-        const res = await api.collector.getPendingPhoto({ formId: item.id })
-        if (cancelled || res.version < versionRef.current) return
-        const prev = versionRef.current
-        versionRef.current = res.version
-        if (res.url) {
-          setPhoto(res.url)
-          setPhotoName(res.updatedAt ? `phone_sync_${res.updatedAt.slice(11, 16)}.jpg` : 'phone_sync.jpg')
-        } else if (res.version > prev) {
-          setPhoto(item.photo)
-          setPhotoName('intake_photo.jpg')
-        }
-      } catch {
-        // ignore transient polling errors
-      }
-    }
-    void sync()
-    const timer = setInterval(() => void sync(), 2000)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
-  }, [editable, item.id, item.photo])
-
-  const handlePhotoChange = async (url: string, name: string) => {
-    setPhotoNotice('')
-    try {
-      if (url) {
-        const next = await api.collector.uploadPendingPhoto({
-          formId: item.id,
-          photo: url,
-          expectedVersion: versionRef.current,
-        })
-        versionRef.current = next.version
-        setPhoto(next.url ?? url)
-        setPhotoName(name)
-      } else {
-        const next = await api.collector.clearPendingPhoto({
-          formId: item.id,
-          expectedVersion: versionRef.current,
-        })
-        versionRef.current = next.version
-        setPhoto('')
-        setPhotoName('')
-      }
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'PHOTO_VERSION_CONFLICT') {
-        await syncLatestAfterConflict(
-          'Photo was updated on another device. Latest preview loaded — review before saving.',
-        )
-      } else {
-        setPhotoNotice((e as Error).message || 'Could not sync evidence photo. Please try again.')
-      }
-    }
-  }
+  const { data } = useStaffWorkspace()
+  const {photo, photoName, photoNotice, handlePhotoChange, expectedVersion, photoBusy, resync} =
+    usePendingPhoto(data.me.id, editable ? item.id : '', true)
 
   return (
     <CenteredModal
@@ -617,16 +540,13 @@ function ItemDetailModal({
           {editable ? (
             <button
               type="button"
-              disabled={pending || !model.trim() || !reason.trim() || !photo}
+              disabled={pending || photoBusy || !model.trim() || !reason.trim() || !photo}
               onClick={() =>
                 onSave(
                   { category, sizeTier, model: model.trim(), isHazardous, photo },
                   reason.trim(),
-                  versionRef.current,
-                  () =>
-                    syncLatestAfterConflict(
-                      'Photo updated from another device. Review the refreshed preview and save again to confirm.',
-                    ),
+                  expectedVersion,
+                  resync,
                 )
               }
               className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold"
@@ -738,7 +658,7 @@ function ItemDetailModal({
               Hazardous — Route to Fireproof Box (72h SLA)
             </span>
           </label>
-          <EvidencePhotoPanel
+          <EvidencePhotoPanel disabled={pending || photoBusy}
             photo={photo}
             photoName={photoName}
             onChange={handlePhotoChange}

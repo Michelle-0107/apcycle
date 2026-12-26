@@ -1,3 +1,5 @@
+import { notificationTarget } from '@/lib/notificationTarget'
+import type { AppNotification } from '@/types'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Award,
@@ -14,7 +16,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { isQueueNotification, myt } from '@/lib/format'
 import { StaffUserMenu } from './StaffUserMenu'
-import { DemoControl } from './DemoControl'
+import { DemoControl, demoAccounts } from '@/services'
 import { LiveQueueBanner } from './LiveQueueBanner'
 import { APCycleLogo } from './uiHelpers'
 import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
@@ -22,9 +24,11 @@ import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
 function NotificationPopover({
   onClose,
   onViewAll,
+  onOpen,
   showViewAll,
 }: {
   onClose: () => void
+  onOpen: (notification: AppNotification) => void
   onViewAll?: () => void
   showViewAll?: boolean
 }) {
@@ -78,7 +82,7 @@ function NotificationPopover({
           <div className="py-8 text-center text-[12px] text-slate-500">No notifications</div>
         ) : (
           notifications.slice(0, 12).map((n, idx) => {
-            const [head, ...rest] = n.message.split(' · ')
+            const target = notificationTarget(data.me.role, n)
             return (
               <div
                 key={`${n.at}-${idx}`}
@@ -94,20 +98,22 @@ function NotificationPopover({
                         !n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'
                       }`}
                     >
-                      {head}
+                      {n.title}
                     </span>
                     {!n.read && (
                       <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
                     )}
                   </div>
-                  {rest.length > 0 && (
+                  {n.message !== n.title && (
                     <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                      {rest.join(' · ')}
+                      {n.message}
                     </p>
                   )}
                   <span className="text-[11px] text-slate-500 mt-1 block tabular-nums">
                     {myt(n.at)}
                   </span>
+                  {target && <button type="button" onClick={() => { onClose(); onOpen(n) }}
+                    className="ml-2 text-xs text-blue-700 underline">Open {target.page}</button>}
                 </div>
               </div>
             )
@@ -166,13 +172,15 @@ export function AppShell({
   pages,
   page,
   set,
+  onNotification,
 }: {
+  onNotification?: (notification: AppNotification) => void
   pages: Page[]
   page: string
   set: (v: string) => void
 }) {
   const { data, unread, pending, signOut, switchUser } = useWorkspace()
-  const { me, demoAccounts } = data
+  const { me } = data
   const admin = me.role === 'ADMIN'
   const campus = me.role === 'CAMPUS_USER'
   const tech = me.role === 'TECHNICIAN'
@@ -499,6 +507,10 @@ export function AppShell({
                 {notifOpen && (
                   <NotificationPopover
                     onClose={() => setNotifOpen(false)}
+                    onOpen={onNotification ?? (n => {
+                      const target = notificationTarget(me.role, n)
+                      if (target) go(target.page)
+                    })}
                     showViewAll={campus || admin}
                     onViewAll={() => go('Notifications')}
                   />
@@ -522,7 +534,7 @@ export function AppShell({
                 me={me}
                 signOut={signOut}
                 switchUser={switchUser}
-                demoAccounts={demoAccounts}
+                demoAccounts={restricted || campus ? [] : demoAccounts()}
                 go={go}
               />
             </div>

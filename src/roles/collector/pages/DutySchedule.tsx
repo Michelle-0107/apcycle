@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
 import type { Slot } from '@/types'
@@ -12,7 +12,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
     data: { slots, me },
     run,
     pending,
-  } = useWorkspace()
+  } = useStaffWorkspace()
   const [nextWeek, setNextWeek] = useState(false)
   const [filter, setFilter] = useState<'All' | 'Mine' | 'Available'>('All')
   const [dropSlot, setDropSlot] = useState<Slot | null>(null)

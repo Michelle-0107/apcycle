@@ -123,7 +123,7 @@ export function Login({
           Sign in
         </Button>
       </form>
-      {mockMode && (
+      {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && (
         <>
           <div className="divider normal-case tracking-normal text-[14px] text-[var(--muted)]">
             <span>Demo access</span>

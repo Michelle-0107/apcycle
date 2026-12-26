@@ -16,3 +16,8 @@ export function createScopeSubscription(scope: RealtimeScope): QueueSubscription
 export function getDemoSeedExports(): ExportRecord[] {
   return []
 }
+
+export const DemoControl = () => null
+export const isDemoMode = () => false
+export const demoPasskeyHint = undefined
+export const demoAccounts = () => []

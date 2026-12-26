@@ -1,4 +1,8 @@
+import { categories, keys, type EnvironmentalReport, type Impact, type Booking } from '@/types'
+import { isQueueNotification } from '@/lib/format'
 import type {
+  Account,
+  StaffDashboard,
   Audit,
   BoothStatus,
   CampusDashboard,
@@ -14,6 +18,16 @@ import type {
   Ticket,
 } from '@/types'
 import type { GuestQueueTicket } from './contract'
+
+export function projectBooth({
+  slotId,
+  status,
+  checkInOpen,
+  checkInUntil,
+  codeExpiresAt,
+}: BoothStatus): BoothStatus {
+  return { slotId, status, checkInOpen, checkInUntil, codeExpiresAt }
+}
 
 export function projectCampusSlot(slot: Slot | CampusSlot, availablePlaces?: number): CampusSlot {
   return {
@@ -112,7 +126,7 @@ export function projectGuestTicket(
     number: ticket.number,
     status: ticket.status,
     visitorType: 'GUEST',
-    entrySource: ticket.entrySource ?? 'QR_WALK_IN',
+    entrySource: ticket.entrySource ?? 'UNKNOWN',
     donorUserId: null,
     skips: ticket.skips,
     deadline: ticket.deadline,
@@ -125,19 +139,172 @@ export function projectGuestTicket(
     },
   }
   if (ticket.cooldownUntil !== undefined) projected.cooldownUntil = ticket.cooldownUntil
-  if (booth !== undefined) projected.booth = booth
+  if (booth !== undefined) projected.booth = projectBooth(booth)
   return projected
 }
 
-export function sanitizeDashboardDto(raw: Dashboard): Dashboard {
-  if (!raw || typeof raw !== 'object' || !('me' in raw) || !raw.me) return raw
-  const record = raw as unknown as Record<string, unknown>
-  delete record.demoAccounts
+type DashboardInput = Omit<StaffDashboard, 'me' | 'queueBoard' | 'settings' | 'slots'> & {
+  me: Account
+  settings: StaffDashboard['settings'] | null
+  slots: (CampusSlot | Slot)[]
+  queueBoard?: QueueBoard
+  serverTime?: string
+}
 
+export function projectAccount(account: Account): Account {
+  const {
+    id,
+    accountCode,
+    campusId,
+    name,
+    email,
+    createdAt,
+    verified,
+    strikesExpireAt,
+    strikesPaused,
+    depositStakePts,
+    opsPointsBalance,
+    ecoPoints,
+    rewardPoints,
+  } = account
+  const profile = {
+    id,
+    accountCode,
+    campusId,
+    name,
+    email,
+    createdAt,
+    verified,
+    strikesExpireAt,
+    strikesPaused,
+    depositStakePts,
+    opsPointsBalance,
+    ecoPoints,
+    rewardPoints,
+    strikes: account.strikes.map(({ id, at, reason, ref }) =>
+      ref === undefined ? { id, at, reason } : { id, at, reason, ref },
+    ),
+  }
+
+  if (account.role === 'CAMPUS_USER')
+    return {
+      ...profile,
+      role: account.role,
+      status: account.status,
+      strikeCount: account.strikeCount,
+    }
+  const restricted = account.status === 'DEACTIVATED'
+  return {
+    ...profile,
+    role: account.role,
+    status: account.status,
+    strikeCount: null,
+    strikes: [],
+    depositStakePts: restricted ? null : depositStakePts,
+    opsPointsBalance: account.role === 'ADMIN' ? 0 : opsPointsBalance,
+  }
+}
+
+export function projectBooking({ id, slotId, visitor, number, status, items }: Booking): Booking {
+  return {
+    id,
+    slotId,
+    visitor,
+    number,
+    status,
+    items: items.map(({ id, status, category, sizeTier, model, itemId, rejectionId }) => ({
+      id,
+      status,
+      category,
+      sizeTier,
+      model,
+      itemId,
+      rejectionId,
+    })),
+  }
+}
+
+export function projectTicket({
+  id,
+  ticketCode,
+  slotId,
+  visitor,
+  number,
+  bookingId,
+  status,
+  visitorType,
+  entrySource,
+  donorUserId,
+  skips,
+  deadline,
+  remaining,
+  override,
+  cooldownUntil,
+}: Ticket): Ticket {
+  return {
+    id,
+    ticketCode,
+    slotId,
+    visitor,
+    number,
+    bookingId,
+    status,
+    visitorType,
+    entrySource,
+    donorUserId,
+    skips,
+    deadline,
+    remaining,
+    override,
+    cooldownUntil,
+  }
+}
+
+function projectReport(report: EnvironmentalReport): EnvironmentalReport {
+  const impact = ({ count, kg }: Impact) => ({ count, kg })
+  const { totalItems, totalKg, reusedKgPercent, recycledKgPercent, hazardousCount, co2Kg, REUSED } =
+    report
+  return {
+    totalItems,
+    totalKg,
+    reusedKgPercent,
+    recycledKgPercent,
+    hazardousCount,
+    co2Kg,
+    REUSED: {
+      ...impact(REUSED),
+      directReuse: impact(REUSED.directReuse),
+      repaired: impact(REUSED.repaired),
+    },
+    RECYCLED: impact(report.RECYCLED),
+    categories: Object.fromEntries(
+      categories.map((c) => [c, impact(report.categories[c])]),
+    ) as EnvironmentalReport['categories'],
+    sizes: {
+      SMALL: impact(report.sizes.SMALL),
+      MEDIUM: impact(report.sizes.MEDIUM),
+      LARGE: impact(report.sizes.LARGE),
+    },
+    materials: Object.fromEntries(
+      keys.map((k) => [k, report.materials[k]]),
+    ) as EnvironmentalReport['materials'],
+  }
+}
+
+export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
+  if (!raw?.me) throw new Error('Missing dashboard account.')
+  const profile = projectAccount(raw.me)
   if (raw.me.role !== 'CAMPUS_USER' && raw.me.status === 'DEACTIVATED') {
     const canHoldOps = raw.me.role === 'COLLECTOR' || raw.me.role === 'TECHNICIAN'
     const projected: DeactivatedStaffDashboard = {
-      me: raw.me,
+      me: {
+        ...profile,
+        role: raw.me.role,
+        status: 'DEACTIVATED',
+        strikeCount: null,
+        opsPointsBalance: canHoldOps ? profile.opsPointsBalance : 0,
+        depositStakePts: null,
+      },
       accounts: [],
       slots: [],
       bookings: [],
@@ -150,9 +317,41 @@ export function sanitizeDashboardDto(raw: Dashboard): Dashboard {
       auditLogs: [],
       settings: null,
       notifications: [],
-      payouts: canHoldOps ? (raw.payouts ?? []).filter((p) => p.userId === raw.me.id) : [],
+      payouts: canHoldOps
+        ? (raw.payouts ?? [])
+            .filter((p) => p.userId === raw.me.id)
+            .map(({ id, userId, amount, status, at }) => ({ id, userId, amount, status, at }))
+        : [],
       rejections: [],
-      opsLedger: canHoldOps ? (raw.opsLedger ?? []).filter((l) => l.userId === raw.me.id) : [],
+      opsLedger: canHoldOps
+        ? (raw.opsLedger ?? [])
+            .filter((l) => l.userId === raw.me.id && l.type === 'PAYOUT')
+            .map(
+              ({
+                id,
+                userId,
+                type,
+                dimension,
+                debitAccount,
+                creditAccount,
+                amount,
+                ref,
+                note,
+                at,
+              }) => ({
+                id,
+                userId,
+                type,
+                dimension,
+                debitAccount,
+                creditAccount,
+                amount,
+                ref,
+                note,
+                at,
+              }),
+            )
+        : [],
       leaderboard: [],
       code: '',
     }
@@ -161,38 +360,133 @@ export function sanitizeDashboardDto(raw: Dashboard): Dashboard {
 
   if (raw.me.role === 'CAMPUS_USER') {
     const projected: CampusDashboard = {
-      me: raw.me,
-      booth: raw.booth,
-      queueBoard: raw.queueBoard ?? { nowCalling: null, position: null, upNext: [] },
-      report: raw.report!,
+      me: {
+        ...profile,
+        role: 'CAMPUS_USER',
+        status: raw.me.status,
+        strikeCount: raw.me.strikeCount,
+      },
+      serverTime: raw.serverTime!,
+      booth: raw.booth && projectBooth(raw.booth),
+      queueBoard: {
+        nowCalling: raw.queueBoard?.nowCalling ?? null,
+        position: raw.queueBoard?.position ?? null,
+        upNext: raw.queueBoard?.upNext ?? [],
+      },
+      report: projectReport(raw.report!),
       accounts: [],
       slots: (raw.slots ?? []).map((s) => projectCampusSlot(s)),
-      bookings: (raw.bookings ?? []).filter((b) => b.visitor === raw.me.id),
-      tickets: (raw.tickets ?? []).filter(
-        (t) => t.visitor === raw.me.id || t.donorUserId === raw.me.id,
-      ),
+      bookings: (raw.bookings ?? []).filter((b) => b.visitor === raw.me.id).map(projectBooking),
+      tickets: (raw.tickets ?? [])
+        .filter((t) => t.visitor === raw.me.id && t.donorUserId === raw.me.id)
+        .map(projectTicket),
       items: (raw.items ?? [])
         .filter((i) => i.donorUserId === raw.me.id)
         .map((i) => projectCampusItem(i)),
       handovers: [],
       batches: [],
-      rewards: (raw.rewards ?? []).filter((r) => r.isActive),
-      vouchers: (raw.vouchers ?? []).filter((v) => v.userId === raw.me.id),
+      rewards: (raw.rewards ?? [])
+        .filter((r) => r.isActive)
+        .map(({ version, id, name, cost, stock, category, validityDays, isActive }) => ({
+          version,
+          id,
+          name,
+          cost,
+          stock,
+          category,
+          validityDays,
+          isActive,
+        })),
+      vouchers: (raw.vouchers ?? [])
+        .filter((v) => v.userId === raw.me.id)
+        .map(
+          ({
+            id,
+            code,
+            rewardId,
+            userId,
+            name,
+            category,
+            cost,
+            status,
+            redeemedAt,
+            expiresAt,
+          }) => ({
+            id,
+            code,
+            rewardId,
+            userId,
+            name,
+            category,
+            cost,
+            status,
+            redeemedAt,
+            expiresAt,
+          }),
+        ),
       auditLogs: (raw.auditLogs ?? [])
-        .filter((l) => l.beneficiary === raw.me.id)
+        .filter(
+          (l) =>
+            l.beneficiary === raw.me.id &&
+            ['ECO_POINTS_AWARDED', 'REWARD_POINTS_REDEEMED'].includes(l.action),
+        )
         .map((l) => projectCampusAudit(l, raw.me.id)),
       settings: null,
-      notifications: (raw.notifications ?? []).filter((n) => n.userId === raw.me.id),
+      notifications: (raw.notifications ?? [])
+        .filter(
+          (n) =>
+            n.userId === raw.me.id &&
+            !isQueueNotification(n) &&
+            [
+              'BOOKING_CONFIRMED',
+              'BOOKING_RESCHEDULED',
+              'BOOKING_CANCELLED',
+              'STRIKE_ISSUED',
+              'ACCOUNT_SUSPENDED',
+              'ACCOUNT_UNSUSPENDED',
+              'URGENT_BOOTH_CLOSURE',
+              'ITEM_RECEIVED',
+              'ITEM_RECYCLED',
+              'POINTS_AWARDED',
+              'VOUCHER_ISSUED',
+              'LEGACY',
+            ].includes(n.kind),
+        )
+        .map(({ id, kind, category, title, targetUrl, refId, userId, message, read, at }) => ({
+          id,
+          kind,
+          category,
+          title,
+          targetUrl,
+          refId,
+          userId,
+          message,
+          read,
+          at,
+        })),
       payouts: [],
       rejections: (raw.rejections ?? [])
         .filter((r) => r.donorUserId === raw.me.id)
         .map((r) => projectCampusRejection(r)),
       opsLedger: [],
-      leaderboard: raw.leaderboard ?? [],
+      leaderboard: (raw.leaderboard ?? []).map(({ name, points, monthly, recycledKg, mine }) => ({
+        name,
+        points,
+        monthly,
+        recycledKg,
+        mine,
+      })),
       code: '',
     }
     return projected
   }
 
-  return raw
+  if (raw.me.status !== 'ACTIVE' || !raw.settings) throw new Error('Invalid staff dashboard.')
+  const staff = raw as StaffDashboard
+  return {
+    ...staff,
+    notifications: staff.notifications.filter(
+      (n) => n.userId === profile.id && !isQueueNotification(n),
+    ),
+  }
 }

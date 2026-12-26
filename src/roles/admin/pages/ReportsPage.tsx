@@ -21,9 +21,8 @@ import {
 import '@/shared/components/print.css'
 import { mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { isDemoModeEnabled as isDemoMode } from '@/lib/demoClock'
+import { getDemoSeedExports, isDemoMode } from '@/services'
 import {
-  RPT_INITIAL_EXPORTS,
   RPT_MONTH_NAMES,
   RPT_MONTH_SHORT,
   RPT_PERIOD_META,
@@ -262,10 +261,10 @@ export function ReportsPage() {
 
   const [openMenu, setOpenMenu] = useState<'period' | 'context' | 'custom' | null>(null)
   const [exports, setExports] = useState<ExportRecord[]>(() =>
-    mockMode && isDemoMode() ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : [],
+    mockMode && isDemoMode() ? getDemoSeedExports() : [],
   )
   const [nextSeq, setNextSeq] = useState(() =>
-    mockMode && isDemoMode() ? getNextExportSeq(RPT_INITIAL_EXPORTS) : 1,
+    mockMode && isDemoMode() ? getNextExportSeq(getDemoSeedExports()) : 1,
   )
   const [historyMode, setHistoryMode] = useState<'ready' | 'loading' | 'empty' | 'error'>(() =>
     mockMode && isDemoMode() ? 'ready' : 'empty',
@@ -275,7 +274,7 @@ export function ReportsPage() {
   const [refreshing, setRefreshing] = useState(false)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [drawerExportId, setDrawerExportId] = useState('EXP-2026-064')
+  const [drawerExportId, setDrawerExportId] = useState(() => getDemoSeedExports()[0]?.id ?? '')
   const [drawerMode, setDrawerMode] = useState<'ready' | 'loading' | 'empty' | 'error'>('ready')
   const [previewRec, setPreviewRec] = useState<ExportRecord | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
@@ -319,7 +318,7 @@ export function ReportsPage() {
   useEffect(() => {
     const syncDemo = () => {
       const demo = mockMode && isDemoMode()
-      const initial = demo ? RPT_INITIAL_EXPORTS.map((x) => ({ ...x })) : []
+      const initial = demo ? getDemoSeedExports() : []
       const next = demo ? getNextExportSeq(initial) : 1
       setDemoMode(demo)
       setExports(initial)
@@ -513,6 +512,7 @@ export function ReportsPage() {
   }
 
   const applyPreset = (preset: PresetKey) => {
+    if (import.meta.env.VITE_DATA_MODE === 'api') return
     setOpenMenu(null)
     setModal(null)
     setPreviewRec(null)
@@ -530,7 +530,7 @@ export function ReportsPage() {
       setSelectedMonth({ year: liveToday.getFullYear(), month: liveToday.getMonth() })
       setDrawerOpen(false)
       if (demoMode && exportsRef.current.length === 0) {
-        const restored = RPT_INITIAL_EXPORTS.map((x) => ({ ...x }))
+        const restored = getDemoSeedExports()
         setExports(restored)
         const next = getNextExportSeq(restored)
         nextSeqRef.current = next
@@ -821,7 +821,7 @@ export function ReportsPage() {
     return Array.from({ length: 42 }, (_, idx) => rptAddDays(calStart, idx))
   })()
 
-  const auditGroups = [
+  const auditGroups = import.meta.env.VITE_DATA_MODE === 'api' ? [] : [
     {
       group: 'Download & Core',
       badge: 'bg-indigo-100 text-indigo-700',
@@ -866,7 +866,7 @@ export function ReportsPage() {
               Reports &amp; Export
             </h1>
           </div>
-          {demoMode && (
+          {import.meta.env.VITE_DATA_MODE !== 'api' && demoMode && (
             <button
               type="button"
               onClick={() => setAuditOpen(true)}
@@ -878,7 +878,7 @@ export function ReportsPage() {
           )}
         </div>
 
-        {demoMode && (
+        {import.meta.env.VITE_DATA_MODE !== 'api' && demoMode && (
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             <span className="text-[10.5px] uppercase tracking-wider text-slate-400 font-semibold mr-1 shrink-0">
               States:
@@ -1492,7 +1492,7 @@ export function ReportsPage() {
               Choose a report period and select Generate PDF Export to create your first
               sustainability report.
             </p>
-            {demoMode && (
+            {import.meta.env.VITE_DATA_MODE !== 'api' && demoMode && (
               <button
                 type="button"
                 onClick={() => applyPreset('normal')}
@@ -2080,7 +2080,7 @@ export function ReportsPage() {
       )}
 
       {/* STATE CATALOG MODAL */}
-      {demoMode && auditOpen && (
+      {import.meta.env.VITE_DATA_MODE !== 'api' && demoMode && auditOpen && (
         <div
           className="fixed inset-0 z-50 bg-[#0F172A]/45 flex items-center justify-center p-4"
           onClick={() => setAuditOpen(false)}

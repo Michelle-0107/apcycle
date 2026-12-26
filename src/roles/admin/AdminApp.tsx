@@ -1,3 +1,5 @@
+import { notificationTarget } from '@/lib/notificationTarget'
+import { useWorkspace } from '@/state/AppContext'
 import { useState } from 'react'
 import { useUrlPage } from '@/shared/components/useUrlPage'
 import { AppShell, type Page } from '@/shared/components/AppShell'
@@ -33,6 +35,10 @@ export function AdminApp() {
     setPage(next)
   }
 
+  const {data} = useWorkspace()
+  if (data.me.status === 'DEACTIVATED') return (
+    <AppShell pages={[['Ops Points & Payouts', FileText, <p>This Admin account is deactivated. Admin accounts have no earnings or payouts.</p>]]} page="Ops Points & Payouts" set={setPage} />
+  )
   const pages: Page[] = [
     [
       'Executive Dashboard',
@@ -96,5 +102,8 @@ export function AdminApp() {
     ['Admin Guide', BookOpen, <GuidePage />],
   ]
 
-  return <AppShell pages={pages} page={page} set={(next) => go(next)} />
+  return <AppShell pages={pages} page={page} set={(next) => go(next)} onNotification={n => {
+    const target = notificationTarget('ADMIN', n)
+    if (target) go(target.page, target.payload)
+  }} />
 }

@@ -1,3 +1,4 @@
+import { resolveVerifiedReportItems } from '@/lib/reporting'
 import { units } from '@/lib/format'
 import type { Account, Dashboard, Item } from '@/types'
 
@@ -58,8 +59,9 @@ export function mytDateParts(isoStr: string) {
 }
 
 export function computeDashboardMetrics(data: Dashboard) {
-  const reused = data.items.filter((i) => i.status === 'REUSED')
-  const recycled = data.items.filter((i) => i.status === 'RECYCLED')
+  const verified = resolveVerifiedReportItems(data.items, data.batches)
+  const reused = verified.filter((i) => i.status === 'REUSED')
+  const recycled = verified.filter((i) => i.status === 'RECYCLED')
   const inLab = data.items.filter(
     (i) => i.status !== 'REUSED' && i.status !== 'RECYCLED',
   )

@@ -1,8 +1,9 @@
-import type { PublicBooth } from './booths'
+import { booths, type PublicBooth } from './booths'
 import { PublicFooter, PublicTopbar } from './PublicChrome'
 import { LandingPage } from './LandingPage'
 import { Scanner } from './GuestScanner'
-import { QueueTicket } from './GuestQueueTicket'
+import { LiveQueueBanner } from '@/shared/components/LiveQueueBanner'
+import { QueueTicket, type useGuestTicket } from './GuestQueueTicket'
 import {
   GuestQueueTicketSkeleton,
   GuestScannerSkeleton,
@@ -13,6 +14,7 @@ export type PublicView = 'landing' | 'scanner' | 'ticket'
 
 export function PublicPages({
   view,
+  observation,
   booth,
   loading = false,
   onHome,
@@ -23,6 +25,7 @@ export function PublicPages({
   onLeave,
 }: {
   view: PublicView
+  observation: ReturnType<typeof useGuestTicket>
   booth: PublicBooth | null
   loading?: boolean
   onHome: () => void
@@ -35,6 +38,10 @@ export function PublicPages({
   return (
     <div className="public-site text-[#202830] bg-[#F2F6FB] min-h-[100dvh] flex flex-col">
       <PublicTopbar landing={view === 'landing'} onHome={onHome} onLogin={onLogin} />
+      <LiveQueueBanner ticket={observation.ticket} roleLabel="guest"
+        onOpenQueue={view === 'ticket' ? undefined : () => onJoin(booths[0])} />
+      {(observation.offline || (observation.error && view !== 'ticket')) &&
+        <p role="status">{observation.error || 'Queue connection lost. Checking for updates.'}</p>}
       {loading ? (
         view === 'scanner' ? (
           <GuestScannerSkeleton />
@@ -44,11 +51,11 @@ export function PublicPages({
           <LandingPageSkeleton />
         )
       ) : view === 'scanner' ? (
-        <Scanner onJoin={onJoin} onHome={onHome} />
+        <Scanner observation={observation} onJoin={onJoin} onHome={onHome} />
       ) : view === 'ticket' && booth ? (
-        <QueueTicket onRegister={onCreateAccount} booth={booth} onLeave={onLeave} onHome={onHome} />
+        <QueueTicket observation={observation} onRegister={onCreateAccount} booth={booth} onLeave={onLeave} onHome={onHome} />
       ) : (
-        <LandingPage onLogin={onLogin} onCreateAccount={onCreateAccount} onJoinQueue={onScanner} />
+        <LandingPage onLogin={onLogin} onCreateAccount={onCreateAccount} onJoinQueue={observation.ticket ? () => onJoin(booths[0]) : onScanner} />
       )}
       <PublicFooter />
     </div>

@@ -1,3 +1,4 @@
+import { notificationTarget } from '@/lib/notificationTarget'
 import { useState } from 'react'
 import {
   AlertTriangle,
@@ -37,196 +38,18 @@ interface DecoratedNotif {
 
 function resolveAdminNotificationRoute(
   n: Dashboard['notifications'][number],
-  data: Dashboard,
-): Pick<
-  DecoratedNotif,
-  'category' | 'badge' | 'tone' | 'icon' | 'targetPage' | 'targetPayload'
-> {
-  const lower = `${n.title ?? ''} ${n.message}`.toLowerCase()
-  const isHazardText = /hazard|overdue|swollen/.test(lower)
-  const isUrgentAccount = /locked|suspend|ban/.test(lower)
-
-  const matchAccountId = (segment?: string) => {
-    if (segment) return segment
-    return (
-      data.accounts.find((a) => n.message.includes(a.id) || n.message.includes(a.name))?.id
-    )
-  }
-  const matchBatchId = (segment?: string) => {
-    if (segment) return segment
-    return data.batches.find((b) => n.message.includes(b.id))?.id
-  }
-  const matchSlotId = (segment?: string) => {
-    if (segment) return segment
-    return data.slots.find((s) => n.message.includes(s.id))?.id
-  }
-
-  if (n.targetUrl) {
-    try {
-      const parsed = new URL(n.targetUrl, 'https://apcycle.local')
-      const path = parsed.pathname.replace(/\/+$/, '')
-      const parts = path.split('/').filter(Boolean)
-      const thirdSegment = parts.length >= 3 ? decodeURIComponent(parts[2]) : undefined
-
-      if (path === '/admin/accounts' || path.startsWith('/admin/accounts/')) {
-        const accountId = matchAccountId(thirdSegment ?? parsed.searchParams.get('accountId') ?? undefined)
-        return {
-          category: 'Accounts & Rewards',
-          badge: isUrgentAccount ? 'Action Needed' : 'Account',
-          tone: isUrgentAccount ? 'error' : 'info',
-          icon: isUrgentAccount ? 'hazard' : 'batch',
-          targetPage: 'Accounts & Moderation',
-          targetPayload: accountId ? { accountId } : undefined,
-        }
-      }
-      if (path === '/admin/schedule' || path.startsWith('/admin/schedule/')) {
-        const slotId = matchSlotId(thirdSegment ?? parsed.searchParams.get('slotId') ?? undefined)
-        return {
-          category: 'Schedule & Compliance',
-          badge: 'Schedule',
-          tone: 'warning',
-          icon: 'drop',
-          targetPage: 'Schedule Oversight',
-          targetPayload: slotId ? { slotId } : undefined,
-        }
-      }
-      if (path === '/admin/batches' || path.startsWith('/admin/batches/')) {
-        const batchId = matchBatchId(thirdSegment ?? parsed.searchParams.get('batchId') ?? undefined)
-        return {
-          category: 'Operations',
-          badge: /pending/.test(lower) ? 'Action Needed' : 'Batch',
-          tone: /pending/.test(lower) ? 'warning' : 'info',
-          icon: 'batch',
-          targetPage: 'Operations & Audits',
-          targetPayload: batchId
-            ? { opsTab: 'Recycling Batches', batchId }
-            : { opsTab: 'Recycling Batches' },
-        }
-      }
-      if (
-        path === '/admin/items' ||
-        path.startsWith('/admin/items/') ||
-        path === '/admin/operations' ||
-        path.startsWith('/admin/operations/')
-      ) {
-        return {
-          category: 'Operations',
-          badge: isHazardText ? 'Action Needed' : 'Operations',
-          tone: isHazardText ? 'error' : 'info',
-          icon: isHazardText ? 'hazard' : 'batch',
-          targetPage: 'Operations & Audits',
-          targetPayload: { opsTab: 'Tech Workload' },
-        }
-      }
-      if (path === '/admin/audits' || path.startsWith('/admin/audits/')) {
-        return {
-          category: 'Operations',
-          badge: 'Audit',
-          tone: 'info',
-          icon: 'batch',
-          targetPage: 'Operations & Audits',
-          targetPayload: { opsTab: 'Audit Logs' },
-        }
-      }
-      if (path === '/admin/rewards' || path.startsWith('/admin/rewards/')) {
-        return {
-          category: 'Accounts & Rewards',
-          badge: 'Rewards',
-          tone: 'info',
-          icon: 'batch',
-          targetPage: 'Rewards & Ledger',
-        }
-      }
-      if (path === '/admin/settings' || path.startsWith('/admin/settings/')) {
-        return {
-          category: 'Operations',
-          badge: 'Settings',
-          tone: 'info',
-          icon: 'batch',
-          targetPage: 'System Settings & Rates',
-        }
-      }
-      if (path === '/admin/reports' || path.startsWith('/admin/reports/')) {
-        return {
-          category: 'Operations',
-          badge: 'Reports',
-          tone: 'info',
-          icon: 'batch',
-          targetPage: 'Reports & Export',
-        }
-      }
-      if (path === '/admin/impact' || path.startsWith('/admin/impact/')) {
-        return {
-          category: 'Operations',
-          badge: 'Impact',
-          tone: 'info',
-          icon: 'batch',
-          targetPage: 'Environmental Impact',
-        }
-      }
-    } catch {
-      // Fall through to message text heuristics if targetUrl is malformed
-    }
-  }
-
-  const isReward = /reward|voucher/.test(lower)
-  const isAccount = /account|suspend|invite|stake/.test(lower)
-  const isSchedule = /drop|slot|shift|booth/.test(lower)
-  const isBatch = /batch|recycl/.test(lower)
-
-  if (isHazardText) {
-    return {
-      category: 'Operations',
-      badge: 'Action Needed',
-      tone: 'error',
-      icon: 'hazard',
-      targetPage: 'Operations & Audits',
-      targetPayload: { opsTab: 'Tech Workload' },
-    }
-  }
-  if (isReward) {
-    return {
-      category: 'Accounts & Rewards',
-      badge: 'Rewards',
-      tone: 'info',
-      icon: 'batch',
-      targetPage: 'Rewards & Ledger',
-    }
-  }
-  if (isAccount) {
-    const accountId = matchAccountId()
-    return {
-      category: 'Accounts & Rewards',
-      badge: isUrgentAccount ? 'Action Needed' : 'Account',
-      tone: isUrgentAccount ? 'error' : 'info',
-      icon: isUrgentAccount ? 'hazard' : 'batch',
-      targetPage: 'Accounts & Moderation',
-      targetPayload: accountId ? { accountId } : undefined,
-    }
-  }
-  if (isSchedule) {
-    const slotId = matchSlotId()
-    return {
-      category: 'Schedule & Compliance',
-      badge: 'Schedule',
-      tone: 'warning',
-      icon: 'drop',
-      targetPage: 'Schedule Oversight',
-      targetPayload: slotId ? { slotId } : undefined,
-    }
-  }
-  const batchId = isBatch ? matchBatchId() : undefined
+): Pick<DecoratedNotif, 'category' | 'badge' | 'tone' | 'icon' | 'targetPage' | 'targetPayload'> {
+  const route = notificationTarget('ADMIN', n)
+  const urgent = ['STAKE_LOCKED','ACCOUNT_SUSPENDED','SLA_RISK'].includes(n.kind)
+  const schedule = n.category === 'SCHEDULE_COMPLIANCE'
+  const review = schedule || n.kind === 'BATCH_PENDING_ADMIN'
   return {
-    category: 'Operations',
-    badge: isBatch ? 'Batch' : 'Operations',
-    tone: 'info',
-    icon: 'batch',
-    targetPage: 'Operations & Audits',
-    targetPayload: isBatch
-      ? batchId
-        ? { opsTab: 'Recycling Batches', batchId }
-        : { opsTab: 'Recycling Batches' }
-      : undefined,
+    category: schedule ? 'Schedule & Compliance' : n.category === 'ACCOUNTS_REWARDS' ? 'Accounts & Rewards' : 'Operations',
+    badge: urgent || review ? 'Action Needed' : n.title,
+    tone: urgent ? 'error' : review ? 'warning' : 'info',
+    icon: urgent ? 'hazard' : schedule ? 'drop' : 'batch',
+    targetPage: route?.page ?? 'Notifications',
+    targetPayload: route?.payload,
   }
 }
 
@@ -244,13 +67,12 @@ export function NotificationsPage({
   const decorated: DecoratedNotif[] = data.notifications
     .filter((n) => !isQueueNotification(n))
     .map((n, idx) => {
-      const [head, ...rest] = n.message.split(' · ')
-      const route = resolveAdminNotificationRoute(n, data)
+      const route = resolveAdminNotificationRoute(n)
 
       return {
         idx,
-        title: head,
-        message: rest.length ? rest.join(' · ') : n.message,
+        title: n.title,
+        message: n.message,
         at: n.at,
         unread: !n.read,
         ...route,

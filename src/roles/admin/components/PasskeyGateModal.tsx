@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { ShieldAlert, Lock, KeyRound } from 'lucide-react'
-import { mockMode } from '@/services'
+import { ApiError } from '@/services/contract'
+import { demoPasskeyHint, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 
 const MAX_ATTEMPTS = 5
-const LOCKOUT_MS = 30 * 60 * 1000
 
 interface LockState {
   failures: number
@@ -63,7 +63,13 @@ export function PasskeyGateModal({
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    setLockState(readLockState(lockoutKey))
+    const sync = () => {
+      const state = readLockState(lockoutKey)
+      setLockState(state.lockedUntil && state.lockedUntil <= Date.now() ? {failures: 0, lockedUntil: 0} : state)
+    }
+    sync()
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
   }, [lockoutKey])
 
   useEffect(() => {
@@ -95,46 +101,19 @@ export function PasskeyGateModal({
         writeLockState(lockoutKey, { failures: 0, lockedUntil: 0 })
         return
       }
-      const msg = typeof res === 'string' ? res : 'Invalid passkey.'
-      if (/locked/i.test(msg)) {
-        const next = { failures: MAX_ATTEMPTS, lockedUntil: Date.now() + LOCKOUT_MS }
-        writeLockState(lockoutKey, next)
-        setLockState(next)
-        setError('Passkey locked for 30 minutes due to 5 failed attempts.')
-      } else if (/passkey/i.test(msg)) {
-        const nextFailures = lockState.failures + 1
-        const next =
-          nextFailures >= MAX_ATTEMPTS
-            ? { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
-            : { failures: nextFailures, lockedUntil: 0 }
-        writeLockState(lockoutKey, next)
-        setLockState(next)
-        setError(
-          next.lockedUntil > Date.now()
-            ? '5 failed attempts reached. Passkey gate locked for 30 minutes.'
-            : `${msg} (${MAX_ATTEMPTS - next.failures} attempt${
-                MAX_ATTEMPTS - next.failures === 1 ? '' : 's'
-              } remaining before 30-min lockout.)`,
-        )
-      } else {
-        setError(msg)
-      }
+      setError(typeof res === 'string' ? res : 'A change is already in progress.')
     } catch (err) {
-      const msg = (err as Error).message || 'Verification failed.'
-      if (/locked/i.test(msg)) {
-        const next = { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
+      if (err instanceof ApiError && (err.code === 'PASSKEY_INVALID' || err.code === 'PASSKEY_LOCKED')) {
+        const next = {
+          failures: MAX_ATTEMPTS - (err.remainingAttempts ?? 0),
+          lockedUntil: err.lockedUntil ? Date.parse(err.lockedUntil) : 0,
+        }
         writeLockState(lockoutKey, next)
         setLockState(next)
-      } else if (/passkey/i.test(msg)) {
-        const nextFailures = lockState.failures + 1
-        const next =
-          nextFailures >= MAX_ATTEMPTS
-            ? { failures: 0, lockedUntil: Date.now() + LOCKOUT_MS }
-            : { failures: nextFailures, lockedUntil: 0 }
-        writeLockState(lockoutKey, next)
-        setLockState(next)
+        setNow(Date.now())
+        if (next.lockedUntil > Date.now()) return
       }
-      setError(msg)
+      setError((err as Error).message || 'Verification failed.')
     } finally {
       setBusy(false)
     }
@@ -200,7 +179,7 @@ export function PasskeyGateModal({
             setError('')
           }}
           placeholder="Enter admin passkey"
-          hint={mockMode ? 'Demo passkey: APCycle-Demo-2026' : undefined}
+          hint={demoPasskeyHint}
         />
 
         {error && !isLocked && (
@@ -212,7 +191,7 @@ export function PasskeyGateModal({
         <div className="flex items-center justify-between pt-1 text-[11.5px] text-slate-500">
           <span className="inline-flex items-center gap-1">
             <KeyRound className="h-3.5 w-3.5" />
-            Attempts used: {lockState.failures}/{MAX_ATTEMPTS}
+            Attempts used: {!isLocked && lockState.lockedUntil ? 0 : lockState.failures}/{MAX_ATTEMPTS}
           </span>
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>

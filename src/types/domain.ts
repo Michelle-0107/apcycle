@@ -185,6 +185,7 @@ export interface QueueBoard {
 }
 export type VisitorType = 'PRIORITY' | 'WALK_IN' | 'GUEST'
 export type EntrySource =
+  | 'UNKNOWN'
   | 'PRE_BOOKED'
   | 'QR_WALK_IN'
   | 'DIRECT_WALK_IN'
@@ -316,12 +317,14 @@ export interface EnvironmentalReport {
   co2Kg: number
 }
 export interface PendingPhoto {
+  savedUrl?: string
   formId: string
   version: number
   url: string | null
   updatedAt: ISO | null
 }
 export type NotificationKind =
+  | 'LEGACY'
   | 'BOOKING_CONFIRMED'
   | 'BOOKING_RESCHEDULED'
   | 'BOOKING_CANCELLED'
@@ -431,25 +434,26 @@ export interface StaffDashboard {
   code: string
 }
 export interface CampusDashboard {
+  serverTime: ISO
   booth?: BoothStatus
   queueBoard: QueueBoard
   report: EnvironmentalReport
   me: CampusAccount
-  accounts: Account[]
+  accounts: []
   slots: CampusSlot[]
   bookings: Booking[]
   tickets: Ticket[]
   items: CampusItem[]
-  handovers: Handover[]
-  batches: RecyclingBatch[]
+  handovers: []
+  batches: []
   rewards: CatalogReward[]
   vouchers: DigitalVoucher[]
   auditLogs: Audit[]
   settings: null
   notifications: AppNotification[]
-  payouts: Payout[]
+  payouts: []
   rejections: CampusRejection[]
-  opsLedger: OpsLedgerEntry[]
+  opsLedger: []
   leaderboard: LeaderboardEntry[]
   code: ''
 }
@@ -458,22 +462,22 @@ export interface DeactivatedStaffDashboard {
   queueBoard?: undefined
   report?: undefined
   me: StaffAccount & { status: 'DEACTIVATED' }
-  accounts: Account[]
-  slots: Slot[]
-  bookings: Booking[]
-  tickets: Ticket[]
-  items: Item[]
-  handovers: Handover[]
-  batches: RecyclingBatch[]
-  rewards: CatalogReward[]
-  vouchers: DigitalVoucher[]
-  auditLogs: Audit[]
+  accounts: []
+  slots: []
+  bookings: []
+  tickets: []
+  items: []
+  handovers: []
+  batches: []
+  rewards: []
+  vouchers: []
+  auditLogs: []
   settings: null
-  notifications: AppNotification[]
+  notifications: []
   payouts: Payout[]
-  rejections: Rejection[]
+  rejections: []
   opsLedger: OpsLedgerEntry[]
-  leaderboard: LeaderboardEntry[]
+  leaderboard: []
   code: ''
 }
 export type Dashboard = StaffDashboard | CampusDashboard | DeactivatedStaffDashboard

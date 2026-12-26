@@ -99,7 +99,7 @@ export function AccountDetailPage({
   onBack: () => void
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
-  const { data, run, refresh, pending } = useWorkspace()
+  const { data, run, pending } = useWorkspace()
   const [auditOpen, setAuditOpen] = useState(false)
   const [techStageTab, setTechStageTab] = useState<string | null>(null)
   const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
@@ -113,6 +113,7 @@ export function AccountDetailPage({
   const stakePts = account.depositStakePts ?? 0
 
   const isAdmin = account.role === 'ADMIN'
+  const adminHasBackup = data.accounts.some(a => a.role === 'ADMIN' && a.id !== account.id && a.status === 'ACTIVE')
   const isOps = account.role === 'TECHNICIAN' || account.role === 'COLLECTOR'
   const isTech = account.role === 'TECHNICIAN'
   const isCollector = account.role === 'COLLECTOR'
@@ -273,7 +274,7 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {isOps && isInactive && (
+          {(isOps || isAdmin) && isInactive && (
             <button
               type="button"
               disabled={pending}
@@ -290,18 +291,18 @@ export function AccountDetailPage({
             </button>
           )}
 
-          {isOps && account.status === 'ACTIVE' && (
+          {(isOps || isAdmin) && account.status === 'ACTIVE' && (
             <button
               type="button"
-              disabled={pending || !(isTech ? techCanDeactivate : collectorCanDeactivate)}
+              disabled={pending || !(isAdmin ? adminHasBackup : isTech ? techCanDeactivate : collectorCanDeactivate)}
               onClick={() => setPasskeyAction('DEACTIVATE')}
               className={`inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] text-[13.5px] font-semibold ${
-                (isTech ? techCanDeactivate : collectorCanDeactivate)
+                (isAdmin ? adminHasBackup : isTech ? techCanDeactivate : collectorCanDeactivate)
                   ? 'bg-[#B91C1C] hover:bg-[#991B1B] text-white'
                   : 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] cursor-not-allowed'
               }`}
             >
-              {(isTech ? techCanDeactivate : collectorCanDeactivate) ? (
+              {(isAdmin ? adminHasBackup : isTech ? techCanDeactivate : collectorCanDeactivate) ? (
                 <UserX className="w-4 h-4" />
               ) : (
                 <Lock className="w-4 h-4" />
@@ -1149,24 +1150,23 @@ export function AccountDetailPage({
           subtitle={
             passkeyAction === 'BAN'
               ? 'This permanently bans the campus user account and cannot be undone.'
-              : 'All 4 role-specific guards passed. Enter your Admin passkey and reason to deactivate.'
+              : isAdmin ? 'Another active Admin will retain access. Enter your passkey and reason.' : 'All 4 role-specific guards passed. Enter your Admin passkey and reason to deactivate.'
           }
           actionLabel={passkeyAction === 'BAN' ? 'Confirm Permanent Ban' : 'Confirm Deactivate'}
           onCancel={() => setPasskeyAction(null)}
           onSubmit={async ({ reason, passkey }) => {
-            try {
-              await api.admin.account({
-                id: account.id,
-                action: passkeyAction,
-                reason,
-                passkey,
-              })
-              await refresh()
-              setPasskeyAction(null)
-              return true
-            } catch (e) {
-              return (e as Error).message
-            }
+            let failure: unknown
+            const ok = await run(async () => {
+              try {
+                await api.admin.account({id: account.id, action: passkeyAction, reason, passkey})
+              } catch (error) {
+                failure = error
+                throw error
+              }
+            })
+            if (failure) throw failure
+            if (ok) setPasskeyAction(null)
+            return ok
           }}
         />
       )}

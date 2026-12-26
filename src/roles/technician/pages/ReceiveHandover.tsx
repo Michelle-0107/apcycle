@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import type { Handover, Item } from '@/types'
 import { SearchBox } from '@/shared/components/SearchBox'
@@ -16,7 +16,7 @@ import {
 import { formatMYTShort } from '@/shared/components/BatchArtifacts'
 
 export function ReceiveHandover() {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'AWAITING' | 'CONFIRMED'>('AWAITING')
   const [reviewId, setReviewId] = useState('')

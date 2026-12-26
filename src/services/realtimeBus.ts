@@ -11,7 +11,7 @@ const CHANNEL_NAME = 'apcycle.realtime.v3'
 let sharedChannel: BroadcastChannel | null = null
 
 function getChannel(): BroadcastChannel | null {
-  if (typeof BroadcastChannel !== 'function') return null
+  if (typeof window === 'undefined' || typeof BroadcastChannel !== 'function') return null
   if (!sharedChannel) {
     try {
       sharedChannel = new BroadcastChannel(CHANNEL_NAME)
@@ -41,17 +41,14 @@ export function publishMockInvalidation(events: RealtimeInvalidation[]) {
 
 function matchesScope(scope: RealtimeScope, event: RealtimeInvalidation): boolean {
   if (scope.topic === 'pending-photo') {
-    return (
-      (event.topic === 'pending-photo' && (!event.formId || event.formId === scope.formId)) ||
-      event.topic === 'dashboard'
-    )
+    return event.topic === 'pending-photo' && event.formId === scope.formId
   }
-  return event.topic === scope.topic || event.topic === 'dashboard'
+  return event.topic === scope.topic
 }
 
 export function createMockSubscription(scope: RealtimeScope): QueueSubscription {
   return (refresh, disconnected, connected) => {
-    getChannel()
+    const channel = getChannel()
     const onEvent = (event: RealtimeInvalidation) => {
       if (matchesScope(scope, event)) refresh()
     }
@@ -59,10 +56,12 @@ export function createMockSubscription(scope: RealtimeScope): QueueSubscription 
 
     const onWindowSync = () => refresh()
     const onOffline = () => disconnected()
-    const onOnline = () => connected()
+    // Local storage has no server timer for scheduled jobs or photo TTLs.
+    // Reuse watchQueue's single fallback timer while still delivering immediate invalidations.
+    const onOnline = () => connected(true)
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('storage', onWindowSync)
+      if (!channel) window.addEventListener('storage', onWindowSync)
       window.addEventListener('apcycle-clock', onWindowSync)
       window.addEventListener('apcycle-demo', onWindowSync)
       window.addEventListener('offline', onOffline)
@@ -72,11 +71,15 @@ export function createMockSubscription(scope: RealtimeScope): QueueSubscription 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       disconnected()
     } else {
-      connected()
+      onOnline()
     }
 
     return () => {
       listeners.delete(onEvent)
+      if (!listeners.size) {
+        sharedChannel?.close()
+        sharedChannel = null
+      }
       if (typeof window !== 'undefined') {
         window.removeEventListener('storage', onWindowSync)
         window.removeEventListener('apcycle-clock', onWindowSync)

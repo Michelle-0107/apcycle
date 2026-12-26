@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 export function resolveDataMode(raw: string | undefined): 'mock' | 'api' {
-  if (raw === undefined || raw === '' || raw === 'mock') return 'mock'
+  if (raw === undefined || raw === 'mock') return 'mock'
   if (raw === 'api') return 'api'
   throw new Error(`Invalid VITE_DATA_MODE "${raw}". Expected "mock" or "api".`)
 }

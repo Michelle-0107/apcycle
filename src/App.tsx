@@ -10,6 +10,8 @@ import { StaffActivateAccount } from './features/auth/StaffActivateAccount'
 import { Register } from './features/auth/Register'
 import { VerifyEmail } from './features/auth/VerifyEmail'
 import { Recovery } from './features/auth/Recovery'
+import { useGuestTicket } from './features/public/GuestQueueTicket'
+import { LiveQueueBanner } from './shared/components/LiveQueueBanner'
 import { PublicPages, type PublicView } from './features/public/PublicPages'
 import { booths, type PublicBooth } from './features/public/booths'
 import { Failure } from './shared/components/EmptyErrorLoading'
@@ -31,18 +33,18 @@ function parseLocationState(): {
   booth: PublicBooth | null
   authLink: { email?: string; token?: string }
 } {
-  const path = getUrlPathname()
+  const path = getUrlPathname().toLowerCase()
   const rawView = (readUrlParam('view') ?? readUrlParam('action') ?? '').toLowerCase()
   const email = readUrlParam('email') ?? undefined
   const token = readUrlParam('token') ?? readUrlParam('code') ?? undefined
 
-  if (rawView === 'verify-email' || rawView === 'verify' || path === '/verify-email') {
+  if (rawView === 'verify-email' || rawView === 'verify' || path === '/verify-email' || path === '/verify') {
     return { publicView: null, view: 'verify-email', booth: null, authLink: { email, token } }
   }
-  if (rawView === 'activate' || rawView === 'invite' || path === '/activate') {
+  if (rawView === 'activate' || rawView === 'invite' || path === '/activate' || path === '/invite') {
     return { publicView: null, view: 'activate', booth: null, authLink: { email, token } }
   }
-  if (rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password') {
+  if (rawView === 'reset' || rawView === 'reset-password' || path === '/reset-password' || path === '/reset') {
     return { publicView: null, view: 'reset', booth: null, authLink: { email, token } }
   }
   if (
@@ -71,6 +73,7 @@ export default function App() {
     [authLink, setAuthLink] = useState<{ email?: string; token?: string }>(initial.authLink)
   const [me, session] = useState<Account | null>(),
     [error, fail] = useState('')
+  const observation = useGuestTicket(me === null)
   useEffect(() => {
     const sync = () => {
       const next = parseLocationState()
@@ -93,15 +96,18 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [view, publicView, me])
+  const challenge = ['verify-email','reset','activate'].includes(view)
   const home = () => {
+    setAuthLink({})
     setPublic('landing')
     set('login')
-    updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null })
+    updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null }, challenge ? 'replace' : 'push')
   }
   const auth = (v: AuthView) => {
     setPublic(null)
     set(v)
-    updateUrlParams({ view: v, action: null, page: null })
+    setAuthLink({})
+    updateUrlParams({ view: v, action: null, page: null, email: null, token: null, code: null }, challenge ? 'replace' : 'push')
   }
   const navigatePublic = (v: PublicView) => {
     setPublic(v)
@@ -109,6 +115,7 @@ export default function App() {
   }
   const handleLogin = (a: Account) => {
     session(a)
+    setAuthLink({})
     updateUrlParams({ view: null, action: null, page: null, email: null, token: null, code: null }, 'replace')
   }
   const onSession = (a: Account | null) => {
@@ -128,13 +135,14 @@ export default function App() {
     }
     return (
       <PublicPages
+        observation={observation}
         view={publicView}
         booth={booth}
         loading
         onHome={home}
         onLogin={() => auth('login')}
         onCreateAccount={() => auth('register')}
-        onScanner={() => navigatePublic(booth ? 'ticket' : 'scanner')}
+        onScanner={() => navigatePublic('scanner')}
         onJoin={(b) => {
           select(b)
           navigatePublic('ticket')
@@ -195,12 +203,13 @@ export default function App() {
   if (publicView)
     return (
       <PublicPages
+        observation={observation}
         view={publicView}
         booth={booth}
         onHome={home}
         onLogin={() => auth('login')}
         onCreateAccount={() => auth('register')}
-        onScanner={() => navigatePublic(booth ? 'ticket' : 'scanner')}
+        onScanner={() => navigatePublic('scanner')}
         onJoin={(b) => {
           select(b)
           navigatePublic('ticket')
@@ -213,6 +222,12 @@ export default function App() {
     )
   return (
     <AuthLayout view={view} onHome={home}>
+      <LiveQueueBanner ticket={observation.ticket} roleLabel="guest" onOpenQueue={() => {
+        select(booths[0])
+        setAuthLink({})
+        setPublic('ticket')
+        updateUrlParams({view: 'ticket', action: null, page: null, email: null, token: null, code: null}, challenge ? 'replace' : 'push')
+      }} />
       {view === 'login' ? (
         <Login onNavigate={auth} onLogin={handleLogin} />
       ) : view === 'register' ? (

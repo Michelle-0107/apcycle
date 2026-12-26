@@ -29,6 +29,59 @@ const guards = {
   tech: 'Active technician',
   admin: 'Active admin',
 }
+function errorsFor(group, method) {
+  const command = group + '.' + method
+  const codes = {
+    'auth.demo': '403',
+    'auth.login': '403 ACCOUNT_BANNED or invalid credentials',
+    'auth.session': '403',
+    'auth.logout': '403',
+    'guest.booth': '403',
+    'guest.ticket': '403, 502',
+    'guest.join': '409, 422, 502',
+    'guest.leave': '409',
+    'shared.read': '403',
+    'shared.dashboard': '403, 409, 502',
+    'shared.uploadEvidence': '403, 409, 422, 502',
+    'admin.account': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
+    'admin.settings': '403, 409 SETTINGS_VERSION_CONFLICT, 422',
+    'campus.cancel': '400, 403, 409 CUTOFF_CHANGED or unavailable',
+  }
+  if (codes[command]) return codes[command]
+  if (
+    group === 'collector' &&
+    ['accept', 'reject', 'edit', 'missing', 'uploadPendingPhoto', 'clearPendingPhoto'].includes(
+      method,
+    )
+  )
+    return '400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422'
+  if (group === 'auth') return '403, 409, 422'
+  return (
+    '400, 403, 409' +
+    ([
+      'claim',
+      'call',
+      'skip',
+      'serve',
+      'finish',
+      'getPendingPhoto',
+      'pause',
+      'resume',
+      'confirmOpening',
+      'open',
+      'completeVisitAndCallNext',
+      'cancelHandover',
+      'leaveQueue',
+      'reschedule',
+      'optIn',
+      'receive',
+      'repair',
+      'deleteReward',
+    ].includes(method)
+      ? ''
+      : ', 422')
+  )
+}
 const printer = ts.createPrinter()
 const code = (t) => '`' + t.replace(/\s+/g, ' ').replaceAll('|', '\\|') + '`'
 const lines = [
@@ -38,7 +91,7 @@ const lines = [
   '',
   'Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON except for multipart uploads. GET parameters use the query string. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.',
   '',
-  'Errors return JSON with a message string. 400 covers missing records or malformed requests, 403 covers permission and authentication failures, 409 covers concurrent writes or stale workflow state, and 422 covers invalid values.',
+  'Error JSON contains message and optionally code, lockedUntil (ISO) and remainingAttempts. This contract uses 400 for missing records (404 equivalent), 403 for sign-in and permission failures (including 401 equivalents) and coded 403 for passkey locks (423 equivalent). 409 indicates stale state or concurrency conflicts and 422 invalid input. Clients retain the HTTP status on empty or non-JSON errors. Invalid successful JSON maps to 502.',
   '',
   '| Service method | HTTP | Route | Access | Request DTO | Response DTO | Errors |',
   '|---|---|---|---|---|---|---|',
@@ -91,11 +144,7 @@ for (const group of methods) {
               ? code(printer.printNode(ts.EmitHint.Unspecified, fn.parameters[0].type, contract))
               : '—',
           code(fn.type.typeArguments[0].getText()),
-          demo
-            ? '403'
-            : name === 'uploadEvidence'
-              ? '400, 403, 409, 422, 502'
-              : '400, 403, 409, 422',
+          errorsFor(g, name),
         ].join(' | ') +
         ' |',
     )
@@ -105,11 +154,23 @@ lines.push(
   '',
   '## Persistence and concurrency',
   '',
+  'For Admin BAN and DEACTIVATE require a reason and passkey. Failures 1–4 return PASSKEY_INVALID with remainingAttempts. Failure 5 and blocked retries return PASSKEY_LOCKED with the same actor-scoped lockedUntil and zero attempts. Allow retry at or after that instant, 30 minutes from failure 5. Never deactivate the final active Admin. Deactivated Admins have an empty payout view and cannot withdraw.',
+  '',
+  'Settings start at version 1. Compare settings.version atomically before replacing the document. Increment by one on success or reject stale writes with SETTINGS_VERSION_CONFLICT. Recycler name and contact (registration or contact information) must be nonblank. Keep inactive recycler IDs reserved. Reject COL-15 reasons outside rejectionReasons and require an explicit boolean recycle for tech.close.',
+  '',
+  'Allocate durable IDs under the write lock using per-prefix high-water marks that survive deletion. Decimal widths are minimum padding for durable records, including DEC across years and BKG per MYT year. Never wrap or recycle IDs. Slot IDs use a fixed week offset and ordinal without modulo. Reject unsafe integer overflow. Q001–Q999 are slot-local and exhaust with 409. Visit UUIDs remain distinct from display numbers. Priority numbers B001–B005 can be reused after cancellation.',
+  '',
+  'Campus responses contain only public slot fields, own records and permitted summaries. Never return staff reasons or IDs, recycler details, receipt IDs, batch proofs, or demo identities. Filter notifications by recipient and durable kind. Route only by approved role targetUrl and refId. Guest tickets omit visitor identity. Deactivated staff receive only profile, earned balance and own payout history. No settings or operational data.',
+  '',
+  'Use Campus serverTime for cutoff decisions. On CUTOFF_CHANGED reload the dashboard and obtain fresh consent. Check booth.checkInOpen and checkInUntil on all join paths. Short codes are booth-bound and rotate at codeExpiresAt every 45 seconds. Store visitorType and entrySource independently on visits and rejections. UNKNOWN is reserved for legacy provenance.',
+  '',
+  'GET /api/v3/events with credentials and topic dashboard, guest or pending-photo (plus formId) streams invalidate events. Authorize by session or guest cookie and re-read on reconnect. Never store live queue events. An edit form with no pending image returns the current savedUrl with its version. Keep a single fallback poller per scope.',
+  '',
   'Store ISO timestamps as TIMESTAMPTZ. Use Asia/Kuala_Lumpur for display, week boundaries and six-month strike expiry. Roster rows are unique by start time. Each booking owns 1–5 declarations. Each ticket belongs to one slot and optionally one booking. A declaration resolves once to an item ID, rejection ID or MISSING.',
   '',
   'Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.',
   '',
-  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with maximum dimension 1600px. Preserve smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.',
+  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with longest edge 1280–1600 px inclusive. Reject smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.',
   '',
   'Ticket.id is the unique visit ID referenced by ticketId. ticketCode and number are slot-local display codes. completeVisitAndCallNext resolves the serving visit and calls the next waiting ticket in one transaction. Publish queue_tickets changes as scoped invalidations only. watchQueue refreshes the authorized ticket/dashboard on changes or polls every 2500 ms when disconnected. Queue events do not create notifications. Login may return 403 with code ACCOUNT_BANNED.',
   '',
@@ -135,9 +196,9 @@ lines.push(
   '',
   'Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.',
   '',
-  'Use mytWindow(firstDay, lastDay) and environmentalReport(items, window) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.',
+  'Use mytWindow(firstDay, lastDay) and environmentalReport(items, window, batches) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.',
   '',
-  'Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Use the itemSnapshots on each batch for historical values and notes. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.',
+  'Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Validate unique batch and item IDs, exact snapshot membership, frozen recycler, receipt, weights, notes and all five material sums before aggregating confirmed history. Fail closed on missing snapshots. Use frozen values only and exclude pending batches. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.',
   '',
   '## DTO definitions',
   '',

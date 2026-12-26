@@ -1,10 +1,10 @@
+import type { BoothStatus } from '@/types'
 import { useState, useEffect, useRef } from 'react'
 import { Clock, UserPlus, Sparkles } from 'lucide-react'
-import { api, watchQueue, type QueueTicket as GuestQueueTicketData } from '@/services'
+import { api, watchQueue, subscribeScope, type GuestQueueTicket as GuestQueueTicketData } from '@/services'
 import { Panel, Action } from '@/shared/components/Controls'
 import { Pill } from '@/shared/components/Pill'
 import { CenteredModal } from '@/shared/components/CenteredModal'
-import { LiveQueueBanner } from '@/shared/components/LiveQueueBanner'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import type { PublicBooth } from './booths'
 import { GuestQueueTicketSkeleton } from './skeletons'
@@ -16,47 +16,65 @@ function formatCountdown(ms: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
+export function useGuestTicket(enabled: boolean) {
+  const [ticket, set] = useState<GuestQueueTicketData | null>()
+  const [error, fail] = useState('')
+  const [booth, setBooth] = useState<BoothStatus>()
+  const [offline, setOffline] = useState(false)
+  const serial = useRef(0)
+  const update = (ticket: GuestQueueTicketData | null) => {
+    serial.current++
+    set(ticket)
+    fail('')
+  }
+  useEffect(() => {
+    if (!enabled) {
+      set(undefined)
+      setBooth(undefined)
+      return
+    }
+    const stop = watchQueue(async () => {
+      const n = ++serial.current
+      try {
+        const next = await api.guest.ticket()
+        if (n !== serial.current) return
+        const status = next?.booth ?? await api.guest.booth()
+        if (n === serial.current) {
+          setBooth(status)
+          update(next)
+        }
+      } catch (e) {
+        if (n === serial.current) fail((e as Error).message)
+      }
+    }, e => fail((e as Error).message), subscribeScope({topic: 'guest'}),
+      {onStateChange: connected => setOffline(!connected)})
+    return () => { serial.current++; stop() }
+  }, [enabled])
+  return {ticket, error, fail, update, offline, booth}
+}
+
 export function QueueTicket({
+  observation,
   booth,
   onLeave,
   onHome,
   onRegister,
 }: {
+  observation: ReturnType<typeof useGuestTicket>
   booth: PublicBooth
   onLeave: () => void
   onHome: () => void
   onRegister: () => void
 }) {
-  const [ticket, set] = useState<GuestQueueTicketData | null>(),
-    [error, fail] = useState(''),
-    [now, setNow] = useState(() => Date.now()),
+  const {ticket, error, fail} = observation
+  const     [now, setNow] = useState(() => Date.now()),
     [registerPopupOpen, setRegisterPopupOpen] = useState(false)
   const shownEvictionIds = useRef<Set<string>>(new Set())
   const previewSkeleton = useSkeletonPreview()
 
-  const loadSerial = useRef(0)
-
   useEffect(() => {
-    const load = async () => {
-      const n = ++loadSerial.current
-      try {
-        const t = await api.guest.ticket()
-        if (loadSerial.current !== n) return
-        set(t)
-        fail('')
-      } catch (e) {
-        if (loadSerial.current === n) fail((e as Error).message)
-      }
-    }
-    const stop = watchQueue(load, (e) => fail((e as Error).message))
-    const tick = setInterval(() => setNow(Date.now()), 1000)
-    window.addEventListener('storage', load)
-    return () => {
-      loadSerial.current += 1
-      stop()
-      clearInterval(tick)
-      window.removeEventListener('storage', load)
-    }
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
 
   const isEvicted = ticket?.status === 'EVICTED' || ticket?.status === 'NO_SHOW'
@@ -85,7 +103,7 @@ export function QueueTicket({
 
   return (
     <main className="mx-auto w-full max-w-lg grow p-6 space-y-4">
-      <LiveQueueBanner ticket={ticket} roleLabel="guest" />
+
 
       <Panel title={booth.name}>
         <div className="grid justify-items-center gap-5">
@@ -218,7 +236,7 @@ export function QueueTicket({
                   onClick={() =>
                     api.guest
                       .leave()
-                      .then(onLeave)
+                      .then(() => { observation.update(null); onLeave() })
                       .catch((e) => fail(e.message))
                   }
                 >

@@ -21,8 +21,8 @@ import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 
 export function LiveBooth({ go }: { go: (s: string) => void }) {
   const {
-    data: { tickets, code, slots, bookings },
-    run,
+    data: { tickets, code: issuedCode, slots, bookings, booth, me },
+    run, refresh,
     pending,
   } = useWorkspace()
 
@@ -56,18 +56,28 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
-  const summaryOf = (bookingId?: string) =>
-    bookings.find((b) => b.id === bookingId)?.items.map((d) => d.category).join(', ') ?? 'Walk-in'
-
-  const skipLimitOf = (visitor: string, bookingId?: string) =>
-    bookingId ? 3 : visitor.startsWith('G-') ? 1 : 2
+  const summaryOf = (bookingId?: string) => {
+    const items = bookings.find(b => b.id === bookingId)?.items
+    return items ? items.length + ' · ' + items.map(d => d.category).join(', ') : 'Walk-in'
+  }
+  const skipLimitOf = (type: 'PRIORITY' | 'GUEST' | 'WALK_IN') =>
+    type === 'PRIORITY' ? 3 : type === 'GUEST' ? 1 : 2
 
   const currentBooking = current?.bookingId
     ? bookings.find((b) => b.id === current.bookingId)
     : undefined
   const declaredTotal = currentBooking?.items.length ?? 0
   const declaredResolved = currentBooking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
-  const rotateLeftSec = 45 - (Math.floor(now / 1000) % 45)
+  const expiry = Date.parse(booth?.codeExpiresAt ?? '')
+  const checkIn = booth?.checkInOpen && booth.slotId === activeSlot?.id && activeSlot?.collectorId === me.id &&
+    now < Date.parse(booth.checkInUntil ?? '')
+  const code = checkIn && now < expiry ? issuedCode : ''
+  const rotateLeftSec = Math.max(0, Math.ceil((expiry - now) / 1000))
+  useEffect(() => {
+    if (!issuedCode || !Number.isFinite(expiry)) return
+    const timer = setTimeout(() => void refresh(), Math.max(0, expiry - Date.now()) + 30)
+    return () => clearTimeout(timer)
+  }, [expiry, issuedCode, refresh])
 
   const isLive = Boolean(activeSlot || code || current)
   const headerTone = !isLive ? 'slate' : paused ? 'amber' : 'emerald'
@@ -193,7 +203,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                       {current.status === 'CALLED' ? 'Now Calling' : 'Now Serving'}
                     </span>
                     <Pill tone={current.bookingId ? 'blue' : 'slate'}>
-                      {current.bookingId ? 'Priority' : 'Normal'}
+                      {current.visitorType === 'PRIORITY' ? 'Priority' : 'Normal'}
                     </Pill>
                     {currentBooking && (
                       <Pill
@@ -209,13 +219,13 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#475569]">
                     <span className="font-semibold text-[#0F172A] tabular-nums">
-                      {current.visitor.startsWith('G-') ? 'Anonymous Guest' : current.visitor}
+                      {current.visitorType === 'GUEST' ? 'Anonymous Guest' : current.visitor}
                     </span>
                     <span className="text-slate-300">·</span>
                     <span>{summaryOf(current.bookingId)}</span>
                     <span className="text-slate-300">·</span>
                     <span className="tabular-nums">
-                      Skips: {current.skips}/{skipLimitOf(current.visitor, current.bookingId)}
+                      Skips: {current.skips}/{skipLimitOf(current.visitorType)}
                     </span>
                   </div>
                 </div>
@@ -242,7 +252,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                         onClick={() =>
                           run(
                             () => api.collector.skip({ id: current.id }),
-                            `${current.number} skipped (${current.skips + 1}/${skipLimitOf(current.visitor, current.bookingId)})`,
+                            `${current.number} skipped (${current.skips + 1}/${skipLimitOf(current.visitorType)})`,
                           )
                         }
                         className="h-10 px-3.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-800 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap tabular-nums"
@@ -307,7 +317,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                 </div>
                 <button
                   type="button"
-                  disabled={paused || pending}
+                  disabled={!checkIn || pending}
                   onClick={() => setWalkInOpen(true)}
                   className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
@@ -353,17 +363,17 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             {t.number}
                           </strong>
                           <Pill tone={t.bookingId ? 'blue' : 'slate'}>
-                            {t.bookingId ? 'Priority' : 'Normal'}
+                            {t.visitorType === 'PRIORITY' ? 'Priority' : 'Normal'}
                           </Pill>
                         </div>
                         <div className="text-[12.5px] text-slate-600 truncate">
-                          {t.visitor.startsWith('G-') ? 'Guest' : t.visitor} ·{' '}
+                          {t.visitorType === 'GUEST' ? 'Guest' : t.visitor} ·{' '}
                           {summaryOf(t.bookingId)}
                         </div>
                       </div>
                       <span className="text-[12px] font-semibold text-slate-600 tabular-nums shrink-0 inline-flex items-center gap-1.5">
                         {t.status === 'SKIPPED' && <Pill tone="amber">Skipped</Pill>}
-                        {t.skips}/{skipLimitOf(t.visitor, t.bookingId)} skips
+                        {t.skips}/{skipLimitOf(t.visitorType)} skips
                       </span>
                     </div>
                   ))}
@@ -391,15 +401,15 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                           </td>
                           <td className="px-4 py-3">
                             <Pill tone={t.bookingId ? 'blue' : 'slate'}>
-                              {t.bookingId ? 'Priority' : 'Normal'}
+                              {t.visitorType === 'PRIORITY' ? 'Priority' : 'Normal'}
                             </Pill>
                           </td>
                           <td className="px-4 py-3 text-slate-700 tabular-nums">
-                            {t.visitor.startsWith('G-') ? 'Guest' : t.visitor}
+                            {t.visitorType === 'GUEST' ? 'Guest' : t.visitor}
                           </td>
                           <td className="px-4 py-3 text-slate-600">{summaryOf(t.bookingId)}</td>
                           <td className="px-4 py-3 text-center font-semibold text-slate-700 tabular-nums">
-                            {t.skips} / {skipLimitOf(t.visitor, t.bookingId)}
+                            {t.skips} / {skipLimitOf(t.visitorType)}
                           </td>
                           <td className="px-5 py-3 text-right">
                             <Pill tone={t.status === 'SKIPPED' ? 'amber' : 'slate'}>
@@ -451,7 +461,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
       )}
 
       {/* DirectWalkInModal */}
-      {walkInOpen && (
+      {walkInOpen && checkIn && !current && !waiting.length && (
         <DirectWalkInModal
           pending={pending}
           onClose={() => setWalkInOpen(false)}
@@ -530,11 +540,11 @@ function DirectWalkInModal({
           <div className="space-y-2">
             <label className="block">
               <span className="block text-[12px] font-semibold text-[#334155] mb-1">
-                APU Student / Staff ID (e.g. TP068419)
+                APU Student / Staff ID (e.g. TP123456)
               </span>
               <input
                 type="text"
-                placeholder="TP068419"
+                placeholder="TP123456"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"

@@ -1,3 +1,4 @@
+import { updateUrlParams } from '@/lib/urlState'
 import { useState, useEffect } from 'react'
 import { CheckCircle2, Clock, Mail, RefreshCw, AlertCircle, ChevronLeft } from 'lucide-react'
 import { api } from '@/services'
@@ -62,6 +63,7 @@ export function VerifyEmail({
         email: email.trim(),
         token: token.trim(),
       })
+      updateUrlParams({view: 'login', action: null, token: null, code: null, email: null}, 'replace')
       setVerifiedAccount(account)
       setState('success')
     } catch (err) {
@@ -87,6 +89,7 @@ export function VerifyEmail({
     setNotice('')
     try {
       const next = await api.auth.resendVerification({ email: email.trim() })
+      updateUrlParams({view: 'verify-email', action: null, token: null, code: null, email: null}, 'replace')
       setChallenge(next)
       setToken('')
       setState('form')

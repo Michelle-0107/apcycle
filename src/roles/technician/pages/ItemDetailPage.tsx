@@ -9,7 +9,7 @@ import {
   Lock,
   Recycle,
 } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { donorPoints, kg, myt, precise } from '@/lib/format'
 import type { DataWipeStatus, Item, Materials, Track } from '@/types'
@@ -57,7 +57,7 @@ export function ItemDetailPage({
   back: () => void
   onOpenBatch?: (batchId: string) => void
 }) {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const detailRef = useRef<HTMLDivElement>(null)
   const formRef = useRef<HTMLElement>(null)
   const choiceRef = useRef<HTMLElement>(null)

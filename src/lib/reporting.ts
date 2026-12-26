@@ -34,7 +34,7 @@ export function mytWindow(firstDay: string, lastDay: string) {
 
 export function validateConfirmedBatchSnapshot(batch: RecyclingBatch): Item[] {
   const batchId = typeof batch?.id === 'string' && batch.id.trim() ? batch.id : 'UNKNOWN_BATCH'
-  if (batch.status !== 'CONFIRMED') {
+  if (!batch || batch.status !== 'CONFIRMED') {
     throw new BatchSnapshotError(batchId, 'Expected CONFIRMED batch status.')
   }
   if (!/^RB-\d{3,}$/.test(batchId)) {
@@ -101,6 +101,7 @@ export function validateConfirmedBatchSnapshot(batch: RecyclingBatch): Item[] {
     seenSnapIds.add(snap.id)
 
     if (
+      snap.batchId !== batchId ||
       !categories.includes(snap.category) ||
       !['SMALL', 'MEDIUM', 'LARGE'].includes(snap.sizeTier) ||
       typeof snap.isHazardous !== 'boolean'
@@ -143,6 +144,8 @@ export function validateConfirmedBatchSnapshot(batch: RecyclingBatch): Item[] {
         `5-material sum (${(itemMatUnits / 100).toFixed(2)} kg) does not equal actualWeightKg (${snap.actualWeightKg.toFixed(2)} kg) on ${snap.id}.`,
       )
     }
+    if (mat.otherNote !== null && (typeof mat.otherNote !== 'string' || mat.otherNote.trim().length > 120))
+      throw new BatchSnapshotError(batchId, 'Invalid material note on ' + snap.id)
     if (units(mat.otherKg) > 0) {
       const note = typeof mat.otherNote === 'string' ? mat.otherNote.trim() : ''
       if (!note || note.length > 120) {
@@ -182,7 +185,7 @@ export function resolveVerifiedReportItems(
   items: readonly Item[],
   batches?: readonly RecyclingBatch[],
 ): Item[] {
-  if (!batches) return [...items]
+  batches ??= []
 
   const resolved: Item[] = []
   const confirmedItemIds = new Set<string>()
@@ -191,7 +194,7 @@ export function resolveVerifiedReportItems(
 
   for (const b of batches) {
     const batchId = typeof b?.id === 'string' && b.id.trim() ? b.id : 'UNKNOWN_BATCH'
-    if (seenBatchIds.has(batchId)) {
+    if (!b || seenBatchIds.has(batchId)) {
       throw new BatchSnapshotError(batchId, 'Duplicate batch ID in history.')
     }
     seenBatchIds.add(batchId)
@@ -251,7 +254,14 @@ export function environmentalReport(
   window?: ReturnType<typeof mytWindow>,
   batches?: readonly RecyclingBatch[],
 ): EnvironmentalReport {
-  const sourceItems = batches ? resolveVerifiedReportItems(items, batches) : items
+  return aggregateReport(resolveVerifiedReportItems(items, batches), window)
+}
+
+// Internal aggregation for previously verified rows, including filtered time buckets.
+export function aggregateReport(
+  sourceItems: readonly Item[],
+  window?: ReturnType<typeof mytWindow>,
+): EnvironmentalReport {
   const empty = () => ({ count: 0, kg: 0 })
   const report: EnvironmentalReport = {
     totalItems: 0,

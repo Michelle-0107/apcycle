@@ -35,9 +35,63 @@ try {
   if (!mockMode) {
     const { httpApi } = await server.ssrLoadModule('/src/services/httpApi.ts')
     assert.equal(api, httpApi)
+    const { initRuntime, getDemoSeedExports, subscribeScope } =
+      await server.ssrLoadModule('/src/services/index.ts')
+    const before = Date.now
+    initRuntime()
+    assert.equal(Date.now, before)
+    assert.deepEqual(getDemoSeedExports(), [])
+    for (const body of ['', '<html>Unavailable</html>', '{broken']) {
+      globalThis.fetch = async () => new Response(body, { status: 503 })
+      await assert.rejects(api.shared.dashboard(), { status: 503 })
+    }
+    const lockedUntil = new Date(clock + 1800000).toISOString()
+    globalThis.fetch = async () =>
+      Response.json({ code: 'PASSKEY_LOCKED', lockedUntil, message: 'Locked' }, { status: 403 })
+    await assert.rejects(api.admin.account({}), {
+      status: 403,
+      code: 'PASSKEY_LOCKED',
+      lockedUntil,
+    })
+    const priorSource = globalThis.EventSource
+    let source
+    globalThis.EventSource = class {
+      constructor(path, options) {
+        this.path = path
+        this.options = options
+        source = this
+      }
+      addEventListener() {}
+      removeEventListener() {}
+      close() {
+        this.closed = true
+      }
+    }
+    try {
+      for (const topic of ['dashboard', 'guest', 'pending-photo']) {
+        let events = 0
+        const stop = subscribeScope({ topic, formId: 'DEC-1' })(
+          () => events++,
+          assert.fail,
+          () => {},
+        )
+        assert.equal(
+          source.path,
+          '/api/v3/events?topic=' + topic + (topic === 'pending-photo' ? '&formId=DEC-1' : ''),
+        )
+        assert.ok(source.options.withCredentials)
+        source.onmessage()
+        assert.equal(events, 1)
+        stop()
+        assert.ok(source.closed)
+      }
+    } finally {
+      globalThis.EventSource = priorSource
+    }
     let calls = 0
     let expected = ''
-    const file = new Blob([new Uint8Array([255, 216, 255])], { type: 'image/jpeg' })
+    const { demoPhoto } = await server.ssrLoadModule('/src/data/mockDb.ts')
+    const file = new Blob([Buffer.from(demoPhoto.split(',')[1], 'base64')], { type: 'image/png' })
     const url = 'https://evidence.example/collector/photo'
     globalThis.fetch = async (input, options) => {
       const path = String(input)
@@ -45,9 +99,13 @@ try {
       calls++
       assert.equal(
         options.method,
-        ['auth/session', 'guest/ticket', 'shared/dashboard', 'collector/getPendingPhoto'].includes(
-          expected,
-        )
+        [
+          'auth/session',
+          'guest/booth',
+          'guest/ticket',
+          'shared/dashboard',
+          'collector/getPendingPhoto',
+        ].includes(expected)
           ? 'GET'
           : 'POST',
       )
@@ -81,7 +139,14 @@ try {
               ? file
               : m === 'getPendingPhoto'
                 ? { formId: 'x' }
-                : { photo: url, device: { photo: url }, handoverPhoto: url },
+                : {
+                    photo: url,
+                    device: { photo: url },
+                    handoverPhoto: url,
+                    reason: 'Other non-e-waste',
+                    recycle: false,
+                    settings: { version: 1, recyclers: [] },
+                  },
           )
           if (m === 'uploadEvidence') assert.equal(result.url, url)
           else assert.equal(result, undefined)
@@ -120,6 +185,18 @@ try {
       }
       await method(body)
     }
+    await assert.rejects(api.tech.close({ wipe: 'NO_STORAGE' }), { status: 422 })
+    await assert.rejects(api.collector.reject({ photo: url, reason: 'Invalid' }), { status: 422 })
+    await assert.rejects(
+      api.admin.settings({ settings: { version: 1, recyclers: [{ name: 'Missing' }] } }),
+      { status: 422 },
+    )
+    globalThis.fetch = async () =>
+      Response.json({ code: 'SETTINGS_VERSION_CONFLICT', message: 'Changed' }, { status: 409 })
+    await assert.rejects(api.admin.settings({ settings: { version: 1, recyclers: [] } }), {
+      status: 409,
+      code: 'SETTINGS_VERSION_CONFLICT',
+    })
     assert.equal(localStorage.length, 0)
     console.log(calls + ' HTTP methods dispatched without mock access')
     globalThis.fetch = async () => Response.json({ key: '../bad', url: 'javascript:bad' })
@@ -289,7 +366,9 @@ try {
       actor(user)
       assert.equal((await get()).me.strikeCount, 1)
       await u.optIn({ id: db.bookings[0].id })
-      assert.equal(read().tickets.at(-1).ticketCode, 'Q001')
+      // Removed visits do not free previously issued slot-local numbers.
+      assert.equal(read().tickets.at(-1).ticketCode, 'Q003')
+      assert.equal(read().tickets.at(-1).entrySource, 'MISSED_BOOKING_OPT_IN')
     })
     await test('Priority explicit completion + atomic call', async () => {
       await priority()
@@ -631,10 +710,21 @@ try {
     await test('Fifth passkey failure locks for 30 minutes', async () => {
       setup('A01')
       const cmd = { id: user, action: 'BAN', reason: 'test', passkey: 'wrong' }
-      for (let j = 0; j < 5; j++) await fail(a.account(cmd), 403)
+      const lockedUntil = iso(clock + 1800000)
+      for (let j = 1; j <= 4; j++)
+        await assert.rejects(a.account(cmd), {
+          status: 403,
+          code: 'PASSKEY_INVALID',
+          remainingAttempts: 5 - j,
+        })
+      await assert.rejects(a.account(cmd), { status: 403, code: 'PASSKEY_LOCKED', lockedUntil })
       cmd.passkey = 'APCycle-Demo-2026'
       clock += 1800000 - 1
-      await fail(a.account(cmd), 403)
+      await assert.rejects(a.account({ ...cmd, id: other }), {
+        status: 403,
+        code: 'PASSKEY_LOCKED',
+        lockedUntil,
+      })
       clock++
       await a.account(cmd)
     })
@@ -802,7 +892,7 @@ try {
           )
       await fail(a.settings({ settings: { ...settings, eco: [] } }), 422)
       await a.settings({ settings: { ...settings, extra: 0 } })
-      await fail(a.settings({ settings: { ...settings, cap: 2 } }), 422)
+      await fail(a.settings({ settings: { ...(await get()).settings, cap: 2 } }), 422)
       assert.deepEqual(settings.eco, { directReuse: 30, repairedToReuse: 26, recycled: 15 })
     })
     await test('Realtime disconnect starts one poller and cleanup stops it', async () => {
@@ -1043,7 +1133,7 @@ try {
       await fail(shared.uploadEvidence(new Blob()), 403)
     })
     await test('MYT inclusive days and terminal report dimensions', async () => {
-      const { mytWindow, environmentalReport } = await server.ssrLoadModule('/src/lib/reporting.ts')
+      const { mytWindow, aggregateReport } = await server.ssrLoadModule('/src/lib/reporting.ts')
       const window = mytWindow('2026-12-21', '2026-12-22')
       const row = {
         ...device,
@@ -1052,7 +1142,7 @@ try {
         actualWeightKg: 1,
         disposedAt: iso(mon),
       }
-      const r = environmentalReport(
+      const r = aggregateReport(
         [
           row,
           { ...row, outcome: 'REPAIRED_TO_REUSE', disposedAt: iso(mon + 2 * day - 1) },
@@ -1071,7 +1161,7 @@ try {
       assert.equal(r.co2Kg, 4.5175)
       assert.equal(Object.keys(r.categories).length, 9)
       assert.equal(Object.keys(r.sizes).length, 3)
-      const empty = environmentalReport([], window)
+      const empty = aggregateReport([], window)
       assert.equal(empty.co2Kg, 0)
       assert.equal(empty.reusedKgPercent, 0)
       assert.equal(empty.recycledKgPercent, 0)
@@ -1270,7 +1360,7 @@ try {
       await fail(a.settings({ settings: { ...db.settings, first: 50, extra: 20 } }), 422)
       await a.settings({ settings: { ...db.settings, first: 50, extra: 10 } })
       clock += 2 * hour
-      await a.settings({ settings: db.settings })
+      await a.settings({ settings: { ...db.settings, version: (await get()).settings.version } })
       actor('C01')
       for (const s of db.slots.slice(1, 3)) {
         clock = Date.parse(s.start) - hour
@@ -1517,6 +1607,280 @@ try {
       assert.equal(read().batches.find((row) => row.id === b.id).receipt.stamp, 'CONFIRMED')
       actor('T01')
       await t.receive(review(d.handovers.find((h) => h.status === 'AWAITING')))
+    })
+    await test('A03 private slot, recycler, staff and nested fields stay out of campus DTOs', async () => {
+      setup(user)
+      const db = seed(clock)
+      db.slots[0].dropReason = 'PRIVATE_DROP'
+      db.slots[0].collectorId = 'PRIVATE_COLLECTOR'
+      for (const recycler of db.settings.recyclers) {
+        recycler.name = 'PRIVATE_RECYCLER'
+        recycler.isActive = false
+      }
+      for (const b of db.batches) {
+        b.recyclerSnapshot.name = 'PRIVATE_SNAPSHOT'
+        b.handoverPhoto = 'PRIVATE_PROOF'
+      }
+      db.accounts.find((a) => a.id === user).secret = 'PRIVATE_ACCOUNT'
+      db.notifications.push({ ...db.notifications[0], userId: user, message: 'PRIVATE_BATCH' })
+      db.notifications.find((n) => n.userId === user).handoverPhoto = 'PRIVATE_NESTED'
+      save(db)
+      const d = await get()
+      assert.equal(d.settings, null)
+      assert.ok(d.items.length)
+      assert.ok(d.items.every((i) => i.collectorId === null && i.batchId === null))
+      assert.ok(d.slots.every((s) => !('dropReason' in s) && !('collectorId' in s)))
+      assert.doesNotMatch(
+        JSON.stringify([d, await auth.session()]),
+        /PRIVATE_|RCP-RB-|handoverPhoto|demoAccounts/,
+      )
+    })
+    await test('A05 last Admin, separate lockout, restricted login and reactivation', async () => {
+      const db = setup('A01')
+      await fail(deactivate('A01'))
+      db.accounts.push({
+        ...db.accounts.find((a) => a.id === 'A01'),
+        id: 'A02',
+        email: 'second@example.org',
+      })
+      db.credentials.A02 = 'password123'
+      save(db)
+      for (let j = 0; j < 5; j++)
+        await fail(
+          a.account({ action: 'DEACTIVATE', id: 'A02', reason: 'test', passkey: 'wrong' }),
+          403,
+        )
+      actor('A02')
+      await deactivate('A01')
+      await login('A01')
+      const d = await get()
+      assert.equal(d.settings, null)
+      assert.deepEqual(d.accounts, [])
+      assert.deepEqual(d.payouts, [])
+      assert.equal(d.me.opsPointsBalance, 0)
+      await fail(a.settings({ settings: db.settings }), 403)
+      await fail(staff.payout({ idempotencyKey: 'no-admin-pay', amount: 1 }), 403)
+      actor('A02')
+      await a.account({ id: 'A01', action: 'REACTIVATE' })
+      assert.equal(read().accounts.find((x) => x.id === 'A01').status, 'ACTIVE')
+    })
+    await test('L02 A09 require registration/contact and reject stale full settings', async () => {
+      const { settings } = setup('A01')
+      for (const contact of [undefined, '', ' ']) {
+        const bad = structuredClone(settings)
+        bad.recyclers[0].contact = contact
+        await fail(a.settings({ settings: bad }), 422)
+      }
+      const next = structuredClone(settings)
+      next.tech[0]++
+      next.recyclers[0].isActive = false
+      await a.settings({ settings: next })
+      await assert.rejects(a.settings({ settings: { ...settings, collectorGraceDays: 2 } }), {
+        status: 409,
+        code: 'SETTINGS_VERSION_CONFLICT',
+      })
+      assert.deepEqual((await get()).settings, { ...next, version: settings.version + 1 })
+    })
+    await test('I02 sequences expand at 999 and survive removals without reusing IDs', async () => {
+      const db = setup(user, mon - hour)
+      db.sequences = { DEC: 998, 'BKG-2026': 998 }
+      save(db)
+      const b = await u.book({ slotId: slot.id, items: [device, device], ownershipConfirmed: true })
+      assert.deepEqual(
+        b.items.map((i) => i.id),
+        ['DEC-999', 'DEC-1000'],
+      )
+      const after = read()
+      after.bookings = []
+      save(after)
+      const next = await book()
+      assert.equal(next.id, 'BKG-2026-1000')
+      assert.equal(next.items[0].id, 'DEC-1001')
+    })
+    await test('Q03 Q04 cutoff, rotation, opaque guest IDs and visit source', async () => {
+      setup()
+      const { code, booth } = await get()
+      assert.equal(booth.checkInUntil, iso(start + 2 * hour))
+      clock = Date.parse(booth.codeExpiresAt)
+      await fail(g.join({ code }))
+      const guest = await g.join({ code: (await get()).code })
+      assert.equal(guest.entrySource, 'QR_WALK_IN')
+      assert.equal(guest.visitorType, 'GUEST')
+      assert.ok(!('visitor' in guest))
+      const db = read()
+      db.tickets[0].visitor = 'opaque'
+      localStorage.setItem(dbKey + '.guest', 'opaque')
+      save(db)
+      await c.pause(slot)
+      assert.equal((await g.booth()).checkInOpen, false)
+      await c.resume(slot)
+      clock = start + 2 * hour
+      assert.equal((await g.booth()).checkInOpen, false)
+      assert.equal((await get()).code, '')
+      assert.equal((await g.ticket()).id, guest.id)
+      await skip()
+      assert.equal((await g.ticket()).status, 'EVICTED')
+    })
+    await test('A07 Q04 validate reasons, true booleans and direct provenance', async () => {
+      for (const visitor of [user, ''])
+        for (const override of [true, false]) {
+          setup()
+          const x = await direct(visitor, override)
+          const payload = { ...x, ...rejection, expectedVersion: 0 }
+          await fail(c.reject({ ...payload, reason: 'unlisted' }), 422)
+          await c.reject(payload)
+          const {
+            tickets: [visit],
+            rejections: [row],
+          } = read()
+          assert.equal(row.entrySource, 'DIRECT_WALK_IN')
+          assert.equal(row.entrySource, visit.entrySource)
+          assert.equal(row.visitorType, visitor ? 'WALK_IN' : 'GUEST')
+          assert.equal(visit.override, override)
+        }
+      const x = await receive()
+      await t.weigh({ ...x, kg: 1 })
+      for (const recycle of [undefined, null, 'false', 0])
+        await fail(t.close({ ...x, recycle, wipe: 'NO_STORAGE' }), 422)
+      assert.equal(read().items[0].status, 'INSPECTING')
+    })
+    await test('N02 U01 typed notifications, active booking and priority leave', async () => {
+      const { isQueueNotification } = await server.ssrLoadModule('/src/lib/format.ts')
+      const { notificationTarget } = await server.ssrLoadModule('/src/lib/notificationTarget.ts')
+      assert.equal(
+        isQueueNotification({
+          kind: 'STRIKE_ISSUED',
+          message: 'Strike Issued · Normal Queue No Show',
+        }),
+        false,
+      )
+      assert.equal(isQueueNotification({ kind: 'QUEUE_CALLED', message: 'Welcome' }), true)
+      assert.equal(notificationTarget('CAMPUS_USER', { targetUrl: '/admin/accounts' }), undefined)
+      await priority()
+      actor(user)
+      const before = await get()
+      const booking = before.bookings[0]
+      await fail(u.cancel({ id: booking.id, expectedLate: true }))
+      await u.leaveQueue({ id: before.tickets[0].id })
+      const after = await get()
+      const cancelled = after.notifications.filter((n) => n.kind === 'BOOKING_CANCELLED')
+      assert.equal(cancelled.length, 1)
+      assert.equal(cancelled[0].refId, booking.id)
+      assert.equal(notificationTarget('CAMPUS_USER', cancelled[0]).page, 'Book Slot')
+      assert.ok(after.notifications.some((n) => n.kind === 'STRIKE_ISSUED'))
+      assert.equal(after.serverTime, iso(clock))
+      assert.ok(after.notifications.every((n) => n.userId === user && !isQueueNotification(n)))
+    })
+    await test('P01 delayed photo results, null rows and actor/form generations', async () => {
+      const { photoReducer } = await server.ssrLoadModule('/src/roles/collector/usePendingPhoto.ts')
+      const key = { actor: 'C01', formId: 'x', requestGen: 3 }
+      const first = photoReducer({}, key)
+      const row = { formId: 'x', version: 2, url: 'second' }
+      const second = photoReducer(first, { ...key, row })
+      for (const stale of [
+        { actor: 'C02' },
+        { formId: 'y' },
+        { requestGen: 2 },
+        { row: { ...row, version: 1, url: 'old' } },
+      ])
+        assert.equal(
+          photoReducer(second, { ...key, row: { ...row, version: 4 }, ...stale }),
+          second,
+        )
+      const cleared = photoReducer(second, { ...key, row: { ...row, version: 3, url: null } })
+      assert.equal(cleared.version, 3)
+      assert.equal(cleared.photo, '')
+      assert.equal(photoReducer(cleared, { ...key, row }), cleared)
+      assert.equal(
+        photoReducer(cleared, {
+          ...key,
+          row: { ...row, version: 4, url: null, savedUrl: 'new saved' },
+        }).photo,
+        'new saved',
+      )
+    })
+    await test('R04 only verified confirmed snapshots contribute recycled weight', async () => {
+      const { environmentalReport, BatchSnapshotError } =
+        await server.ssrLoadModule('/src/lib/reporting.ts')
+      const { resolveReportItems } = await server.ssrLoadModule(
+        '/src/roles/admin/components/reportUtils.ts',
+      )
+      const db = seed(clock)
+      const b = db.batches.find((x) => x.status === 'CONFIRMED' && x.items.length > 1)
+      const report = () => environmentalReport(db.items, undefined, db.batches)
+      const original = report()
+      db.items.find((i) => i.id === b.items[0]).actualWeightKg = 999
+      assert.deepEqual(report(), original)
+      assert.throws(() => resolveReportItems(db.items), BatchSnapshotError)
+      for (const mutate of [
+        (x) => x.itemSnapshots.pop(),
+        (x) => x.items.reverse().pop(),
+        (x) => (x.itemSnapshots[0] = x.itemSnapshots[1]),
+        (x) => (x.items[0] = 'alien'),
+        (x) => (x.recyclerSnapshot = null),
+        (x) => (x.recyclerSnapshot.id = 'REC-999'),
+        (x) => x.totalWeightKg++,
+        (x) => (x.itemSnapshots[0].actualWeightKg = -1),
+        ...Object.keys(mat)
+          .filter((k) => k !== 'otherNote')
+          .map((k) => (x) => x.materialsTotal[k]++),
+      ]) {
+        const bad = structuredClone(b)
+        mutate(bad)
+        assert.throws(
+          () => resolveReportItems([], [bad]),
+          (e) => e instanceof BatchSnapshotError && e.batchId === b.id,
+        )
+      }
+      assert.throws(() => resolveReportItems([], [b, b]), BatchSnapshotError)
+    })
+    await test('P03 strict edge and byte limits and invalid signatures', async () => {
+      const { validPhoto, evidenceDataUrl } = await server.ssrLoadModule('/src/lib/image.ts')
+      const png = Buffer.from(photo.split(',')[1], 'base64')
+      const encoded = (bytes) => 'data:image/png;base64,' + bytes.toString('base64')
+      assert.ok(validPhoto(photo))
+      for (const width of [640, 1279, 1601]) {
+        const bad = Buffer.from(png)
+        bad.writeUInt32BE(width, 16)
+        assert.equal(validPhoto(encoded(bad)), false)
+      }
+      assert.equal(validPhoto(encoded(png.subarray(0, -12))), false)
+      const { crc32 } = await import('node:zlib')
+      for (const length of [499999, 500000]) {
+        const chunk = Buffer.alloc(length - png.length)
+        chunk.writeUInt32BE(chunk.length - 12)
+        chunk.write('tEXtNote', 4)
+        chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4)
+        const padded = Buffer.concat([png.subarray(0, -12), chunk, png.subarray(-12)])
+        const blob = new Blob([padded], { type: 'image/png' })
+        assert.equal(Boolean(await evidenceDataUrl(blob)), length < 500000)
+      }
+    })
+    await test('A04 replace consumed auth paths and remove only challenge parameters', async () => {
+      const { updateUrlParams } = await server.ssrLoadModule('/src/lib/urlState.ts')
+      const savedWindow = globalThis.window
+      try {
+        for (const path of ['/verify-email', '/reset-password', '/activate/']) {
+          let result
+          globalThis.window = {
+            location: new URL(
+              'https://example.org' + path + '?email=a&token=x&code=y&action=z&keep=1',
+            ),
+            history: {
+              replaceState: (_state, _title, url) => {
+                result = url
+              },
+            },
+          }
+          updateUrlParams(
+            { view: 'login', email: null, token: null, code: null, action: null },
+            'replace',
+          )
+          assert.equal(result, '/?keep=1&view=login')
+        }
+      } finally {
+        globalThis.window = savedWindow
+      }
     })
     console.log(count + ' regression scenarios passed')
   }

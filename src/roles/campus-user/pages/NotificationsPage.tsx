@@ -1,3 +1,5 @@
+import type { AppNotification } from '@/types'
+import { notificationTarget } from '@/lib/notificationTarget'
 import { useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
@@ -6,13 +8,14 @@ import { isQueueNotification, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Pill } from '@/shared/components/Pill'
 
-export function NotificationsPage() {
+export function NotificationsPage({go}: {go: (page: string) => void}) {
   const { data, run, unread, pending } = useWorkspace()
   const [filter, setFilter] = useState<'All' | 'Unread'>('All')
-  const [selected, setSelected] = useState<{ message: string; at: string; read: boolean } | null>(
+  const [selected, setSelected] = useState<AppNotification | null>(
     null,
   )
 
+  const target = selected && notificationTarget(data.me.role, selected)
   const notifications = data.notifications.filter((n) => !isQueueNotification(n))
   const list = notifications.filter((n) => filter === 'All' || !n.read)
   const todayKey = myt(Date.now()).slice(0, -5)
@@ -72,7 +75,6 @@ export function NotificationsPage() {
               </h2>
               <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
                 {group.map((n, i) => {
-                  const [head, ...rest] = n.message.split(' · ')
                   return (
                     <button
                       key={`${n.at}-${i}`}
@@ -92,15 +94,15 @@ export function NotificationsPage() {
                               !n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'
                             }`}
                           >
-                            {head}
+                            {n.title}
                           </span>
                           <span className="text-[11.5px] text-slate-500 tabular-nums">
                             {myt(n.at)}
                           </span>
                         </div>
-                        {rest.length > 0 && (
+                        {n.message !== n.title && (
                           <p className="mt-0.5 text-[12.5px] text-[#64748B] truncate">
-                            {rest.join(' · ')}
+                            {n.message}
                           </p>
                         )}
                       </div>
@@ -115,7 +117,7 @@ export function NotificationsPage() {
 
       {selected && (
         <CenteredModal
-          title={selected.message.split(' · ')[0]}
+          title={selected.title}
           subtitle={`${myt(selected.at)} MYT`}
           headerBadge={<Pill tone={selected.read ? 'slate' : 'blue'}>{selected.read ? 'Read' : 'New'}</Pill>}
           onRequestClose={() => setSelected(null)}
@@ -130,6 +132,7 @@ export function NotificationsPage() {
           }
         >
           <p className="text-[13.5px] text-[#334155] leading-relaxed">{selected.message}</p>
+          {target && <button type="button" className="text-blue-700 underline" onClick={() => go(target.page)}>Open {target.page}</button>}
         </CenteredModal>
       )}
     </div>

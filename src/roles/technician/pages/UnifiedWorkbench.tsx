@@ -7,7 +7,7 @@ import {
   HardDrive,
   Lock,
 } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { kg } from '@/lib/format'
 import type { Item } from '@/types'
 import { SearchBox } from '@/shared/components/SearchBox'
@@ -27,7 +27,7 @@ const OPEN_STATUSES = ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH']
 const COMPLETED_STATUSES = ['REUSED', 'RECYCLED']
 
 export function UnifiedWorkbench() {
-  const { data } = useWorkspace()
+  const { data } = useStaffWorkspace()
   const [search, setSearch] = useState('')
   const [stageTab, setStageTab] = useState('ALL')
   const [flagFilter, setFlagFilter] = useState('All Flags')

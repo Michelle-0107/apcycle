@@ -4,78 +4,91 @@ Generated with node scripts/api-contract.mjs from the TypeScript contract and fe
 
 Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON except for multipart uploads. GET parameters use the query string. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.
 
-Errors return JSON with a message string. 400 covers missing records or malformed requests, 403 covers permission and authentication failures, 409 covers concurrent writes or stale workflow state, and 422 covers invalid values.
+Error JSON contains message and optionally code, lockedUntil (ISO) and remainingAttempts. This contract uses 400 for missing records (404 equivalent), 403 for sign-in and permission failures (including 401 equivalents) and coded 403 for passkey locks (423 equivalent). 409 indicates stale state or concurrency conflicts and 422 invalid input. Clients retain the HTTP status on empty or non-JSON errors. Invalid successful JSON maps to 502.
 
 | Service method | HTTP | Route | Access | Request DTO | Response DTO | Errors |
 |---|---|---|---|---|---|---|
-| `auth.resendVerification` | POST | `/api/v3/auth/resendVerification` | Public | `{ email: string; }` | `Challenge` | 400, 403, 409, 422 |
-| `auth.verifyEmail` | POST | `/api/v3/auth/verifyEmail` | Public | `{ email: string; token: string; }` | `Account` | 400, 403, 409, 422 |
-| `auth.recover` | POST | `/api/v3/auth/recover` | Public | `{ email: string; }` | `Challenge` | 400, 403, 409, 422 |
-| `auth.resetPassword` | POST | `/api/v3/auth/resetPassword` | Public | `{ email: string; token: string; password: string; }` | `void` | 400, 403, 409, 422 |
-| `auth.login` | POST | `/api/v3/auth/login` | Public | `{ identity: string; password: string; remember?: boolean; }` | `Account` | 400, 403, 409, 422 |
-| `auth.register` | POST | `/api/v3/auth/register` | Public | `{ id: string; name: string; email: string; password: string; }` | `Challenge` | 400, 403, 409, 422 |
-| `auth.activate` | POST | `/api/v3/auth/activate` | Public | `{ email: string; token: string; password: string; }` | `Account` | 400, 403, 409, 422 |
-| `auth.logout` | POST | `/api/v3/auth/logout` | Public | — | `void` | 400, 403, 409, 422 |
-| `auth.session` | GET | `/api/v3/auth/session` | Public | — | `Account \| null` | 400, 403, 409, 422 |
+| `auth.resendVerification` | POST | `/api/v3/auth/resendVerification` | Public | `{ email: string; }` | `Challenge` | 403, 409, 422 |
+| `auth.verifyEmail` | POST | `/api/v3/auth/verifyEmail` | Public | `{ email: string; token: string; }` | `Account` | 403, 409, 422 |
+| `auth.recover` | POST | `/api/v3/auth/recover` | Public | `{ email: string; }` | `Challenge` | 403, 409, 422 |
+| `auth.resetPassword` | POST | `/api/v3/auth/resetPassword` | Public | `{ email: string; token: string; password: string; }` | `void` | 403, 409, 422 |
+| `auth.login` | POST | `/api/v3/auth/login` | Public | `{ identity: string; password: string; remember?: boolean; }` | `Account` | 403 ACCOUNT_BANNED or invalid credentials |
+| `auth.register` | POST | `/api/v3/auth/register` | Public | `{ id: string; name: string; email: string; password: string; }` | `Challenge` | 403, 409, 422 |
+| `auth.activate` | POST | `/api/v3/auth/activate` | Public | `{ email: string; token: string; password: string; }` | `Account` | 403, 409, 422 |
+| `auth.logout` | POST | `/api/v3/auth/logout` | Public | — | `void` | 403 |
+| `auth.session` | GET | `/api/v3/auth/session` | Public | — | `Account \| null` | 403 |
 | `auth.demo` | Local | `—` | Mock only | `{ id: string; }` | `Account` | 403 |
-| `guest.join` | POST | `/api/v3/guest/join` | Guest browser | `{ code: string; }` | `QueueTicket` | 400, 403, 409, 422 |
-| `guest.ticket` | GET | `/api/v3/guest/ticket` | Guest browser | — | `QueueTicket \| null` | 400, 403, 409, 422 |
-| `guest.leave` | POST | `/api/v3/guest/leave` | Guest browser | — | `void` | 400, 403, 409, 422 |
-| `shared.uploadEvidence` | POST | `/v3/uploads/evidence` | Active collector or technician | `multipart/form-data (file: Blob \| File)` | `Evidence` | 400, 403, 409, 422, 502 |
-| `shared.dashboard` | GET | `/api/v3/shared/dashboard` | Signed in | — | `Dashboard` | 400, 403, 409, 422 |
-| `shared.read` | POST | `/api/v3/shared/read` | Active account | — | `void` | 400, 403, 409, 422 |
-| `campus.leaveQueue` | POST | `/api/v3/campus/leaveQueue` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `campus.reschedule` | POST | `/api/v3/campus/reschedule` | Active campus user | `{ id: string; slotId: string; }` | `Booking` | 400, 403, 409, 422 |
+| `guest.booth` | GET | `/api/v3/guest/booth` | Guest browser | — | `BoothStatus` | 403 |
+| `guest.join` | POST | `/api/v3/guest/join` | Guest browser | `{ code: string; }` | `GuestQueueTicket` | 409, 422, 502 |
+| `guest.ticket` | GET | `/api/v3/guest/ticket` | Guest browser | — | `GuestQueueTicket \| null` | 403, 502 |
+| `guest.leave` | POST | `/api/v3/guest/leave` | Guest browser | — | `void` | 409 |
+| `shared.uploadEvidence` | POST | `/v3/uploads/evidence` | Active collector or technician | `multipart/form-data (file: Blob \| File)` | `Evidence` | 403, 409, 422, 502 |
+| `shared.dashboard` | GET | `/api/v3/shared/dashboard` | Signed in | — | `Dashboard` | 403, 409, 502 |
+| `shared.read` | POST | `/api/v3/shared/read` | Active account | — | `void` | 403 |
+| `campus.leaveQueue` | POST | `/api/v3/campus/leaveQueue` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409 |
+| `campus.reschedule` | POST | `/api/v3/campus/reschedule` | Active campus user | `{ id: string; slotId: string; }` | `Booking` | 400, 403, 409 |
 | `campus.updateProfile` | POST | `/api/v3/campus/updateProfile` | Active campus user | `{ name: string; }` | `void` | 400, 403, 409, 422 |
 | `campus.book` | POST | `/api/v3/campus/book` | Active campus user | `{ slotId: string; items: Device[]; ownershipConfirmed: boolean; }` | `Booking` | 400, 403, 409, 422 |
-| `campus.cancel` | POST | `/api/v3/campus/cancel` | Active campus user | `{ id: string; expectedLate: boolean; }` | `void` | 400, 403, 409, 422 |
+| `campus.cancel` | POST | `/api/v3/campus/cancel` | Active campus user | `{ id: string; expectedLate: boolean; }` | `void` | 400, 403, 409 CUTOFF_CHANGED or unavailable |
 | `campus.join` | POST | `/api/v3/campus/join` | Active campus user | `{ code: string; }` | `QueueTicket` | 400, 403, 409, 422 |
-| `campus.optIn` | POST | `/api/v3/campus/optIn` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `campus.optIn` | POST | `/api/v3/campus/optIn` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409 |
 | `campus.redeem` | POST | `/api/v3/campus/redeem` | Active campus user | `{ id: string; expectedVersion: number; expectedCost: number; idempotencyKey: string; }` | `DigitalVoucher` | 400, 403, 409, 422 |
-| `collector.clearPendingPhoto` | POST | `/api/v3/collector/clearPendingPhoto` | Active collector | `{ formId: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
-| `collector.getPendingPhoto` | GET | `/api/v3/collector/getPendingPhoto` | Active collector | `{ formId: string; }` | `PendingPhoto` | 400, 403, 409, 422 |
-| `collector.uploadPendingPhoto` | POST | `/api/v3/collector/uploadPendingPhoto` | Active collector | `{ formId: string; photo: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
-| `collector.claim` | POST | `/api/v3/collector/claim` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.clearPendingPhoto` | POST | `/api/v3/collector/clearPendingPhoto` | Active collector | `{ formId: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
+| `collector.getPendingPhoto` | GET | `/api/v3/collector/getPendingPhoto` | Active collector | `{ formId: string; }` | `PendingPhoto` | 400, 403, 409 |
+| `collector.uploadPendingPhoto` | POST | `/api/v3/collector/uploadPendingPhoto` | Active collector | `{ formId: string; photo: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
+| `collector.claim` | POST | `/api/v3/collector/claim` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
 | `collector.drop` | POST | `/api/v3/collector/drop` | Active collector | `{ id: string; reason: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.confirmOpening` | POST | `/api/v3/collector/confirmOpening` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.open` | POST | `/api/v3/collector/open` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.call` | POST | `/api/v3/collector/call` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.pause` | POST | `/api/v3/collector/pause` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.resume` | POST | `/api/v3/collector/resume` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.skip` | POST | `/api/v3/collector/skip` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.serve` | POST | `/api/v3/collector/serve` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.confirmOpening` | POST | `/api/v3/collector/confirmOpening` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.open` | POST | `/api/v3/collector/open` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.call` | POST | `/api/v3/collector/call` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.pause` | POST | `/api/v3/collector/pause` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.resume` | POST | `/api/v3/collector/resume` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.skip` | POST | `/api/v3/collector/skip` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.serve` | POST | `/api/v3/collector/serve` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
 | `collector.direct` | POST | `/api/v3/collector/direct` | Active collector | `{ visitor: string; override: boolean; }` | `void` | 400, 403, 409, 422 |
-| `collector.accept` | POST | `/api/v3/collector/accept` | Active collector | `{ id: string; declaration?: string; device: Intake; expectedVersion: number; }` | `Item` | 400, 403, 409, 422 |
-| `collector.reject` | POST | `/api/v3/collector/reject` | Active collector | `{ id: string; declaration?: string; reason: string; notes: string; photo: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
-| `collector.missing` | POST | `/api/v3/collector/missing` | Active collector | `{ id: string; declaration: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
-| `collector.completeVisitAndCallNext` | POST | `/api/v3/collector/completeVisitAndCallNext` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.finish` | POST | `/api/v3/collector/finish` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `collector.edit` | POST | `/api/v3/collector/edit` | Active collector | `{ id: string; device: Intake; reason: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
+| `collector.accept` | POST | `/api/v3/collector/accept` | Active collector | `{ id: string; declaration?: string; device: Intake; expectedVersion: number; }` | `Item` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
+| `collector.reject` | POST | `/api/v3/collector/reject` | Active collector | `{ id: string; declaration?: string; reason: RejectionReason; notes: string; photo: string; expectedVersion: number; }` | `void` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
+| `collector.missing` | POST | `/api/v3/collector/missing` | Active collector | `{ id: string; declaration: string; expectedVersion: number; }` | `void` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
+| `collector.completeVisitAndCallNext` | POST | `/api/v3/collector/completeVisitAndCallNext` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.finish` | POST | `/api/v3/collector/finish` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `collector.edit` | POST | `/api/v3/collector/edit` | Active collector | `{ id: string; device: Intake; reason: string; expectedVersion: number; }` | `void` | 400, 403, 409 PHOTO_VERSION_CONFLICT or unavailable, 422 |
 | `collector.handover` | POST | `/api/v3/collector/handover` | Active collector | `{ slotId: string; ids: string[]; placementConfirmed: boolean; expectedRevision: number; }` | `Handover` | 400, 403, 409, 422 |
-| `collector.cancelHandover` | POST | `/api/v3/collector/cancelHandover` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `tech.receive` | POST | `/api/v3/tech/receive` | Active technician | `{ id: string; reviewedIds: string[]; }` | `void` | 400, 403, 409, 422 |
+| `collector.cancelHandover` | POST | `/api/v3/collector/cancelHandover` | Active collector | `{ id: string; }` | `void` | 400, 403, 409 |
+| `tech.receive` | POST | `/api/v3/tech/receive` | Active technician | `{ id: string; reviewedIds: string[]; }` | `void` | 400, 403, 409 |
 | `tech.weigh` | POST | `/api/v3/tech/weigh` | Active technician | `{ id: string; kg: number; }` | `void` | 400, 403, 409, 422 |
-| `tech.repair` | POST | `/api/v3/tech/repair` | Active technician | `{ id: string; track: Track; }` | `void` | 400, 403, 409, 422 |
+| `tech.repair` | POST | `/api/v3/tech/repair` | Active technician | `{ id: string; track: Track; }` | `void` | 400, 403, 409 |
 | `tech.wipe` | POST | `/api/v3/tech/wipe` | Active technician | `{ id: string; wipe: DataWipeStatus; }` | `void` | 400, 403, 409, 422 |
 | `tech.close` | POST | `/api/v3/tech/close` | Active technician | `{ id: string; recycle: boolean; wipe: DataWipeStatus; berInspectionConfirmed?: boolean; materials?: Materials; }` | `void` | 400, 403, 409, 422 |
 | `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; recyclerName: string; reviewConfirmed: boolean; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
-| `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Dashboard['payouts'][number]` | 400, 403, 409, 422 |
+| `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Payout` | 400, 403, 409, 422 |
 | `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; role: 'COLLECTOR' \| 'TECHNICIAN' \| 'ADMIN'; }` | `Challenge` | 400, 403, 409, 422 |
-| `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; passkey?: string; } & ({ action: 'UNSUSPEND'; reason: string; } \| { action: 'RESEND_INVITE' \| 'REACTIVATE' \| 'DEACTIVATE' \| 'RESET_STAKE' \| 'BAN'; reason?: string; })` | `Challenge \| void` | 400, 403, 409, 422 |
-| `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; action: 'REJECT' \| 'RELEASE' \| 'ASSIGN' \| 'CLOSE'; collectorId?: string; reason?: string; }` | `void` | 400, 403, 409, 422 |
+| `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; } & ({ action: 'RESEND_INVITE' \| 'REACTIVATE'; } \| { action: 'UNSUSPEND' \| 'RESET_STAKE'; reason: string; } \| { action: 'DEACTIVATE' \| 'BAN'; reason: string; passkey: string; })` | `Challenge \| void` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
+| `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; } & ({ action: 'RELEASE'; } \| { action: 'REJECT' \| 'CLOSE'; reason: string; } \| { action: 'ASSIGN'; collectorId: string; reason?: string; })` | `void` | 400, 403, 409, 422 |
 | `admin.reassign` | POST | `/api/v3/admin/reassign` | Active admin | `{ ids: string[]; targetType: 'HANDOVER' \| 'ITEM'; techId: string; reason: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.confirm` | POST | `/api/v3/admin/confirm` | Active admin | `{ id: string; expectedRevision: string; reviewedIds: string[]; reviewConfirmed: boolean; }` | `void` | 400, 403, 409, 422 |
 | `admin.saveReward` | POST | `/api/v3/admin/saveReward` | Active admin | `{ reward: CatalogReward; }` | `void` | 400, 403, 409, 422 |
-| `admin.deleteReward` | POST | `/api/v3/admin/deleteReward` | Active admin | `{ id: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
-| `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 400, 403, 409, 422 |
+| `admin.deleteReward` | POST | `/api/v3/admin/deleteReward` | Active admin | `{ id: string; expectedVersion: number; }` | `void` | 400, 403, 409 |
+| `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 403, 409 SETTINGS_VERSION_CONFLICT, 422 |
 
 ## Persistence and concurrency
+
+For Admin BAN and DEACTIVATE require a reason and passkey. Failures 1–4 return PASSKEY_INVALID with remainingAttempts. Failure 5 and blocked retries return PASSKEY_LOCKED with the same actor-scoped lockedUntil and zero attempts. Allow retry at or after that instant, 30 minutes from failure 5. Never deactivate the final active Admin. Deactivated Admins have an empty payout view and cannot withdraw.
+
+Settings start at version 1. Compare settings.version atomically before replacing the document. Increment by one on success or reject stale writes with SETTINGS_VERSION_CONFLICT. Recycler name and contact (registration or contact information) must be nonblank. Keep inactive recycler IDs reserved. Reject COL-15 reasons outside rejectionReasons and require an explicit boolean recycle for tech.close.
+
+Allocate durable IDs under the write lock using per-prefix high-water marks that survive deletion. Decimal widths are minimum padding for durable records, including DEC across years and BKG per MYT year. Never wrap or recycle IDs. Slot IDs use a fixed week offset and ordinal without modulo. Reject unsafe integer overflow. Q001–Q999 are slot-local and exhaust with 409. Visit UUIDs remain distinct from display numbers. Priority numbers B001–B005 can be reused after cancellation.
+
+Campus responses contain only public slot fields, own records and permitted summaries. Never return staff reasons or IDs, recycler details, receipt IDs, batch proofs, or demo identities. Filter notifications by recipient and durable kind. Route only by approved role targetUrl and refId. Guest tickets omit visitor identity. Deactivated staff receive only profile, earned balance and own payout history. No settings or operational data.
+
+Use Campus serverTime for cutoff decisions. On CUTOFF_CHANGED reload the dashboard and obtain fresh consent. Check booth.checkInOpen and checkInUntil on all join paths. Short codes are booth-bound and rotate at codeExpiresAt every 45 seconds. Store visitorType and entrySource independently on visits and rejections. UNKNOWN is reserved for legacy provenance.
+
+GET /api/v3/events with credentials and topic dashboard, guest or pending-photo (plus formId) streams invalidate events. Authorize by session or guest cookie and re-read on reconnect. Never store live queue events. An edit form with no pending image returns the current savedUrl with its version. Keep a single fallback poller per scope.
 
 Store ISO timestamps as TIMESTAMPTZ. Use Asia/Kuala_Lumpur for display, week boundaries and six-month strike expiry. Roster rows are unique by start time. Each booking owns 1–5 declarations. Each ticket belongs to one slot and optionally one booking. A declaration resolves once to an item ID, rejection ID or MISSING.
 
 Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.
 
-Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with maximum dimension 1600px. Preserve smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.
+Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with longest edge 1280–1600 px inclusive. Reject smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.
 
 Ticket.id is the unique visit ID referenced by ticketId. ticketCode and number are slot-local display codes. completeVisitAndCallNext resolves the serving visit and calls the next waiting ticket in one transaction. Publish queue_tickets changes as scoped invalidations only. watchQueue refreshes the authorized ticket/dashboard on changes or polls every 2500 ms when disconnected. Queue events do not create notifications. Login may return 403 with code ACCOUNT_BANNED.
 
@@ -101,18 +114,39 @@ Pending photos are scoped by session Collector and formId (normal ticket.id, pri
 
 Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.
 
-Use mytWindow(firstDay, lastDay) and environmentalReport(items, window) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.
+Use mytWindow(firstDay, lastDay) and environmentalReport(items, window, batches) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.
 
-Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Use the itemSnapshots on each batch for historical values and notes. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.
+Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Validate unique batch and item IDs, exact snapshot membership, frozen recycler, receipt, weights, notes and all five material sums before aggregating confirmed history. Fail closed on missing snapshots. Use frozen values only and exclude pending batches. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.
 
 ## DTO definitions
 
 ```ts
-export type QueueTicket = Ticket & { queueBoard: QueueBoard }
+export type QueueTicket = Ticket & { queueBoard: QueueBoard; booth?: BoothStatus }
+export interface GuestQueueTicket {
+  id: string
+  slotId: string
+  ticketCode: string
+  number: string
+  status: Ticket['status']
+  visitorType: 'GUEST'
+  entrySource: Ticket['entrySource']
+  donorUserId: null
+  skips: number
+  deadline: number | null
+  remaining: number
+  override: boolean
+  cooldownUntil?: ISO
+  queueBoard: QueueBoard
+  booth?: BoothStatus
+}
+export type RealtimeScope =
+  | { topic: 'dashboard' }
+  | { topic: 'guest' }
+  | { topic: 'pending-photo'; formId: string }
 export type QueueSubscription = (
   refresh: () => void,
   disconnected: () => void,
-  connected: () => void,
+  connected: (pollForDeadlines?: boolean) => void,
 ) => () => void
 export interface Evidence {
   key: string
@@ -122,11 +156,20 @@ export interface Challenge {
   email: string
   demoToken?: string
 }
+export type ApiErrorCode =
+  | 'ACCOUNT_BANNED'
+  | 'CUTOFF_CHANGED'
+  | 'PHOTO_VERSION_CONFLICT'
+  | 'PASSKEY_INVALID'
+  | 'PASSKEY_LOCKED'
+  | 'SETTINGS_VERSION_CONFLICT'
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    public code?: 'ACCOUNT_BANNED' | 'CUTOFF_CHANGED' | 'PHOTO_VERSION_CONFLICT',
+    public code?: ApiErrorCode,
+    public lockedUntil?: ISO,
+    public remainingAttempts?: number,
   ) {
     super(message)
   }
@@ -184,6 +227,15 @@ export const categories = [
   'E-Waste / Metal',
 ] as const
 export type Category = (typeof categories)[number]
+export const rejectionReasons = [
+  'Household plastic / packaging',
+  'Cardboard / paper box',
+  'General household trash',
+  'Non-electronic glass / metal',
+  'Liquid / chemical container',
+  'Other non-e-waste',
+] as const
+export type RejectionReason = (typeof rejectionReasons)[number]
 export type SizeTier = 'SMALL' | 'MEDIUM' | 'LARGE'
 type ItemStatus =
   | 'RECEIVED'
@@ -220,7 +272,7 @@ export interface Item extends Intake, Settlement {
   id: string
   donorUserId: string | null
   donorName?: string
-  collectorId: string
+  collectorId: string | null
   ticketId: string
   createdAt: ISO
   status: ItemStatus
@@ -236,6 +288,38 @@ export interface Item extends Intake, Settlement {
   activeRepairTrack: Track | null
   outcome: Outcome | null
 }
+export type CampusItem = Omit<
+  Item,
+  'collectorId' | 'ownerTechId' | 'batchId' | 'materials' | 'slaOutcome' | 'settledOpsPoints'
+> & {
+  collectorId: null
+  ownerTechId: null
+  batchId: null
+  materials: null
+  slaOutcome: null
+  settledOpsPoints: 0
+}
+export interface CampusSlot {
+  id: string
+  start: ISO
+  week: ISO
+  status:
+    | 'UNCLAIMED'
+    | 'CLAIMED'
+    | 'CONFIRMED'
+    | 'OPEN'
+    | 'PAUSED'
+    | 'TEMPORARILY_CLOSED'
+    | 'COMPLETED'
+  availablePlaces: number
+  handoverRevision?: undefined
+  collectorId?: null
+  collectorName?: undefined
+  dropReason?: undefined
+  missed?: undefined
+  emptySlotsAtLock?: undefined
+  emergencyReady?: undefined
+}
 export interface Slot {
   handoverRevision: number
   collectorName?: string
@@ -244,15 +328,7 @@ export interface Slot {
   start: ISO
   week: ISO
   collectorId: string | null
-  status:
-    | 'UNCLAIMED'
-    | 'CLAIMED'
-    | 'PENDING_DROP'
-    | 'CONFIRMED'
-    | 'OPEN'
-    | 'PAUSED'
-    | 'TEMPORARILY_CLOSED'
-    | 'COMPLETED'
+  status: CampusSlot['status'] | 'PENDING_DROP'
   dropReason?: string
   missed?: boolean
   emptySlotsAtLock?: number
@@ -271,11 +347,25 @@ export interface Booking {
     rejectionId?: string
   })[]
 }
+export interface BoothStatus {
+  slotId: string | null
+  status: 'OPEN' | 'PAUSED' | 'CLOSED'
+  checkInOpen: boolean
+  checkInUntil: ISO | null
+  codeExpiresAt: ISO | null
+}
 export interface QueueBoard {
   nowCalling: string | null
   position: number | null
   upNext: string[]
 }
+export type VisitorType = 'PRIORITY' | 'WALK_IN' | 'GUEST'
+export type EntrySource =
+  | 'UNKNOWN'
+  | 'PRE_BOOKED'
+  | 'QR_WALK_IN'
+  | 'DIRECT_WALK_IN'
+  | 'MISSED_BOOKING_OPT_IN'
 export interface Ticket {
   ticketCode: string
   id: string
@@ -292,7 +382,8 @@ export interface Ticket {
     | 'NO_SHOW'
     | 'EVICTED'
     | 'LEFT'
-  visitorType: 'PRIORITY' | 'WALK_IN' | 'GUEST'
+  visitorType: VisitorType
+  entrySource: EntrySource
   donorUserId: string | null
   skips: number
   deadline: number | null
@@ -363,7 +454,14 @@ export interface Audit {
   delta?: number
   beneficiary?: string
 }
+export interface AuthorizedRecycler {
+  id: string
+  name: string
+  contact: string
+  isActive: boolean
+}
 export interface Settings {
+  version: number
   first: number
   extra: number
   stakeLoss: number
@@ -374,7 +472,7 @@ export interface Settings {
   eco: { directReuse: number; repairedToReuse: number; recycled: number }
   collectorGraceDays: number
   guideSop?: string
-  recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
+  recyclers: AuthorizedRecycler[]
 }
 type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
 export interface Impact {
@@ -395,16 +493,104 @@ export interface EnvironmentalReport {
   co2Kg: number
 }
 export interface PendingPhoto {
+  savedUrl?: string
   formId: string
   version: number
   url: string | null
   updatedAt: ISO | null
 }
-export interface Dashboard {
-  queueBoard?: QueueBoard
+export type NotificationKind =
+  | 'LEGACY'
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_RESCHEDULED'
+  | 'BOOKING_CANCELLED'
+  | 'STRIKE_ISSUED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_UNSUSPENDED'
+  | 'URGENT_BOOTH_CLOSURE'
+  | 'ITEM_RECEIVED'
+  | 'ITEM_RECYCLED'
+  | 'POINTS_AWARDED'
+  | 'OPS_POINTS_SETTLED'
+  | 'VOUCHER_ISSUED'
+  | 'DROP_REQUESTED'
+  | 'DROP_DECISION'
+  | 'SLOT_ASSIGNED'
+  | 'BOOTH_CLOSED_ALERT'
+  | 'HANDOVER_AWAITING'
+  | 'HANDOVER_CONFIRMED'
+  | 'CUSTODY_ASSIGNED'
+  | 'BATCH_PENDING_ADMIN'
+  | 'BATCH_CONFIRMED'
+  | 'STAKE_LOCKED'
+  | 'STAKE_RESET'
+  | 'STAFF_INVITE_PENDING'
+  | 'SLA_RISK'
+export type NotificationCategory = 'OPERATIONS' | 'SCHEDULE_COMPLIANCE' | 'ACCOUNTS_REWARDS'
+export type LiveQueueEventType = 'QUEUE_CALLED' | 'QUEUE_SKIPPED' | 'QUEUE_EVICTED'
+export interface AppNotification {
+  id: string
+  kind: NotificationKind
+  category: NotificationCategory
+  title: string
+  targetUrl: string
+  refId?: string
+  userId: string
+  message: string
+  read: boolean
+  at: ISO
+}
+export interface Payout {
+  id: string
+  userId: string
+  amount: number
+  status: 'PAID'
+  at: ISO
+}
+export interface Rejection {
+  id: string
+  ticketId: string
+  collectorId: string | null
+  visitorType: VisitorType
+  entrySource: EntrySource
+  donorUserId: string | null
+  createdAt: ISO
+  reason: RejectionReason
+  notes: string
+  photo: string
+}
+export type CampusRejection = Omit<Rejection, 'collectorId'> & { collectorId: null }
+export interface OpsLedgerEntry {
+  id: string
+  userId: string
+  type:
+    | 'STAKE_TOP_UP'
+    | 'SHIFT_REWARD'
+    | 'NO_SHOW_PENALTY'
+    | 'WEEKLY_MISS'
+    | 'STAKE_RESET'
+    | 'TECH_DISPOSITION'
+    | 'PAYOUT'
+  dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
+  debitAccount: OpsAccount
+  creditAccount: OpsAccount
+  amount: number
+  ref?: string
+  note: string
+  at: ISO
+}
+export interface LeaderboardEntry {
+  name: string
+  points: number
+  monthly: number
+  recycledKg: number
+  mine: boolean
+}
+export interface StaffDashboard {
+  booth?: BoothStatus
+  queueBoard?: undefined
   report?: EnvironmentalReport
-  demoAccounts?: Pick<Account, 'id' | 'name'>[]
-  me: Account
+  me: StaffAccount & { status: 'ACTIVE' }
   accounts: Account[]
   slots: Slot[]
   bookings: Booking[]
@@ -416,53 +602,59 @@ export interface Dashboard {
   vouchers: DigitalVoucher[]
   auditLogs: Audit[]
   settings: Settings
-  notifications: {
-    id: string
-    title: string
-    targetUrl: string
-    userId: string
-    message: string
-    read: boolean
-    at: ISO
-  }[]
-  payouts: { id: string; userId: string; amount: number; status: 'PAID'; at: ISO }[]
-  rejections: {
-    id: string
-    ticketId: string
-    collectorId: string
-    visitorType: Ticket['visitorType']
-    donorUserId: string | null
-    createdAt: ISO
-    reason: string
-    notes: string
-    photo: string
-  }[]
-  opsLedger: {
-    id: string
-    userId: string
-    type:
-      | 'STAKE_TOP_UP'
-      | 'SHIFT_REWARD'
-      | 'NO_SHOW_PENALTY'
-      | 'WEEKLY_MISS'
-      | 'STAKE_RESET'
-      | 'TECH_DISPOSITION'
-      | 'PAYOUT'
-    dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
-    debitAccount: OpsAccount
-    creditAccount: OpsAccount
-    amount: number
-    ref?: string
-    note: string
-    at: ISO
-  }[]
-  leaderboard: {
-    name: string
-    points: number
-    monthly: number
-    recycledKg: number
-    mine: boolean
-  }[]
+  notifications: AppNotification[]
+  payouts: Payout[]
+  rejections: Rejection[]
+  opsLedger: OpsLedgerEntry[]
+  leaderboard: LeaderboardEntry[]
   code: string
 }
+export interface CampusDashboard {
+  serverTime: ISO
+  booth?: BoothStatus
+  queueBoard: QueueBoard
+  report: EnvironmentalReport
+  me: CampusAccount
+  accounts: []
+  slots: CampusSlot[]
+  bookings: Booking[]
+  tickets: Ticket[]
+  items: CampusItem[]
+  handovers: []
+  batches: []
+  rewards: CatalogReward[]
+  vouchers: DigitalVoucher[]
+  auditLogs: Audit[]
+  settings: null
+  notifications: AppNotification[]
+  payouts: []
+  rejections: CampusRejection[]
+  opsLedger: []
+  leaderboard: LeaderboardEntry[]
+  code: ''
+}
+export interface DeactivatedStaffDashboard {
+  booth?: undefined
+  queueBoard?: undefined
+  report?: undefined
+  me: StaffAccount & { status: 'DEACTIVATED' }
+  accounts: []
+  slots: []
+  bookings: []
+  tickets: []
+  items: []
+  handovers: []
+  batches: []
+  rewards: []
+  vouchers: []
+  auditLogs: []
+  settings: null
+  notifications: []
+  payouts: Payout[]
+  rejections: []
+  opsLedger: OpsLedgerEntry[]
+  leaderboard: []
+  code: ''
+}
+export type Dashboard = StaffDashboard | CampusDashboard | DeactivatedStaffDashboard
 ```

@@ -1,4 +1,4 @@
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 
 const sections = [
   [
@@ -38,7 +38,7 @@ const sections = [
 export function BoothGuide() {
   const {
     data: { settings: s },
-  } = useWorkspace()
+  } = useStaffWorkspace()
   const rates = (v: string) =>
     v
       .replace('72h Tech', `${s.hazardHours}h Tech`)

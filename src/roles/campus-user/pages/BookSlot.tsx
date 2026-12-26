@@ -24,13 +24,16 @@ interface DeclaredDraft {
   model: string
 }
 
-export function BookSlot() {
+export function BookSlot({go}: {go: (page: string) => void}) {
   const {
-    data: { slots, me, bookings },
+    data,
     run,
     pending,
   } = useWorkspace()
 
+  const { slots, me, bookings, tickets } = data
+  const serverTime = 'serverTime' in data ? data.serverTime : undefined
+  const liveTicket = tickets.find(t => ['WAITING','CALLED','SKIPPED','SERVING'].includes(t.status))
   const [dateFilter, setDateFilter] = useState('All dates')
   const [periodFilter, setPeriodFilter] = useState<'All' | 'Morning' | 'Afternoon'>('All')
   const [slotId, setSlotId] = useState('')
@@ -39,22 +42,24 @@ export function BookSlot() {
   ])
   const [ownershipAccepted, setOwnershipAccepted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [cancelTarget, setCancelTarget] = useState<{ id: string; slotStart: string; expectedLate: boolean } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; expectedLate: boolean } | null>(null)
   const [cutoffChangedNotice, setCutoffChangedNotice] = useState(false)
   const [rescheduleId, setRescheduleId] = useState<string | null>(null)
   const [rescheduleSlotId, setRescheduleSlotId] = useState('')
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    const sync = () => setNow(Date.now())
+    const offset = serverTime ? Date.parse(serverTime) - Date.now() : 0
+    const sync = () => setNow(Date.now() + offset)
+    sync()
     const timer = setInterval(sync, 1000)
     window.addEventListener('apcycle-clock', sync)
     return () => {
       clearInterval(timer)
       window.removeEventListener('apcycle-clock', sync)
     }
-  }, [])
-  const active = me.status === 'ACTIVE'
+  }, [serverTime])
+  const active = me.status === 'ACTIVE' && me.verified
   const future = slots.filter((x) => Date.parse(x.start) > now && now >= Date.parse(x.week) - day)
   const windows = future.length ? future : slots.filter((x) => Date.parse(x.start) > now).slice(0, 6)
   const dateLabel = (s: string) => myt(s).slice(0, -7).replace(',', '')
@@ -71,7 +76,10 @@ export function BookSlot() {
   const activeBookings = bookings.filter((b) => b.status === 'CONFIRMED')
   const pastBookings = bookings.filter((b) => b.status !== 'CONFIRMED')
   const validItems = drafts.every((d) => d.model.trim().length > 0)
-  const canConfirm = Boolean(active && slotId && validItems && ownershipAccepted)
+  const canBook = (slot: typeof selectedSlot) => Boolean(active && !activeBookings.length && !liveTicket &&
+    slot && slot.status === 'CLAIMED' && (slot.availablePlaces ?? 0) > 0 &&
+    now >= Date.parse(slot.week) - day && beforeBookingCutoff(now, slot.start))
+  const canConfirm = canBook(selectedSlot) && validItems && ownershipAccepted && drafts.length >= 1 && drafts.length <= 5
 
   const updateDraft = (idx: number, patch: Partial<DeclaredDraft>) => {
     setDrafts((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)))
@@ -95,7 +103,7 @@ export function BookSlot() {
       {activeBookings.map((b) => {
         const s = slots.find((x) => x.id === b.slotId)
         const beforeCutoff = Boolean(s && beforeBookingCutoff(now, s.start))
-        const canReschedule = Boolean(active && beforeCutoff)
+        const canReschedule = Boolean(active && !liveTicket && b.visitor === me.id && beforeCutoff)
         return (
           <section
             key={b.id}
@@ -138,16 +146,17 @@ export function BookSlot() {
                   type="button"
                   disabled={pending || !active}
                   onClick={() => {
+                    if (liveTicket) return go('Live Queue')
+                    if (b.visitor !== me.id || !s) return
                     setCutoffChangedNotice(false)
                     setCancelTarget({
                       id: b.id,
-                      slotStart: s?.start ?? '',
                       expectedLate: !beforeCutoff,
                     })
                   }}
                   className="h-9 px-3.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-[#B91C1C] text-[12.5px] font-semibold transition-colors"
                 >
-                  {beforeCutoff ? 'Cancel Booking (0 strikes)' : 'Cancel (+1 Strike)'}
+                  {liveTicket ? 'View Live Queue' : beforeCutoff ? 'Cancel Booking (0 strikes)' : 'Cancel (+1 Strike)'}
                 </button>
               </div>
             </div>
@@ -216,13 +225,7 @@ export function BookSlot() {
             {visible.map((x) => {
               const free = x.availablePlaces ?? 0
               const tempClosed = x.status === 'TEMPORARILY_CLOSED'
-              const bookable =
-                active &&
-                x.status === 'CLAIMED' &&
-                now >= Date.parse(x.week) - day &&
-                beforeBookingCutoff(now, x.start) &&
-                !bookings.some((b) => b.slotId === x.id && b.status === 'CONFIRMED') &&
-                free > 0
+              const bookable = canBook(x)
               const selected = x.id === slotId
               const statusLabel = tempClosed
                 ? 'Temporarily Closed'
@@ -379,8 +382,7 @@ export function BookSlot() {
             className="w-4 h-4 mt-0.5 shrink-0"
           />
           <span>
-            I confirm these devices are my property or authorized for disposal, and submitting them
-            permanently transfers ownership to the APU E-Waste Initiative.
+            I confirm ownership transfers permanently to the APU E-Waste Initiative upon drop-off (non-returnable).
           </span>
         </label>
 
@@ -426,9 +428,10 @@ export function BookSlot() {
           description={`Reserve ${myt(selectedSlot.start)}–${myt(Date.parse(selectedSlot.start) + 2 * hour).slice(-5)} MYT at Atrium Booth A with ${drafts.length} declared item${drafts.length === 1 ? '' : 's'}?`}
           cancelLabel="Back to edit"
           confirmLabel="Confirm Booking"
-          confirmDisabled={pending}
+          confirmDisabled={pending || !canConfirm}
           onCancel={() => setConfirmOpen(false)}
           onConfirm={async () => {
+            if (!canConfirm) return
             const payload: Device[] = drafts.map((d) => ({
               category: d.category,
               sizeTier: d.sizeTier,
@@ -450,16 +453,17 @@ export function BookSlot() {
       )}
 
       {cancelTarget && (() => {
-        const liveSlot = slots.find((x) => x.id === bookings.find((b) => b.id === cancelTarget.id)?.slotId)
-        const startIso = liveSlot?.start ?? cancelTarget.slotStart
-        const actualLate = startIso ? !beforeBookingCutoff(now, startIso) : cancelTarget.expectedLate
-        const flippedToLate = actualLate !== cancelTarget.expectedLate
+        const target = activeBookings.find(b => b.id === cancelTarget.id && b.visitor === me.id)
+        const liveSlot = slots.find(x => x.id === target?.slotId)
+        if (!target || !liveSlot || !active || liveTicket) return null
+        const actualLate = !beforeBookingCutoff(now, liveSlot.start)
+        const flippedToLate = actualLate && !cancelTarget.expectedLate
         return (
           <ConfirmDialog
             title={actualLate ? 'Late Cancellation Warning (+1 Strike)' : 'Cancel Booking?'}
             tone="danger"
             description={
-              flippedToLate || cutoffChangedNotice
+              actualLate && (flippedToLate || cutoffChangedNotice)
                 ? `The 23:59 MYT cutoff just passed while this dialog was open. Cancelling booking ${cancelTarget.id} now carries +1 Strike (Late Cancellation). Please review and confirm the updated penalty.`
                 : actualLate
                   ? `It is past 23:59 MYT the night before your slot. Cancelling booking ${cancelTarget.id} now will add +1 Strike (Late Cancellation) to your account.`
@@ -484,16 +488,13 @@ export function BookSlot() {
                 setCancelTarget({ ...cancelTarget, expectedLate: actualLate })
                 return
               }
-              let cutChanged = false
               const ok = await run(
                 async () => {
                   try {
                     await api.campus.cancel({ id: cancelTarget.id, expectedLate: actualLate })
                   } catch (e) {
                     if (e instanceof ApiError && e.code === 'CUTOFF_CHANGED') {
-                      cutChanged = true
                       setCutoffChangedNotice(true)
-                      setCancelTarget({ ...cancelTarget, expectedLate: true })
                     }
                     throw e
                   }
@@ -502,7 +503,7 @@ export function BookSlot() {
                   ? `Booking ${cancelTarget.id} cancelled (+1 Strike)`
                   : `Booking ${cancelTarget.id} cancelled (0 strikes)`,
               )
-              if (ok && !cutChanged) {
+              if (ok) {
                 setCutoffChangedNotice(false)
                 setCancelTarget(null)
               }
@@ -514,7 +515,7 @@ export function BookSlot() {
       {rescheduleId && (() => {
         const current = bookings.find((b) => b.id === rescheduleId)
         const currentSlot = current ? slots.find((x) => x.id === current.slotId) : undefined
-        const sourceOpen = Boolean(currentSlot && beforeBookingCutoff(now, currentSlot.start))
+        const sourceOpen = Boolean(active && !liveTicket && current?.visitor === me.id && current.status === 'CONFIRMED' && currentSlot && beforeBookingCutoff(now, currentSlot.start))
         const options = sourceOpen
           ? slots.filter(
               (x) =>
@@ -574,8 +575,9 @@ export function BookSlot() {
                 </button>
                 <button
                   type="button"
-                  disabled={!rescheduleSlotId || pending}
+                  disabled={!options.some(s => s.id === rescheduleSlotId) || pending}
                   onClick={async () => {
+                    if (!options.some(s => s.id === rescheduleSlotId)) return
                     const ok = await run(
                       () => api.campus.reschedule({ id: rescheduleId, slotId: rescheduleSlotId }),
                       'Booking rescheduled',

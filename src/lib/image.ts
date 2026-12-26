@@ -1,5 +1,6 @@
 export const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_EVIDENCE_BYTES = 500000
+const MIN_EVIDENCE_DIMENSION = 1280
 export const MAX_EVIDENCE_DIMENSION = 1600
 
 function readU16BE(bytes: Uint8Array, offset: number): number {
@@ -62,19 +63,21 @@ export function readImageDimensions(
     if (!width || !height) return null
     let offset = 8
     let sawIend = false
+    let hasData = false
     while (offset + 12 <= bytes.length) {
       const len = readU32BE(bytes, offset)
       const type = ascii(bytes, offset + 4, offset + 8)
       const next = offset + 12 + len
       if (next > bytes.length) return null
       offset = next
+      if (type === 'IDAT' && len > 0) hasData = true
       if (type === 'IEND') {
         if (len !== 0 || offset !== bytes.length) return null
         sawIend = true
         break
       }
     }
-    return sawIend ? { width, height } : null
+    return sawIend && hasData ? { width, height } : null
   }
 
   if (mime === 'image/jpeg') {
@@ -85,14 +88,13 @@ export function readImageDimensions(
     let width = 0
     let height = 0
     let sawSof = false
-    let sawScanOrEnd = false
+    let sawScan = false
     while (pos < bytes.length) {
       if (bytes[pos] !== 0xff) return null
       while (pos < bytes.length && bytes[pos] === 0xff) pos++
       if (pos >= bytes.length) return null
       const marker = bytes[pos++]
       if (marker === 0xd9) {
-        sawScanOrEnd = true
         break
       }
       if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
@@ -111,7 +113,7 @@ export function readImageDimensions(
         sawSof = true
       }
       if (marker === 0xda) {
-        sawScanOrEnd = true
+        sawScan = true
         break
       }
       pos += segLen
@@ -119,7 +121,7 @@ export function readImageDimensions(
     let end = bytes.length - 1
     while (end > 1 && bytes[end] === 0x00) end--
     const hasEoi = end >= 1 && bytes[end - 1] === 0xff && bytes[end] === 0xd9
-    return sawSof && sawScanOrEnd && hasEoi && width > 0 && height > 0 ? { width, height } : null
+    return sawSof && sawScan && hasEoi && width > 0 && height > 0 ? { width, height } : null
   }
 
   if (mime === 'image/webp') {
@@ -180,6 +182,7 @@ export function validPhoto(value: string) {
       dims &&
         dims.width >= 1 &&
         dims.height >= 1 &&
+        Math.max(dims.width, dims.height) >= MIN_EVIDENCE_DIMENSION &&
         Math.max(dims.width, dims.height) <= MAX_EVIDENCE_DIMENSION,
     )
   } catch {
@@ -201,9 +204,20 @@ export async function evidenceDataUrl(file: Blob) {
     !dims ||
     dims.width < 1 ||
     dims.height < 1 ||
+    Math.max(dims.width, dims.height) < MIN_EVIDENCE_DIMENSION ||
     Math.max(dims.width, dims.height) > MAX_EVIDENCE_DIMENSION
   ) {
     return null
+  }
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file)
+      const edge = Math.max(bitmap.width, bitmap.height)
+      bitmap.close()
+      if (edge !== Math.max(dims.width, dims.height)) return null
+    } catch {
+      return null
+    }
   }
   let raw = ''
   for (let p = 0; p < bytes.length; p += 8192)
@@ -219,8 +233,9 @@ export async function compressImage(file: File): Promise<Blob> {
     if (bitmap.width < 1 || bitmap.height < 1) throw Error('Invalid image dimensions.')
     const canvas = document.createElement('canvas')
     const max = Math.max(bitmap.width, bitmap.height)
+    if (max < MIN_EVIDENCE_DIMENSION) throw Error('Choose a photo at least 1280 pixels on its longest side.')
     if (max <= MAX_EVIDENCE_DIMENSION && (await evidenceDataUrl(file))) return file
-    const floor = Math.min(max, 1280)
+    const floor = MIN_EVIDENCE_DIMENSION
     for (let size = Math.min(max, MAX_EVIDENCE_DIMENSION); ; size = Math.max(floor, size - 160)) {
       const scale = size / max
       canvas.width = Math.max(1, Math.round(bitmap.width * scale))

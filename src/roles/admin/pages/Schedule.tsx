@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
 import { api } from '@/services'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { claimLimit, day, hour, myt } from '@/lib/format'
 import type { Slot } from '@/types'
 import { AdminBadge } from '../components/AdminBadges'
@@ -24,7 +24,7 @@ export function Schedule({
   initialSlotId?: string
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
-  const { data, run, pending } = useWorkspace()
+  const { data, run, pending } = useStaffWorkspace()
   const weeks = useMemo(
     () => Array.from(new Set(data.slots.map((s) => s.week))).sort(),
     [data.slots],
@@ -400,12 +400,11 @@ export function Schedule({
                 onClick={() => {
                   if (decision === 'ASSIGN' && (!canReassignSlotWindow(drawer.slot) || !selectedCollectorId)) return
                   void run(async () => {
-                    await api.admin.schedule({
-                      id: drawer.slot.id,
-                      action: decision,
-                      collectorId: decision === 'ASSIGN' ? selectedCollectorId : undefined,
-                      reason: reason.trim() || undefined,
-                    })
+                    const id = drawer.slot.id
+                    await api.admin.schedule(decision === 'ASSIGN'
+                      ? {id, action: decision, collectorId: selectedCollectorId, reason: reason.trim() || undefined}
+                      : decision === 'RELEASE' ? {id, action: decision}
+                      : {id, action: decision, reason: reason.trim()})
                     setDrawer(null)
                     setReason('')
                   }, `Drop request updated (${decision})`)

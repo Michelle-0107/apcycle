@@ -46,7 +46,7 @@ export type RealtimeScope =
 export type QueueSubscription = (
   refresh: () => void,
   disconnected: () => void,
-  connected: () => void,
+  connected: (pollForDeadlines?: boolean) => void,
 ) => () => void
 export interface Evidence {
   key: string

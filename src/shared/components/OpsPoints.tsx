@@ -228,7 +228,7 @@ export function OpsPoints() {
           Ops Points &amp; Payouts
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          {tech ? (
+          {!settings ? null : tech ? (
             <Pill tone="slate">
               Rates: Repair +{settings.tech[0]} · Reuse +{settings.tech[1]} · Recycle +
               {settings.tech[2]}
@@ -731,7 +731,7 @@ export function OpsPoints() {
               <p className="text-[12px] text-red-700">{redeemError}</p>
             ) : (
               <p className="text-[12px] text-slate-500">
-                {tech
+                {!settings ? 'Payout access only.' : tech
                   ? `Rates: Repair +${settings.tech[0]} · Reuse +${settings.tech[1]} · Recycle +${settings.tech[2]}`
                   : 'Virtual deposit stake cannot be redeemed.'}
               </p>

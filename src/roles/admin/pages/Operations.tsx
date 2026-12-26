@@ -753,7 +753,7 @@ export function Operations({
                         <div className="font-medium text-[#0F172A]">
                           {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
                         </div>
-                        <div className="text-[11.5px] text-[#64748B]">{r.visitorType}</div>
+                        <div className="text-[11.5px] text-[#64748B]">{r.visitorType} · {r.entrySource}</div>
                       </td>
                       <td className="py-3 px-5 font-medium text-[#334155]">
                         {accName(r.collectorId)}

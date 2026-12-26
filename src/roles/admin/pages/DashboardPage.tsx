@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucide-react'
-import { useWorkspace } from '@/state/AppContext'
+import { useStaffWorkspace } from '@/state/AppContext'
 import { units } from '@/lib/format'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 
@@ -62,33 +62,14 @@ export function DashboardPage({
 }: {
   go: (page: string, payload?: AdminNavPayload) => void
 }) {
-  const { data } = useWorkspace()
+  const { data } = useStaffWorkspace()
   const [alertTab, setAlertTab] = useState<'All' | 'Urgent' | 'Review' | 'Pending'>('All')
 
   const m = computeDashboardMetrics(data)
-  const confirmedSnapshotIds = new Set(
-    m.confirmedBatches.flatMap((b) =>
-      b.itemSnapshots?.length ? b.itemSnapshots.map((i) => i.id) : b.items,
-    ),
-  )
-  const confirmedBatchWeightUnits = m.confirmedBatches.reduce((sum, b) => {
-    const w =
-      typeof b.totalWeightKg === 'number'
-        ? b.totalWeightKg
-        : (b.itemSnapshots ?? []).reduce((acc, it) => acc + (it.actualWeightKg ?? 0), 0)
-    return sum + units(w)
-  }, 0)
-  const unbatchedRecycled = m.recycled.filter((i) => !confirmedSnapshotIds.has(i.id))
-  const unbatchedRecycledUnits = unbatchedRecycled.reduce(
-    (sum, i) => sum + units(i.actualWeightKg ?? i.initialWeightKg ?? 0),
-    0,
-  )
-  const reusedUnits = m.reused.reduce(
-    (sum, i) => sum + units(i.actualWeightKg ?? i.initialWeightKg ?? 0),
-    0,
-  )
-  const recycledCount = confirmedSnapshotIds.size + unbatchedRecycled.length
-  const recycledUnits = confirmedBatchWeightUnits + unbatchedRecycledUnits
+  const recycled = m.recycled
+  const recycledCount = recycled.length
+  const recycledUnits = recycled.reduce((sum, i) => sum + units(i.actualWeightKg!), 0)
+  const reusedUnits = m.reused.reduce((sum, i) => sum + units(i.actualWeightKg!), 0)
   const divertedCount = m.reused.length + recycledCount
   const divertedUnits = reusedUnits + recycledUnits
   const recycledKg = recycledUnits / 100
@@ -147,7 +128,7 @@ export function DashboardPage({
       tab: 'Pending',
       type: 'Collector Drop Request',
       record: `${s.id} · ${win.dayDate} ${win.shortTime} MYT`,
-      owner: `${accName(s.collectorId)} · Reassign or release`,
+      owner: `${accName(s.collectorId ?? null)} · Reassign or release`,
       severity: 'Pending',
       sevCls: 'bg-[#DBEAFE] text-[#1D4ED8]',
       icoCls: 'text-[#1D4ED8]',

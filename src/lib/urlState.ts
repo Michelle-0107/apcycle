@@ -18,6 +18,8 @@ export function updateUrlParams(
 ): void {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
+  if ('view' in patch && /^\/(reset-password|reset|verify-email|verify|activate|invite)\/?$/i.test(url.pathname))
+    url.pathname = '/'
   for (const [key, value] of Object.entries(patch)) {
     if (value == null || value === '') {
       url.searchParams.delete(key)

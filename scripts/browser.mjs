@@ -23,6 +23,18 @@ const painted = (tab) =>
       ),
   )
 const serviceModule = '/src/services/index.ts'
+// Exercise real image decoding with two distinct, SRS-sized captures.
+async function uploadCapture(tab, label) {
+  const url = await tab.evaluate(async label => {
+    const { simulateCameraPhoto } = await import('/src/lib/image.ts')
+    return simulateCameraPhoto(label)
+  }, label)
+  const mimeType = url.slice(5, url.indexOf(';'))
+  await tab.locator('input[type=file]').first().setInputFiles({
+    name: label + '.' + mimeType.split('/')[1], mimeType,
+    buffer: Buffer.from(url.split(',')[1], 'base64'),
+  })
+}
 let browser
 try {
   await server.listen()
@@ -77,7 +89,7 @@ try {
   const modal = page.getByRole('alertdialog')
   const confirm = async (name) => modal.getByRole('button', { name, exact: true }).click()
   const upload = () =>
-    page.locator('input[type=file]').first().setInputFiles('public/images/apcycle-logo.png')
+    uploadCapture(page, 'intake')
   const state = async (table, status = '') => {
     const handle = await page.waitForFunction(
       ({ key, table, status }) =>
@@ -113,7 +125,34 @@ try {
     await models.nth(1).fill('QA box')
     await page.getByRole('checkbox').check()
     await click('Review & Confirm Booking')
+    await page.evaluate(async path => {
+      const {api} = await import(path)
+      const book = api.campus.book
+      const dashboard = api.shared.dashboard
+      let committed = false
+      api.campus.book = async body => {
+        const result = await book(body)
+        committed = true
+        return result
+      }
+      api.shared.dashboard = async () => {
+        if (committed) throw Error('Test read unavailable')
+        return dashboard()
+      }
+      window.addEventListener('restore-dashboard', () => {
+        api.shared.dashboard = dashboard
+        api.campus.book = book
+      }, {once:true})
+    }, serviceModule)
     await confirm('Confirm Booking')
+    const retry = button('Retry refresh')
+    await retry.waitFor()
+    assert.equal(await models.first().inputValue(), 'QA laptop')
+    assert.ok(await modal.getByRole('button', {name:'Confirm Booking'}).isDisabled())
+    await page.evaluate(() => window.dispatchEvent(new Event('restore-dashboard')))
+    await retry.click()
+    await modal.waitFor({state:'hidden'})
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).bookings.length, REAL_DB_KEY), 1)
     const booking = await state('bookings', 'CONFIRMED')
     assert.equal(booking.items.length, 2)
     console.log(
@@ -335,6 +374,7 @@ try {
     await publisher.goto(server.resolvedUrls.local[0], { timeout: 30000 })
     await publisher.evaluate((key) => {
       const remote = JSON.parse(localStorage.getItem(key))
+      remote.settings.version++
       remote.settings.eco.directReuse = 31
       localStorage.setItem(key, JSON.stringify(remote))
     }, REAL_DB_KEY)
@@ -350,6 +390,7 @@ try {
     await directRate.fill('32')
     await publisher.evaluate((key) => {
       const remote = JSON.parse(localStorage.getItem(key))
+      remote.settings.version++
       remote.settings.eco.directReuse = 33
       localStorage.setItem(key, JSON.stringify(remote))
     }, REAL_DB_KEY)
@@ -361,6 +402,7 @@ try {
     assert.ok(await button('Publish Rates').isDisabled())
     await publisher.evaluate((key) => {
       const remote = JSON.parse(localStorage.getItem(key))
+      remote.settings.version++
       remote.settings.eco.directReuse = 34
       localStorage.setItem(key, JSON.stringify(remote))
     }, REAL_DB_KEY)
@@ -374,6 +416,19 @@ try {
         'B04 remote refresh overwrote unfinished empty Eco input with ' +
           (await directRate.inputValue()),
       )
+    await click('Load Latest Remote')
+    await directRate.fill('35')
+    await publisher.evaluate(key => {
+      const remote = JSON.parse(localStorage.getItem(key))
+      remote.settings.version++
+      remote.settings.tech[0] = 19
+      localStorage.setItem(key, JSON.stringify(remote))
+    }, REAL_DB_KEY)
+    await button('Review merged changes').waitFor()
+    assert.ok(await button('Publish Rates').isDisabled())
+    await click('Review merged changes')
+    assert.equal(await directRate.inputValue(),'35')
+    assert.ok((await page.getByRole('spinbutton').evaluateAll(nodes => nodes.map(n => n.value))).includes('19'))
     await publisher.close()
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
@@ -471,11 +526,7 @@ async function photoSync(ctx, { visitDb, start, booking }, config) {
   const model = (tab) => tab.getByRole('textbox', { name: /Brand \/ Model/ })
   await model(desktop).fill('desktop-only draft')
   assert.equal(await model(phone).inputValue(), booking.items[0].model)
-  const send = (file) =>
-    phone
-      .locator('input[type=file]')
-      .first()
-      .setInputFiles('public/images/' + file)
+  const send = (label) => uploadCapture(phone, label)
   // Delay acknowledgement only. Both devices still see the committed photo on their next poll.
   await phone.evaluate(async (path) => {
     const { api } = await import(path)
@@ -490,7 +541,7 @@ async function photoSync(ctx, { visitDb, start, booking }, config) {
       return result
     }
   }, serviceModule)
-  await send('apcycle-logo.png')
+  await send('original')
   await phone.waitForFunction(() => !!document.documentElement.dataset.uploadVersion)
   await preview(phone).waitFor()
   await preview(desktop).waitFor()
@@ -519,7 +570,7 @@ async function photoSync(ctx, { visitDb, start, booking }, config) {
     { path: serviceModule, formId },
   )
   await desktop.waitForFunction(() => !!document.documentElement.dataset.held)
-  await send('apcycle-favicon.png')
+  await send('replacement')
   await desktop.waitForFunction((old) => {
     const img = document.querySelector('img[alt="Intake Evidence Photo"]')
     return img && img.getAttribute('src') !== old
@@ -607,6 +658,11 @@ async function terminalPopups(ctx, { visitDb, booking, serving, start }, config)
     await popup.click()
     await popup.waitFor({ state: 'hidden' })
     await tab.reload()
+    // Reload may restore the ticket route directly. Exercise Home and re-entry as well.
+    if (guest && new URL(tab.url()).searchParams.get('view') === 'ticket') {
+      await action(tab, 'Home')
+      await tab.getByRole('alert').filter({hasText: /evicted/i}).first().waitFor()
+    }
     await enter()
     await tab
       .getByText(guest ? /Guest ticket skipped/ : /marked NO_SHOW/)
