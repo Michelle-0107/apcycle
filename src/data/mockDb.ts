@@ -1,3 +1,5 @@
+import { ledgerDimension, replaySeedHistory } from './seedHistory'
+export { expiry, ledgerDimension } from './seedHistory'
 import { keys } from '@/types'
 import type { Account, StaffDashboard, UserRole, Slot, Item, Materials } from '@/types'
 import { settlement, units, day, hour, iso, monday } from '@/lib/format'
@@ -55,19 +57,6 @@ export function activeDbKey(): string {
   return isDemoMode() ? DEMO_DB_KEY : REAL_DB_KEY
 }
 
-export function expiry(date: string) {
-  const d = new Date(Date.parse(date) + 8 * hour),
-    n = d.getUTCDate()
-  d.setUTCDate(1)
-  d.setUTCMonth(d.getUTCMonth() + 7)
-  d.setUTCDate(0)
-  d.setUTCDate(Math.min(n, d.getUTCDate()))
-  return d.getTime() - 8 * hour
-}
-
-export function strikeHistory(userId: string, dates: string[]): Account['strikes'] {
-  return dates.map((at, i) => ({ id: userId + '-' + (i + 1), at, reason: 'BOOKING_NO_SHOW' }))
-}
 function defaultSettings(): StaffDashboard['settings'] {
   return {
     version: 1,
@@ -247,7 +236,16 @@ function mat(
 export const demoPhoto =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABQAAAALQAQMAAAD1s08VAAAABlBMVEXb6v4dTtgrT+OHAAABbElEQVR42u3csQkAIAxFwey/tG5goUT8eK+1udYEUiVJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJim1cCBAQEBAQEBAQEBAQEBAQcB/YPhkABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEXD0e3+EEBAQEBAQEBAQEBAQEBAQEfBRoeAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGAJsDxAQEBAQEBAQEBAQEBAQUJIkSZL0Yf7FgICAgICAgICAgICAgICAgDbukiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiQprAkfvoq2d5rr2AAAAABJRU5ErkJggg=='
 
-export function seed(now: number): Database {
+export type SeedVariant =
+  | 'full'
+  | 'col-stake-lock'
+  | 'tech-overdue'
+  | 'tech-handover'
+  | 'admin-confirmed'
+  | 'user-suspended'
+  | 'user-banned'
+
+export function seed(now: number, variant: SeedVariant = 'full'): Database {
   const week = monday(now)
   const nextWeek = week + 7 * day
   const prevWeek = week - 7 * day
@@ -262,33 +260,26 @@ export function seed(now: number): Database {
       ...account('C01', 'Ahmad Faiz', 'COLLECTOR', 'ahmad.faiz@apu.edu.my', now - 120 * day, 2),
       status: 'ACTIVE',
       verified: true,
-      depositStakePts: 75,
-      opsPointsBalance: 160,
     },
     {
       ...account('C02', 'Farah Nabila', 'COLLECTOR', 'farah.nabila@apu.edu.my', now - 110 * day, 3),
       status: 'ACTIVE',
       verified: true,
-      depositStakePts: 0,
-      opsPointsBalance: 90,
     },
     {
       ...account('T01', 'Lim Wei Jie', 'TECHNICIAN', 'lim.weijie@apu.edu.my', now - 140 * day, 4),
       status: 'ACTIVE',
       verified: true,
-      opsPointsBalance: 440,
     },
     {
       ...account('T02', 'Nurul Aina', 'TECHNICIAN', 'nurul.aina@apu.edu.my', now - 2 * day, 5),
       status: 'INVITED',
       verified: false,
-      opsPointsBalance: 0,
     },
     {
       ...account('T03', 'Marcus Tan', 'TECHNICIAN', 'marcus.tan@apu.edu.my', now - 135 * day, 6),
       status: 'DEACTIVATED',
       verified: true,
-      opsPointsBalance: 35,
     },
     {
       ...account(
@@ -301,10 +292,6 @@ export function seed(now: number): Database {
       ),
       status: 'ACTIVE',
       verified: true,
-      strikeCount: 1,
-      strikes: strikeHistory('TP068419', [iso(now - 18 * day)]),
-      rewardPoints: 240,
-      ecoPoints: 360,
     },
     {
       ...account(
@@ -317,10 +304,6 @@ export function seed(now: number): Database {
       ),
       status: 'ACTIVE',
       verified: true,
-      strikeCount: 2,
-      strikes: strikeHistory('TP068420', [iso(now - 42 * day), iso(now - 14 * day)]),
-      rewardPoints: 185,
-      ecoPoints: 265,
     },
     {
       ...account(
@@ -331,16 +314,8 @@ export function seed(now: number): Database {
         now - 105 * day,
         9,
       ),
-      status: 'SUSPENDED',
+      status: 'ACTIVE',
       verified: true,
-      strikeCount: 3,
-      strikes: strikeHistory('TP068421', [
-        iso(now - 64 * day),
-        iso(now - 31 * day),
-        iso(now - 5 * day),
-      ]),
-      rewardPoints: 120,
-      ecoPoints: 200,
     },
     {
       ...account(
@@ -351,26 +326,11 @@ export function seed(now: number): Database {
         now - 150 * day,
         10,
       ),
-      status: 'BANNED',
+      status: 'ACTIVE',
       verified: true,
-      strikeCount: 5,
-      strikes: strikeHistory('TP068422', [
-        iso(now - 110 * day),
-        iso(now - 88 * day),
-        iso(now - 60 * day),
-        iso(now - 35 * day),
-        iso(now - 9 * day),
-      ]),
-      rewardPoints: 0,
-      ecoPoints: 120,
     },
   ]
 
-  for (const a of accounts) {
-    a.strikesPaused = a.status === 'SUSPENDED'
-    if (a.strikes.length && a.status === 'ACTIVE')
-      a.strikesExpireAt = iso(expiry(a.strikes[a.strikes.length - 1].at))
-  }
   const history = Array.from({ length: 9 }, (_, index) =>
     roster(prevWeek - index * 7 * day, true),
   ).flat()
@@ -378,27 +338,43 @@ export function seed(now: number): Database {
     s.status = 'COMPLETED'
     s.emptySlotsAtLock = 0
   }
-  const missed = history[1]
-  missed.status = 'TEMPORARILY_CLOSED'
-  missed.missed = true
-  const missedAt = iso(Date.parse(missed.start) - hour / 2)
+  // Two earlier partial rosters fund a partial payout and the following idle week's
+  // weekly miss. Both collectors are past grace with one recent completion each.
+  const opening = roster(week - 77 * day)
+  const idle = roster(week - 70 * day)
+  for (const slot of [...opening, ...idle]) {
+    slot.status = 'TEMPORARILY_CLOSED'
+    slot.emptySlotsAtLock = slot.week === opening[0].week ? 4 : 6
+  }
+  for (const [index, collector] of ['C01', 'C02'].entries()) {
+    opening[index].collectorId = collector
+    opening[index].status = 'COMPLETED'
+  }
+  function miss(slot: Slot) {
+    slot.status = 'TEMPORARILY_CLOSED'
+    slot.missed = true
+  }
+  // C01 replenishes 25 from the next Monday's 30. C02 misses all three
+  // already-claimed shifts last week, so has no new assignments this week.
+  miss(history[8 * 6 + 4])
+  for (const index of [1, 3, 5]) miss(history[index])
 
-  // This week: 6 slots (active/completed + 1 temporarily closed)
   const thisWeekSlots = roster(week, true)
   thisWeekSlots.forEach((s, idx) => {
     const startMs = Date.parse(s.start)
-    s.emptySlotsAtLock = 1
-    if (idx === 5) {
+    s.emptySlotsAtLock = 3
+    if (idx % 2) {
       s.collectorId = null
       s.status = 'TEMPORARILY_CLOSED'
       return
     }
-    if (idx === 4) {
-      s.collectorId = 'C01'
+    if (variant === 'col-stake-lock') {
+      miss(s)
+      return
     }
     if (startMs + 2 * hour <= now) s.status = 'COMPLETED'
     else if (startMs <= now) s.status = 'OPEN'
-    else if (startMs - now < 0.5 * hour) s.status = 'CONFIRMED'
+    else if (startMs - now <= 0.5 * hour) s.status = 'CONFIRMED'
     else s.status = 'CLAIMED'
   })
 
@@ -435,7 +411,7 @@ export function seed(now: number): Database {
       (s) => s.collectorId === collectorId && Date.parse(s.start) + hour === Date.parse(createdAt),
     )
     if (!slot) throw Error('Missing historical collection shift')
-    return slot.id
+    return slot
   }
 
   const fixtures: Omit<Item, keyof import('@/types').Settlement>[] = [
@@ -599,7 +575,7 @@ export function seed(now: number): Database {
       photo: demoPhoto,
       status: 'REUSED',
       handoverId: 'HND-189',
-      ownerTechId: 'T01',
+      ownerTechId: 'T03',
       initialWeightKg: 1.65,
       actualWeightKg: 1.65,
       slaDueAt: null,
@@ -677,7 +653,7 @@ export function seed(now: number): Database {
       actualWeightKg: 2.0,
       slaDueAt: null,
       dataWipeStatus: 'STORAGE_REMOVED',
-      tracks: [],
+      tracks: ['HARDWARE'],
       batchId: 'RB-005',
       activeRepairTrack: null,
       materials: mat(0.95, 0.55, 0.35, 0.15, 0, null),
@@ -774,7 +750,7 @@ export function seed(now: number): Database {
       actualWeightKg: 0.2,
       slaDueAt: null,
       dataWipeStatus: 'DATA_WIPED',
-      tracks: [],
+      tracks: ['HARDWARE'],
       batchId: null,
       activeRepairTrack: null,
       materials: mat(0.06, 0.03, 0.05, 0.06, 0, null),
@@ -820,7 +796,7 @@ export function seed(now: number): Database {
       status: 'INSPECTING',
       handoverId: 'HND-199',
       ownerTechId: 'T01',
-      initialWeightKg: 0.42,
+      initialWeightKg: null,
       actualWeightKg: null,
       slaDueAt: null,
       dataWipeStatus: 'EXEMPT',
@@ -907,27 +883,79 @@ export function seed(now: number): Database {
   ]
 
   const settings = defaultSettings()
-  const items: Item[] = fixtures.map((i) => {
-    if (i.ownerTechId && i.status !== 'HANDOVER_SUBMITTED')
+  const finalized = variant === 'admin-confirmed'
+  const handovers: Database['handovers'] = []
+  for (const i of fixtures) {
+    if ((variant === 'tech-handover' || finalized) && i.id === 'APC-000128') {
+      i.handoverId = 'HND-201'
+      i.ownerTechId = 'T01'
+      i.status = 'HANDOVER_SUBMITTED'
+    }
+    // Independent delayed receipts keep the two overdue clocks distinct without
+    // moving the already settled devices on HND-199.
+    if (variant === 'tech-overdue') {
+      if (i.id === 'APC-000118') i.handoverId = 'HND-202'
+      if (i.id === 'APC-000119') i.handoverId = 'HND-203'
+    }
+    const slot = visitSlot(i.createdAt, i.collectorId!)
+    slot.handoverRevision++
+    if (!i.handoverId) continue
+    let h = handovers.find((h) => h.id === i.handoverId)
+    if (!h) {
+      const submitted = Date.parse(i.createdAt) + hour
+      let confirmed: number | null = submitted + hour
+      if (i.handoverId === 'HND-201') confirmed = finalized ? now - hour : null
+      if (i.handoverId === 'HND-202') confirmed = now - (settings.normalHours + 4) * hour
+      if (i.handoverId === 'HND-203') confirmed = now - (settings.hazardHours + 36) * hour
+      h = {
+        id: i.handoverId,
+        slotId: slot.id,
+        collectorId: i.collectorId!,
+        assignedTechId: i.ownerTechId!,
+        status: confirmed === null ? 'AWAITING' : 'CONFIRMED',
+        submittedAt: iso(submitted),
+        confirmedAt: confirmed === null ? null : iso(confirmed),
+        items: [],
+      }
+      handovers.push(h)
+      slot.handoverRevision++
+    }
+    h.items.push(i.id)
+    if (h.confirmedAt)
       i.slaDueAt = iso(
-        Date.parse(i.createdAt) +
-          2 * hour +
+        Date.parse(h.confirmedAt) +
           (i.isHazardous ? settings.hazardHours : settings.normalHours) * hour,
       )
-    return { ...i, ...settlement(i, settings, iso(Date.parse(i.createdAt) + 3 * hour)) }
+  }
+  const items: Item[] = fixtures.map((i) => {
+    let closed = Date.parse(i.createdAt) + 3 * hour
+    if (finalized && !i.outcome) {
+      closed = now - hour / 2
+      i.actualWeightKg ??= i.isHazardous ? 0.35 : 1.25
+      i.initialWeightKg ??= i.actualWeightKg
+      if (i.dataWipeStatus === 'PENDING') i.dataWipeStatus = 'NO_STORAGE'
+      if (i.activeRepairTrack) i.tracks.push(i.activeRepairTrack)
+      i.activeRepairTrack = null
+      i.outcome = i.tracks.length ? 'BER_RECYCLE' : 'DIRECT_RECYCLE'
+      const batteries = i.isHazardous ? 25 : 0
+      i.materials = mat((units(i.actualWeightKg) - batteries) / 100, 0, 0, batteries / 100, 0)
+      i.status = 'AWAITING_BATCH'
+    }
+    if (finalized && i.status === 'AWAITING_BATCH') i.batchId ??= 'RB-006'
+    return { ...i, ...settlement(i, settings, iso(closed)) }
   })
   const db: Database = {
     registrations: {},
     emails: [],
     serial: 210,
     accounts,
-    slots: [...history, ...thisWeekSlots, ...nextWeekSlots],
+    slots: [...opening, ...idle, ...history, ...thisWeekSlots, ...nextWeekSlots],
     items,
     bookings: [],
     tickets: items.map((i) => ({
       id: i.ticketId,
       ticketCode: 'Q' + i.ticketId.slice(-3),
-      slotId: visitSlot(i.createdAt, i.collectorId!),
+      slotId: visitSlot(i.createdAt, i.collectorId!).id,
       visitor: i.donorUserId!,
       donorUserId: i.donorUserId,
       visitorType: 'WALK_IN',
@@ -939,38 +967,7 @@ export function seed(now: number): Database {
       remaining: 0,
       override: false,
     })),
-    handovers: [
-      {
-        id: 'HND-199',
-        slotId: visitSlot(iso(dec3), 'C01'),
-        collectorId: 'C01',
-        assignedTechId: 'T01',
-        submittedAt: iso(dec3 + hour),
-        confirmedAt: iso(dec3 + 2 * hour),
-        status: 'CONFIRMED',
-        items: ['APC-000114', 'APC-000115', 'APC-000118', 'APC-000119'],
-      },
-      {
-        id: 'HND-200',
-        slotId: visitSlot(iso(dec4), 'C01'),
-        collectorId: 'C01',
-        assignedTechId: 'T01',
-        submittedAt: iso(dec4 + hour),
-        confirmedAt: iso(dec4 + 2 * hour),
-        status: 'CONFIRMED',
-        items: ['APC-000122'],
-      },
-      {
-        id: 'HND-201',
-        slotId: visitSlot(iso(lastVisit), 'C01'),
-        collectorId: 'C01',
-        assignedTechId: 'T01',
-        submittedAt: iso(lastVisit + hour),
-        confirmedAt: null,
-        status: 'AWAITING',
-        items: ['APC-000126'],
-      },
-    ],
+    handovers,
     batches: [
       {
         revision: '',
@@ -1131,10 +1128,12 @@ export function seed(now: number): Database {
       {
         id: 'PAY-0001',
         userId: 'T03',
-        amount: 45,
+        amount: 5,
         status: 'PAID',
         at: iso(now - 30 * day),
       },
+      { id: 'PAY-0002', userId: 'C01', amount: 15, status: 'PAID', at: iso(week - 76 * day) },
+      { id: 'PAY-0003', userId: 'C02', amount: 24, status: 'PAID', at: iso(week - 76 * day) },
     ],
     auditLogs: [
       {
@@ -1152,50 +1151,6 @@ export function seed(now: number): Database {
         ref: nextWeekSlots[1].id,
         detail: 'Ahmad Faiz requested drop for Mon 15:00–17:00 MYT slot',
         at: iso(now - 18 * hour),
-      },
-      {
-        actor: 'T01',
-        id: 'LOG-1010',
-        action: 'WEIGHT_EDITED',
-        ref: 'APC-000111',
-        detail: 'Actual weight adjusted from 2.10 kg to 2.00 kg before batching',
-        at: iso(dec1 + 2.5 * hour),
-      },
-      {
-        actor: 'C01',
-        id: 'LOG-1009',
-        action: 'HANDOVER_SUBMITTED',
-        ref: 'HND-201',
-        detail: '1 item (APC-000126) submitted for technician intake confirmation',
-        at: iso(lastVisit + hour),
-      },
-      {
-        actor: 'SYSTEM',
-        id: 'LOG-1008',
-        action: 'NO_SHOW',
-        ref: missed.id,
-        beneficiary: 'C02',
-        delta: -25,
-        detail: 'Farah Nabila missed opening confirmation deadline · stake deducted',
-        at: missedAt,
-      },
-      {
-        actor: 'SYSTEM',
-        id: 'LOG-1007',
-        action: 'ACCOUNT_SUSPENDED',
-        ref: 'TP068421',
-        beneficiary: 'TP068421',
-        detail: 'Daniel Wong reached 3/5 strikes (no-show escalation); Eco-Points frozen',
-        at: iso(now - 5 * day),
-      },
-      {
-        actor: 'SYSTEM',
-        id: 'LOG-1006',
-        action: 'NO_SHOW',
-        ref: 'BKG-2026-042',
-        beneficiary: 'TP068421',
-        detail: 'Missed booked appointment at Atrium Booth A (strike 3 of 5)',
-        at: iso(now - 5 * day - 10 * 60_000),
       },
       {
         actor: 'A01',
@@ -1226,7 +1181,9 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-1',
-        kind: 'BATCH_PENDING_ADMIN', category: 'OPERATIONS', refId: 'RB-005',
+        kind: 'BATCH_PENDING_ADMIN',
+        category: 'OPERATIONS',
+        refId: 'RB-005',
         targetUrl: '/admin/batches',
         title: 'Recycling batch pending review',
         message:
@@ -1237,7 +1194,9 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-2',
-        kind: 'DROP_REQUESTED', category: 'SCHEDULE_COMPLIANCE', refId: nextWeekSlots[1].id,
+        kind: 'DROP_REQUESTED',
+        category: 'SCHEDULE_COMPLIANCE',
+        refId: nextWeekSlots[1].id,
         targetUrl: '/admin/schedule',
         title: 'Drop request submitted',
         message:
@@ -1248,47 +1207,21 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-3',
-        kind: 'SLA_RISK', category: 'OPERATIONS', refId: 'APC-000119',
+        kind: 'SLA_RISK',
+        category: 'OPERATIONS',
+        refId: 'APC-000119',
         targetUrl: '/admin/items',
         title: 'Hazardous item SLA overdue',
         message: 'Hazardous item SLA overdue · APC-000119 · Swollen Power Bank 20,000mAh',
         read: false,
-        at: iso(now - 24 * hour),
-      },
-      {
-        userId: 'A01',
-        id: 'N-4',
-        kind: 'STAKE_LOCKED', category: 'ACCOUNTS_REWARDS', refId: 'C02',
-        targetUrl: '/admin/accounts',
-        title: 'Collector stake locked',
-        message: 'Collector stake locked · Farah Nabila (0 pts) · Reset required before claiming',
-        read: false,
-        at: missedAt,
-      },
-      {
-        userId: 'A01',
-        id: 'N-5',
-        kind: 'ACCOUNT_SUSPENDED', category: 'ACCOUNTS_REWARDS', refId: 'TP068421',
-        targetUrl: '/admin/accounts',
-        title: 'Account suspended at 3/5 strikes',
-        message: 'Account suspended at 3/5 strikes · Daniel Wong (TP068421) · Eco-Points frozen',
-        read: true,
-        at: iso(now - 5 * day),
-      },
-      {
-        userId: 'A01',
-        id: 'N-6',
-        kind: 'VOUCHER_ISSUED', category: 'ACCOUNTS_REWARDS', refId: 'VCH-00482',
-        targetUrl: '/admin/rewards',
-        title: 'Digital voucher issued',
-        message: 'Digital voucher issued · VCH-00482 · Bookshop Voucher (Aisyah Rahman)',
-        read: true,
-        at: iso(now - 6 * day),
+        at: items.find((i) => i.id === 'APC-000119')!.slaDueAt!,
       },
       {
         userId: 'A01',
         id: 'N-7',
-        kind: 'BATCH_CONFIRMED', category: 'OPERATIONS', refId: 'RB-002',
+        kind: 'BATCH_CONFIRMED',
+        category: 'OPERATIONS',
+        refId: 'RB-002',
         targetUrl: '/admin/batches',
         title: 'Recycling batch confirmed',
         message: 'Recycling batch confirmed · RB-002 (12.40 kg) · RCP-RB-002',
@@ -1298,7 +1231,9 @@ export function seed(now: number): Database {
       {
         userId: 'A01',
         id: 'N-8',
-        kind: 'STAFF_INVITE_PENDING', category: 'ACCOUNTS_REWARDS', refId: 'T02',
+        kind: 'STAFF_INVITE_PENDING',
+        category: 'ACCOUNTS_REWARDS',
+        refId: 'T02',
         targetUrl: '/admin/accounts',
         title: 'Technician invitation pending',
         message: 'Technician invitation pending · Nurul Aina (T02) · Awaiting self-activation',
@@ -1308,23 +1243,15 @@ export function seed(now: number): Database {
       {
         userId: 'TP068419',
         id: 'N-9',
-        kind: 'POINTS_AWARDED', category: 'ACCOUNTS_REWARDS', refId: 'APC-000110',
+        kind: 'POINTS_AWARDED',
+        category: 'ACCOUNTS_REWARDS',
+        refId: 'APC-000110',
         targetUrl: '/campus/items',
         title: 'MacBook Air M1',
         message:
           'MacBook Air M1 (2020) earned you 34 Eco-Points and Reward Points · Repaired to Reuse',
         read: false,
-        at: iso(dec1 + 6 * hour),
-      },
-      {
-        userId: 'T01',
-        id: 'N-10',
-        kind: 'HANDOVER_AWAITING', category: 'OPERATIONS', refId: 'HND-201',
-        targetUrl: '/technician/handovers',
-        title: 'Handover awaiting intake',
-        message: 'Handover awaiting intake · HND-201 · 1 item from Ahmad Faiz',
-        read: false,
-        at: iso(lastVisit + hour),
+        at: iso(dec1 + 3 * hour),
       },
     ],
     settings,
@@ -1332,20 +1259,7 @@ export function seed(now: number): Database {
     tokens: { T02: { token: 'invite-nurul-2026', expires: iso(now - day) } },
     pendingPhotos: {},
     passkeyAttempts: {},
-    opsLedger: [
-      {
-        id: 'OPS-001',
-        userId: 'T03',
-        type: 'PAYOUT',
-        dimension: 'STAFF_OPS_POINTS',
-        debitAccount: 'STAFF_OPS_POINTS',
-        creditAccount: 'PAYOUT_DISBURSED',
-        amount: 45,
-        ref: 'PAY-0001',
-        note: 'Payout',
-        at: iso(now - 30 * day),
-      },
-    ],
+    opsLedger: [],
     resets: {},
     settled: [],
     operations: [],
@@ -1357,7 +1271,7 @@ export function seed(now: number): Database {
     id: 'VIS-109',
     number: 'Q109',
     ticketCode: 'Q109',
-    slotId: visitSlot(iso(nov), 'C01'),
+    slotId: visitSlot(iso(nov), 'C01').id,
     visitor: 'G-109',
     visitorType: 'GUEST',
     entrySource: 'QR_WALK_IN',
@@ -1368,79 +1282,30 @@ export function seed(now: number): Database {
     deadline: null,
     override: false,
   })
-  for (const i of items) {
-    if (!i.handoverId || db.handovers.some((h) => h.id === i.handoverId)) continue
-    db.handovers.push({
-      id: i.handoverId,
-      slotId: visitSlot(i.createdAt, i.collectorId!),
-      collectorId: i.collectorId!,
-      assignedTechId: i.ownerTechId!,
-      status: 'CONFIRMED',
-      submittedAt: iso(Date.parse(i.createdAt) + hour),
-      confirmedAt: iso(Date.parse(i.createdAt) + 2 * hour),
-      items: items.filter((x) => x.handoverId === i.handoverId).map((x) => x.id),
+  if (finalized) {
+    const ids = items.filter((i) => i.batchId === 'RB-006').map((i) => i.id)
+    const recycler = settings.recyclers[0]
+    const submittedAt = iso(now - hour / 4)
+    db.batches.push({
+      revision: '',
+      id: 'RB-006',
+      submittedAt,
+      techId: 'T01',
+      items: ids,
+      recyclerId: recycler.id,
+      ...batchTotals(items, ids, recycler),
+      handoverPhoto: demoPhoto,
+      status: 'PENDING_ADMIN',
+      receipt: { id: 'RCP-RB-006', stamp: 'PENDING_ADMIN', createdAt: submittedAt },
     })
+    for (const b of db.batches) b.status = b.receipt.stamp = 'CONFIRMED'
+    for (const i of items) if (i.status === 'AWAITING_BATCH') i.status = 'RECYCLED'
+    nextWeekSlots[1].status = 'CLAIMED'
+    delete nextWeekSlots[1].dropReason
   }
+  replaySeedHistory(db, now, variant)
   for (const b of db.batches) b.revision = batchRevision(b)
-  reconcileSettlements(db)
   return db
-}
-
-export function reconcileSettlements(db: Database) {
-  db.auditLogs = db.auditLogs.filter(
-    (l) =>
-      !['ECO_POINTS_AWARDED', 'OPS_POINTS_AWARDED', 'SLA_EVALUATED'].includes(l.action) ||
-      !l.ref.startsWith('APC-'),
-  )
-  db.opsLedger = db.opsLedger.filter((l) => l.type !== 'TECH_DISPOSITION')
-  for (const a of db.accounts) {
-    if (a.role === 'CAMPUS_USER') a.ecoPoints = a.rewardPoints = 0
-    if (a.id === 'T01') a.opsPointsBalance = 0
-  }
-  let serial = Math.max(0, ...db.auditLogs.map((l) => Number(l.id.slice(4))))
-  for (const i of db.items) {
-    if (!i.disposedAt) continue
-    const tech = db.accounts.find((a) => a.id === i.ownerTechId)!
-    const audit = (action: string, beneficiary: string, delta: number) =>
-      db.auditLogs.push({
-        id: 'LOG-' + ++serial,
-        actor: tech.id,
-        action,
-        ref: i.id,
-        detail: i.slaOutcome!,
-        beneficiary,
-        delta,
-        at: i.disposedAt!,
-      })
-    const donor = db.accounts.find((a) => a.id === i.donorUserId)
-    if (donor) {
-      donor.ecoPoints += i.settledEcoPoints
-      donor.rewardPoints += i.settledRewardPoints
-      audit('ECO_POINTS_AWARDED', donor.id, i.settledEcoPoints)
-    }
-    tech.opsPointsBalance += i.settledOpsPoints
-    audit(
-      i.slaOutcome === 'OVERDUE' ? 'SLA_EVALUATED' : 'OPS_POINTS_AWARDED',
-      tech.id,
-      i.settledOpsPoints,
-    )
-    if (i.settledOpsPoints)
-      db.opsLedger.push({
-        id: 'OPS-' + i.id,
-        userId: tech.id,
-        type: 'TECH_DISPOSITION',
-        dimension: 'STAFF_OPS_POINTS',
-        debitAccount: 'SYSTEM_OPS_POOL',
-        creditAccount: 'STAFF_OPS_POINTS',
-        amount: i.settledOpsPoints,
-        ref: i.id,
-        note: i.outcome!,
-        at: i.disposedAt,
-      })
-  }
-  for (const v of db.vouchers) db.accounts.find((a) => a.id === v.userId)!.rewardPoints -= v.cost
-  db.auditLogs.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  db.opsLedger.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
 export function setDemoMode(enabled: boolean) {
@@ -1468,12 +1333,6 @@ export function resetDemoDb() {
   localStorage.setItem(DEMO_MODE_KEY, 'true')
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(seed(Date.now())))
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
-}
-
-export function ledgerDimension(type: StaffDashboard['opsLedger'][number]['type']) {
-  return ['STAKE_TOP_UP', 'STAKE_RESET', 'NO_SHOW_PENALTY'].includes(type)
-    ? ('DEPOSIT_STAKE_PTS' as const)
-    : ('STAFF_OPS_POINTS' as const)
 }
 
 export function loadDb(now: number): Database {

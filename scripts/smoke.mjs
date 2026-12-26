@@ -1,5 +1,6 @@
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
+import { checkAwards, checkOracle, checkSeed } from './seed-checks.mjs'
 const mode = process.env.VITE_DATA_MODE ?? 'mock'
 const server = await createServer({
   define: { 'import.meta.env.VITE_DATA_MODE': JSON.stringify(mode) },
@@ -225,13 +226,17 @@ try {
   } else {
     const {
       emptySeed,
+      account,
+      batchRevision,
       seed,
       activeDbKey,
       dbKey,
       demoPhoto: photo,
       expiry,
     } = await server.ssrLoadModule('/src/data/mockDb.ts')
-    const { hour, day, iso, claimLimit } = await server.ssrLoadModule('/src/lib/format.ts')
+    const format = await server.ssrLoadModule('/src/lib/format.ts')
+    const { hour, day, iso, claimLimit } = format
+    const reporting = await server.ssrLoadModule('/src/lib/reporting.ts')
     const { getRoleScenarios } = await server.ssrLoadModule('/src/data/demoScenarios.ts')
     const { auth, collector: c, campus: u, guest: g, admin: a, tech: t, staff, shared } = api
     const get = shared.dashboard,
@@ -327,11 +332,21 @@ try {
       assert.equal((await get()).me.strikeCount, 1)
       await fail(book())
     })
-    async function priority() {
-      setup(user, mon - 2 * hour)
+    async function priority(withThird = false) {
+      const db = setup(user, mon - 2 * hour)
+      if (withThird) {
+        db.accounts.push(
+          account('TP070001', 'Third donor', 'CAMPUS_USER', 'third@mail.apu.edu.my', clock, 8),
+        )
+        save(db)
+      }
       await book()
       actor(other)
       await book()
+      if (withThird) {
+        actor('TP070001')
+        await book()
+      }
       actor('C01')
       clock = start - hour
       await c.confirmOpening(slot)
@@ -341,7 +356,76 @@ try {
       await g.join({ code })
       localStorage.removeItem(dbKey + '.guest')
       await g.join({ code })
+      if (withThird) {
+        localStorage.removeItem(dbKey + '.guest')
+        await g.join({ code })
+      }
     }
+    await test('D06–D08 five bookings, paused call and mixed declarations', async () => {
+      const db = setup(user, mon - 2 * hour)
+      for (let i = 1; i <= 3; i++) {
+        const id = 'TP07000' + i
+        db.accounts.push(
+          account(id, 'Donor ' + i, 'CAMPUS_USER', id + '@mail.apu.edu.my', clock, 7 + i),
+        )
+      }
+      save(db)
+      const donors = db.accounts.filter((a) => a.role === 'CAMPUS_USER')
+      for (const [i, donor] of donors.entries()) {
+        actor(donor.id)
+        const b = await u.book({
+          slotId: slot.id,
+          items: Array(i + 1).fill(device),
+          ownershipConfirmed: true,
+        })
+        assert.equal(b.number, 'B00' + (i + 1))
+        assert.equal(b.items.length, i + 1)
+      }
+      actor('C01')
+      clock = start - hour
+      await c.confirmOpening(slot)
+      assert.equal(read().slots[0].status, 'CONFIRMED')
+      clock = start
+      await c.open(slot)
+      await next()
+      clock += 43000
+      await c.pause(slot)
+      const paused = read()
+      assert.equal(paused.slots[0].status, 'PAUSED')
+      assert.deepEqual(
+        paused.tickets.map((t) => t.number),
+        ['B001', 'B002', 'B003', 'B004', 'B005'],
+      )
+      assert.equal(paused.tickets[0].remaining, 17000)
+      assert.equal(paused.tickets[0].deadline, null)
+      clock += 60000
+      await c.resume(slot)
+      assert.equal(read().tickets[0].deadline, clock + 17000)
+      for (const [index, ticket] of paused.tickets.entries()) {
+        const { id } = ticket
+        await c.serve({ id })
+        for (const [j, dec] of paused.bookings[index].items.entries()) {
+          const input = { id, declaration: dec.id, expectedVersion: 0 }
+          if (index === 4 && j === 0) await c.accept({ ...input, device })
+          else if (index === 4 && j === 1) await c.reject({ ...input, ...rejection })
+          else await c.missing(input)
+          if (index === 4 && j === 2) {
+            const state = read()
+            const rows = state.bookings[index].items
+            assert.deepEqual(
+              rows.map((i) => i.status),
+              ['ACCEPTED', 'REJECTED', 'MISSING', 'PENDING', 'PENDING'],
+            )
+            assert.equal(rows[0].itemId, state.items[0].id)
+            assert.equal(rows[1].rejectionId, state.rejections[0].id)
+            await fail(c.completeVisitAndCallNext({ id }))
+          }
+        }
+        assert.equal(read().tickets[index].status, 'SERVING')
+        await c.completeVisitAndCallNext({ id })
+      }
+      assert.ok(read().bookings.every((b) => b.status === 'COMPLETED'))
+    })
     await test('Priority rotation behind N1, anonymous board', async () => {
       await priority()
       await skip()
@@ -354,6 +438,24 @@ try {
       actor(user)
       assert.equal((await get()).tickets.length, 1)
       assert.equal((await get()).queueBoard.position, 2)
+    })
+    await test('D07 completed P1 stays out of the skipped P2/P3 rotation', async () => {
+      await priority(true)
+      const first = await next()
+      await c.serve(first)
+      await c.missing({ ...first, declaration: 'DEC-001', expectedVersion: 0 })
+      await c.completeVisitAndCallNext(first)
+      clock += 60000
+      await c.skip({ id: read().tickets.find((t) => t.status === 'CALLED').id })
+      await skip()
+      assert.equal(read().tickets[0].status, 'COMPLETED')
+      assert.deepEqual((await g.ticket()).queueBoard.upNext, [
+        'Q001',
+        'B002',
+        'B003',
+        'Q002',
+        'Q003',
+      ])
     })
     await test('Priority third skip and normal opt-in', async () => {
       await priority()
@@ -430,7 +532,8 @@ try {
     await test('5 combined submissions, rejection privacy and direct override', async () => {
       setup()
       let x = await direct()
-      for (let j = 0; j < 4; j++) await c.accept({ ...x, device, expectedVersion: j })
+      for (let j = 0; j < 3; j++) await c.accept({ ...x, device, expectedVersion: j })
+      await c.reject({ ...x, ...rejection, expectedVersion: 3 })
       await c.reject({ ...x, ...rejection, expectedVersion: 4 })
       assert.equal(read().tickets[0].status, 'SERVING')
       await fail(c.accept({ ...x, device, expectedVersion: 5 }))
@@ -439,10 +542,29 @@ try {
       actor(other)
       assert.equal((await get()).rejections.length, 0)
       actor(user)
-      assert.equal((await get()).rejections.length, 1)
+      assert.equal((await get()).rejections.length, 2)
       actor('C01')
       x = await direct('', true)
-      for (let j = 0; j < 6; j++) await c.reject({ ...x, ...rejection, expectedVersion: j })
+      const reasons = [
+        'Household plastic / packaging',
+        'Cardboard / paper box',
+        'General household trash',
+        'Non-electronic glass / metal',
+        'Liquid / chemical container',
+        'Other non-e-waste',
+      ]
+      for (const [expectedVersion, reason] of reasons.entries())
+        await c.reject({ ...x, ...rejection, reason, expectedVersion })
+      const rows = read().rejections.filter((r) => r.ticketId === x.id)
+      assert.deepEqual(rows.map((r) => r.reason).sort(), reasons.sort())
+      assert.ok(
+        rows.every(
+          (r) =>
+            r.photo &&
+            r.donorUserId === null &&
+            read().auditLogs.some((l) => l.action === 'COL-15' && l.ref === r.id),
+        ),
+      )
       await c.finish(x)
     })
     await test('Q001 reused in another slot, distinct visit keys', async () => {
@@ -507,8 +629,50 @@ try {
       const h = await hand(1)
       assert.equal(h.assignedTechId, 'T02')
       await c.cancelHandover(h)
+      const cancelled = read()
+      assert.equal(cancelled.handovers.find((row) => row.id === h.id).status, 'CANCELLED')
+      for (const id of h.items) {
+        const row = cancelled.items.find((i) => i.id === id)
+        assert.deepEqual(
+          [row.status, row.handoverId, row.ownerTechId, row.slaDueAt],
+          ['RECEIVED', null, null, null],
+        )
+      }
       actor('T02')
       await fail(t.receive(review(h)))
+    })
+    await test('D01 stakes 75/50/25/0, reset floor and completion of an existing claim', async () => {
+      const db = setup('C01', start - hour)
+      // Two shifts in this week, then one missed and one already claimed next week.
+      for (const s of db.slots.slice(6, 8))
+        Object.assign(s, { collectorId: 'C01', status: 'CLAIMED' })
+      save(db)
+      const reset = { id: 'C01', action: 'RESET_STAKE', reason: 'Attendance reviewed' }
+      for (const [n, s] of [null, slot, second, db.slots[6]].entries()) {
+        if (s) clock = Date.parse(s.start) - hour / 2
+        const { me } = await get()
+        assert.equal(me.depositStakePts, 75 - 25 * n)
+        assert.equal(claimLimit(me.depositStakePts), 3 - n)
+        if (n === 2) {
+          actor('A01')
+          await fail(a.account(reset))
+          actor('C01')
+        }
+      }
+      const locked = read()
+      const duty = db.slots[7]
+      clock = Date.parse(duty.start) - hour
+      await c.confirmOpening(duty)
+      clock += hour
+      await c.open(duty)
+      clock += 2 * hour
+      assert.equal((await get()).me.depositStakePts, 30)
+      save(locked)
+      clock = Date.parse(db.slots[6].start) - hour / 2
+      actor('A01')
+      await a.account(reset)
+      assert.equal(read().accounts.find((a) => a.id === 'C01').depositStakePts, 75)
+      assert.equal(read().opsLedger[0].type, 'STAKE_RESET')
     })
     await test('Stake replenishment before balance + fixed claim limit', async () => {
       const db = setup()
@@ -549,17 +713,34 @@ try {
         assert.ok(d.notifications.length)
         for (const event of ['NO_SHOW', 'BOOTH_AUTO_CLOSED'])
           assert.ok(d.auditLogs.some((l) => l.action === event))
-        assert.equal(read().emails[0].purpose, 'URGENT_BOOTH_CLOSURE')
+        const mail = read().emails[0]
+        assert.equal(mail.purpose, 'URGENT_BOOTH_CLOSURE')
+        assert.ok(
+          read().notifications.some(
+            (n) => n.kind === mail.purpose && n.refId === mail.ref && n.at === mail.at,
+          ),
+        )
         actor(user)
         assert.equal((await get()).me.strikeCount, 0)
       }
     })
     await test('Weekly miss requires all five conditions and settles once', async () => {
-      for (const except of ['none', 'full', 'young', 'missed', 'worked', 'prior']) {
+      for (const except of [
+        'none',
+        'full',
+        'young',
+        '27 days',
+        'missed',
+        'worked',
+        'prior',
+        'two prior',
+      ]) {
         const db = setup()
         clock = mon + 7 * day - 60000
         const col = db.accounts.find((x) => x.id === 'C01')
-        col.createdAt = iso(clock - 28 * day + (except === 'young' ? 1 : 0))
+        col.createdAt = iso(
+          clock - 28 * day + (except === 'young' ? 1 : except === '27 days' ? day : 0),
+        )
         col.opsPointsBalance = 15
         db.slots = db.slots.slice(0, 1)
         Object.assign(slot, {
@@ -567,18 +748,23 @@ try {
           status: except === 'worked' ? 'COMPLETED' : 'TEMPORARILY_CLOSED',
           missed: except === 'missed',
         })
-        if (except === 'prior')
-          for (let j = 1; j <= 3; j++)
+        if (except === 'prior' || except === 'two prior')
+          for (let j = 1; j <= (except === 'prior' ? 3 : 2); j++)
             db.slots.push({
               ...slot,
               id: 'past' + j,
               status: 'COMPLETED',
               week: iso(mon - j * 7 * day),
+              start: iso(start - j * 7 * day),
               emptySlotsAtLock: 0,
             })
         save(db)
         await get()
-        assert.equal((await get()).me.opsPointsBalance, except === 'none' ? 5 : 15, except)
+        assert.equal(
+          (await get()).me.opsPointsBalance,
+          ['none', 'two prior'].includes(except) ? 5 : 15,
+          except,
+        )
       }
     })
     await test('Strikes 3/4 freeze, mandatory note, fifth permanent ban', async () => {
@@ -612,7 +798,21 @@ try {
         const cmd = { id: user, action: 'UNSUSPEND' }
         await fail(a.account({ ...cmd, reason: ' ' }), 422)
         await a.account({ ...cmd, reason: 'Reviewed' })
-        assert.equal((await login(user)).strikesExpireAt, iso(expiry(iso(clock))))
+        const restored = await login(user)
+        assert.equal(restored.strikesExpireAt, iso(expiry(iso(clock))))
+        assert.deepEqual(
+          [restored.status, restored.strikeCount, restored.strikesPaused],
+          ['ACTIVE', n, false],
+        )
+        assert.ok(
+          read().auditLogs.some(
+            (l) =>
+              l.action === 'ACCOUNT_UNSUSPENDED' &&
+              l.ref === user &&
+              l.at === iso(clock) &&
+              l.detail === 'Reviewed',
+          ),
+        )
         clock += 300000
       }
       clock += 365 * day
@@ -649,7 +849,8 @@ try {
       const x = await receive()
       await t.weigh({ ...x, kg: 1.25 })
       await t.repair({ ...x, track: 'SOFTWARE' })
-      clock += 120 * hour + 1
+      assert.equal(read().items[0].activeRepairTrack, 'SOFTWARE')
+      clock += 120 * hour + 1000
       await t.close({ ...x, ...reuse })
       await fail(t.close({ ...x, ...reuse }))
       const d = await get()
@@ -668,7 +869,8 @@ try {
       const d = await get()
       assert.equal(d.me.opsPointsBalance, 5)
       assert.equal(d.items[0].settledEcoPoints, 0)
-      assert.ok(!read().auditLogs.some((l) => l.action === 'ECO_POINTS_AWARDED'))
+      assert.equal(read().items[0].donorUserId, null)
+      checkAwards(read(), read().items[0])
     })
     await test('RM 12.50, no rounding or overdraft', async () => {
       const db = setup()
@@ -748,12 +950,85 @@ try {
       const activate = (token) =>
         auth.activate({ email: inv.email, password: 'password123', token })
       await fail(activate(first.demoToken), 403)
+      clock += 23 * hour
+      const invited = read()
+      assert.equal(Date.parse(invited.tokens[admin.id].expires), clock + hour)
       await activate(latest.demoToken)
+      const reset = await auth.recover({ email: ch.email })
+      const resetInput = { email: ch.email, token: reset.demoToken, password: 'updated123' }
+      await auth.resetPassword(resetInput)
+      await fail(auth.resetPassword(resetInput), 403)
+      save(invited)
+      clock += hour
+      await fail(activate(latest.demoToken), 403)
       await auth.recover({ email: ch.email })
       assert.deepEqual(
         read().emails.map((x) => x.purpose),
         ['SIGNUP_VERIFICATION', 'STAFF_INVITE', 'STAFF_INVITE', 'PASSWORD_RESET'],
       )
+    })
+    await test('D01–D03, D13 full seed, all role presets, reset and MYT 2026 PDF oracle', async () => {
+      setup('A01', mon + 5 * day + 12 * hour)
+      const base = seed(clock)
+      checkOracle(base, reporting)
+      assert.deepEqual(
+        base.opsLedger
+          .filter((l) => l.type === 'WEEKLY_MISS')
+          .map((l) => l.amount)
+          .sort((a, b) => a - b),
+        [6, 10],
+      )
+      const top = base.opsLedger.find((l) => l.type === 'STAKE_TOP_UP' && l.amount === 25)
+      assert.ok(
+        base.opsLedger.some(
+          (l) => l.type === 'SHIFT_REWARD' && l.ref === top.ref && l.amount === 5,
+        ),
+      )
+      const noShow = base.auditLogs.find((l) => l.id === 'LOG-1006')
+      assert.equal(noShow.ref, 'BKG-2026-042')
+      assert.ok(
+        base.bookings.some(
+          (b) => b.id === noShow.ref && b.status === 'NO_SHOW' && b.visitor === noShow.beneficiary,
+        ),
+      )
+      assert.equal(
+        base.notifications.find((n) => n.id === 'N-6').at,
+        base.vouchers.find((v) => v.id === 'VCH-00482').redeemedAt,
+      )
+      for (const role of ['ADMIN', 'COLLECTOR', 'TECHNICIAN', 'CAMPUS_USER']) {
+        for (const preset of getRoleScenarios(role)) {
+          preset.apply()
+          const db = read()
+          checkSeed(db, { ...format, batchRevision })
+          if (preset.id.endsWith('-empty')) assert.equal(db.items.length, 0)
+          else if (preset.id !== 'admin-confirmed') checkOracle(db, reporting)
+          if (preset.id === 'col-stake-lock')
+            assert.equal(db.accounts.find((a) => a.id === 'C01').depositStakePts, 0)
+          if (preset.id === 'tech-handover')
+            assert.deepEqual(db.handovers.find((h) => h.id === 'HND-201').items, [
+              'APC-000126',
+              'APC-000128',
+            ])
+          if (preset.id === 'tech-overdue')
+            for (const [id, hours] of [
+              ['APC-000119', 36],
+              ['APC-000118', 4],
+            ])
+              assert.equal(db.items.find((i) => i.id === id).slaDueAt, iso(clock - hours * hour))
+        }
+      }
+      getRoleScenarios('ADMIN')
+        .find((p) => p.id === 'admin-full')
+        .apply()
+      assert.deepEqual(read(), JSON.parse(JSON.stringify(base)))
+      for (const identity of ['C01', 'T03', 'A01', 'T01'])
+        await auth.login({ identity, password: 'password123' })
+      assert.deepEqual(read().opsLedger, base.opsLedger)
+      const id = 'APC-000119'
+      const before = read().items.find((i) => i.id === id)
+      assert.deepEqual([before.initialWeightKg, before.actualWeightKg], [null, null])
+      await t.weigh({ id, kg: 0.42 })
+      assert.ok(!read().auditLogs.some((l) => l.action === 'WEIGHT_EDITED' && l.ref === id))
     })
     await test('Seed and finalized scenario referential integrity', async () => {
       setup()
@@ -822,12 +1097,7 @@ try {
                   (b) => b.id === i.batchId && b.status === 'CONFIRMED' && b.items.includes(i.id),
                 ),
             )
-          if (i.slaEvaluated)
-            assert.equal(
-              db.auditLogs.filter((l) => l.ref === i.id && l.action === 'ECO_POINTS_AWARDED')
-                .length,
-              1,
-            )
+          if (i.slaEvaluated) checkAwards(db, i)
         }
       }
     })
@@ -1099,22 +1369,62 @@ try {
         await fail(deactivate(id))
       }
     })
-    await test('Deactivated staff cash out then read history only', async () => {
-      for (const id of ['C02', 'T02']) {
-        const db = setup('A01')
-        db.accounts.find((a) => a.id === id).opsPointsBalance = 2
-        save(db)
-        await deactivate(id)
-        await login(id)
+    await test('D04 deactivated Collector with 12.50 and Technician after final payout', async () => {
+      const item = await receive('')
+      await t.weigh({ ...item, kg: 1 })
+      await t.close({ ...item, ...reuse })
+      clock += 2 * hour
+      actor('C01')
+      assert.equal((await get()).me.opsPointsBalance, 30)
+      await staff.payout({ idempotencyKey: 'partial', amount: 17.5 })
+      // Resolve the remaining claimed duty before offboarding.
+      clock = Date.parse(second.start) - hour / 2
+      actor('A01')
+      await deactivate('C01')
+      await deactivate('T01')
+      for (const [id, amount] of [
+        ['C01', 12.5],
+        ['T01', 5],
+      ]) {
+        const me = await login(id)
+        assert.equal(me.status, 'DEACTIVATED')
+        assert.equal(me.opsPointsBalance, amount)
         await fail(shared.uploadEvidence(new Blob()), 403)
-        await fail(id === 'C02' ? c.claim(slot) : t.receive(slot), 403)
-        await staff.payout({ idempotencyKey: crypto.randomUUID(), amount: 2 })
-        await fail(staff.payout({ idempotencyKey: crypto.randomUUID(), amount: 1 }), 422)
+        await fail(id === 'C01' ? c.claim(slot) : t.receive(slot), 403)
+        await staff.payout({ idempotencyKey: 'final-' + id, amount })
+        await fail(staff.payout({ idempotencyKey: 'excess-' + id, amount: 1 }), 422)
         const d = await get()
-        assert.equal(d.payouts.length, 1)
+        assert.equal(d.me.opsPointsBalance, 0)
+        assert.equal(d.payouts.length, id === 'T01' ? 1 : 2)
         assert.deepEqual(d.slots, [])
         assert.deepEqual(d.items, [])
       }
+    })
+    await test('D12 pending edit evidence stays with each Collector across shifts', async () => {
+      const db = setup()
+      second.collectorId = 'C02'
+      save(db)
+      async function capture() {
+        const visit = await direct('')
+        const item = await c.accept({ ...visit, device, expectedVersion: 0 })
+        await c.finish(visit)
+        const formId = item.id
+        await c.uploadPendingPhoto({ formId, photo, expectedVersion: 0 })
+        return formId
+      }
+      const firstId = await capture()
+      clock = Date.parse(second.start) - hour
+      actor('C02')
+      await c.confirmOpening(second)
+      clock += hour
+      await c.open(second)
+      const secondId = await capture()
+      await fail(c.getPendingPhoto({ formId: firstId }))
+      await c.edit({ id: secondId, device, reason: 'Evidence replaced', expectedVersion: 1 })
+      const rows = read().pendingPhotos
+      assert.equal(rows['C01:' + firstId].url, photo)
+      assert.equal(rows['C02:' + secondId].url, null)
+      assert.equal(rows['C02:' + secondId].version, 2)
     })
     await test('Evidence signatures, size, permissions and stale concurrent edits', async () => {
       setup()
@@ -1189,6 +1499,131 @@ try {
       actor('T02')
       assert.equal((await get()).items[0].slaDueAt, iso(clock + 11 * hour))
     })
+    await test('D09 healthy paired SLA clocks and hazardous material note bounds', async () => {
+      setup()
+      const visit = await direct('')
+      const normal = await c.accept({ ...visit, device, expectedVersion: 0 })
+      const hazard = await c.accept({
+        ...visit,
+        device: { ...device, category: 'Battery / Powerbank', isHazardous: true },
+        expectedVersion: 1,
+      })
+      assert.equal(hazard.dataWipeStatus, 'EXEMPT')
+      const h = await c.handover(handoverInput([normal.id, hazard.id]))
+      actor(h.assignedTechId)
+      await t.receive(review(h))
+      assert.deepEqual(
+        read().items.map((i) => i.slaDueAt),
+        [iso(clock + 120 * hour), iso(clock + 72 * hour)],
+      )
+      await t.weigh({ id: hazard.id, kg: 1.25 })
+      await fail(t.repair({ id: hazard.id, track: 'HARDWARE' }))
+      const close = (otherNote) =>
+        t.close({
+          id: hazard.id,
+          recycle: true,
+          wipe: 'EXEMPT',
+          materials: { ...mat, metalsKg: 0, batteriesKg: 1, otherNote },
+        })
+      await fail(close('x'.repeat(121)), 422)
+      await close('x'.repeat(120))
+      const ready = read().items[1]
+      assert.equal(ready.status, 'AWAITING_BATCH')
+      assert.deepEqual(ready.tracks, [])
+      checkAwards(read(), ready)
+    })
+    await test('D10 soft deletion leaves the confirmed REC-002 snapshot and report intact', async () => {
+      setup('A01', mon + 5 * day)
+      const db = seed(clock)
+      save(db)
+      const historical = db.batches.find((b) => b.id === 'RB-002')
+      const settings = structuredClone(db.settings)
+      const recycler = settings.recyclers.find((r) => r.id === 'REC-002')
+      recycler.name = 'Former recycler'
+      recycler.isActive = false
+      await a.settings({ settings })
+      assert.deepEqual(
+        read().batches.find((b) => b.id === 'RB-002'),
+        historical,
+      )
+      checkOracle(read(), reporting)
+      actor('T01')
+      await fail(
+        t.batch({
+          ...batchInput(['APC-000113']),
+          recyclerId: recycler.id,
+          recyclerName: recycler.name,
+        }),
+      )
+      actor('A01')
+      const invite = await a.account({ id: 'T02', action: 'RESEND_INVITE' })
+      await auth.activate({ email: invite.email, token: invite.demoToken, password: 'password123' })
+      actor('A01')
+      await transfer(['APC-000113', 'APC-000122'])
+      actor('T02')
+      const secondBatch = await t.batch(batchInput(['APC-000113']))
+      assert.equal(secondBatch.techId, 'T02')
+      const after = read()
+      assert.equal(after.items.find((i) => i.id === 'APC-000122').slaDueAt, iso(clock + 120 * hour))
+      assert.deepEqual(after.opsLedger, db.opsLedger)
+      checkOracle(after, reporting)
+    })
+    await test('D11 earned tier boundaries, unavailable rewards, last unit and expiry', async () => {
+      const { getTierLabel } = await server.ssrLoadModule('/src/data/tiers.ts')
+      for (const [target, tier] of [
+        [499, 'Starter'],
+        [500, 'Bronze'],
+        [999, 'Bronze'],
+        [1000, 'Silver'],
+        [2999, 'Silver'],
+        [3000, 'Gold'],
+      ]) {
+        const item = await receive()
+        await t.weigh({ ...item, kg: Math.round((target * 100) / 30) / 100 })
+        await t.close({ ...item, ...reuse })
+        actor(user)
+        const { me } = await get()
+        assert.equal(me.ecoPoints, target)
+        assert.equal(getTierLabel(me.ecoPoints), tier)
+      }
+      actor('A01')
+      const reward = {
+        id: '',
+        version: 0,
+        name: 'Test pass',
+        category: 'Workshop Pass',
+        cost: 10,
+        validityDays: 1,
+      }
+      for (const [stock, isActive] of [
+        [0, true],
+        [1, false],
+        [1, true],
+      ])
+        await a.saveReward({ reward: { ...reward, stock, isActive } })
+      actor(user)
+      const redeem = (r, key) =>
+        u.redeem({
+          id: r.id,
+          expectedVersion: r.version,
+          expectedCost: r.cost,
+          idempotencyKey: key,
+        })
+      const [empty, inactive, last] = read().rewards
+      await fail(redeem(empty, 'empty'))
+      await fail(redeem(inactive, 'inactive'))
+      const results = await Promise.allSettled([redeem(last, 'first'), redeem(last, 'second')])
+      assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
+      const state = read()
+      assert.equal(state.vouchers.length, 1)
+      assert.equal(state.vouchers[0].status, 'ACTIVE')
+      assert.equal(state.rewards[2].stock, 0)
+      clock += day
+      const d = await get()
+      assert.equal(d.vouchers[0].status, 'EXPIRED')
+      assert.equal(d.me.rewardPoints, 2990)
+      assert.equal(getTierLabel(d.me.ecoPoints), 'Gold')
+    })
     await test('Edited Eco rates apply only to later dispositions', async () => {
       setup()
       const x = await direct()
@@ -1260,6 +1695,12 @@ try {
       actor('A01')
       await a.account({ id: user, action: 'BAN', reason: 'reviewed', passkey: 'APCycle-Demo-2026' })
       const db = read()
+      assert.equal(db.accounts.find((a) => a.id === user).status, 'BANNED')
+      assert.ok(
+        db.auditLogs.some(
+          (l) => l.action === 'ACCOUNT_BANNED' && l.ref === user && l.actor === 'A01',
+        ),
+      )
       assert.equal(db.bookings[0].status, 'CANCELLED')
       assert.equal(db.tickets[0].status, 'LEFT')
       assert.equal(db.accounts.find((a) => a.id === user).strikeCount, 0)
@@ -1566,14 +2007,24 @@ try {
     })
     await test('U02 expiry preserves reasons and next strike starts from one', async () => {
       const db = setup()
+      const monthEnd = Date.parse('2026-08-31T12:00:00+08:00')
+      assert.equal(expiry(iso(monthEnd)), Date.parse('2027-02-28T12:00:00+08:00'))
       const donor = db.accounts.find((a) => a.id === user)
       const history = [1, 2].map((n) => ({
         id: String(n),
         reason: 'LATE_CANCELLATION',
         at: iso(clock - 185 * day),
       }))
-      Object.assign(donor, { strikes: history, strikeCount: 2, strikesExpireAt: offset(clock) })
+      Object.assign(donor, {
+        strikes: history,
+        strikeCount: 2,
+        strikesExpireAt: offset(clock + 1000),
+      })
       save(db)
+      actor(user)
+      assert.equal((await get()).me.strikeCount, 2)
+      clock += 1000
+      actor('C01')
       const { code } = await get()
       actor(user)
       assert.equal((await get()).me.strikeCount, 0)
@@ -1599,7 +2050,10 @@ try {
       for (const l of legacy.opsLedger) delete l.dimension
       save(legacy)
       const d = await get()
-      assert.ok(d.opsLedger.every((l) => l.dimension === 'STAFF_OPS_POINTS'))
+      for (const l of d.opsLedger) {
+        const stake = ['NO_SHOW_PENALTY', 'STAKE_TOP_UP', 'STAKE_RESET'].includes(l.type)
+        assert.equal(l.dimension, stake ? 'DEPOSIT_STAKE_PTS' : 'STAFF_OPS_POINTS')
+      }
       assert.ok(d.rewards.every((r) => r.version === 1))
       const b = d.batches.find((row) => row.status === 'PENDING_ADMIN')
       assert.ok(b.revision)

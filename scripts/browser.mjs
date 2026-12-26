@@ -502,7 +502,8 @@ async function openTab(ctx, config, seed, user, time) {
     ({ key, dbKey, seed, user }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(seed))
       if (user) sessionStorage.setItem(dbKey, user)
-      else localStorage.setItem(dbKey + '.guest', seed.tickets[0].visitor)
+      else if (!localStorage.getItem(dbKey + '.guest'))
+        localStorage.setItem(dbKey + '.guest', seed.tickets[0].visitor)
     },
     { ...config, seed, user },
   )
@@ -639,9 +640,11 @@ async function terminalPopups(ctx, { visitDb, booking, serving, start }, config)
         visitorType: 'GUEST',
         bookingId: undefined,
         donorUserId: null,
-        status: 'EVICTED',
-        skips: 1,
-        cooldownUntil: new Date(start + 300000).toISOString(),
+        entrySource: 'QR_WALK_IN',
+        status: 'CALLED',
+        skips: 0,
+        deadline: start + 60000,
+        remaining: 60000,
         ticketCode: 'Q001',
         number: 'Q001',
       })
@@ -654,20 +657,67 @@ async function terminalPopups(ctx, { visitDb, booking, serving, start }, config)
     const enter = () => (guest ? action(tab, /Join as a Guest/i) : menu(tab, 'Live Queue'))
     const dismiss = guest ? 'Dismiss' : 'Not Now'
     const popup = tab.getByRole('button', { name: dismiss, exact: true })
-    await enter()
+    const evicted = tab.getByRole('alert').filter({ hasText: 'Ticket Q001 was evicted' })
+    const assertGuestTicket = async () => {
+      assert.equal(new URL(tab.url()).searchParams.get('view'), 'ticket')
+      await evicted.waitFor()
+      await tab.getByText('Guest ticket skipped (1/1)', { exact: true }).waitFor()
+      assert.equal(
+        await tab.evaluate(async (path) => {
+          const { api } = await import(path)
+          return (await api.guest.ticket())?.id
+        }, serviceModule),
+        t.id,
+      )
+    }
+    if (guest) {
+      await tab.getByRole('alert').filter({ hasText: 'Q001 is NOW CALLED' }).waitFor()
+      await enter()
+      await tab.locator('main').getByText('Q001', { exact: true }).first().waitFor()
+      // Evict while the document is away so the first prompt belongs to the restored visit.
+      await tab.evaluate(
+        ({ key, until }) => {
+          window.addEventListener(
+            'pagehide',
+            () => {
+              const db = JSON.parse(localStorage.getItem(key))
+              Object.assign(db.tickets[0], {
+                status: 'EVICTED',
+                skips: 1,
+                deadline: null,
+                remaining: 0,
+                cooldownUntil: until,
+              })
+              localStorage.setItem(key, JSON.stringify(db))
+            },
+            { once: true },
+          )
+        },
+        { key: config.key, until: new Date(start + 300000).toISOString() },
+      )
+      await tab.reload()
+      await assertGuestTicket()
+      await tab.getByRole('dialog', { name: /Guest Ticket Removed/ }).waitFor()
+    } else await enter()
     await popup.click()
     await popup.waitFor({ state: 'hidden' })
     await tab.reload()
-    // Reload may restore the ticket route directly. Exercise Home and re-entry as well.
-    if (guest && new URL(tab.url()).searchParams.get('view') === 'ticket') {
+    if (guest) {
+      await assertGuestTicket()
+      await painted(tab)
+      assert.equal(await popup.count(), 0, 'Reload repeated the guest prompt')
       await action(tab, 'Home')
-      await tab.getByRole('alert').filter({hasText: /evicted/i}).first().waitFor()
+      await evicted.waitFor()
+      assert.notEqual(new URL(tab.url()).searchParams.get('view'), 'ticket')
+      await enter()
+      await assertGuestTicket()
+    } else {
+      await enter()
+      await tab
+        .getByText(/marked NO_SHOW/)
+        .first()
+        .waitFor()
     }
-    await enter()
-    await tab
-      .getByText(guest ? /Guest ticket skipped/ : /marked NO_SHOW/)
-      .first()
-      .waitFor()
     await painted(tab)
     assert.equal(await popup.count(), 0, 'Remount repeated the terminal prompt')
     const next = randomUUID()
