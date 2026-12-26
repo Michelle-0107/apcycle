@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { kg, myt, precise } from '@/lib/format'
+import { donorPoints, kg, myt, precise } from '@/lib/format'
 import type { DataWipeStatus, Item, Materials, Track } from '@/types'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -181,7 +181,7 @@ export function ItemDetailPage({
   const projectedUserPts = (action: string) =>
     item.donorUserId === null || !weightValid
       ? 0
-      : Math.max(1, Math.round(effectiveWeight * ecoPtsFor(action)))
+      : donorPoints(effectiveWeight, ecoPtsFor(action))
 
   // Exact integer-gram validation (toGrams = Math.round(kg * 100)) — NO blank-to-0 coercion
   const currentGrams = weightValid ? toGrams(effectiveWeight) : 0

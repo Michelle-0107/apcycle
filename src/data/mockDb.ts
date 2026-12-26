@@ -12,6 +12,29 @@ export type Database = Omit<Dashboard, 'me' | 'code' | 'leaderboard'> & {
   passkeyAttempts: Record<string, { failures: number; lockedUntil: number }>
   resets: Record<string, { token: string; expires: string }>
   settled: string[]
+  operations: { userId: string; key: string; request: string; ref: string }[]
+  attendance: {
+    slotId: string
+    collectorId: string
+    week: string
+    at: string
+    outcome: 'COMPLETED' | 'NO_SHOW'
+    policy: Pick<Dashboard['settings'], 'first' | 'extra' | 'stakeLoss'>
+    awarded: number
+  }[]
+  weeklyEvaluations: {
+    collectorId: string
+    week: string
+    at: string
+    active: boolean
+    graceDays: number
+    miss: number
+    emptySlots: number
+    worked: number
+    prior: number
+    missed: boolean
+    charged: number
+  }[]
 }
 
 export const dbKey = 'apcycle.v3.3'
@@ -63,10 +86,19 @@ function defaultSettings(): Dashboard['settings'] {
     ],
   }
 }
+// Opaque change detector for the local mock. Hash the persisted JSON representation,
+// including evidence and notes, so even a well-formed replacement invalidates review.
+export function batchRevision(batch: Omit<Dashboard['batches'][number], 'revision'>) {
+  const content = JSON.stringify({ ...batch, revision: undefined })
+  let hash = 2166136261
+  for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619)
+  return (hash >>> 0).toString(16)
+}
+
 export function batchTotals(
   items: Item[],
   ids: string[],
-  recycler: Dashboard['settings']['recyclers'][number],
+  recycler: Dashboard['batches'][number]['recyclerSnapshot'],
 ) {
   const materialsTotal = mat(0, 0, 0, 0, 0)
   const itemSnapshots: Dashboard['batches'][number]['itemSnapshots'][number][] = []
@@ -128,6 +160,9 @@ export function emptySeed(now: number): Database {
     opsLedger: [],
     resets: {},
     settled: [],
+    operations: [],
+    attendance: [],
+    weeklyEvaluations: [],
   }
 }
 
@@ -186,6 +221,7 @@ export function account(
 
 export function roster(week: number, staffed = false) {
   return [9, 15, 57, 63, 105, 111].map((h, i): Slot => ({
+    handoverRevision: 0,
     id: 'SLT-' + String((Math.floor(week / (7 * day)) * 6 + i) % 10000).padStart(4, '0'),
     week: iso(week),
     start: iso(week + h * hour),
@@ -903,6 +939,7 @@ export function seed(now: number): Database {
     handovers: [
       {
         id: 'HND-199',
+        slotId: visitSlot(iso(dec3), 'C01'),
         collectorId: 'C01',
         assignedTechId: 'T01',
         submittedAt: iso(dec3 + hour),
@@ -912,6 +949,7 @@ export function seed(now: number): Database {
       },
       {
         id: 'HND-200',
+        slotId: visitSlot(iso(dec4), 'C01'),
         collectorId: 'C01',
         assignedTechId: 'T01',
         submittedAt: iso(dec4 + hour),
@@ -921,6 +959,7 @@ export function seed(now: number): Database {
       },
       {
         id: 'HND-201',
+        slotId: visitSlot(iso(lastVisit), 'C01'),
         collectorId: 'C01',
         assignedTechId: 'T01',
         submittedAt: iso(lastVisit + hour),
@@ -931,6 +970,7 @@ export function seed(now: number): Database {
     ],
     batches: [
       {
+        revision: '',
         id: 'RB-005',
         submittedAt: iso(now - 14 * hour),
         techId: 'T01',
@@ -950,6 +990,7 @@ export function seed(now: number): Database {
         },
       },
       {
+        revision: '',
         id: 'RB-002',
         submittedAt: iso(nov2 + 4 * hour),
         techId: 'T01',
@@ -969,6 +1010,7 @@ export function seed(now: number): Database {
         },
       },
       {
+        revision: '',
         id: 'RB-001',
         submittedAt: iso(oct2 + 5 * hour),
         techId: 'T01',
@@ -990,6 +1032,7 @@ export function seed(now: number): Database {
     ],
     rewards: [
       {
+        version: 1,
         id: 'RWD-0001',
         name: 'Cafeteria Voucher',
         category: 'Cafeteria Voucher',
@@ -999,6 +1042,7 @@ export function seed(now: number): Database {
         validityDays: 30,
       },
       {
+        version: 1,
         id: 'RWD-0002',
         name: 'Bookshop Voucher',
         category: 'Bookshop Voucher',
@@ -1008,6 +1052,7 @@ export function seed(now: number): Database {
         validityDays: 30,
       },
       {
+        version: 1,
         id: 'RWD-0003',
         name: 'Workshop Pass',
         category: 'Workshop Pass',
@@ -1017,6 +1062,7 @@ export function seed(now: number): Database {
         validityDays: 30,
       },
       {
+        version: 1,
         id: 'RWD-0004',
         name: 'Digital Voucher',
         category: 'Digital Voucher',
@@ -1276,6 +1322,7 @@ export function seed(now: number): Database {
         id: 'OPS-001',
         userId: 'T03',
         type: 'PAYOUT',
+        dimension: 'STAFF_OPS_POINTS',
         debitAccount: 'STAFF_OPS_POINTS',
         creditAccount: 'PAYOUT_DISBURSED',
         amount: 45,
@@ -1286,6 +1333,9 @@ export function seed(now: number): Database {
     ],
     resets: {},
     settled: [],
+    operations: [],
+    attendance: [],
+    weeklyEvaluations: [],
   }
 
   db.tickets.push({
@@ -1306,6 +1356,7 @@ export function seed(now: number): Database {
     if (!i.handoverId || db.handovers.some((h) => h.id === i.handoverId)) continue
     db.handovers.push({
       id: i.handoverId,
+      slotId: visitSlot(i.createdAt, i.collectorId),
       collectorId: i.collectorId,
       assignedTechId: i.ownerTechId!,
       status: 'CONFIRMED',
@@ -1314,6 +1365,7 @@ export function seed(now: number): Database {
       items: items.filter((x) => x.handoverId === i.handoverId).map((x) => x.id),
     })
   }
+  for (const b of db.batches) b.revision = batchRevision(b)
   reconcileSettlements(db)
   return db
 }
@@ -1361,6 +1413,7 @@ export function reconcileSettlements(db: Database) {
         id: 'OPS-' + i.id,
         userId: tech.id,
         type: 'TECH_DISPOSITION',
+        dimension: 'STAFF_OPS_POINTS',
         debitAccount: 'SYSTEM_OPS_POOL',
         creditAccount: 'STAFF_OPS_POINTS',
         amount: i.settledOpsPoints,
@@ -1370,7 +1423,7 @@ export function reconcileSettlements(db: Database) {
       })
   }
   for (const v of db.vouchers) db.accounts.find((a) => a.id === v.userId)!.rewardPoints -= v.cost
-  db.auditLogs.sort((a, b) => b.at.localeCompare(a.at))
+  db.auditLogs.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   db.opsLedger.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
@@ -1401,9 +1454,36 @@ export function resetDemoDb() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 
+export function ledgerDimension(type: Dashboard['opsLedger'][number]['type']) {
+  return ['STAKE_TOP_UP', 'STAKE_RESET', 'NO_SHOW_PENALTY'].includes(type)
+    ? ('DEPOSIT_STAKE_PTS' as const)
+    : ('STAFF_OPS_POINTS' as const)
+}
+
 export function loadDb(now: number): Database {
   const key = activeDbKey()
   const raw = localStorage.getItem(key)
-  if (raw) return JSON.parse(raw)
+  if (raw) {
+    const db: Database = JSON.parse(raw)
+    // Upgrade pre-revision browser databases once. Never regenerate a missing lock on review.
+    if (!db.operations) {
+      db.operations = []
+      db.attendance = []
+      db.weeklyEvaluations = []
+      for (const r of db.rewards) r.version = 1
+      for (const slot of db.slots) slot.handoverRevision = 0
+      for (const h of db.handovers) {
+        const item = db.items.find((i) => i.id === h.items[0])
+        h.slotId = db.tickets.find((t) => t.id === item?.ticketId)?.slotId ?? ''
+      }
+      for (const b of db.batches) b.revision = batchRevision(b)
+      for (const l of db.opsLedger) {
+        l.dimension = ledgerDimension(l.type)
+        if (l.type === 'NO_SHOW_PENALTY') l.debitAccount = l.dimension
+        if (l.type === 'STAKE_RESET' || l.type === 'STAKE_TOP_UP') l.creditAccount = l.dimension
+      }
+    }
+    return db
+  }
   return isDemoMode() ? seed(now) : emptySeed(now)
 }

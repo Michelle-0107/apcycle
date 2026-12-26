@@ -53,7 +53,8 @@ export function OpsPoints() {
   const [typeFilter, setTypeFilter] = useState<'All' | 'Earned' | 'Deducted'>('All')
   const [redeemInput, setRedeemInput] = useState('')
   const [redeemModalOpen, setRedeemModalOpen] = useState(false)
-  const [confirmAmount, setConfirmAmount] = useState<number | null>(null)
+  const [payoutIntent, setPayoutIntent] = useState<{ amount: number; idempotencyKey: string } | null>(null)
+  const confirmAmount = payoutIntent?.amount ?? null
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntryView | null>(null)
   const redeemInputId = useId()
 
@@ -69,15 +70,18 @@ export function OpsPoints() {
 
   const ledgerEntries = useMemo<LedgerEntryView[]>(() => {
     const sortedLedger = [...opsLedger].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    let runningUnits = units(available)
+    const runningUnits = {
+      STAFF_OPS_POINTS: units(available),
+      DEPOSIT_STAKE_PTS: units(stakePts),
+    }
     return sortedLedger.map((l) => {
       const payout = payouts.find((p) => p.id === l.ref)
-      const isStake = l.type === 'STAKE_TOP_UP' || l.type === 'NO_SHOW_PENALTY' || l.type === 'STAKE_RESET'
-      const deduction = ['NO_SHOW_PENALTY', 'WEEKLY_MISS', 'PAYOUT'].includes(l.type)
+      const isStake = l.dimension === 'DEPOSIT_STAKE_PTS'
+      const deduction = l.debitAccount === l.dimension
       const deltaUnits = deduction ? -units(l.amount) : units(l.amount)
-      const afterUnits = runningUnits
-      const beforeUnits = isStake ? runningUnits : runningUnits - deltaUnits
-      if (!isStake) runningUnits = beforeUnits
+      const afterUnits = runningUnits[l.dimension]
+      const beforeUnits = afterUnits - deltaUnits
+      runningUnits[l.dimension] = beforeUnits
       return {
         id: l.id,
         eventLabel: l.type === 'PAYOUT' && l.ref ? l.ref : (LEDGER_LABELS[l.type] ?? l.type),
@@ -94,7 +98,7 @@ export function OpsPoints() {
         creditAccount: l.creditAccount,
       }
     })
-  }, [opsLedger, payouts, available])
+  }, [opsLedger, payouts, available, stakePts])
 
   const mySlots = useMemo(() => slots.filter((s) => s.collectorId === me.id), [slots, me.id])
   const availableNumber = Number(available || 0)
@@ -137,8 +141,8 @@ export function OpsPoints() {
   )
 
   const filteredLedger = scopedLedger.filter((r) => {
-    if (typeFilter === 'Earned') return r.delta > 0
-    if (typeFilter === 'Deducted') return r.delta < 0
+    if (typeFilter === 'Earned') return r.status !== 'STAKE' && r.delta > 0
+    if (typeFilter === 'Deducted') return r.status !== 'STAKE' && r.delta < 0
     return true
   })
 
@@ -150,8 +154,8 @@ export function OpsPoints() {
 
   const typeCounts = {
     All: scopedLedger.length,
-    Earned: scopedLedger.filter((r) => r.delta > 0).length,
-    Deducted: scopedLedger.filter((r) => r.delta < 0).length,
+    Earned: scopedLedger.filter((r) => r.status !== 'STAKE' && r.delta > 0).length,
+    Deducted: scopedLedger.filter((r) => r.status !== 'STAKE' && r.delta < 0).length,
   }
 
   const trimmedRedeem = redeemInput.trim()
@@ -685,7 +689,7 @@ export function OpsPoints() {
                 disabled={!canRedeem || pending}
                 onClick={() => {
                   setRedeemModalOpen(false)
-                  setConfirmAmount(amount)
+                  setPayoutIntent({ amount, idempotencyKey: crypto.randomUUID() })
                 }}
                 className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap tabular-nums w-full sm:w-auto"
               >
@@ -755,7 +759,7 @@ export function OpsPoints() {
         </CenteredModal>
       )}
 
-      {confirmAmount !== null && (
+      {payoutIntent && confirmAmount !== null && (
         <ConfirmDialog
           title="Confirm Payout Redemption"
           tone="emerald"
@@ -764,15 +768,15 @@ export function OpsPoints() {
           cancelLabel="Cancel"
           confirmLabel={`Confirm ${rm(confirmAmount)}`}
           confirmDisabled={pending}
-          onCancel={() => setConfirmAmount(null)}
+          onCancel={() => setPayoutIntent(null)}
           onConfirm={async () => {
             const ok = await run(
-              () => api.staff.payout({ amount: confirmAmount }),
+              () => api.staff.payout(payoutIntent),
               `Payout of ${rm(confirmAmount)} processed`,
             )
             if (ok) {
               setRedeemInput('')
-              setConfirmAmount(null)
+              setPayoutIntent(null)
             }
           }}
         />

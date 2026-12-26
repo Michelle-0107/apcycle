@@ -67,7 +67,12 @@ export interface ApcycleApi {
     cancel(input: { id: string; expectedLate: boolean }): Promise<void>
     join(input: { code: string }): Promise<QueueTicket>
     optIn(input: { id: string }): Promise<void>
-    redeem(input: { id: string }): Promise<DigitalVoucher>
+    redeem(input: {
+      id: string
+      expectedVersion: number
+      expectedCost: number
+      idempotencyKey: string
+    }): Promise<DigitalVoucher>
   }
   collector: {
     clearPendingPhoto(input: { formId: string; expectedVersion: number }): Promise<PendingPhoto>
@@ -101,7 +106,7 @@ export interface ApcycleApi {
       photo: string
       expectedVersion: number
     }): Promise<void>
-    missing(input: { id: string; declaration: string }): Promise<void>
+    missing(input: { id: string; declaration: string; expectedVersion: number }): Promise<void>
     completeVisitAndCallNext(input: { id: string }): Promise<void>
     finish(input: { id: string }): Promise<void>
     edit(input: {
@@ -110,11 +115,16 @@ export interface ApcycleApi {
       reason: string
       expectedVersion: number
     }): Promise<void>
-    handover(input: { ids: string[] }): Promise<Handover>
+    handover(input: {
+      slotId: string
+      ids: string[]
+      placementConfirmed: boolean
+      expectedRevision: number
+    }): Promise<Handover>
     cancelHandover(input: { id: string }): Promise<void>
   }
   tech: {
-    receive(input: { id: string }): Promise<void>
+    receive(input: { id: string; reviewedIds: string[] }): Promise<void>
     weigh(input: { id: string; kg: number }): Promise<void>
     repair(input: { id: string; track: Track }): Promise<void>
     wipe(input: { id: string; wipe: DataWipeStatus }): Promise<void>
@@ -128,11 +138,13 @@ export interface ApcycleApi {
     batch(input: {
       ids: string[]
       recyclerId: string
+      recyclerName: string
+      reviewConfirmed: boolean
       handoverPhoto: string
     }): Promise<RecyclingBatch>
   }
   staff: {
-    payout(input: { amount: number }): Promise<Dashboard['payouts'][number]>
+    payout(input: { amount: number; idempotencyKey: string }): Promise<Dashboard['payouts'][number]>
   }
   admin: {
     invite(input: {
@@ -161,9 +173,14 @@ export interface ApcycleApi {
       techId: string
       reason: string
     }): Promise<void>
-    confirm(input: { id: string }): Promise<void>
+    confirm(input: {
+      id: string
+      expectedRevision: string
+      reviewedIds: string[]
+      reviewConfirmed: boolean
+    }): Promise<void>
     saveReward(input: { reward: CatalogReward }): Promise<void>
-    deleteReward(input: { id: string }): Promise<void>
+    deleteReward(input: { id: string; expectedVersion: number }): Promise<void>
     settings(input: { settings: Settings }): Promise<void>
   }
 }

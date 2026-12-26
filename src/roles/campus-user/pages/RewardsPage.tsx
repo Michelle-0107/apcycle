@@ -16,7 +16,7 @@ export function RewardsPage() {
   const [view, setView] = useState<'Catalogue' | 'Vouchers' | 'History'>('Catalogue')
   const [stockFilter, setStockFilter] = useState<'All' | 'In stock' | 'Low'>('All')
   const [sortBy, setSortBy] = useState<'Recommended' | 'Low to high' | 'High to low'>('Recommended')
-  const [redeemTarget, setRedeemTarget] = useState<CatalogReward | null>(null)
+  const [redeemTarget, setRedeemTarget] = useState<(CatalogReward & { idempotencyKey: string }) | null>(null)
   const [qrVoucherId, setQrVoucherId] = useState<string | null>(null)
   const qrVoucher = qrVoucherId ? data.vouchers.find((v) => v.id === qrVoucherId) ?? null : null
 
@@ -182,7 +182,7 @@ export function RewardsPage() {
                       <button
                         type="button"
                         disabled={outOfStock || !affordable || !activeAccount || pending}
-                        onClick={() => setRedeemTarget(r)}
+                        onClick={() => setRedeemTarget({ ...r, idempotencyKey: crypto.randomUUID() })}
                         className="w-full h-9 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors"
                       >
                         {outOfStock ? 'Out of Stock' : 'Redeem Voucher'}
@@ -293,13 +293,17 @@ export function RewardsPage() {
           confirmDisabled={pending}
           onCancel={() => setRedeemTarget(null)}
           onConfirm={async () => {
-            const ok = await run(async () => {
-              const v = await api.campus.redeem({ id: redeemTarget.id })
+            await run(async () => {
+              const v = await api.campus.redeem({
+                id: redeemTarget.id,
+                expectedVersion: redeemTarget.version,
+                expectedCost: redeemTarget.cost,
+                idempotencyKey: redeemTarget.idempotencyKey,
+              })
               setRedeemTarget(null)
               setView('Vouchers')
               setQrVoucherId(v.id)
             }, 'Digital voucher issued!')
-            if (!ok) setRedeemTarget(null)
           }}
         />
       )}

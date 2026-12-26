@@ -268,9 +268,9 @@ export function ReceiveHandover() {
           hazardHours={data.settings.hazardHours}
           pending={pending}
           onClose={() => setReviewId('')}
-          onConfirm={async () => {
+          onConfirm={async (reviewedIds) => {
             const ok = await run(
-              () => api.tech.receive({ id: reviewRow.h.id }),
+              () => api.tech.receive({ id: reviewRow.h.id, reviewedIds }),
               `Handover ${reviewRow.h.id} confirmed — SLA started`,
             )
             if (ok) setReviewId('')
@@ -300,12 +300,12 @@ function HandoverReviewDrawer({
   hazardHours: number
   pending: boolean
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: (reviewedIds: string[]) => void
 }) {
   const [checked, setChecked] = useState<string[]>([])
   const [discard, setDiscard] = useState(false)
   const isAwaiting = h.status === 'AWAITING'
-  const allChecked = items.length > 0 && items.every((it) => checked.includes(it.id))
+  const allChecked = items.length === originalCount && items.length > 0 && items.every((it) => checked.includes(it.id))
   const requestClose = () => (isAwaiting && checked.length ? setDiscard(true) : onClose())
 
   return (
@@ -347,7 +347,7 @@ function HandoverReviewDrawer({
             <button
               type="button"
               disabled={!allChecked || pending}
-              onClick={onConfirm}
+              onClick={() => onConfirm(checked)}
               className="h-11 flex-1 rounded-lg bg-[#1D4ED8] enabled:hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white transition-colors"
             >
               Confirm Receipt ({items.length} item{items.length === 1 ? '' : 's'})

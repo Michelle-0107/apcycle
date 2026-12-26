@@ -3,6 +3,7 @@ import { settlement, day, hour, iso, monday } from '@/lib/format'
 import { getRealNow, setDemoEnabled, setDemoTime } from '@/lib/demoClock'
 import {
   batchTotals,
+  batchRevision,
   demoPhoto,
   reconcileSettlements,
   strikeHistory,
@@ -96,6 +97,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           const ids = db.items.filter((i) => i.batchId === 'RB-006').map((i) => i.id),
             recycler = db.settings.recyclers[0]
           db.batches.push({
+            revision: '',
             id: 'RB-006',
             submittedAt: iso(now),
             techId: 'T01',
@@ -106,7 +108,10 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
             status: 'CONFIRMED',
             receipt: { id: 'RCP-RB-006', stamp: 'CONFIRMED', createdAt: iso(now) },
           })
-          for (const b of db.batches) b.status = b.receipt.stamp = 'CONFIRMED'
+          for (const b of db.batches) {
+            b.status = b.receipt.stamp = 'CONFIRMED'
+            b.revision = batchRevision(b)
+          }
           reconcileSettlements(db)
           db.notifications = []
           db.slots = db.slots.map((s) =>

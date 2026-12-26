@@ -251,7 +251,8 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const [photoNotice, setPhotoNotice] = useState('')
   const [printItem, setPrintItem] = useState<Item | null>(null)
   const [finishConfirm, setFinishConfirm] = useState(false)
-  const [missingDecId, setMissingDecId] = useState<string | null>(null)
+  const [missing, setMissing] = useState<{ declaration: string; expectedVersion: number } | null>(null)
+  const missingDecId = missing?.declaration
   const activeDecPending = Boolean(activeDec && pendingDecs.some((d) => d.id === activeDec))
   const firstPendingDecId = pendingDecs[0]?.id
   const formId = ticket ? (booking ? (activeDecPending ? activeDec! : '') : ticket.id) : ''
@@ -617,7 +618,16 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setMissingDecId(d.id)}
+                            onClick={async () => {
+                              try {
+                                const expectedVersion = d.id === formId && hasSyncedVersionRef.current
+                                  ? photoVersionRef.current
+                                  : (await api.collector.getPendingPhoto({ formId: d.id })).version
+                                setMissing({ declaration: d.id, expectedVersion })
+                              } catch (error) {
+                                setPhotoNotice((error as Error).message)
+                              }
+                            }}
                             className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] text-[12px] font-semibold"
                           >
                             Mark Not Brought
@@ -991,7 +1001,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
         />
       )}
 
-      {missingDecId && ticket && (
+      {missing && ticket && (
         <ConfirmDialog
           title="Mark Not Brought?"
           tone="amber"
@@ -1000,13 +1010,29 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
           cancelLabel="Cancel"
           confirmLabel="Mark Not Brought"
           confirmDisabled={pending}
-          onCancel={() => setMissingDecId(null)}
+          onCancel={() => setMissing(null)}
           onConfirm={async () => {
             const ok = await run(
-              () => api.collector.missing({ id: ticket.id, declaration: missingDecId }),
+              async () => {
+                try {
+                  await api.collector.missing({ id: ticket.id, ...missing })
+                } catch (error) {
+                  if (error instanceof ApiError && error.code === 'PHOTO_VERSION_CONFLICT') {
+                    setMissing(null)
+                    const latest = await api.collector.getPendingPhoto({ formId: missing.declaration })
+                    if (latest.formId === activeFormIdRef.current && latest.version > photoVersionRef.current) {
+                      photoVersionRef.current = latest.version
+                      hasSyncedVersionRef.current = true
+                      setPhoto(latest.url ?? '')
+                      setPhotoName(latest.url ? 'phone_sync.jpg' : '')
+                    }
+                  }
+                  throw error
+                }
+              },
               `${missingDecId} marked not brought`,
             )
-            if (ok) setMissingDecId(null)
+            if (ok) setMissing(null)
           }}
         />
       )}

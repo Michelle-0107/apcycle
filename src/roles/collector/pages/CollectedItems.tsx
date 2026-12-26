@@ -28,7 +28,7 @@ export function CollectedItems() {
   const [tab, setTab] = useState<FilterTab>('All')
   const [editItem, setEditItem] = useState<Item | null>(null)
   const [printItem, setPrintItem] = useState<Item | null>(null)
-  const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[] } | null>(null)
+  const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[]; expectedRevision: number } | null>(null)
   const [cancelHandoverId, setCancelHandoverId] = useState<string | null>(null)
 
   const donorOf = (i: Item) => i.donorName ?? i.donorUserId ?? 'Anonymous Guest'
@@ -201,7 +201,9 @@ export function CollectedItems() {
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => setHandoverGroup({ slotId, items: readyItems })}
+                    onClick={() => slot && setHandoverGroup({
+                      slotId, items: readyItems, expectedRevision: slot.handoverRevision,
+                    })}
                     className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <Boxes className="w-4 h-4" />
@@ -294,9 +296,14 @@ export function CollectedItems() {
           items={handoverGroup.items}
           pending={pending}
           onClose={() => setHandoverGroup(null)}
-          onConfirm={async () => {
+          onConfirm={async (placementConfirmed) => {
             const ok = await run(
-              () => api.collector.handover({ ids: handoverGroup.items.map((i) => i.id) }),
+              () => api.collector.handover({
+                ids: handoverGroup.items.map((i) => i.id),
+                slotId: handoverGroup.slotId,
+                placementConfirmed,
+                expectedRevision: handoverGroup.expectedRevision,
+              }),
               `Handover submitted for ${handoverGroup.slotId}`,
             )
             if (ok) setHandoverGroup(null)
@@ -368,7 +375,7 @@ function HandoverModal({
   items: Item[]
   pending: boolean
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: (placementConfirmed: boolean) => void
 }) {
   const [checked, setChecked] = useState(false)
   const [query, setQuery] = useState('')
@@ -390,7 +397,7 @@ function HandoverModal({
       confirmLabel={`Submit Handover (${items.length})`}
       confirmDisabled={!checked || pending}
       onCancel={onClose}
-      onConfirm={onConfirm}
+      onConfirm={() => onConfirm(checked)}
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,8 @@ import type { Audit, CatalogReward } from '@/types'
 import { AdminBadge, EventPill } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 
+type LedgerRow = Omit<Audit, 'actor'>
+
 const REWARD_CATEGORIES: CatalogReward['category'][] = [
   'Cafeteria Voucher',
   'Bookshop Voucher',
@@ -42,7 +44,7 @@ export function RewardsLedger({
     initialLedgerRole ?? 'ALL',
   )
   const [userFilter, setUserFilter] = useState<string | null>(initialUserId ?? null)
-  const [ledgerDrawer, setLedgerDrawer] = useState<Audit | null>(null)
+  const [ledgerDrawer, setLedgerDrawer] = useState<LedgerRow | null>(null)
 
   useEffect(() => {
     if (initialTab) setTab(initialTab)
@@ -54,6 +56,7 @@ export function RewardsLedger({
   const openAdd = () => {
     setEditModal({
       id: '',
+      version: 0,
       name: '',
       cost: 200,
       stock: 25,
@@ -90,7 +93,18 @@ export function RewardsLedger({
 
   const accById = (id?: string) => data.accounts.find((a) => a.id === id)
   const filteredUserAccount = userFilter ? accById(userFilter) : undefined
-  const pointsLogs = data.auditLogs.filter((l) => l.delta !== undefined)
+  const pointsLogs: LedgerRow[] = [
+    ...data.auditLogs.filter((l) => l.delta !== undefined && accById(l.beneficiary)?.role === 'CAMPUS_USER'),
+    ...data.opsLedger.map((l) => ({
+      id: l.id,
+      at: l.at,
+      action: l.type,
+      beneficiary: l.userId,
+      ref: l.ref ?? l.id,
+      detail: [l.id, l.dimension, l.note].join(' · '),
+      delta: l.creditAccount === l.dimension ? l.amount : -l.amount,
+    })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const filteredLedger = pointsLogs.filter((l) => {
     if (userFilter && l.beneficiary !== userFilter) return false
     if (ledgerRole === 'CAMPUS_USER' && accById(l.beneficiary)?.role !== 'CAMPUS_USER')
@@ -258,7 +272,7 @@ export function RewardsLedger({
                               aria-label={`Deactivate ${r.name}`}
                               onClick={() =>
                                 run(
-                                  () => api.admin.deleteReward({ id: r.id }),
+                                  () => api.admin.deleteReward({ id: r.id, expectedVersion: r.version }),
                                   `Deactivated ${r.name}`,
                                 )
                               }
@@ -427,9 +441,9 @@ export function RewardsLedger({
                     </td>
                   </tr>
                 ) : (
-                  filteredLedger.map((l, i) => (
+                  filteredLedger.map((l) => (
                   <tr
-                    key={l.at + l.ref + i}
+                    key={l.id}
                     onClick={() => setLedgerDrawer(l)}
                     className="hover:bg-[#F8FAFC] cursor-pointer"
                   >
@@ -483,6 +497,7 @@ export function RewardsLedger({
                   await api.admin.saveReward({
                     reward: {
                       id: editModal?.id ?? '',
+                      version: editModal?.version ?? 0,
                       name: draftName.trim(),
                       category: draftCategory,
                       cost: Math.max(1, parseInt(draftCost, 10) || 1),

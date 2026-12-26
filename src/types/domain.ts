@@ -104,6 +104,7 @@ export interface Item extends Intake, Settlement {
   outcome: Outcome | null
 }
 export interface Slot {
+  handoverRevision: number
   collectorName?: string
   availablePlaces?: number
   id: string
@@ -167,6 +168,7 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  slotId: string
   id: string
   collectorId: string
   assignedTechId: string
@@ -177,6 +179,7 @@ export interface Handover {
   itemCount?: number
 }
 export interface RecyclingBatch {
+  revision: string
   id: string
   techId: string
   items: string[]
@@ -196,6 +199,7 @@ export interface RecyclingBatch {
   receipt: { id: string; stamp: 'PENDING_ADMIN' | 'CONFIRMED'; createdAt: ISO }
 }
 export interface CatalogReward {
+  version: number
   id: string
   name: string
   cost: number
@@ -239,7 +243,7 @@ export interface Settings {
   guideSop?: string
   recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
 }
-type OpsAccount = 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
+type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
 export interface Impact {
   count: number
   kg: number
@@ -311,6 +315,7 @@ export interface Dashboard {
       | 'STAKE_RESET'
       | 'TECH_DISPOSITION'
       | 'PAYOUT'
+    dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
     debitAccount: OpsAccount
     creditAccount: OpsAccount
     amount: number

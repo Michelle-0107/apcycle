@@ -1,3 +1,4 @@
+import { units } from '@/lib/format'
 import type { Account, Dashboard, Item } from '@/types'
 
 export const CO2_FACTOR = 1.39
@@ -41,7 +42,7 @@ export const MONTH_SHORT = [
 ] as const
 
 function sumItemWeight(items: Item[]) {
-  return items.reduce((acc, i) => acc + (i.actualWeightKg ?? i.initialWeightKg ?? 0), 0)
+  return items.reduce((acc, i) => acc + units(i.actualWeightKg ?? i.initialWeightKg ?? 0), 0) / 100
 }
 
 export function mytDateParts(isoStr: string) {

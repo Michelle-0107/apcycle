@@ -42,18 +42,21 @@ export const isQueueNotification = (n: { title?: string; message: string }) =>
     `${n.title ?? ''} ${n.message}`,
   )
 
+export function donorPoints(weightKg: number, rate: number) {
+  return Math.max(1, Math.floor((units(weightKg) * rate + 50) / 100))
+}
+
 export function settlement(
   i: Pick<Item, 'actualWeightKg' | 'outcome' | 'donorUserId' | 'slaDueAt'>,
   s: Settings,
   at: string,
 ): Settlement {
   const done = !!i.outcome
-  const onTime = !!i.slaDueAt && at <= i.slaDueAt
+  const onTime = !!i.slaDueAt && Date.parse(at) <= Date.parse(i.slaDueAt)
   const direct = i.outcome === 'DIRECT_REUSE',
     repaired = i.outcome === 'REPAIRED_TO_REUSE'
   const rate = direct ? s.eco.directReuse : repaired ? s.eco.repairedToReuse : s.eco.recycled
-  const points =
-    done && i.donorUserId !== null ? Math.max(1, Math.round(i.actualWeightKg! * rate)) : 0
+  const points = done && i.donorUserId !== null ? donorPoints(i.actualWeightKg!, rate) : 0
   return {
     slaEvaluated: done,
     slaOutcome: done ? (onTime ? 'ON_TIME' : 'OVERDUE') : null,

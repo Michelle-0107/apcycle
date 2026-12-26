@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { myt } from '@/lib/format'
+import { myt, units } from '@/lib/format'
 import type { Audit, RecyclingBatch } from '@/types'
 import { AdminBadge, AvatarCircle, EventPill, RoleLabel } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
@@ -521,7 +521,7 @@ export function Operations({
             <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
               <div className="text-[12px] font-medium text-[#64748B]">Total Batch Weight</div>
               <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-0.5">
-                {data.batches.reduce((s, b) => s + batchWeight(b), 0).toFixed(2)} kg
+                {(data.batches.reduce((s, b) => s + units(batchWeight(b)), 0) / 100).toFixed(2)} kg
               </div>
             </div>
           </div>
@@ -910,7 +910,12 @@ export function Operations({
                 disabled={pending || !verifiedCheck || data.me.id === batchDrawer.techId}
                 onClick={() =>
                   run(async () => {
-                    await api.admin.confirm({ id: batchDrawer.id })
+                    await api.admin.confirm({
+                      id: batchDrawer.id,
+                      expectedRevision: batchDrawer.revision,
+                      reviewedIds: batchItems(batchDrawer).map((i) => i.id),
+                      reviewConfirmed: verifiedCheck,
+                    })
                     setBatchDrawer(null)
                   }, `Batch ${batchDrawer.id} confirmed & locked as RECYCLED`)
                 }

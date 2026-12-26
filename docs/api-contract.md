@@ -31,7 +31,7 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `campus.cancel` | POST | `/api/v3/campus/cancel` | Active campus user | `{ id: string; expectedLate: boolean; }` | `void` | 400, 403, 409, 422 |
 | `campus.join` | POST | `/api/v3/campus/join` | Active campus user | `{ code: string; }` | `QueueTicket` | 400, 403, 409, 422 |
 | `campus.optIn` | POST | `/api/v3/campus/optIn` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `campus.redeem` | POST | `/api/v3/campus/redeem` | Active campus user | `{ id: string; }` | `DigitalVoucher` | 400, 403, 409, 422 |
+| `campus.redeem` | POST | `/api/v3/campus/redeem` | Active campus user | `{ id: string; expectedVersion: number; expectedCost: number; idempotencyKey: string; }` | `DigitalVoucher` | 400, 403, 409, 422 |
 | `collector.clearPendingPhoto` | POST | `/api/v3/collector/clearPendingPhoto` | Active collector | `{ formId: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
 | `collector.getPendingPhoto` | GET | `/api/v3/collector/getPendingPhoto` | Active collector | `{ formId: string; }` | `PendingPhoto` | 400, 403, 409, 422 |
 | `collector.uploadPendingPhoto` | POST | `/api/v3/collector/uploadPendingPhoto` | Active collector | `{ formId: string; photo: string; expectedVersion: number; }` | `PendingPhoto` | 400, 403, 409, 422 |
@@ -47,26 +47,26 @@ Errors return JSON with a message string. 400 covers missing records or malforme
 | `collector.direct` | POST | `/api/v3/collector/direct` | Active collector | `{ visitor: string; override: boolean; }` | `void` | 400, 403, 409, 422 |
 | `collector.accept` | POST | `/api/v3/collector/accept` | Active collector | `{ id: string; declaration?: string; device: Intake; expectedVersion: number; }` | `Item` | 400, 403, 409, 422 |
 | `collector.reject` | POST | `/api/v3/collector/reject` | Active collector | `{ id: string; declaration?: string; reason: string; notes: string; photo: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
-| `collector.missing` | POST | `/api/v3/collector/missing` | Active collector | `{ id: string; declaration: string; }` | `void` | 400, 403, 409, 422 |
+| `collector.missing` | POST | `/api/v3/collector/missing` | Active collector | `{ id: string; declaration: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
 | `collector.completeVisitAndCallNext` | POST | `/api/v3/collector/completeVisitAndCallNext` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.finish` | POST | `/api/v3/collector/finish` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
 | `collector.edit` | POST | `/api/v3/collector/edit` | Active collector | `{ id: string; device: Intake; reason: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
-| `collector.handover` | POST | `/api/v3/collector/handover` | Active collector | `{ ids: string[]; }` | `Handover` | 400, 403, 409, 422 |
+| `collector.handover` | POST | `/api/v3/collector/handover` | Active collector | `{ slotId: string; ids: string[]; placementConfirmed: boolean; expectedRevision: number; }` | `Handover` | 400, 403, 409, 422 |
 | `collector.cancelHandover` | POST | `/api/v3/collector/cancelHandover` | Active collector | `{ id: string; }` | `void` | 400, 403, 409, 422 |
-| `tech.receive` | POST | `/api/v3/tech/receive` | Active technician | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `tech.receive` | POST | `/api/v3/tech/receive` | Active technician | `{ id: string; reviewedIds: string[]; }` | `void` | 400, 403, 409, 422 |
 | `tech.weigh` | POST | `/api/v3/tech/weigh` | Active technician | `{ id: string; kg: number; }` | `void` | 400, 403, 409, 422 |
 | `tech.repair` | POST | `/api/v3/tech/repair` | Active technician | `{ id: string; track: Track; }` | `void` | 400, 403, 409, 422 |
 | `tech.wipe` | POST | `/api/v3/tech/wipe` | Active technician | `{ id: string; wipe: DataWipeStatus; }` | `void` | 400, 403, 409, 422 |
 | `tech.close` | POST | `/api/v3/tech/close` | Active technician | `{ id: string; recycle: boolean; wipe: DataWipeStatus; berInspectionConfirmed?: boolean; materials?: Materials; }` | `void` | 400, 403, 409, 422 |
-| `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
-| `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; }` | `Dashboard['payouts'][number]` | 400, 403, 409, 422 |
+| `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; recyclerName: string; reviewConfirmed: boolean; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
+| `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Dashboard['payouts'][number]` | 400, 403, 409, 422 |
 | `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; role: 'COLLECTOR' \| 'TECHNICIAN' \| 'ADMIN'; }` | `Challenge` | 400, 403, 409, 422 |
 | `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; passkey?: string; } & ({ action: 'UNSUSPEND'; reason: string; } \| { action: 'RESEND_INVITE' \| 'REACTIVATE' \| 'DEACTIVATE' \| 'RESET_STAKE' \| 'BAN'; reason?: string; })` | `Challenge \| void` | 400, 403, 409, 422 |
 | `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; action: 'REJECT' \| 'RELEASE' \| 'ASSIGN' \| 'CLOSE'; collectorId?: string; reason?: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.reassign` | POST | `/api/v3/admin/reassign` | Active admin | `{ ids: string[]; targetType: 'HANDOVER' \| 'ITEM'; techId: string; reason: string; }` | `void` | 400, 403, 409, 422 |
-| `admin.confirm` | POST | `/api/v3/admin/confirm` | Active admin | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `admin.confirm` | POST | `/api/v3/admin/confirm` | Active admin | `{ id: string; expectedRevision: string; reviewedIds: string[]; reviewConfirmed: boolean; }` | `void` | 400, 403, 409, 422 |
 | `admin.saveReward` | POST | `/api/v3/admin/saveReward` | Active admin | `{ reward: CatalogReward; }` | `void` | 400, 403, 409, 422 |
-| `admin.deleteReward` | POST | `/api/v3/admin/deleteReward` | Active admin | `{ id: string; }` | `void` | 400, 403, 409, 422 |
+| `admin.deleteReward` | POST | `/api/v3/admin/deleteReward` | Active admin | `{ id: string; expectedVersion: number; }` | `void` | 400, 403, 409, 422 |
 | `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 400, 403, 409, 422 |
 
 ## Persistence and concurrency
@@ -83,13 +83,21 @@ Lock unlocked AWAITING_BATCH items during batch creation. Only a different admin
 
 The HTTP client rejects an invalid evidence key or HTTPS object URL with 502. The mock returns a data URL instead.
 
+Process MYT deadlines before schedule overrides. Preserve the original Collector and slot on each attendance record. Persist policy and eligibility at weekly evaluation. Combined stake top-ups and spendable shift rewards may never exceed 70 per Collector per week. Require first + 2 × extra ≤ 70. Ledger dimension DEPOSIT_STAKE_PTS is unspendable. Only STAFF_OPS_POINTS funds payouts.
+
+Suspending or banning a donor cancels confirmed bookings and ends active visits without further strikes. Recheck active status at booth opening, direct intake and dispatch. Expiry resets the active count and preserves strike history. Compare timestamps as instants. Compute registered donor credits as max(1, floor((weightHundredths × rate + 50) / 100)). Identical weight retries do not create audit edits.
+
+Use a fresh idempotencyKey per confirmed redemption or payout intent. A matching retry by the same principal returns the original voucher or payment before checking stock or funds. Reject changed parameters with 409. Redemption requires the displayed reward version and cost. New catalog entries start at version 1. Editing, deactivating and redeeming increment the version. Submit the existing version for edits and deactivation, and version 0 for creation.
+
+Submit slotId, the reviewed slot.handoverRevision as expectedRevision, placement confirmation and exactly the received IDs for that shift. Receipt requires every reviewed ID. Batch submission requires the current active recycler ID and name, evidence and confirmation. Verify the submitted revision, exact reviewed and linked IDs, frozen recycler, receipt, evidence, item weights and material totals before Admin confirmation. Later directory edits leave submitted snapshots intact.
+
 ## Integration notes
 
 Use settings.eco.directReuse, settings.eco.repairedToReuse and settings.eco.recycled. Compute claimLimit(depositStakePts) from the current stake. Settings have no editable cap. beforeBookingCutoff uses the strict 23:59 MYT boundary. Pass ticket.id to queue commands and display ticket.ticketCode. Sum accepts and rejections per ticketId. The fifth stays SERVING until finish. Only empty-queue direct visits may override the limit. Priority requires completeVisitAndCallNext after every declaration resolves, including when nobody waits.
 
 Send expectedLate from the cancellation prompt. On 409 CUTOFF_CHANGED, refresh and ask again. Only waiting tickets have a one-based position. Pass slot.id to pause/resume. Emergency backups at T-30 through before T+15 have CLAIMED plus emergencyReady and may open from T until before T+15.
 
-Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Read version 0 initially. Send expectedVersion on upload, clear, accept, reject and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.
+Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Read version 0 initially. Send expectedVersion on upload, clear, accept, reject, missing and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.
 
 Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.
 
@@ -229,6 +237,7 @@ export interface Item extends Intake, Settlement {
   outcome: Outcome | null
 }
 export interface Slot {
+  handoverRevision: number
   collectorName?: string
   availablePlaces?: number
   id: string
@@ -292,6 +301,7 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  slotId: string
   id: string
   collectorId: string
   assignedTechId: string
@@ -302,6 +312,7 @@ export interface Handover {
   itemCount?: number
 }
 export interface RecyclingBatch {
+  revision: string
   id: string
   techId: string
   items: string[]
@@ -321,6 +332,7 @@ export interface RecyclingBatch {
   receipt: { id: string; stamp: 'PENDING_ADMIN' | 'CONFIRMED'; createdAt: ISO }
 }
 export interface CatalogReward {
+  version: number
   id: string
   name: string
   cost: number
@@ -364,7 +376,7 @@ export interface Settings {
   guideSop?: string
   recyclers: { id: string; name: string; contact?: string; isActive: boolean }[]
 }
-type OpsAccount = 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
+type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
 export interface Impact {
   count: number
   kg: number
@@ -436,6 +448,7 @@ export interface Dashboard {
       | 'STAKE_RESET'
       | 'TECH_DISPOSITION'
       | 'PAYOUT'
+    dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
     debitAccount: OpsAccount
     creditAccount: OpsAccount
     amount: number

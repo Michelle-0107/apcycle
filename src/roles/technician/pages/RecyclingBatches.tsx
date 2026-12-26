@@ -94,6 +94,8 @@ export function RecyclingBatches() {
   const totalBatchWeight = useMemo(() => sumMaterialWeights(materialTotals), [materialTotals])
   const recyclerName = recyclersMap[recyclerId] || recyclerId
 
+  useEffect(() => setLockConfirmed(false), [recyclerId, recyclerName])
+
   const pendingCount = data.batches.filter((b) => b.status === 'PENDING_ADMIN').length
   const confirmedCount = data.batches.filter((b) => b.status === 'CONFIRMED').length
 
@@ -160,7 +162,7 @@ export function RecyclingBatches() {
     Boolean(photoUrl) &&
     !photoCompressing &&
     selectedIds.length > 0 &&
-    Boolean(recyclerId) &&
+    activeRecyclers.some((r) => r.id === recyclerId) &&
     totalBatchWeight > 0
 
   const submitBatch = async () => {
@@ -169,6 +171,8 @@ export function RecyclingBatches() {
       const created = await api.tech.batch({
         ids: selectedIds,
         recyclerId,
+        recyclerName,
+        reviewConfirmed: lockConfirmed,
         handoverPhoto: photoUrl,
       })
       setSelectedIds([])
@@ -786,7 +790,7 @@ export function RecyclingBatches() {
           description={`Permanently lock ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'} (${kg(totalBatchWeight)}) for handover to ${recyclerName} (${recyclerId})?`}
           cancelLabel="Keep reviewing"
           confirmLabel="Lock Batch & Generate Receipt"
-          confirmDisabled={pending || !lockConfirmed}
+          confirmDisabled={pending || !lockConfirmed || !canSubmit}
           onCancel={() => {
             setConfirmOpen(false)
             setLockConfirmed(false)
