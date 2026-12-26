@@ -48,6 +48,7 @@ export function BoothGuide() {
       .replace('+20 pts', `+${s.extra} pts`)
       .replace('70 pts/wk', `${s.first + 2 * s.extra} pts/wk`)
       .replace('Deducts 10', `Deducts ${s.miss}`)
+      .replace('age ≥ 28 days', `age ≥ ${s.collectorGraceDays} days`)
 
   return (
     <div className="space-y-4">

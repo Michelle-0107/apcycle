@@ -655,7 +655,7 @@ function ItemDetailModal({
               className="w-4 h-4"
             />
             <span className="font-semibold text-[#0F172A]">
-              Hazardous — Route to Fireproof Box (72h SLA)
+              Hazardous: route to Fireproof Box ({data.settings.hazardHours}h SLA)
             </span>
           </label>
           <EvidencePhotoPanel disabled={pending || photoBusy}

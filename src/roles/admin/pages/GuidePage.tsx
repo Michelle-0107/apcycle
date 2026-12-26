@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { BookOpen, Calendar, Recycle, Search, Shield, Wrench } from 'lucide-react'
+import { useStaffWorkspace } from '@/state/AppContext'
+import type { Settings } from '@/types'
 
-const GUIDE_SECTIONS = [
+function buildGuideSections(settings: Settings) {
+  return [
   {
     id: 'sec-1',
     shortTitle: 'Account Moderation',
@@ -21,12 +24,12 @@ const GUIDE_SECTIONS = [
       },
       {
         label: 'Collector Deposit Stake:',
-        text: 'Collectors begin with 75 / 75 Deposit Stake points. Falling below 25 pts locks claiming until an Admin resets stake back to 75 pts.',
-        chips: ['< 25 Locked', 'Reset → 75'],
+        text: `Collectors begin with 75 / 75 Deposit Stake points. Falling below 25 pts locks claiming until an Admin resets stake back to 75 pts. New-collector weekly miss grace period is ${settings.collectorGraceDays} days.`,
+        chips: ['< 25 Locked', 'Reset → 75', `${settings.collectorGraceDays}d Grace`],
       },
       {
         label: 'Campus User Strikes:',
-        text: 'Rolling 6-month read-only strikes escalate at 3/5 (SUSPENDED, Eco-Points frozen — Admin may Unsuspend) and 5/5 (BANNED permanently).',
+        text: 'Rolling 6-month read-only strikes escalate at 3/5 (SUSPENDED: reward redemption is paused while previously donated items still settle, Admin may Unsuspend) and 5/5 (BANNED permanently).',
         chips: ['3/5 Suspended', '5/5 Banned'],
       },
     ],
@@ -64,8 +67,8 @@ const GUIDE_SECTIONS = [
     rules: [
       {
         label: 'SLA Windows:',
-        text: 'Normal items carry a 120-hour (5-day) inspection SLA. Hazardous items (e.g. swollen batteries) carry a 72-hour (3-day) priority SLA.',
-        chips: ['120h Normal', '72h Hazardous'],
+        text: `Normal items carry a ${settings.normalHours}-hour inspection SLA. Hazardous items (e.g. swollen batteries) carry a ${settings.hazardHours}-hour priority SLA.`,
+        chips: [`${settings.normalHours}h Normal`, `${settings.hazardHours}h Hazardous`],
       },
       {
         label: 'Custody Reassignment:',
@@ -113,21 +116,31 @@ const GUIDE_SECTIONS = [
     ],
   },
 ]
+}
 
-const GUIDE_THRESHOLDS = [
+function buildGuideThresholds(settings: Settings) {
+  return [
   { label: 'Active Booth', value: 'Atrium Booth A' },
   { label: 'Weekly Roster Lock', value: 'Sun 00:00 MYT' },
   { label: 'Collector Weekly Cap', value: '3 Shifts Max' },
   { label: 'Collector Stake Lock', value: '< 25 / 75 pts' },
-  { label: 'Normal / Hazard SLA', value: '120h / 72h' },
+  { label: 'Collector Grace Period', value: `${settings.collectorGraceDays} days` },
+  { label: 'Normal / Hazard SLA', value: `${settings.normalHours}h / ${settings.hazardHours}h` },
   { label: 'Active Tech Floor', value: '1 Active Tech' },
   { label: 'Strike Escalation', value: '3 Susp. / 5 Ban' },
   { label: 'CO₂ Factor', value: 'v3.4 · 1.39 kg/kg' },
 ]
+}
 
 export function GuidePage() {
+  const {
+    data: { settings },
+  } = useStaffWorkspace()
   const [search, setSearch] = useState('')
   const [activeId, setActiveId] = useState('sec-1')
+
+  const GUIDE_SECTIONS = buildGuideSections(settings)
+  const GUIDE_THRESHOLDS = buildGuideThresholds(settings)
 
   const q = search.trim().toLowerCase()
   const visibleSections = GUIDE_SECTIONS.filter(

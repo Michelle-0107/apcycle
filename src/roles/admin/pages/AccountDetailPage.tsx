@@ -228,7 +228,11 @@ export function AccountDetailPage({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#475569] tabular-nums">
-            <span className="font-semibold text-[#0F172A]">{account.id}</span>
+            <span className="font-semibold text-[#0F172A]">{account.accountCode}</span>
+            <span className="text-slate-300">•</span>
+            <span className="text-[#334155]">
+              {account.campusId ? `${account.campusId} (ID: ${account.id})` : account.id}
+            </span>
             <span className="text-slate-300">•</span>
             <span>{account.email}</span>
             <span className="text-slate-300">•</span>

@@ -1,4 +1,5 @@
 import { Fragment, useRef, useState } from 'react'
+import { mockMode } from '@/services'
 import { Logo } from '@/shared/components/Logo'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
@@ -18,11 +19,12 @@ const menuRow = `flex min-h-12 w-full items-center rounded-[6px] px-4 text-left 
 
 type FooterTopic = 'Privacy' | 'Help' | 'Contact'
 const footerInfo: Record<FooterTopic, string> = {
-  Privacy:
-    'This student project uses demonstration data. Guest queue tickets are held in this browser session. Camera frames are processed locally and are not uploaded by this demo.',
-  Help: 'Check booth slots before visiting. On a mobile device, choose Join Queue and scan a booth QR code. Ask the collector for help if you cannot scan.',
+  Privacy: mockMode
+    ? 'Demo mode uses local browser storage and sample data. Guest queue tickets are stored in this browser session, and camera frames stay local in this demo.'
+    : 'Guest queue tickets stay tied to your active browser session. Account and drop-off records are processed only for APCycle campus e-waste collection and tracking.',
+  Help: 'Check scheduled booth hours before visiting. On a mobile device, choose Join Queue and scan the live booth QR code during an open shift, or ask the collector for assistance.',
   Contact:
-    'For assistance, please speak with the collector at an APCycle collection booth. Official project contact details will be provided by the project team.',
+    'For drop-off assistance, speak with the collector on duty at Atrium Booth A (Level 3 Atrium) during scheduled hours.',
 }
 
 export function PublicFooter() {

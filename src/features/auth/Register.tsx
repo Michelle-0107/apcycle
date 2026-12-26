@@ -1,4 +1,4 @@
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
 import { VerifyEmail } from './VerifyEmail'
@@ -9,6 +9,7 @@ import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { Checkbox } from '@/shared/components/Checkbox'
 import { ProgressBar } from '@/shared/components/ProgressBar'
+import { CenteredModal } from '@/shared/components/CenteredModal'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { AuthFormSkeleton } from './AuthFormSkeleton'
 
@@ -37,6 +38,7 @@ export function Register({
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState('')
   const [terms, setTerms] = useState(false)
+  const [policyTopic, setPolicyTopic] = useState<'terms' | 'privacy' | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [challenge, set] = useState<Challenge>(),
     [error, fail] = useState(''),
@@ -159,11 +161,27 @@ export function Register({
             label={
               <>
                 I agree to APCycle’s{' '}
-                <button type="button" className="inline-link">
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setPolicyTopic('terms')
+                  }}
+                >
                   Terms of Use
                 </button>{' '}
                 and{' '}
-                <button type="button" className="inline-link">
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setPolicyTopic('privacy')
+                  }}
+                >
                   Privacy Policy
                 </button>
                 .
@@ -185,6 +203,30 @@ export function Register({
       <p className="auth-switch">
         Already have an account? <button onClick={() => onNavigate('login')}>Sign in</button>
       </p>
+      {policyTopic && (
+        <CenteredModal
+          title={policyTopic === 'terms' ? 'Terms of Use' : 'Privacy Policy'}
+          onRequestClose={() => setPolicyTopic(null)}
+          maxWidthCls="sm:max-w-[440px]"
+          footer={
+            <button
+              type="button"
+              onClick={() => setPolicyTopic(null)}
+              className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold"
+            >
+              Close
+            </button>
+          }
+        >
+          <p className="m-0 text-[13.5px] leading-relaxed text-[#334155]">
+            {policyTopic === 'terms'
+              ? 'Items handed in and accepted at Atrium Booth A are non-returnable. Priority booking cancellations after cutoff or repeated queue skips may issue automated account strikes under the rolling 6-month policy.'
+              : mockMode
+                ? 'Demo mode stores account records and verification challenges locally in this browser. No external email or personal data is transmitted.'
+                : 'APCycle stores only your APU ID, name, email, drop-off history, and voucher records needed to operate the campus e-waste program.'}
+          </p>
+        </CenteredModal>
+      )}
     </>
   )
 }

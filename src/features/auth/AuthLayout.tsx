@@ -1,12 +1,22 @@
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   PackageCheck,
   QrCode,
   Recycle,
   ShieldCheck,
 } from 'lucide-react'
+import { mockMode } from '@/services'
 import type { AuthView } from '@/types'
 import { Logo } from '@/shared/components/Logo'
+import { CenteredModal } from '@/shared/components/CenteredModal'
+
+type FooterTopic = 'Privacy' | 'Help'
+const FOOTER_INFO: Record<FooterTopic, string> = {
+  Privacy: mockMode
+    ? 'Demo mode uses local browser storage and sample accounts. Verification tokens and data stay inside this browser.'
+    : 'APCycle collects only your APU ID, name, and email to manage drop-off bookings, item tracking, and Eco-Points.',
+  Help: 'Sign in with your APU email or ID. Need help with an unverified or locked account? Speak with the collector on duty at Atrium Booth A (Level 3 Atrium).',
+}
 
 // Default to the approved Retro Blue theme; ?loginTheme=v2 or v3 previews the alternatives.
 const loginThemes = {
@@ -86,6 +96,7 @@ const END_NODE_CLASSES: Record<keyof typeof loginThemes, string> = {
 
 export function AuthLayout({ children, view, onHome }: { children: ReactNode; view: AuthView; onHome: () => void }) {
   const theme = getLoginTheme()
+  const [infoTopic, setInfoTopic] = useState<FooterTopic | null>(null)
   return (
     <main
       style={AUTH_THEME_VARS[theme] as React.CSSProperties}
@@ -116,8 +127,32 @@ export function AuthLayout({ children, view, onHome }: { children: ReactNode; vi
         <div className={`auth-mobile-logo hidden ${view !== 'login' ? 'max-[900px]:flex max-[900px]:mb-[30px]' : ''} max-[767px]:flex max-[767px]:items-center max-[767px]:justify-between max-[767px]:w-full max-[767px]:max-w-[498px] max-[767px]:m-0 max-[767px]:mb-9 max-[767px]:gap-[10px] max-[767px]:[&_.logo]:text-[20px] max-[767px]:[&_.link-button]:text-[13px]`}><Logo /><button type="button" className="link-button" onClick={onHome}>Back to home</button></div>
         <button type="button" className="link-button absolute top-5 right-6 max-[767px]:hidden" onClick={onHome}>‹ Back to home</button>
         <div className={`auth-card ${view === 'register' ? 'auth-card--register w-[min(560px,100%)]' : 'w-[min(498px,100%)]'} ${view === 'login' ? 'max-[767px]:bg-transparent max-[767px]:border-0 max-[767px]:p-0 max-[767px]:rounded-none max-[767px]:shadow-none' : ''}`}>{children}</div>
-        <p className="auth-footer static flex-wrap mt-[26px] mb-0 gap-3 text-[13px] text-[var(--auth-form-muted)] flex justify-center max-[900px]:text-[12px] max-[767px]:justify-center max-[767px]:text-center max-[767px]:flex-wrap">© 2026 Asia Pacific University <button>Privacy</button> <button>Help</button></p>
+        <p className="auth-footer static flex-wrap mt-[26px] mb-0 gap-3 text-[13px] text-[var(--auth-form-muted)] flex justify-center max-[900px]:text-[12px] max-[767px]:justify-center max-[767px]:text-center max-[767px]:flex-wrap">
+          © 2026 Asia Pacific University
+          <button type="button" onClick={() => setInfoTopic('Privacy')}>Privacy</button>
+          <button type="button" onClick={() => setInfoTopic('Help')}>Help</button>
+        </p>
       </section>
+      {infoTopic && (
+        <CenteredModal
+          title={infoTopic}
+          onRequestClose={() => setInfoTopic(null)}
+          maxWidthCls="sm:max-w-[420px]"
+          footer={
+            <button
+              type="button"
+              onClick={() => setInfoTopic(null)}
+              className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold"
+            >
+              Got it
+            </button>
+          }
+        >
+          <p className="m-0 text-[13.5px] leading-relaxed text-[#334155]">
+            {FOOTER_INFO[infoTopic]}
+          </p>
+        </CenteredModal>
+      )}
     </main>
   )
 }

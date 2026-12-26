@@ -35,9 +35,16 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     return () => clearInterval(t)
   }, [])
 
-  const activeSlot = slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
-  const current = tickets.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
-  const waiting = tickets.filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
+  const openOrPausedSlot = slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
+  const isMyActiveSlot = Boolean(openOrPausedSlot && openOrPausedSlot.collectorId === me.id)
+  const activeSlot = isMyActiveSlot ? openOrPausedSlot : undefined
+  const otherActiveSlot = !isMyActiveSlot ? openOrPausedSlot : undefined
+  const current = isMyActiveSlot
+    ? tickets.find((t) => t.status === 'CALLED' || t.status === 'SERVING')
+    : undefined
+  const waiting = isMyActiveSlot
+    ? tickets.filter((t) => t.status === 'WAITING' || t.status === 'SKIPPED')
+    : []
   const paused = activeSlot?.status === 'PAUSED'
 
   const skipLeftSec = current
@@ -47,7 +54,6 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
       )
     : 0
 
-  const shiftLeftMs = activeSlot ? Math.max(0, Date.parse(activeSlot.start) + 2 * hour - now) : 0
   const fmtHMS = (ms: number) => {
     const total = Math.max(0, Math.floor(ms / 1000))
     const h = Math.floor(total / 3600)
@@ -79,8 +85,16 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     return () => clearTimeout(timer)
   }, [expiry, issuedCode, refresh])
 
-  const isLive = Boolean(activeSlot || code || current)
-  const headerTone = !isLive ? 'slate' : paused ? 'amber' : 'emerald'
+  const isLive = Boolean(activeSlot && (activeSlot.status === 'OPEN' || activeSlot.status === 'PAUSED'))
+  const headerTone = otherActiveSlot
+    ? otherActiveSlot.status === 'PAUSED'
+      ? 'amber'
+      : 'blue'
+    : !isLive
+      ? 'slate'
+      : paused
+        ? 'amber'
+        : 'emerald'
 
   return (
     <div className="space-y-4">
@@ -94,24 +108,43 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
             <Pill tone={headerTone}>
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  !isLive
-                    ? 'bg-slate-400'
-                    : paused
+                  otherActiveSlot
+                    ? otherActiveSlot.status === 'PAUSED'
                       ? 'bg-amber-500'
-                      : 'bg-emerald-500 ap-pulse-dot'
+                      : 'bg-blue-500'
+                    : !isLive
+                      ? 'bg-slate-400'
+                      : paused
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500 ap-pulse-dot'
                 }`}
               />
-              {!isLive ? 'Closed' : paused ? 'Paused' : 'Live'}
+              {otherActiveSlot
+                ? otherActiveSlot.status === 'PAUSED'
+                  ? 'Paused (Read-only)'
+                  : 'Live (Read-only)'
+                : !isLive
+                  ? 'Closed'
+                  : paused
+                    ? 'Paused'
+                    : 'Live'}
             </Pill>
           </div>
-          {activeSlot && (
-            <p className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
-              {activeSlot.id} · Atrium Booth A · {myt(activeSlot.start).slice(-5)}–
-              {myt(Date.parse(activeSlot.start) + 2 * hour).slice(-5)} MYT ·{' '}
-              {paused ? `Paused (${fmtHMS(shiftLeftMs)} left)` : `${fmtHMS(shiftLeftMs)} left`} ·{' '}
-              2-hour auto-cutoff
-            </p>
-          )}
+          {(activeSlot ?? otherActiveSlot) && (() => {
+            const shownSlot = activeSlot ?? otherActiveSlot!
+            const slotPaused = shownSlot.status === 'PAUSED'
+            const leftMs = Math.max(0, Date.parse(shownSlot.start) + 2 * hour - now)
+            return (
+              <p className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+                {shownSlot.id} · Atrium Booth A · {myt(shownSlot.start).slice(-5)}–
+                {myt(Date.parse(shownSlot.start) + 2 * hour).slice(-5)} MYT ·{' '}
+                {slotPaused ? `Paused (${fmtHMS(leftMs)} left)` : `${fmtHMS(leftMs)} left`} ·{' '}
+                2-hour auto-cutoff
+                {otherActiveSlot &&
+                  ` · Operated by ${otherActiveSlot.collectorName ?? otherActiveSlot.collectorId ?? 'another collector'}`}
+              </p>
+            )
+          })()}
         </div>
 
         {isLive && (
@@ -152,22 +185,42 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
         )}
       </div>
 
-      {/* Booth Closed Empty State */}
+      {/* Booth Closed / Other Collector Active State */}
       {!isLive ? (
         <div className="w-full bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] px-6 py-12 text-center">
-          <div className="max-w-[460px] mx-auto space-y-4">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+          <div className="max-w-[480px] mx-auto space-y-4">
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${
+              otherActiveSlot ? 'bg-blue-50 text-[#1D4ED8]' : 'bg-slate-100 text-slate-500'
+            }`}>
               <Calendar className="w-5 h-5" />
             </div>
-            <div className="space-y-1">
-              <h2 className="text-[17px] font-extrabold text-[#0F172A]">
-                No Active Booth Shift Right Now
-              </h2>
-              <p className="text-[13px] text-[#64748B]">
-                Confirm opening and open a scheduled shift in Duty Schedule to launch the live queue
-                and rotating check-in code.
-              </p>
-            </div>
+            {otherActiveSlot ? (
+              <div className="space-y-1.5">
+                <h2 className="text-[17px] font-extrabold text-[#0F172A]">
+                  Booth Shift Operated by Another Collector (Read-Only)
+                </h2>
+                <p className="text-[13px] text-[#64748B]">
+                  Slot <strong className="text-[#0F172A] tabular-nums">{otherActiveSlot.id}</strong>{' '}
+                  is currently{' '}
+                  <strong>{otherActiveSlot.status === 'PAUSED' ? 'paused' : 'live'}</strong> under{' '}
+                  <strong className="text-[#0F172A]">
+                    {otherActiveSlot.collectorName ?? otherActiveSlot.collectorId ?? 'another collector'}
+                  </strong>
+                  . Live queue controls (Pause, Resume, Call, Skip, and Direct Walk-In) are enabled
+                  only for the assigned collector.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <h2 className="text-[17px] font-extrabold text-[#0F172A]">
+                  No Active Booth Shift Right Now
+                </h2>
+                <p className="text-[13px] text-[#64748B]">
+                  Confirm opening and open a scheduled shift in Duty Schedule to launch the live queue
+                  and rotating check-in code.
+                </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => go('Duty Schedule')}

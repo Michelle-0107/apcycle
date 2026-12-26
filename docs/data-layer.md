@@ -43,6 +43,6 @@ This document describes the frontend data layer shared across Campus User, Colle
 
 ## Environmental Impact & Reports
 
-- Impact dashboards, CSV exports, and printable PDF reports all reuse `environmentalReport()` from `src/lib/reporting.ts`.
+- Impact dashboards and printable PDF reports all reuse `environmentalReport()` from `src/lib/reporting.ts` (PDF-only environmental reporting; Audit Logs keep their separate CSV export in Operations).
 - Only `REUSED` (nested `directReuse` + `repaired`) and `RECYCLED` items are aggregated, with `1.39 kg CO₂ / kg`, 9 canonical categories, 3 size tiers, hazardous item count, and 5 recyclable materials (`metalsKg`, `plasticsKg`, `pcbKg`, `batteriesKg`, `otherKg`).
 - No salvage parts, DOE manifest filings, or monetary revenue fields exist in APCycle v3.

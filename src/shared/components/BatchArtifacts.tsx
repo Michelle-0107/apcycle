@@ -459,20 +459,16 @@ export function ActivityTimeline({
 
 export function BatchDetailDrawer({
   batch,
-  items: _items,
   auditLogs,
   accounts,
-  recyclers: _recyclers,
   onPreview,
   onJumpToItem,
   onClose,
   footerAction,
 }: {
   batch: RecyclingBatch
-  items: Item[]
   auditLogs: Audit[]
   accounts: Account[]
-  recyclers: Record<string, string>
   onPreview: (media: { title: string; subtitle?: string; content: ReactNode }) => void
   onJumpToItem?: (id: string) => void
   onClose: () => void

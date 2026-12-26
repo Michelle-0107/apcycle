@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Card } from '@/shared/components/Card'
-import { StatusBadge } from '@/shared/components/StatusBadge'
+import { useWorkspace } from '@/state/AppContext'
 
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
@@ -31,26 +31,26 @@ const CATEGORY_DETAILS: Record<string, CategoryDetail> = {
   Phones: {
     icon: Smartphone,
     included: ['Smartphones (any condition)', 'Basic/feature phones', 'Phone SIM trays (left in device)'],
-    excluded: ['Plain plastic/silicone phone cases without electronics', 'Phones that are wet or actively leaking chemicals'],
-    prep: ['Sign out of iCloud/Google account', 'Factory reset the device', 'Remove SIM and SD cards', 'Back up any photos or files you want to keep'],
+    excluded: ['Plain plastic/silicone phone cases without electronics'],
+    prep: ['Sign out of iCloud/Google account', 'Factory reset the device', 'Remove SIM and SD cards', 'Back up any photos or files you want to keep', 'Flag wet, damaged, or swollen-battery phones to a collector for the Fireproof Box (exempt from data wipe)'],
   },
   Laptops: {
     icon: Laptop,
-    included: ['Laptops and notebooks (any condition)', 'Original charger/power brick, if you still have it'],
-    excluded: ['Laptop bags or sleeves (no electronics)', 'Swollen or physically damaged batteries left inside — flag to a collector first'],
-    prep: ['Sign out of iCloud/Google/Microsoft accounts', 'Factory reset or securely wipe the drive', 'Remove SIM/SD cards if present', 'Unpair Bluetooth accessories'],
+    included: ['Laptops and notebooks (any condition, including swollen batteries)', 'Original charger/power brick, if you still have it'],
+    excluded: ['Laptop bags or sleeves (no electronics)'],
+    prep: ['Sign out of iCloud/Google/Microsoft accounts', 'Factory reset or securely wipe the drive', 'Remove SIM/SD cards if present', 'Unpair Bluetooth accessories', 'Flag swollen or physically damaged batteries to a collector for Fireproof Box routing (exempt from data wipe)'],
   },
   Batteries: {
     icon: Zap,
-    included: ['Power banks', 'Laptop batteries', 'Camera batteries', 'AA/AAA household batteries'],
-    excluded: ['Swollen, leaking, or visibly damaged batteries dropped in loose/unsealed', 'Batteries taped to or still inside a device without warning a collector'],
-    prep: ['Tape both terminals of loose batteries', 'Place in a clear bag so collectors can see them', 'Do not drop swollen/leaking batteries directly into standard bins — hand them to a collector in person'],
+    included: ['Power banks', 'Laptop and camera batteries', 'AA/AAA household batteries', 'Swollen, leaking, or damaged batteries (accepted into the Fireproof Box, exempt from data wipe)'],
+    excluded: ['Non-electronic household items or chemical containers'],
+    prep: ['Tape both terminals of loose batteries', 'Place in a clear bag so collectors can see them', 'Hand swollen, leaking, or damaged batteries directly to a collector for the Fireproof Box (do not drop into normal bins)'],
   },
   'Chargers & cables': {
     icon: Cable,
-    included: ['Phone/laptop charging bricks', 'USB-A, USB-C, Lightning and micro-USB cables', 'Power strips and extension cords'],
-    excluded: ['Cables cut or spliced for parts', 'Chargers with exposed, frayed wiring — hand these to a collector directly rather than leaving in a bin'],
-    prep: ['Coil cables neatly to avoid tangling', 'Bundle a charger with its matching device if dropping off together'],
+    included: ['Phone/laptop charging bricks', 'USB-A, USB-C, Lightning and micro-USB cables', 'Power strips and extension cords', 'Damaged, frayed, or cut cables and chargers'],
+    excluded: ['Plain non-electronic straps, organizers, or bags'],
+    prep: ['Coil cables neatly to avoid tangling', 'Bundle a charger with its matching device if dropping off together', 'Hand frayed or damaged cables directly to a collector'],
   },
   Accessories: {
     icon: MousePointer2,
@@ -67,14 +67,18 @@ const CATEGORY_DETAILS: Record<string, CategoryDetail> = {
 }
 
 export function GuideScreen() {
+  const {
+    data: { slots },
+  } = useWorkspace()
   const [open, setOpen] = useState('How to prepare your device')
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
-  const accepted=[{n:'Laptop',i:Laptop,t:'Sign out & wipe drive'},{n:'Phone / Tablet',i:Smartphone,t:'Remove SIM & reset'},{n:'Battery / Powerbank',i:Zap,t:'Swollen OK (Fireproof Box)'},{n:'Charger / Cable',i:Cable,t:'Coil neatly, no loose ends'},{n:'Audio / Accessory',i:Headphones,t:'Earbuds, watches'},{n:'Peripheral',i:MousePointer2,t:'Keyboards & mice'},{n:'Monitor',i:Monitor,t:'Protect the screen'},{n:'Desktop',i:Computer,t:'Back up your data'},{n:'E-Waste / Metal',i:Recycle,t:'Other electronics'}]
+  const liveSlot = slots.find((s) => s.status === 'OPEN' || s.status === 'PAUSED')
+  const accepted=[{n:'Laptop',i:Laptop,t:'Sign out & wipe drive'},{n:'Phone / Tablet',i:Smartphone,t:'Remove SIM & reset'},{n:'Battery / Powerbank',i:Zap,t:'Swollen/leaking OK (Fireproof Box)'},{n:'Charger / Cable',i:Cable,t:'Working or damaged cables accepted'},{n:'Audio / Accessory',i:Headphones,t:'Earbuds, watches'},{n:'Peripheral',i:MousePointer2,t:'Keyboards & mice'},{n:'Monitor',i:Monitor,t:'Protect the screen'},{n:'Desktop',i:Computer,t:'Back up your data'},{n:'E-Waste / Metal',i:Recycle,t:'Other electronics'}]
  const today = new Date(Date.now()+8*3600000).getUTCDay()
   const booths: [string,string,number[]][]=[['Atrium Booth A','Mon, Wed, Fri · 09:00–11:00 / 15:00–17:00 MYT',[1,3,5]]]
   const accordions: Record<string, ReactNode> = {
-    'How to prepare your device': <ol><li>Back up and securely wipe all personal data.</li><li>Remove your SIM and memory cards.</li><li>Tape exposed battery terminals before drop-off.</li></ol>,
-    'Battery safety': <p>Place loose batteries in a clear bag and tape both terminals. Tell a collector immediately if a battery is hot, leaking, or swollen.</p>,
+    'How to prepare your device': <ol><li>Back up and securely wipe all personal data (hazardous battery items are exempt from data wipe).</li><li>Remove your SIM and memory cards.</li><li>Tape exposed battery terminals before drop-off.</li></ol>,
+    'Battery safety': <p>Swollen, leaking, or damaged batteries are accepted. Place loose batteries in a clear bag, tape both terminals, and hand hazardous items directly to a collector for Fireproof Box routing (exempt from data wipe).</p>,
     'What happens to my item': <div className="lifecycle flex items-center gap-[6px] flex-wrap [&>span]:py-[6px] [&>span]:px-2 [&>span]:rounded-[var(--r-tag)] [&>span]:text-[var(--solder)] [&>span]:bg-[var(--primary-light)] [&>svg]:w-3"><span>Drop off</span><ChevronRight /><span>Assess</span><ChevronRight /><span>Repair / Reuse</span><ChevronRight /><span>Recycle</span></div>,
   }
 const categories:Record<string,CategoryDetail>={
@@ -103,11 +107,54 @@ const categories:Record<string,CategoryDetail>={
           </button>
         </Card>)}</div>
       </div>
-      <Card className="p-[18px] !border-[#f0d7d7] [&_h3]:text-[var(--danger)] [&_h3]:text-[15px] [&_h3]:mb-[5px] [&_li]:text-[var(--muted)] [&_li]:text-[13px] [&_li]:leading-[1.65] [&_ul]:pl-[17px]"><h3>Not accepted</h3><ul><li>Non-electronic household items</li><li>Leaking or swollen batteries brought unsealed</li><li>Large appliances and white goods</li><li>Medical equipment or contaminated devices</li><li>Loose fluorescent lamps</li></ul></Card>
+      <Card className="p-[18px] !border-[#f0d7d7] [&_h3]:text-[var(--danger)] [&_h3]:text-[15px] [&_h3]:mb-[5px] [&_li]:text-[var(--muted)] [&_li]:text-[13px] [&_li]:leading-[1.65] [&_ul]:pl-[17px]">
+        <h3>Not accepted</h3>
+        <ul>
+          <li>Household plastic / packaging</li>
+          <li>Cardboard / paper boxes</li>
+          <li>General household trash</li>
+          <li>Non-electronic glass / metal</li>
+          <li>Liquid / chemical containers</li>
+          <li>Large appliances, white goods, medical equipment, or loose fluorescent lamps</li>
+        </ul>
+        <p className="mt-3 mb-0 rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-900">
+          Swollen, leaking, or damaged batteries and damaged cables <strong>are accepted</strong>. Hand hazardous batteries directly to a collector for the Fireproof Box (exempt from data wipe).
+        </p>
+      </Card>
     </div>
     <div className="grid grid-cols-[1.2fr_0.8fr] gap-[19px] mt-6 max-[767px]:grid-cols-1 max-[767px]:gap-[14px]">
       <div><h3 className="text-[15px] m-0 mb-3">Prepare for drop-off</h3><div className="border border-[var(--border)] rounded-[10px] overflow-hidden bg-[#fff] [&>div]:border-b [&>div]:border-[var(--border)] [&>div:last-child]:border-b-0 [&>div>button]:w-full [&>div>button]:h-12 [&>div>button]:px-[15px] [&>div>button]:flex [&>div>button]:justify-between [&>div>button]:items-center [&>div>button]:border-0 [&>div>button]:bg-[#fff] [&>div>button]:text-[var(--text)] [&>div>button]:text-[14px] [&>div>button]:font-semibold [&>div.open>button]:text-[var(--primary)] [&>div.open>button]:bg-[#fbfdfb] [&>div>button_svg]:w-4">{Object.entries(accordions).map(([title, content]) => <div className={open === title ? 'open' : ''} key={title}><button onClick={() => setOpen(open === title ? '' : title)}><span>{title}</span>{open === title ? <ChevronUp /> : <ChevronDown />}</button>{open === title && <div className="px-4 pb-[15px] pt-0 text-[var(--muted)] text-[13px] leading-[1.7] [&_ol]:m-0 [&_ol]:pl-[17px] [&_p]:m-0">{content}</div>}</div>)}</div></div>
-      <div><h3 className="text-[15px] m-0 mb-3">Booths & opening hours</h3><div className="flex flex-col gap-[9px] [&_.card]:p-3 [&_.card]:flex [&_.card]:items-center [&_.card]:gap-[10px] [&_.card>span:first-child]:w-9 [&_.card>span:first-child]:h-9 [&_.card>span:first-child]:grid [&_.card>span:first-child]:place-items-center [&_.card>span:first-child]:rounded-[8px] [&_.card>div]:flex-1 [&_.card>div]:flex [&_.card>div]:flex-col [&_.card>div]:gap-1 [&_strong]:text-[13px] [&_small]:text-[var(--muted)] [&_small]:text-[13px]">{booths.map(([name, hours, days]) => <Card key={name}><span className={days.includes(today) ? 'text-[var(--primary)] bg-[var(--primary-light)]' : 'bg-[#F1F5F9] text-[#94A3B8]'}><MapPin /></span><div><strong>{name}</strong><small>{hours}</small></div>{days.includes(today) ? <StatusBadge>Open</StatusBadge> : <span className="py-[3px] px-[9px] rounded-[6px] bg-[#F1F5F9] text-[#64748B] text-[13px] font-semibold">Closed</span>}</Card>)}</div></div>
+      <div>
+        <h3 className="text-[15px] m-0 mb-3">Booths &amp; scheduled hours</h3>
+        <div className="flex flex-col gap-[9px] [&_.card]:p-3 [&_.card]:flex [&_.card]:items-center [&_.card]:gap-[10px] [&_.card>span:first-child]:w-9 [&_.card>span:first-child]:h-9 [&_.card>span:first-child]:grid [&_.card>span:first-child]:place-items-center [&_.card>span:first-child]:rounded-[8px] [&_.card>div]:flex-1 [&_.card>div]:flex [&_.card>div]:flex-col [&_.card>div]:gap-1 [&_strong]:text-[13px] [&_small]:text-[var(--muted)] [&_small]:text-[13px]">
+          {booths.map(([name, hours, days]) => {
+            const isScheduledToday = days.includes(today)
+            const badge =
+              liveSlot?.status === 'OPEN'
+                ? { text: 'Live now', cls: 'bg-[#DCFCE7] text-[#14532D]' }
+                : liveSlot?.status === 'PAUSED'
+                  ? { text: 'Paused', cls: 'bg-[#FEF3C7] text-[#92400E]' }
+                  : isScheduledToday
+                    ? { text: 'Scheduled today', cls: 'bg-[#EFF6FF] text-[#1D4ED8]' }
+                    : { text: 'No shift today', cls: 'bg-[#F1F5F9] text-[#64748B]' }
+            return (
+              <Card key={name}>
+                <span className={liveSlot?.status === 'OPEN' || isScheduledToday ? 'text-[var(--primary)] bg-[var(--primary-light)]' : 'bg-[#F1F5F9] text-[#94A3B8]'}><MapPin /></span>
+                <div>
+                  <strong>{name}</strong>
+                  <small>{hours}</small>
+                </div>
+                <span className={`py-[3px] px-[9px] rounded-[6px] text-[12px] font-semibold whitespace-nowrap ${badge.cls}`}>
+                  {badge.text}
+                </span>
+              </Card>
+            )
+          })}
+        </div>
+        <p className="mt-2 mb-0 text-[12px] text-[var(--muted)]">
+          Hours above show the weekly schedule. Check Live Queue for real-time open or paused status.
+        </p>
+      </div>
     </div>
     <Modal
       open={!!activeCategory}

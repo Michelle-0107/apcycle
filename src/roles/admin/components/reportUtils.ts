@@ -1,6 +1,4 @@
 import {
-  categories,
-  type Category,
   type EnvironmentalReport,
   type Item,
   type RecyclingBatch,
@@ -12,7 +10,7 @@ import {
   mytWindow,
   resolveVerifiedReportItems,
 } from '@/lib/reporting'
-import { CO2_FACTOR, MATERIAL_META, mytDateParts } from './adminMetrics'
+import { MATERIAL_META, mytDateParts } from './adminMetrics'
 
 export type ReportPeriod = 'Monthly' | 'Yearly' | 'Weekly' | 'All-Time' | 'Custom'
 type ExportStatus =
@@ -319,40 +317,6 @@ export function buildRealReport(
   return { periodLabel, rangeText, report, totalItems, totalKg, filteredItems, bars, window: win }
 }
 
-export function downloadReportCsv(summary: ComputedReportSummary) {
-  const { report, periodLabel, rangeText, totalItems, totalKg } = summary
-  const rows: (string | number)[][] = [
-    ['APCycle v3 Environmental Impact Report'],
-    ['Period', periodLabel],
-    ['Range (MYT)', rangeText],
-    ['CO2 Conversion Factor', `${CO2_FACTOR} kg CO2 / kg`],
-    [],
-    ['Canonical Outcome', 'Items', 'Weight (kg)'],
-    ['REUSED (Total)', report.REUSED.count, report.REUSED.kg.toFixed(2)],
-    ['  Direct Reuse', report.REUSED.directReuse.count, report.REUSED.directReuse.kg.toFixed(2)],
-    ['  Repaired to Reuse', report.REUSED.repaired.count, report.REUSED.repaired.kg.toFixed(2)],
-    ['RECYCLED (Confirmed)', report.RECYCLED.count, report.RECYCLED.kg.toFixed(2)],
-    ['TOTAL FINALIZED', totalItems, totalKg.toFixed(2)],
-    ['Estimated CO2 Saved (kg)', '', report.co2Kg.toFixed(2)],
-    ['Hazardous Items Processed', report.hazardousCount, ''],
-    [],
-    ['5 Recyclable Materials', 'Weight (kg)'],
-    ...MATERIAL_META.map((m) => [m.name, report.materials[m.key].toFixed(2)]),
-    [],
-    ['Category (9 Canonical)', 'Items', 'Weight (kg)'],
-    ...categories.map((c: Category) => [c, report.categories[c].count, report.categories[c].kg.toFixed(2)]),
-    [],
-    ['Size Tier (3 Canonical)', 'Items', 'Weight (kg)'],
-    ...SIZE_META.map((s) => [s.label, report.sizes[s.key].count, report.sizes[s.key].kg.toFixed(2)]),
-  ]
-
-  const csv = rows
-    .map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(','))
-    .join('\r\n')
-  const slug = periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  rptDownloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `apcycle-impact-${slug}.csv`)
-}
-
 /**
  * Builds a real v3 ExportRecord strictly from finalized REUSED & RECYCLED items
  * using the shared aggregateReport() aggregation (1.39 kg CO2/kg, 5 materials, 2 outcomes).
@@ -464,15 +428,4 @@ export function rptBuildExportFromItems(
     materials,
     outcomes,
   }
-}
-
-function rptDownloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
 }

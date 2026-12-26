@@ -74,7 +74,7 @@ export function Accounts({
     if (statusTab !== 'ALL' && a.status !== statusTab) return false
     if (roleFilter !== 'ALL' && a.role !== roleFilter) return false
     if (q) {
-      const hay = `${a.name} ${a.email} ${a.id} ${RoleLabel(a.role)}`.toLowerCase()
+      const hay = `${a.name} ${a.email} ${a.id} ${a.accountCode} ${a.campusId ?? ''} ${RoleLabel(a.role)}`.toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
@@ -186,7 +186,7 @@ export function Accounts({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, or ID..."
+            placeholder="Search name, email, ACC code, or ID..."
             className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
           />
         </div>
@@ -244,7 +244,8 @@ export function Accounts({
                       <td className="py-4 px-4">
                         <div className="font-medium text-[#0F172A]">{RoleLabel(u.role)}</div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
-                          {u.id}
+                          <span className="font-semibold text-[#334155]">{u.accountCode}</span>
+                          {u.campusId ? ` · ${u.campusId}` : ` · ${u.id}`}
                         </div>
                       </td>
                       <td className="py-4 px-4">

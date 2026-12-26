@@ -37,9 +37,9 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const mySlots = weekSlots.filter(
     (x) => x.collectorId === me.id && x.status !== 'TEMPORARILY_CLOSED',
   )
+  const myCompletedCount = mySlots.filter((x) => x.status === 'COMPLETED').length
   const availableSlots = weekSlots.filter((x) => x.status === 'UNCLAIMED')
   const cap = claimLimit(stakePts)
-  const compliant = mySlots.length >= 1
 
   const shown =
     filter === 'All' ? weekSlots : filter === 'Mine' ? mySlots : availableSlots
@@ -72,6 +72,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const statusMeta = (s: Slot) => {
     const isMine = s.collectorId === me.id
     if (s.status === 'OPEN') return { label: 'Live Now', tone: 'emerald' as const }
+    if (s.status === 'PAUSED') return { label: 'Paused', tone: 'amber' as const }
     if (s.status === 'CONFIRMED') return { label: 'Opening Confirmed', tone: 'blue' as const }
     if (s.status === 'PENDING_DROP') return { label: 'Drop Pending', tone: 'amber' as const }
     if (s.status === 'TEMPORARILY_CLOSED') return { label: 'Closed', tone: 'red' as const }
@@ -145,14 +146,14 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </button>
       )
     }
-    if (isMine && s.status === 'OPEN') {
+    if (isMine && (s.status === 'OPEN' || s.status === 'PAUSED')) {
       return (
         <button
           type="button"
           onClick={() => go('Live Booth & Queue')}
           className="inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold transition-colors whitespace-nowrap"
         >
-          Enter Queue Console
+          {s.status === 'PAUSED' ? 'Resume in Console' : 'Enter Queue Console'}
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       )
@@ -193,10 +194,14 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           </span>
           <span className="text-slate-200 hidden sm:inline">|</span>
           <Pill
-            tone={compliant ? 'emerald' : 'amber'}
-            icon={compliant ? CheckCircle2 : Clock}
+            tone={myCompletedCount >= 1 ? 'emerald' : mySlots.length >= 1 ? 'blue' : 'amber'}
+            icon={myCompletedCount >= 1 ? CheckCircle2 : Clock}
           >
-            {compliant ? 'Min. 1 slot/wk Compliant' : 'Min. 1 slot/wk Pending'}
+            {myCompletedCount >= 1
+              ? `Completed: ${myCompletedCount} this wk`
+              : mySlots.length >= 1
+                ? '0 completed · Evaluated Sun 23:59'
+                : 'None claimed · Evaluated Sun 23:59'}
           </Pill>
         </div>
       </div>
@@ -288,7 +293,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           ) : (
             shown.map((s) => {
               const meta = statusMeta(s)
-              const isLive = s.status === 'OPEN'
+              const isLive = s.status === 'OPEN' || s.status === 'PAUSED'
               const isMine = s.collectorId === me.id
               return (
                 <div
@@ -346,7 +351,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
               ) : (
                 shown.map((s) => {
                   const meta = statusMeta(s)
-                  const isLive = s.status === 'OPEN'
+                  const isLive = s.status === 'OPEN' || s.status === 'PAUSED'
                   const isMine = s.collectorId === me.id
                   return (
                     <tr

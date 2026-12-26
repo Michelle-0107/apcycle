@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { claimLimit, day, midnight, myt, precise, rm, units } from '@/lib/format'
+import { claimLimit, day, midnight, monday, myt, precise, rm, units } from '@/lib/format'
 import { SearchBox } from './SearchBox'
 import { CopyIdButton } from './CopyIdButton'
 import { Pill } from './Pill'
@@ -105,19 +105,46 @@ export function OpsPoints() {
     .toFixed(2)
     .replace(/\.00$/, '')
 
-  // 4-week attendance summary bars for Collector Attendance tab
+  // Distinct spendable Ops Points totals in integer hundredths (excluding deposit stake)
+  const totalEarnedUnits = useMemo(
+    () =>
+      opsLedger.reduce((sum, l) => {
+        if (l.dimension !== 'STAFF_OPS_POINTS') return sum
+        return l.creditAccount === 'STAFF_OPS_POINTS' ? sum + units(l.amount) : sum
+      }, 0),
+    [opsLedger],
+  )
+  const totalRedeemedUnits = useMemo(
+    () => payouts.reduce((sum, p) => (p.userId === me.id ? sum + units(p.amount) : sum), 0),
+    [payouts, me.id],
+  )
+
+  // 4-week attendance summary bars for Collector Attendance tab (sorted chronologically by MYT week)
   const attendanceWeeks = useMemo(() => {
     if (tech) return []
-    const groups = new Map<string, { week: string; completed: number; missed: number; open: number }>()
+    const currentWeekMs = monday(Date.now())
+    const groups = new Map<
+      number,
+      { weekMs: number; week: string; label: string; completed: number; missed: number; open: number }
+    >()
     for (const s of mySlots) {
-      const key = s.week.slice(0, 10)
-      const g = groups.get(key) ?? { week: key, completed: 0, missed: 0, open: 0 }
+      const weekMs = monday(Date.parse(s.week))
+      if (!Number.isFinite(weekMs) || weekMs > currentWeekMs) continue
+      const ymd = new Date(weekMs).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' })
+      const label = new Date(weekMs).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        timeZone: 'Asia/Kuala_Lumpur',
+      })
+      const g = groups.get(weekMs) ?? { weekMs, week: ymd, label, completed: 0, missed: 0, open: 0 }
       if (s.missed) g.missed += 1
       else if (s.status === 'COMPLETED') g.completed += 1
       else g.open += 1
-      groups.set(key, g)
+      groups.set(weekMs, g)
     }
-    return Array.from(groups.values()).slice(-4)
+    return Array.from(groups.values())
+      .sort((a, b) => a.weekMs - b.weekMs)
+      .slice(-4)
   }, [mySlots, tech])
 
   const q = search.trim().toLowerCase()
@@ -247,42 +274,87 @@ export function OpsPoints() {
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <span className="w-11 h-11 rounded-lg bg-[#E8EFFA] border border-blue-200/70 flex items-center justify-center text-[#1D4ED8] shrink-0">
-            <Wallet className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-semibold text-[#64748B]">Redeemable Balance</span>
-              <Pill tone={available > 0 ? 'emerald' : 'slate'} className="h-5 px-2 text-[11px]">
-                {available > 0 ? 'Ready to withdraw' : 'No balance'}
-              </Pill>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 tabular-nums">
-              <span className="text-[26px] leading-none font-extrabold tracking-tight text-[#0F172A]">
-                {availableNumber}
-                <span className="ml-1 text-[14px] font-semibold text-[#64748B]">pts</span>
-              </span>
-              <span className="text-[13px] font-semibold text-emerald-700">= {rm(available)}</span>
-            </div>
+      {/* Balance Breakdown Metric Cards (Total Earned, Total Redeemed, Available Balance, Deposit Stake) */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${tech ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+        <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-[#64748B]">Available Balance</span>
+            <Pill tone={available > 0 ? 'emerald' : 'slate'} className="h-5 px-2 text-[11px]">
+              {available > 0 ? 'Ready' : 'Empty'}
+            </Pill>
           </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 sm:pl-6 sm:border-l sm:border-slate-100 shrink-0">
-          <div className="text-[12px] text-[#64748B] sm:text-right leading-snug">
-            <div className="font-semibold text-[#334155]">Instant payout</div>
-            <div>To registered staff account</div>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] leading-none font-extrabold tracking-tight text-[#0F172A]">
+              {availableNumber}
+              <span className="ml-1 text-[13px] font-semibold text-[#64748B]">pts</span>
+            </span>
+            <span className="text-[12.5px] font-semibold text-emerald-700">= {rm(available)}</span>
           </div>
           <button
             type="button"
             disabled={available <= 0}
             onClick={() => setRedeemModalOpen(true)}
-            className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 w-full sm:w-auto"
+            className="mt-1 h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5"
           >
+            <Wallet className="w-3.5 h-3.5" />
             {available <= 0 ? 'No Balance' : 'Redeem Payout'}
           </button>
         </div>
+
+        <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-col justify-between gap-2">
+          <span className="text-[12px] font-semibold text-[#64748B]">Total Earned</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] leading-none font-extrabold tracking-tight text-[#0F172A]">
+              {(totalEarnedUnits / 100).toFixed(2).replace(/\.00$/, '')}
+              <span className="ml-1 text-[13px] font-semibold text-[#64748B]">pts</span>
+            </span>
+            <span className="text-[12.5px] font-semibold text-emerald-700">
+              = {rm(totalEarnedUnits / 100)}
+            </span>
+          </div>
+          <span className="text-[11.5px] text-[#64748B]">
+            Recorded spendable Ops credits (excl. stake)
+          </span>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-col justify-between gap-2">
+          <span className="text-[12px] font-semibold text-[#64748B]">Total Redeemed</span>
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] leading-none font-extrabold tracking-tight text-[#0F172A]">
+              {(totalRedeemedUnits / 100).toFixed(2).replace(/\.00$/, '')}
+              <span className="ml-1 text-[13px] font-semibold text-[#64748B]">pts</span>
+            </span>
+            <span className="text-[12.5px] font-semibold text-slate-600">
+              = {rm(totalRedeemedUnits / 100)}
+            </span>
+          </div>
+          <span className="text-[11.5px] text-[#64748B]">
+            Disbursed cash payouts (instant, status PAID)
+          </span>
+        </div>
+
+        {!tech && (
+          <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-[#64748B]">Deposit Stake</span>
+              <Pill
+                tone={stakePts >= 75 ? 'slate' : stakePts >= 25 ? 'amber' : 'red'}
+                className="h-5 px-2 text-[11px]"
+              >
+                {claimCap === 0 ? 'Locked' : `${claimCap}/wk cap`}
+              </Pill>
+            </div>
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-[24px] leading-none font-extrabold tracking-tight text-[#0F172A]">
+                {stakePts}
+                <span className="ml-1 text-[13px] font-semibold text-[#64748B]">/ 75 pts</span>
+              </span>
+            </div>
+            <span className="text-[11.5px] text-[#64748B]">
+              Non-redeemable virtual claim stake
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Collector Tabs (Ledger vs Attendance) */}
@@ -385,7 +457,7 @@ export function OpsPoints() {
                     )}
                   </div>
                   <span className="text-[11px] font-medium text-slate-600 tabular-nums">
-                    {w.week.slice(5)}
+                    {w.label}
                   </span>
                 </div>
               )

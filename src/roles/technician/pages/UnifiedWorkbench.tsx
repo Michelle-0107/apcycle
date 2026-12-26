@@ -51,10 +51,6 @@ export function UnifiedWorkbench() {
     () => Object.fromEntries(data.batches.map((b) => [b.id, b])),
     [data.batches],
   )
-  const recyclersMap = useMemo(
-    () => Object.fromEntries(data.settings.recyclers.map((r) => [r.id, r.name])),
-    [data.settings.recyclers],
-  )
 
   useEffect(() => {
     setSelectedItemId('')
@@ -88,10 +84,8 @@ export function UnifiedWorkbench() {
         {openBatchId && batchesMap[openBatchId] && (
           <BatchDetailDrawer
             batch={batchesMap[openBatchId]}
-            items={data.items}
             auditLogs={data.auditLogs}
             accounts={data.accounts}
-            recyclers={recyclersMap}
             onPreview={setLightboxMedia}
             onJumpToItem={(id) => {
               setOpenBatchId('')
@@ -574,10 +568,8 @@ export function UnifiedWorkbench() {
       {openBatchId && batchesMap[openBatchId] && (
         <BatchDetailDrawer
           batch={batchesMap[openBatchId]}
-          items={data.items}
           auditLogs={data.auditLogs}
           accounts={data.accounts}
-          recyclers={recyclersMap}
           onPreview={setLightboxMedia}
           onJumpToItem={(id) => {
             setOpenBatchId('')

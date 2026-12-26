@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, Check, ChevronDown, Download, ShieldAlert } from 'lucide-react'
+import { Calendar, Check, ChevronDown, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { categories } from '@/types'
 import { units } from '@/lib/format'
 import { CO2_FACTOR, MATERIAL_META, MONTH_NAMES, MONTH_SHORT } from '../components/adminMetrics'
-import { buildRealReport, downloadReportCsv, SIZE_META } from '../components/reportUtils'
+import { buildRealReport, SIZE_META } from '../components/reportUtils'
 
 function niceScale(maxVal: number) {
   const safe = Math.max(maxVal, 4)
@@ -315,14 +315,6 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => downloadReportCsv(summary)}
-            className="h-[34px] px-[12px] rounded-[6px] bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-[7px] transition whitespace-nowrap"
-          >
-            <Download className="w-[14px] h-[14px]" />
-            Export CSV
-          </button>
           {go && (
             <button
               type="button"

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { mockMode } from '@/services'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { booths } from './booths'
 import { sectionTitleClass, subtitleClass, btnBase, btnOutline } from './classNames'
@@ -28,7 +29,7 @@ const dropOffOptions = {
     features: [
       { label: 'Walk-in only', description: 'Join the on-site queue directly at the booth', icon: 'guest-walk-in' },
       { label: 'Live queue status', description: 'Check your current queue position during your active visit', icon: 'guest-queue' },
-      { label: 'Safe & responsible', description: 'Full data-wiping protection included, with no eco-points earned', icon: 'guest-safety' },
+      { label: 'Safe & responsible', description: 'Data wiping included where applicable (hazardous battery items are exempt), with no eco-points earned', icon: 'guest-safety' },
     ],
   },
   campus: {
@@ -221,20 +222,27 @@ export function LandingPage({
           </div>
         </section>
 
-        <section className="min-h-[124px] bg-[#343D4D] rounded-[12px] grid grid-cols-3 items-center text-center py-6 px-2 text-[#fff] gap-[6px] max-[768px]:min-h-[100px] max-[768px]:py-5 max-[768px]:px-1 max-[768px]:gap-[3px]" aria-label="Environmental impact">
-          {stats.map(([value, label]) => (
-            <div key={label}>
-              <strong className="block text-[30px] leading-[1.3] max-[768px]:text-[19px] max-[360px]:flex max-[360px]:min-h-[2.6em] max-[360px]:items-end max-[360px]:justify-center max-[350px]:text-[17px]">{value}</strong>
-              <span className="block text-[#D5E5F7] text-[14px] mt-[5px] max-[768px]:text-[11px] max-[350px]:text-[10px]">{label}</span>
+        {mockMode && (
+          <section className="min-h-[124px] bg-[#343D4D] rounded-[12px] text-center py-6 px-4 text-[#fff] max-[768px]:min-h-[100px] max-[768px]:py-5 max-[768px]:px-2" aria-label="Sample demonstration impact">
+            <div className="grid grid-cols-3 items-center gap-[6px] max-[768px]:gap-[3px]">
+              {stats.map(([value, label]) => (
+                <div key={label}>
+                  <strong className="block text-[30px] leading-[1.3] max-[768px]:text-[19px] max-[360px]:flex max-[360px]:min-h-[2.6em] max-[360px]:items-end max-[360px]:justify-center max-[350px]:text-[17px]">{value}</strong>
+                  <span className="block text-[#D5E5F7] text-[14px] mt-[5px] max-[768px]:text-[11px] max-[350px]:text-[10px]">{label}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </section>
+            <p className="m-0 mt-3 text-[11px] text-[#CBD5E1]">
+              Sample demonstration figures shown in mock mode only.
+            </p>
+          </section>
+        )}
 
         <section id="drop-off" className={`scroll-mt-[92px] ${sectionAccent}`}>
           <div className="text-center">
             <h2 className={landingHeading}>Choose how you drop off</h2>
             <p className={`${landingIntro} mx-auto mt-[5px] max-w-[68ch] max-[768px]:mt-2`}>
-              Drop off anytime as a guest, or sign in with your campus account for priority access and rewards.
+              Walk in during scheduled booth hours as a guest, or sign in with your campus account for priority access and rewards.
             </p>
           </div>
           <div className="mt-[22px] grid grid-cols-2 gap-6 max-[768px]:mt-[18px] max-[768px]:grid-cols-1 max-[768px]:gap-[14px]">
@@ -246,16 +254,16 @@ export function LandingPage({
         <section id="booth-slots" className={`scroll-mt-[92px] ${sectionAccent}`}>
           <div className="text-center max-[768px]:text-left">
             <h2 className={landingHeading}>Campus collection booth</h2>
-            <p className={`${landingIntro} mt-[2px] max-[768px]:mt-[3px]`}>Single fixed booth schedule at Level 3 Atrium.</p>
+            <p className={`${landingIntro} mt-[2px] max-[768px]:mt-[3px]`}>Scheduled hours at Level 3 Atrium. Check booth status or Live Queue for real-time availability.</p>
           </div>
           <ul className="m-0 mt-4 list-none rounded-[22px] bg-white p-0 shadow-[0_4px_13px_rgba(14,32,48,0.1)] max-[768px]:grid max-[768px]:gap-[10px] max-[768px]:rounded-none max-[768px]:bg-transparent max-[768px]:shadow-none">
             {booths.map(b => {
-              const isOpen = boothDays[b.id]?.includes(today) ?? false
+              const isScheduledToday = boothDays[b.id]?.includes(today) ?? false
               const icons = boothIcons[b.id]
               return (
                 <li
-                  className={`relative grid min-h-16 grid-cols-[28%_32%_minmax(0,1fr)_100px] items-center pl-6 pr-[42px] not-last:after:absolute not-last:after:inset-x-5 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-[#E5E7EB] max-[1050px]:grid-cols-[27%_30%_minmax(0,1fr)_82px] max-[1050px]:px-4 max-[768px]:min-h-[109px] max-[768px]:grid-cols-[minmax(0,1fr)_auto] max-[768px]:gap-x-2 max-[768px]:gap-y-[6px] max-[768px]:rounded-[10px] max-[768px]:bg-white max-[768px]:p-4 max-[768px]:after:hidden ${
-                    isOpen ? 'before:absolute before:inset-y-[10px] before:left-0 before:w-[3px] before:bg-[#1479D6] max-[768px]:before:hidden' : ''
+                  className={`relative grid min-h-16 grid-cols-[28%_32%_minmax(0,1fr)_132px] items-center pl-6 pr-[32px] not-last:after:absolute not-last:after:inset-x-5 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-[#E5E7EB] max-[1050px]:grid-cols-[27%_30%_minmax(0,1fr)_116px] max-[1050px]:px-4 max-[768px]:min-h-[109px] max-[768px]:grid-cols-[minmax(0,1fr)_auto] max-[768px]:gap-x-2 max-[768px]:gap-y-[6px] max-[768px]:rounded-[10px] max-[768px]:bg-white max-[768px]:p-4 max-[768px]:after:hidden ${
+                    isScheduledToday ? 'before:absolute before:inset-y-[10px] before:left-0 before:w-[3px] before:bg-[#1479D6] max-[768px]:before:hidden' : ''
                   }`}
                   key={b.id}
                 >
@@ -268,10 +276,10 @@ export function LandingPage({
                     <LandingIcon className="size-[13px] max-[768px]:size-4" icon={icons.schedule} mobile="booth-schedule-mobile" />
                     {b.days} {b.hours}
                   </span>
-                  <span className={`inline-flex h-[26px] items-center justify-center whitespace-nowrap rounded-[5px] text-[12px] font-semibold max-[768px]:col-start-2 max-[768px]:row-start-1 max-[768px]:h-[21px] max-[768px]:rounded-[6px] max-[768px]:px-[6px] max-[768px]:text-[11px] max-[768px]:font-normal ${
-                    isOpen ? 'bg-[#C7EDD9] text-[#10563B]' : 'bg-[#E9E9E9] text-[#202830]'
+                  <span className={`inline-flex h-[26px] items-center justify-center whitespace-nowrap rounded-[5px] px-2 text-[12px] font-semibold max-[768px]:col-start-2 max-[768px]:row-start-1 max-[768px]:h-[21px] max-[768px]:rounded-[6px] max-[768px]:px-[6px] max-[768px]:text-[11px] max-[768px]:font-normal ${
+                    isScheduledToday ? 'bg-[#E0EDFF] text-[#104C92]' : 'bg-[#E9E9E9] text-[#202830]'
                   }`}>
-                    {isOpen ? 'Open Today' : 'Off today'}
+                    {isScheduledToday ? 'Scheduled today' : 'No shift today'}
                   </span>
                 </li>
               )

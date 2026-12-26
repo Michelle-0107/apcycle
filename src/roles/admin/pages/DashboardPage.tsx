@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
-import { units } from '@/lib/format'
+import { iso, monday, units } from '@/lib/format'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 
 export interface AdminNavPayload {
@@ -181,25 +181,36 @@ export function DashboardPage({
   }
   const filtered = alertTab === 'All' ? alerts : alerts.filter((a) => a.tab === alertTab)
 
-  // Live Operational Summary metrics
-  const totalSlots = data.slots.filter((s) => s.status !== 'TEMPORARILY_CLOSED').length || 1
-  const itemsPerSlot = data.items.length / totalSlots
+  // Live Operational Summary metrics (explicit 0 denominators & active MYT week scope)
+  const activeWeekIso = iso(monday(Date.now()))
+  const weekSlots = data.slots.filter((s) => s.week === activeWeekIso)
+  const openWeekSlots = weekSlots.filter((s) => s.status !== 'TEMPORARILY_CLOSED')
+  const weekSlotIds = new Set(weekSlots.map((s) => s.id))
+  const weekItemsCount = data.items.filter((i) => {
+    const tk = data.tickets.find((t) => t.id === i.ticketId)
+    return tk ? weekSlotIds.has(tk.slotId) : false
+  }).length
+  const itemsPerSlot = openWeekSlots.length > 0 ? weekItemsCount / openWeekSlots.length : null
   const reusedCount = m.reused.length
-  const finalizedTotal = Math.max(reusedCount + recycledCount, 1)
-  const reusePct = Math.round((reusedCount / finalizedTotal) * 100)
-  const recyclePct = 100 - reusePct
+  const finalizedTotal = reusedCount + recycledCount
+  const hasFinalized = finalizedTotal > 0
+  const reusePct = hasFinalized ? Math.round((reusedCount / finalizedTotal) * 100) : 0
+  const recyclePct = hasFinalized ? 100 - reusePct : 0
   const activeStrikes = data.accounts.reduce(
     (s, a) => s + (a.role === 'CAMPUS_USER' ? (a.strikeCount ?? 0) : 0),
     0,
   )
-  const completedShifts = data.slots.filter((s) => s.status === 'COMPLETED').length
-  const missedShifts = data.slots.filter((s) => s.missed).length
+  const completedShifts = weekSlots.filter((s) => s.status === 'COMPLETED').length
+  const missedShifts = weekSlots.filter((s) => s.missed).length
+  const attendanceDenom = completedShifts + missedShifts
   const attendancePct =
-    completedShifts + missedShifts > 0
-      ? Math.round((completedShifts / (completedShifts + missedShifts)) * 100)
-      : 100
-  const openTechItems = data.items.filter((i) =>
-    ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+    attendanceDenom > 0 ? Math.round((completedShifts / attendanceDenom) * 100) : null
+  // Count only unevaluated owned items for live SLA risk (exclude settled AWAITING_BATCH)
+  const openTechItems = data.items.filter(
+    (i) =>
+      Boolean(i.ownerTechId) &&
+      !i.slaEvaluated &&
+      ['INSPECTING', 'UNDER_REPAIR'].includes(i.status),
   )
   const overdueCount = openTechItems.filter(
     (i) => i.slaDueAt && Date.parse(i.slaDueAt) < Date.now(),
@@ -207,12 +218,12 @@ export function DashboardPage({
   const slaPct =
     openTechItems.length > 0
       ? Math.round(((openTechItems.length - overdueCount) / openTechItems.length) * 100)
-      : 100
+      : null
   const confirmedBatchesCount = m.confirmedBatches.length
   const batchRatePct =
     data.batches.length > 0
       ? Math.round((confirmedBatchesCount / data.batches.length) * 100)
-      : 100
+      : null
 
   const renderIcon = (kind: AlertRow['icon']) => {
     if (kind === 'calendar') return <Calendar className="w-[15px] h-[15px]" />
@@ -438,27 +449,33 @@ export function DashboardPage({
               <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#2563EB]"
-                  style={{ width: `${Math.min(100, Math.round((itemsPerSlot / 4) * 100))}%` }}
+                  style={{
+                    width: `${itemsPerSlot !== null ? Math.min(100, Math.round((itemsPerSlot / 4) * 100)) : 0}%`,
+                  }}
                 />
               </div>
               <span className="text-[12.5px] font-bold text-[#0F172A] text-right tabular-nums whitespace-nowrap">
-                {itemsPerSlot.toFixed(1)} items
+                {itemsPerSlot !== null ? `${itemsPerSlot.toFixed(1)} items` : 'No slots'}
               </span>
             </div>
             <div className="grid grid-cols-[132px_1fr_92px] items-center gap-[12px]">
               <span className="text-[12.5px] text-[#475569]">Reuse vs Recycle</span>
               <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden flex gap-[2px]">
-                <div
-                  className="h-full rounded-l-full bg-[#2563EB]"
-                  style={{ width: `${reusePct}%` }}
-                />
-                <div
-                  className="h-full rounded-r-full bg-[#F59E0B]"
-                  style={{ width: `${recyclePct}%` }}
-                />
+                {hasFinalized && (
+                  <>
+                    <div
+                      className="h-full rounded-l-full bg-[#2563EB]"
+                      style={{ width: `${reusePct}%` }}
+                    />
+                    <div
+                      className="h-full rounded-r-full bg-[#F59E0B]"
+                      style={{ width: `${recyclePct}%` }}
+                    />
+                  </>
+                )}
               </div>
               <span className="text-[12.5px] font-bold text-[#0F172A] text-right tabular-nums whitespace-nowrap">
-                {reusePct}% / {recyclePct}%
+                {hasFinalized ? `${reusePct}% / ${recyclePct}%` : 'No data'}
               </span>
             </div>
             <div className="grid grid-cols-[132px_1fr_92px] items-center gap-[12px]">
@@ -481,39 +498,44 @@ export function DashboardPage({
             <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
               <span className="text-[12.5px] text-[#475569] truncate">Collector Attendance</span>
               <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
-                {attendancePct}%
+                {attendancePct !== null ? `${attendancePct}%` : '—'}
               </span>
               <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#16A34A]"
-                  style={{ width: `${attendancePct}%` }}
+                  style={{ width: `${attendancePct ?? 0}%` }}
                 />
               </div>
               <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">
-                {completedShifts} shifts done
+                {completedShifts} done this wk
               </span>
             </div>
             <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
-              <span className="text-[12.5px] text-[#475569] truncate">Tech 5d / 3d SLA</span>
+              <span className="text-[12.5px] text-[#475569] truncate">
+                Tech {data.settings.normalHours}h / {data.settings.hazardHours}h SLA
+              </span>
               <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
-                {slaPct}%
+                {slaPct !== null ? `${slaPct}%` : '—'}
               </span>
               <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
-                <div className="h-full rounded-full bg-[#2563EB]" style={{ width: `${slaPct}%` }} />
+                <div
+                  className="h-full rounded-full bg-[#2563EB]"
+                  style={{ width: `${slaPct ?? 0}%` }}
+                />
               </div>
               <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">
-                {overdueCount} overdue
+                {openTechItems.length > 0 ? `${overdueCount} overdue` : '0 open items'}
               </span>
             </div>
             <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
               <span className="text-[12.5px] text-[#475569] truncate">Batch Confirmation</span>
               <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
-                {batchRatePct}%
+                {batchRatePct !== null ? `${batchRatePct}%` : '—'}
               </span>
               <div className="h-[8px] rounded-full bg-[#E2E8F0] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#0D9488]"
-                  style={{ width: `${batchRatePct}%` }}
+                  style={{ width: `${batchRatePct ?? 0}%` }}
                 />
               </div>
               <span className="text-[12px] text-[#64748B] text-right whitespace-nowrap">

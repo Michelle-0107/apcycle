@@ -344,89 +344,106 @@ export function MyItemsPage() {
             <div className="relative pl-6">
               <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-slate-200" />
               <div className="space-y-4 text-[13px]">
-                {[
-                  {
-                    label: 'Received at Atrium Booth A',
-                    meta: myt(selectedItem.createdAt) + ' MYT',
-                    done: true,
-                  },
-                  {
-                    label:
-                      selectedItem.status === 'HANDOVER_SUBMITTED'
-                        ? 'Awaiting Tech Receipt'
-                        : 'Handed Over',
-                    meta:
-                      selectedItem.status === 'HANDOVER_SUBMITTED'
-                        ? `Active · ${selectedItem.handoverId ?? 'In transit to lab'}`
-                        : selectedItem.handoverId || 'Waiting for shift handover',
-                    done:
-                      Boolean(selectedItem.handoverId) &&
-                      selectedItem.status !== 'HANDOVER_SUBMITTED',
-                    active: selectedItem.status === 'HANDOVER_SUBMITTED',
-                  },
-                  {
-                    label: 'Bench Inspection & Weighing',
-                    meta: selectedItem.slaDueAt
-                      ? `SLA due ${myt(selectedItem.slaDueAt)}`
-                      : 'Pending receipt',
-                    done: Boolean(selectedItem.slaDueAt),
-                  },
-                  ...(selectedItem.tracks.length > 0
-                    ? [
-                        {
-                          label: `Repair (${selectedItem.tracks.join(' → ')})`,
-                          meta: 'Technician repair track',
-                          done: true,
-                        },
-                      ]
-                    : []),
-                  {
-                    label:
-                      selectedItem.outcome === 'DIRECT_REUSE'
-                        ? 'Completed · Direct Reuse'
-                        : selectedItem.outcome === 'REPAIRED_TO_REUSE'
-                          ? 'Completed · Repaired to Reuse'
-                          : selectedItem.outcome === 'DIRECT_RECYCLE'
-                            ? 'Confirmed recycled (Direct Recycle)'
-                            : selectedItem.outcome === 'BER_RECYCLE'
-                              ? 'Confirmed recycled (BER Recycle)'
-                              : selectedItem.status === 'REUSED'
-                                ? 'Completed · Reused'
-                                : selectedItem.status === 'RECYCLED'
-                                  ? 'Confirmed recycled'
-                                  : 'Final Disposition',
-                    meta:
-                      selectedItem.status === 'REUSED' || selectedItem.status === 'RECYCLED'
-                        ? 'Eco-Points & Reward Points settled'
-                        : 'In progress',
-                    done:
-                      selectedItem.status === 'REUSED' || selectedItem.status === 'RECYCLED',
-                  },
-                ].map((step) => (
-                  <div key={step.label} className="relative">
-                    <span
-                      className={`absolute -left-[22px] top-1.5 w-3 h-3 rounded-full ring-4 ring-white ${
-                        step.active
-                          ? 'bg-amber-500'
-                          : step.done
-                            ? 'bg-[#1D4ED8]'
-                            : 'bg-slate-300'
-                      }`}
-                    />
-                    <div
-                      className={`font-semibold ${
-                        step.active
-                          ? 'text-amber-700'
-                          : step.done
-                            ? 'text-[#0F172A]'
-                            : 'text-slate-400'
-                      }`}
-                    >
-                      {step.label}
+                {(() => {
+                  const status = selectedItem.status
+                  const isHandedOver = Boolean(selectedItem.handoverId) && status !== 'HANDOVER_SUBMITTED'
+                  const inLab = status === 'INSPECTING' || status === 'UNDER_REPAIR'
+                  const pastLab =
+                    status === 'AWAITING_BATCH' || status === 'REUSED' || status === 'RECYCLED'
+                  const settled =
+                    ecoPtsFor(selectedItem) > 0 || rewardPtsFor(selectedItem) > 0
+                  const steps: { label: string; meta: string; done: boolean; active?: boolean }[] = [
+                    {
+                      label: 'Received',
+                      meta: `Atrium Booth A · ${myt(selectedItem.createdAt)} MYT`,
+                      done: true,
+                    },
+                    {
+                      label: 'Handed Over',
+                      meta:
+                        status === 'HANDOVER_SUBMITTED'
+                          ? `Awaiting Tech Receipt · ${selectedItem.handoverId ?? 'In transit to lab'}`
+                          : selectedItem.handoverId || 'Waiting for shift handover',
+                      done: isHandedOver,
+                      active: status === 'HANDOVER_SUBMITTED',
+                    },
+                    {
+                      label: 'Inspecting / Under Repair',
+                      meta: selectedItem.activeRepairTrack
+                        ? `Active repair track: ${selectedItem.activeRepairTrack}`
+                        : selectedItem.tracks.length > 0
+                          ? `Repair tracks: ${selectedItem.tracks.join(' → ')}`
+                          : selectedItem.slaDueAt
+                            ? `SLA due ${myt(selectedItem.slaDueAt)}`
+                            : 'Pending tech receipt',
+                      done: pastLab,
+                      active: inLab,
+                    },
+                    ...(status === 'REUSED'
+                      ? [
+                          {
+                            label: 'Reused',
+                            meta: settled
+                              ? 'Eco-Points & Reward Points settled'
+                              : 'Completed for reuse',
+                            done: true,
+                          },
+                        ]
+                      : [
+                          {
+                            label:
+                              status === 'AWAITING_BATCH' || status === 'RECYCLED'
+                                ? 'Awaiting Batch'
+                                : 'Reused or Awaiting Batch',
+                            meta:
+                              status === 'AWAITING_BATCH'
+                                ? settled
+                                  ? 'Pending Admin batch confirmation · Eco-Points & Reward Points settled'
+                                  : 'Pending Admin batch confirmation'
+                                : status === 'RECYCLED'
+                                  ? 'Batch submitted and verified'
+                                  : 'Awaiting technician disposition',
+                            done: status === 'RECYCLED',
+                            active: status === 'AWAITING_BATCH',
+                          },
+                          {
+                            label: 'Confirmed recycled',
+                            meta:
+                              status === 'RECYCLED'
+                                ? settled
+                                  ? 'Admin batch confirmation complete · Eco-Points & Reward Points settled'
+                                  : 'Admin batch confirmation complete'
+                                : 'Pending Admin batch confirmation',
+                            done: status === 'RECYCLED',
+                          },
+                        ]),
+                  ]
+                  return steps.map((step) => (
+                    <div key={step.label} className="relative">
+                      <span
+                        className={`absolute -left-[22px] top-1.5 w-3 h-3 rounded-full ring-4 ring-white ${
+                          step.active
+                            ? 'bg-amber-500'
+                            : step.done
+                              ? 'bg-[#1D4ED8]'
+                              : 'bg-slate-300'
+                        }`}
+                      />
+                      <div
+                        className={`font-semibold ${
+                          step.active
+                            ? 'text-amber-700'
+                            : step.done
+                              ? 'text-[#0F172A]'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {step.label}
+                      </div>
+                      <div className="text-[12px] text-[#64748B] tabular-nums">{step.meta}</div>
                     </div>
-                    <div className="text-[12px] text-[#64748B] tabular-nums">{step.meta}</div>
-                  </div>
-                ))}
+                  ))
+                })()}
               </div>
             </div>
           </div>

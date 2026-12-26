@@ -20,6 +20,27 @@ import type { AdminNavPayload } from './DashboardPage'
 
 type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
 
+const mytDateWithYear = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+
+const mytFull = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+
 export function Operations({
   initialTab,
   initialBatchId,
@@ -169,25 +190,31 @@ export function Operations({
 
   const uniqueEvents = Array.from(new Set(data.auditLogs.map((l) => l.action))).sort()
 
-  const filteredAudit = data.auditLogs.filter((l) => {
-    if (auditEvent !== 'ALL' && l.action !== auditEvent) return false
-    if (auditAccount !== 'ALL' && l.actor !== auditAccount && l.beneficiary !== auditAccount) {
-      return false
-    }
-    if (auditDate && mytDateParts(l.at).ymd !== auditDate) return false
-    if (auditActorRole !== 'ALL') {
-      const role = l.actor === 'SYSTEM' ? 'SYSTEM' : accById(l.actor)?.role ?? 'OTHER'
-      if (role !== auditActorRole) return false
-    }
-    const q = auditSearch.trim().toLowerCase()
-    if (q && !`${l.ref} ${l.action} ${l.detail} ${accName(l.actor)}`.toLowerCase().includes(q))
-      return false
-    return true
-  })
+  const filteredAudit = data.auditLogs
+    .filter((l) => {
+      if (auditEvent !== 'ALL' && l.action !== auditEvent) return false
+      if (auditAccount !== 'ALL' && l.actor !== auditAccount && l.beneficiary !== auditAccount) {
+        return false
+      }
+      if (auditDate && mytDateParts(l.at).ymd !== auditDate) return false
+      if (auditActorRole !== 'ALL') {
+        const role = l.actor === 'SYSTEM' ? 'SYSTEM' : accById(l.actor)?.role ?? 'OTHER'
+        if (role !== auditActorRole) return false
+      }
+      const q = auditSearch.trim().toLowerCase()
+      if (
+        q &&
+        !`${l.id} ${l.ref} ${l.action} ${l.detail} ${accName(l.actor)}`.toLowerCase().includes(q)
+      )
+        return false
+      return true
+    })
+    .slice()
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id))
 
   const groupedAudit: { label: string; rows: Audit[] }[] = []
   for (const row of filteredAudit) {
-    const d = myt(row.at).slice(0, -5).trim()
+    const d = mytDateWithYear(row.at)
     let g = groupedAudit.find((x) => x.label === d)
     if (!g) {
       g = { label: d, rows: [] }
@@ -197,11 +224,11 @@ export function Operations({
   }
 
   const exportCsv = () => {
-    const header = ['Time (MYT)', 'Actor', 'Action', 'Ref', 'Detail']
+    const header = ['Log ID', 'Time (MYT)', 'ISO Timestamp', 'Actor', 'Action', 'Ref', 'Detail']
     const lines = [
       header.join(','),
       ...filteredAudit.map((l) =>
-        [myt(l.at), accName(l.actor), l.action, l.ref, l.detail]
+        [l.id, mytFull(l.at), l.at, accName(l.actor), l.action, l.ref, l.detail]
           .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
           .join(','),
       ),
@@ -607,7 +634,7 @@ export function Operations({
                   type="text"
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
-                  placeholder="Search Record ID, Item ID, or Name"
+                  placeholder="Search Log ID (LOG-xxxx), Record ID, or Name"
                   className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] text-[13px] text-[#0F172A] outline-none"
                 />
               </div>
@@ -1110,10 +1137,14 @@ export function Operations({
                 </span>
               </div>
               <div className="text-[13.5px] font-bold text-[#0F172A] tabular-nums">
-                {myt(auditDrawer.at)}
+                {mytFull(auditDrawer.at)} MYT
+              </div>
+              <div className="text-[11.5px] text-[#64748B] font-mono tabular-nums">
+                ISO: {auditDrawer.at}
               </div>
               <div className="text-[12.5px] text-[#64748B] tabular-nums">
-                Record ID: <strong className="text-[#1D4ED8]">{auditDrawer.ref}</strong>
+                Log ID: <strong className="text-[#0F172A]">{auditDrawer.id}</strong> · Record ID:{' '}
+                <strong className="text-[#1D4ED8]">{auditDrawer.ref}</strong>
               </div>
             </div>
             <div className="rounded-[10px] border border-[#E2E8F0] p-4 space-y-2 text-[13px]">
@@ -1190,12 +1221,13 @@ function GroupRows({
         const role = r.actor === 'SYSTEM' ? 'SYSTEM' : actorObj?.role ?? 'SYSTEM'
         return (
           <tr
-            key={r.at + r.ref + i}
+            key={r.id || r.at + r.ref + i}
             onClick={() => onSelect(r)}
             className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-blue-50/40 cursor-pointer"
           >
             <td className="py-3.5 px-6 tabular-nums whitespace-nowrap text-[#334155]">
-              {myt(r.at).slice(-5)}
+              <div>{myt(r.at).slice(-5)}</div>
+              <div className="text-[11px] font-semibold text-[#64748B]">{r.id}</div>
             </td>
             <td className="py-3.5 px-4">
               <div className="flex items-center gap-2.5">

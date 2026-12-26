@@ -833,10 +833,8 @@ export function RecyclingBatches() {
       {activeDrawerBatch && (
         <BatchDetailDrawer
           batch={activeDrawerBatch}
-          items={data.items}
           auditLogs={data.auditLogs}
           accounts={data.accounts}
-          recyclers={recyclersMap}
           onPreview={setLightboxMedia}
           onClose={() => setOpenBatchId('')}
         />

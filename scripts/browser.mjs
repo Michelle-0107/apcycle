@@ -797,10 +797,11 @@ async function reportExport(ctx, { finalDb, start }, config) {
   assert.equal(audit.suggestedFilename(), 'apcycle-audit-logs.csv')
   const auditCsv = await readFile(await audit.path(), 'utf8')
   const [header, ...entries] = auditCsv.trimEnd().split(/\r?\n/)
-  assert.equal(header, 'Time (MYT),Actor,Action,Ref,Detail')
+  assert.equal(header, 'Log ID,Time (MYT),ISO Timestamp,Actor,Action,Ref,Detail')
   assert.ok(entries.length > 0)
   assert.equal(entries.length, finalDb.auditLogs.length)
   for (const [i, log] of finalDb.auditLogs.entries()) {
+    assert.ok(entries[i].startsWith('"' + String(log.id ?? '') + '",'), 'Audit CSV missing Log ID at row ' + (i + 2))
     const suffix = [log.action, log.ref, log.detail]
       .map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"')
       .join(',')
@@ -811,35 +812,25 @@ async function reportExport(ctx, { finalDb, start }, config) {
   await menu(tab, 'Environmental Impact')
   await tab.getByText('Yearly (2026) · Live Totals').waitFor()
   const screen = await tab.locator('main').innerText()
-  const download = tab.waitForEvent('download')
-  await action(tab, 'Export CSV')
-  const csv = await readFile(await (await download).path(), 'utf8')
-  const rows = csv
-    .replace(/^\uFEFF/, '')
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => line.slice(1, -1).split('","'))
-  const values = Object.fromEntries(rows.map(([label, ...v]) => [label.trim(), v]))
-  const range = values['Range (MYT)'][0]
-  assert.equal(range, '01 Jan – 31 Dec 2026 (MYT)')
+  assert.equal(
+    await tab.getByRole('button', { name: /Export CSV/i }).count(),
+    0,
+    'Environmental Impact must be PDF-only and must not expose Export CSV',
+  )
+  const range = '01 Jan – 31 Dec 2026 (MYT)'
   assert.ok(screen.includes(range))
-  assert.deepEqual(values['TOTAL FINALIZED'], ['1', '1.00'])
-  assert.deepEqual(values['RECYCLED (Confirmed)'], ['1', '1.00'])
-  assert.deepEqual(values['REUSED (Total)'], ['0', '0.00'])
-  assert.equal(values['Estimated CO2 Saved (kg)'][1], '1.39')
   const compact = screen.replace(/\s+/g, ' ')
   assert.match(compact, /Total Diverted Mass 1\.00 kg/)
   assert.match(compact, /Estimated CO₂ Saved 1\.39 kg/)
   assert.match(compact, /Finalized \/ Hazardous 1 0 hazardous/)
   const materials = ['Metals', 'PCB', 'Plastics', 'Batteries', 'Other']
   for (const label of materials) {
-    assert.equal(values[label][0], '0.20')
     assert.match(compact, new RegExp(label + '\\s+0[.]20 kg'))
   }
   console.log(
-    'NEW-05 screen and CSV:',
+    'NEW-05 screen (PDF-only):',
     range,
-    '1 item, 1.00 kg, 1.39 kg CO2, five materials 0.20 kg each',
+    '1 item, 1.00 kg, 1.39 kg CO2, five materials 0.20 kg each, no CSV export',
   )
   // Compute expectations independently of the UI and report aggregators.
   const finalized = finalDb.items.filter((item) => {
