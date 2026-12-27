@@ -303,6 +303,39 @@ export interface Impact {
   count: number
   kg: number
 }
+export type ReportExportPeriod = 'Monthly' | 'Yearly' | 'Custom' | 'All-Time'
+
+export interface CreateReportExportInput {
+  period: ReportExportPeriod
+  dateStart: string
+  dateEnd: string
+}
+
+export interface ReportExportSnapshot {
+  report: EnvironmentalReport
+  confirmedBatchesCount: number
+  dateDisplay: string
+  trendGranularityLabel: string
+  trend: {
+    key: string
+    label: string
+    range: string
+    kg: number
+    co2: number
+    items: number
+  }[]
+}
+
+export interface ReportExportRecord extends CreateReportExportInput {
+  id: string
+  format: 'PDF'
+  periodLabel: string
+  generatedAt: ISO
+  requestedBy: { id: string; name: string }
+  status: 'Completed'
+  snapshot: ReportExportSnapshot
+}
+
 export interface EnvironmentalReport {
   totalItems: number
   totalKg: number

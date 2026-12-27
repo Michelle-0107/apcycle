@@ -24,6 +24,13 @@ import {
   monday,
   units,
 } from '@/lib/format'
+import {
+  buildValidatedReportSummary,
+  getMytClockParts,
+  getReportDataBounds,
+  rptParseYMD,
+  validateCustomDateRange,
+} from '@/roles/admin/components/reportUtils'
 import { validPhoto, evidenceDataUrl } from '@/lib/image'
 import { aggregateReport, resolveVerifiedReportItems, BatchSnapshotError } from '@/lib/reporting'
 import {
@@ -33,6 +40,7 @@ import {
   type BoothStatus,
   keys,
   type Account,
+  type ReportExportRecord,
   type Device,
   type Intake,
   type Item,
@@ -165,7 +173,9 @@ function service(db: Database, now: number) {
         ? bookings.flatMap((b) => b.items)
         : prefix.startsWith('BKG-')
           ? bookings
-          : rows[prefix]
+          : prefix.startsWith('EXP-')
+            ? db.reportExports
+            : rows[prefix]
     if (!records) {
       let key: string
       do {
@@ -1770,6 +1780,57 @@ function service(db: Database, now: number) {
     },
 
     admin: {
+      listReportExports() {
+        return db.reportExports
+      },
+      createReportExport(input) {
+        valid(input && Object.keys(input).every((key) => ['period', 'dateStart', 'dateEnd'].includes(key)))
+        const { period, dateStart, dateEnd } = input
+        valid(['Monthly', 'Yearly', 'Custom', 'All-Time'].includes(period))
+        const start = typeof dateStart === 'string' && rptParseYMD(dateStart)
+        check(start && typeof dateEnd === 'string' && rptParseYMD(dateEnd) && dateStart <= dateEnd,
+          'Invalid MYT report date range.', 422)
+        let summary
+        try {
+          if (period === 'Custom') {
+            const bounds = getReportDataBounds(resolveVerifiedReportItems(items, db.batches), now)
+            const error = validateCustomDateRange(dateStart, dateEnd, bounds)
+            valid(!error, error ?? undefined)
+          }
+          summary = buildValidatedReportSummary(items, db.batches, {
+            period,
+            year: start.getUTCFullYear(),
+            month: start.getUTCMonth(),
+            customStart: dateStart,
+            customEnd: dateEnd,
+          }, now)
+        } catch (error) {
+          if (error instanceof BatchSnapshotError) throw new ApiError(502, error.message)
+          throw error
+        }
+        check(summary.dateStart === dateStart && summary.dateEnd === dateEnd,
+          'Report dates do not match the selected period.', period === 'All-Time' ? 409 : 422)
+        const record: ReportExportRecord = {
+          id: id(`EXP-${getMytClockParts(now).year}`),
+          format: 'PDF',
+          period,
+          periodLabel: summary.periodLabel,
+          dateStart,
+          dateEnd,
+          generatedAt: iso(now),
+          requestedBy: { id: me!.id, name: me!.name },
+          status: 'Completed',
+          snapshot: {
+            report: summary.report,
+            confirmedBatchesCount: summary.recycled.confirmedBatchesCount,
+            dateDisplay: summary.dateDisplay,
+            trend: summary.trend,
+            trendGranularityLabel: summary.trendGranularityLabel,
+          },
+        }
+        db.reportExports.unshift(record)
+        return record
+      },
       invite(input) {
         let { name, email, role } = input
         email = email.trim().toLowerCase()

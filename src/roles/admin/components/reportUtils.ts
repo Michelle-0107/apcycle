@@ -2,6 +2,8 @@ import {
   categories,
   type Category,
   type EnvironmentalReport,
+  type ReportExportRecord,
+  type ReportExportSnapshot,
   type Item,
   type RecyclingBatch,
   type SizeTier,
@@ -81,14 +83,7 @@ export interface ExportRecord {
   outcomes: OutcomeSlice[]
 }
 
-export interface TrendBucket {
-  key: string
-  label: string
-  range: string
-  kg: number
-  co2: number
-  items: number
-}
+export type TrendBucket = ReportExportSnapshot['trend'][number]
 
 export interface MaterialBreakdownRow {
   key: (typeof MATERIAL_META)[number]['key']
@@ -603,6 +598,88 @@ function buildTrendBuckets(
   }
 }
 
+function reportBreakdowns(report: EnvironmentalReport, confirmedBatchesCount: number) {
+  const totalItems = report.totalItems
+  const totalKg = report.totalKg
+  const totalKgUnits = units(totalKg)
+  const recycledKgUnits = units(report.RECYCLED.kg)
+
+  const materials: MaterialBreakdownRow[] = MATERIAL_META.map((m) => {
+    const val = report.materials[m.key]
+    return {
+      key: m.key,
+      name: m.name,
+      color: m.color,
+      kg: val,
+      pctOfRecycled: recycledKgUnits > 0 ? (units(val) / recycledKgUnits) * 100 : 0,
+    }
+  })
+
+  const categoryRows: CategoryBreakdownRow[] = categories.map((category) => {
+    const row = report.categories[category]
+    return {
+      category,
+      count: row.count,
+      kg: row.kg,
+      pctOfTotalKg: totalKgUnits > 0 ? (units(row.kg) / totalKgUnits) * 100 : 0,
+    }
+  })
+
+  const sizeRows: SizeBreakdownRow[] = SIZE_META.map((s) => {
+    const row = report.sizes[s.key]
+    return {
+      key: s.key,
+      name: s.name,
+      dimensions: s.dimensions,
+      label: s.label,
+      count: row.count,
+      kg: row.kg,
+      pctOfTotalKg: totalKgUnits > 0 ? (units(row.kg) / totalKgUnits) * 100 : 0,
+    }
+  })
+
+  return {
+    totalItems,
+    totalKg,
+    co2Kg: report.co2Kg,
+    hazardousCount: report.hazardousCount,
+    reused: {
+      count: report.REUSED.count,
+      kg: report.REUSED.kg,
+      pctOfItems: totalItems > 0 ? (report.REUSED.count / totalItems) * 100 : 0,
+      pctOfKg: report.reusedKgPercent,
+      directReuse: { ...report.REUSED.directReuse },
+      repaired: { ...report.REUSED.repaired },
+    },
+    recycled: {
+      count: report.RECYCLED.count,
+      kg: report.RECYCLED.kg,
+      pctOfItems: totalItems > 0 ? (report.RECYCLED.count / totalItems) * 100 : 0,
+      pctOfKg: report.recycledKgPercent,
+      confirmedBatchesCount,
+    },
+    materials,
+    categories: categoryRows,
+    sizes: sizeRows,
+  }
+}
+
+export type DisplayReport = Pick<ValidatedReportSummary,
+  'periodLabel' | 'dateDisplay' | 'generatedAtMyt' | 'trend' | 'trendGranularityLabel'
+> & ReturnType<typeof reportBreakdowns>
+
+export function savedReport(record: ReportExportRecord): DisplayReport {
+  const { report, confirmedBatchesCount, dateDisplay, trend, trendGranularityLabel } = record.snapshot
+  return {
+    periodLabel: record.periodLabel,
+    generatedAtMyt: formatMytTimestamp(Date.parse(record.generatedAt)),
+    dateDisplay,
+    trend,
+    trendGranularityLabel,
+    ...reportBreakdowns(report, confirmedBatchesCount),
+  }
+}
+
 export function buildValidatedReportSummary(
   items: readonly Item[],
   batches: readonly RecyclingBatch[] | undefined,
@@ -722,11 +799,6 @@ export function buildValidatedReportSummary(
         ? aggregateReport(sourceItems, win)
         : aggregateReport([])
 
-  const totalItems = report.totalItems
-  const totalKg = report.totalKg
-  const totalKgUnits = units(totalKg)
-  const recycledKgUnits = units(report.RECYCLED.kg)
-
   const activeBatchIds = new Set(
     filteredItems
       .filter((i) => i.status === 'RECYCLED' && i.batchId)
@@ -735,40 +807,6 @@ export function buildValidatedReportSummary(
   const confirmedBatchesCount = (batches ?? []).filter(
     (b) => b.status === 'CONFIRMED' && activeBatchIds.has(b.id),
   ).length
-
-  const materials: MaterialBreakdownRow[] = MATERIAL_META.map((m) => {
-    const val = report.materials[m.key]
-    return {
-      key: m.key,
-      name: m.name,
-      color: m.color,
-      kg: val,
-      pctOfRecycled: recycledKgUnits > 0 ? (units(val) / recycledKgUnits) * 100 : 0,
-    }
-  })
-
-  const categoryRows: CategoryBreakdownRow[] = categories.map((category) => {
-    const row = report.categories[category]
-    return {
-      category,
-      count: row.count,
-      kg: row.kg,
-      pctOfTotalKg: totalKgUnits > 0 ? (units(row.kg) / totalKgUnits) * 100 : 0,
-    }
-  })
-
-  const sizeRows: SizeBreakdownRow[] = SIZE_META.map((s) => {
-    const row = report.sizes[s.key]
-    return {
-      key: s.key,
-      name: s.name,
-      dimensions: s.dimensions,
-      label: s.label,
-      count: row.count,
-      kg: row.kg,
-      pctOfTotalKg: totalKgUnits > 0 ? (units(row.kg) / totalKgUnits) * 100 : 0,
-    }
-  })
 
   const { trend, granularityLabel } = buildTrendBuckets(selection.period, filteredItems, {
     year: selection.year,
@@ -788,28 +826,7 @@ export function buildValidatedReportSummary(
     hasRecordsInData: bounds.hasRecords,
     generatedAtMyt: formatMytTimestamp(nowMs),
     report,
-    totalItems,
-    totalKg,
-    co2Kg: report.co2Kg,
-    hazardousCount: report.hazardousCount,
-    reused: {
-      count: report.REUSED.count,
-      kg: report.REUSED.kg,
-      pctOfItems: totalItems > 0 ? (report.REUSED.count / totalItems) * 100 : 0,
-      pctOfKg: report.reusedKgPercent,
-      directReuse: { ...report.REUSED.directReuse },
-      repaired: { ...report.REUSED.repaired },
-    },
-    recycled: {
-      count: report.RECYCLED.count,
-      kg: report.RECYCLED.kg,
-      pctOfItems: totalItems > 0 ? (report.RECYCLED.count / totalItems) * 100 : 0,
-      pctOfKg: report.recycledKgPercent,
-      confirmedBatchesCount,
-    },
-    materials,
-    categories: categoryRows,
-    sizes: sizeRows,
+    ...reportBreakdowns(report, confirmedBatchesCount),
     trend,
     trendGranularityLabel: granularityLabel,
     filteredItems,

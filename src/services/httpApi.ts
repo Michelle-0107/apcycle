@@ -225,6 +225,8 @@ export const httpApi: ApcycleApi = {
     payout: (input) => request('staff/payout', input),
   },
   admin: {
+    listReportExports: () => request('admin/listReportExports', undefined, 'GET'),
+    createReportExport: (input) => request('admin/createReportExport', input),
     invite: (input) => request('admin/invite', input),
     account: (input) => request('admin/account', input),
     schedule: (input) => request('admin/schedule', input),

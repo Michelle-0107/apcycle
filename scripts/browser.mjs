@@ -1060,6 +1060,77 @@ async function reportExport(ctx, { finalDb, start }, config) {
     for (const mon of ['Jan2026', 'Jun2026', 'Jul2026', 'Nov2026', 'Dec2026']) {
       expectOracle(os.includes(mon), `Yearly trend includes ${mon} (no 6-item truncation)`)
     }
+    await nyTab.emulateMedia({ media: 'screen' })
+    await action(nyTab, 'Close printable report preview')
+    const historyCount = () => nyTab.evaluate((key) =>
+      JSON.parse(localStorage.getItem(key)).reportExports.length, config.key)
+    assert.equal(await historyCount(), 1)
+    await nyTab.evaluate(async (path) => {
+      const { api } = await import(path)
+      const create = api.admin.createReportExport
+      window.print = () => {}
+      // Exercise a real 422, then hold the retry open until the disabled state is checked.
+      api.admin.createReportExport = (input) => {
+        api.admin.createReportExport = async (next) => {
+          await new Promise((resolve) => { window.releaseExport = resolve })
+          api.admin.createReportExport = create
+          return create(next)
+        }
+        return create({ ...input, dateEnd: 'bad' })
+      }
+    }, serviceModule)
+    await action(nyTab, 'Print / Save PDF')
+    await nyTab.getByText(/Failed to save PDF export/).waitFor()
+    assert.equal(await historyCount(), 1)
+    await action(nyTab, 'Retry')
+    const trigger = nyTab.getByRole('button', { name: 'Print / Save PDF' })
+    assert.ok(await trigger.isDisabled())
+    await trigger.evaluate((button) => button.click())
+    await nyTab.evaluate(() => window.releaseExport())
+    await nyTab.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).reportExports.length === 2, config.key)
+    await nyTab.evaluate(async ({ path, key }) => {
+      const { api } = await import(path)
+      for (let i = 0; i < 3; i++)
+        await api.admin.createReportExport({ period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' })
+      await api.admin.createReportExport({ period: 'Monthly', dateStart: '2026-12-01', dateEnd: '2026-12-31' })
+      const db = JSON.parse(localStorage.getItem(key))
+      db.items = db.items.filter((item) => item.status !== 'REUSED')
+      localStorage.setItem(key, JSON.stringify(db))
+    }, { key: config.key, path: serviceModule })
+    await nyTab.clock.setFixedTime(new Date(oracleClock + 3600000))
+    await nyTab.reload()
+    await menu(nyTab, 'Reports & Export')
+    await nyTab.getByText('25.00 kg', { exact: true }).first().waitFor()
+    await action(nyTab, 'View Report History')
+    await nyTab.getByText('Export History (6 total)').waitFor()
+    await action(nyTab, 'Refresh export history')
+    const search = nyTab.getByRole('searchbox', { name: 'Search export history' })
+    await search.fill(oracleDb.accounts.find((account) => account.id === 'A01').name)
+    await nyTab.getByText('Showing 1–4 of 6 exports').waitFor()
+    await search.fill('yearly')
+    await action(nyTab, 'Next page')
+    await nyTab.getByText('Showing 5–5 of 5 exports').waitFor()
+    await nyTab.getByText('EXP-2026-001', { exact: true }).waitFor()
+    await action(nyTab, 'View Charts')
+    await nyTab.getByText('Read-only · EXP-2026-001').waitFor()
+    await nyTab.getByText('30.66 kg', { exact: true }).first().waitFor()
+    const historicalRun = await printAndExtractPdf(nyTab)
+    assert.equal(historicalRun.extracted, oracleRun.extracted)
+    await nyTab.emulateMedia({ media: 'screen' })
+    await action(nyTab, 'Back to Export History')
+    await nyTab.getByText('Showing 5–5 of 5 exports').waitFor()
+    await nyTab.evaluate(() => {
+      window.print = () => { window.savedSheet = document.querySelector('.apc-print-report').textContent }
+    })
+    await action(nyTab, 'Print PDF report')
+    const savedSheet = await nyTab.evaluate(() => window.savedSheet)
+    assert.match(savedSheet, /30\.66 kg/)
+    assert.match(savedSheet, /26 Dec 2026, 12:00 MYT/)
+    assert.equal(await historyCount(), 6)
+    await nyTab.setViewportSize({ width: 390, height: 844 })
+    await search.fill('EXP-2026-001')
+    assert.equal(await nyTab.locator('tbody tr').first().evaluate((row) => getComputedStyle(row).display), 'grid')
+    assert.ok(await nyTab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await nyTab.close()
   } finally {
     await nyCtx.close()

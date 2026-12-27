@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import {
   AlertCircle,
   Calendar,
@@ -16,6 +16,9 @@ import {
 import '@/shared/components/print.css'
 import { BatchSnapshotError } from '@/lib/reporting'
 import { useWorkspace } from '@/state/AppContext'
+import { api } from '@/services'
+import type { CreateReportExportInput, ReportExportRecord } from '@/types'
+import { ReportExportHistory } from '../components/ReportExportHistory'
 import { CO2_FACTOR } from '../components/adminMetrics'
 import {
   RPT_MONTH_NAMES,
@@ -39,7 +42,8 @@ import {
   type ReportPeriod,
   type ReportPeriodSelection,
   type TrendBucket,
-  type ValidatedReportSummary,
+  savedReport,
+  type DisplayReport,
 } from '../components/reportUtils'
 
 function TrendAreaSvg({
@@ -228,7 +232,7 @@ function PrintableA4ReportSheet({
   summary,
   preparedBy,
 }: {
-  summary: ValidatedReportSummary
+  summary: DisplayReport
   preparedBy: string
 }) {
   const useCompactTrendGrid = summary.trend.length <= 12
@@ -547,7 +551,14 @@ function PrintableA4ReportSheet({
 }
 
 export function ReportsPage({ initialSelection }: { initialSelection?: ReportPeriodSelection }) {
-  const { data } = useWorkspace()
+  const { data, refresh } = useWorkspace()
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historical, setHistorical] = useState<ReportExportRecord | null>(null)
+  const [printRecord, setPrintRecord] = useState<ReportExportRecord | null>(null)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const [failure, setFailure] = useState<{ input: CreateReportExportInput; message: string } | null>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   const [, setClockTick] = useState(0)
 
   const initialParts = getMytClockParts(Date.now())
@@ -631,6 +642,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   const today = getRptSimToday()
 
   const computed = useMemo(() => {
+    if (historyOpen) return { summary: null, bounds: null, customError: null, error: null }
     try {
       const verified = resolveReportItems(data.items, data.batches)
       const bounds = getReportDataBounds(verified)
@@ -654,6 +666,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
       }
     }
   }, [
+    historyOpen,
     data.items,
     data.batches,
     period,
@@ -685,9 +698,58 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
 
   const isCustom = period === 'Custom'
   const showContext = period === 'Monthly' || period === 'Yearly' || period === 'Weekly'
-  const summary = computed.summary
+  const summary = historical ? savedReport(historical) : computed.summary
+  const preparedBy = historical?.requestedBy.name ?? data.me.name
   const customError = computed.customError
-  const canPrint = Boolean(summary && !customError && !computed.error)
+  const canPrint = Boolean(summary && !customError && !computed.error &&
+    (period !== 'All-Time' || computed.bounds?.hasRecords))
+  const sheet = printRecord ? savedReport(printRecord) : summary
+
+  function printSaved(record: ReportExportRecord) {
+    // Commit the selected snapshot to the A4 portal before the browser reads the DOM.
+    flushSync(() => setPrintRecord(record))
+    try {
+      window.print()
+    } finally {
+      setPrintRecord(null)
+    }
+  }
+
+  async function createAndPrint(input: CreateReportExportInput) {
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setFailure(null)
+    let record: ReportExportRecord
+    try {
+      record = await api.admin.createReportExport(input)
+    } catch (error) {
+      setFailure({ input, message: (error as Error).message })
+      return
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+      void refresh()
+    }
+    if (pageRef.current) printSaved(record)
+  }
+
+  function printLive() {
+    const live = computed.summary
+    if (!live || !canPrint) return
+    void createAndPrint({
+      period: live.period === 'Weekly' ? 'Custom' : live.period,
+      dateStart: live.dateStart,
+      dateEnd: live.dateEnd,
+    })
+  }
+
+  const retry = failure && (
+    <div role="alert" className="flex flex-wrap gap-2 items-center text-sm text-rose-700">
+      Failed to save PDF export ({failure.input.dateStart} – {failure.input.dateEnd}). {failure.message}
+      <button className="font-semibold underline" onClick={() => void createAndPrint(failure.input)}>Retry</button>
+    </div>
+  )
 
   const shortWeekLabel = (() => {
     const s = rptGetMonday(selectedWeekStart)
@@ -701,7 +763,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   })()
 
   return (
-    <div className="max-w-[1160px] space-y-5">
+    <div ref={pageRef} className="max-w-[1160px] space-y-5">
       {/* Page Heading */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -712,14 +774,33 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             PDF-Only · MYT (UTC+8)
           </span>
         </div>
-        {summary && (
-          <div className="text-[12px] text-[#475569] tabular-nums">
-            Live snapshot · Generated {summary.generatedAtMyt}
-          </div>
-        )}
+        <button type="button" disabled={saving}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 h-10 text-sm font-semibold text-[#214DDB] hover:bg-blue-50 disabled:opacity-50"
+          onClick={() => {
+            if (historical) setHistorical(null)
+            else setHistoryOpen(!historyOpen)
+            setOpenMenu(null)
+            setTooltip(null)
+          }}>
+          {historyOpen && <ChevronLeft size={16} />}
+          {historical ? 'Back to Export History' : historyOpen ? 'Back to Reports' : 'View Report History'}
+        </button>
       </div>
 
-      {/* CARD 1: REPORT PERIOD & PDF ACTIONS */}
+      {historyOpen && (
+        <div hidden={Boolean(historical)}>
+          <ReportExportHistory onView={setHistorical} onPrint={printSaved} />
+        </div>
+      )}
+      {historical && (
+        <section className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm text-blue-900">
+          <div><strong>Read-only · {historical.id}</strong> · Generated {summary?.generatedAtMyt}</div>
+          <button className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#1D4ED8] text-white font-semibold"
+            onClick={() => printSaved(historical)}><Printer size={16} />Print PDF</button>
+        </section>
+      )}
+
+      {!historyOpen && (
       <section className="bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3.5 gap-2">
           <h2 className="text-[14px] font-semibold text-[#0F172A]">
@@ -1005,14 +1086,14 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             {!isCustom ? (
               <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
                 <div className="h-10 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[12.5px] text-slate-600 flex items-center justify-between gap-1.5 tnum select-none min-w-0">
-                  <span className="truncate">{summary?.dateStart ?? '-'}</span>
+                  <span className="truncate">{computed.summary?.dateStart ?? '-'}</span>
                   <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" aria-hidden="true" />
                 </div>
                 <span className="hidden sm:flex h-10 items-center text-slate-400 text-xs font-medium shrink-0">
                   →
                 </span>
                 <div className="h-10 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[12.5px] text-slate-600 flex items-center justify-between gap-1.5 tnum select-none min-w-0">
-                  <span className="truncate">{summary?.dateEnd ?? '-'}</span>
+                  <span className="truncate">{computed.summary?.dateEnd ?? '-'}</span>
                   <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" aria-hidden="true" />
                 </div>
               </div>
@@ -1193,7 +1274,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
           <div className="col-span-2 flex items-center gap-2 w-full lg:w-auto shrink-0 pt-0.5 lg:pt-0">
             <button
               type="button"
-              disabled={!canPrint}
+              disabled={!canPrint || saving}
               onClick={() => setPreviewOpen(true)}
               className="flex-1 lg:flex-none h-10 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-slate-800 text-[13px] font-semibold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
@@ -1202,8 +1283,8 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             </button>
             <button
               type="button"
-              disabled={!canPrint}
-              onClick={() => window.print()}
+              disabled={!canPrint || saving}
+              onClick={printLive}
               className="flex-1 lg:flex-none h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[13px] font-semibold shadow-sm transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
@@ -1218,9 +1299,10 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             <span className="font-medium leading-snug">{customError}</span>
           </div>
         )}
+        {!previewOpen && retry}
       </section>
+      )}
 
-      {/* Snapshot Error State */}
       {computed.error ? (
         <section
           role="alert"
@@ -1233,17 +1315,16 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
           </div>
         </section>
       ) : summary ? (
-        /* LIVE SYNCHRONOUS REPORT PREVIEW */
         <div className="space-y-4">
           {/* KPI Summary Card */}
           <section className="bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-bold text-[#0F172A]">
-                  {summary.periodLabel} · Live Summary
+                  {summary.periodLabel} · {historical ? 'Saved Summary' : 'Live Summary'}
                 </h2>
                 <p className="text-[12.5px] text-slate-500 mt-0.5">
-                  {summary.dateDisplay} (MYT) · Prepared by {data.me.name} · Generated{' '}
+                  {summary.dateDisplay} (MYT) · Prepared by {preparedBy} · Generated{' '}
                   {summary.generatedAtMyt}
                 </p>
               </div>
@@ -1502,8 +1583,8 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
       ) : null}
 
       {/* PRINTABLE A4 REPORT PORTAL (visible on screen when previewOpen, always active for @media print) */}
-      {summary &&
-        canPrint &&
+      {sheet &&
+        (printRecord || historical || canPrint) &&
         createPortal(
           <div
             className={`apc-print-report-backdrop ${
@@ -1519,16 +1600,18 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             >
               <div>
                 <div className="text-[14.5px] font-bold text-[#0F172A]">
-                  Printable A4 Preview · {summary.periodLabel}
+                  Printable A4 Preview · {sheet.periodLabel}
                 </div>
                 <div className="text-[11.5px] text-slate-500">
-                  {summary.dateDisplay} (MYT) · Generated {summary.generatedAtMyt}
+                  {sheet.dateDisplay} (MYT) · Generated {sheet.generatedAtMyt}
                 </div>
               </div>
+              {previewOpen && retry}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  disabled={saving}
+                  onClick={printLive}
                   className="h-9 px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold inline-flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1550,7 +1633,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               onClick={() => setPreviewOpen(false)}
             >
               <div onClick={(e) => e.stopPropagation()}>
-                <PrintableA4ReportSheet summary={summary} preparedBy={data.me.name} />
+                <PrintableA4ReportSheet summary={sheet} preparedBy={printRecord?.requestedBy.name ?? preparedBy} />
               </div>
             </div>
           </div>,

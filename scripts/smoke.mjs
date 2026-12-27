@@ -105,6 +105,7 @@ try {
           'guest/booth',
           'guest/ticket',
           'shared/dashboard',
+          'admin/listReportExports',
           'collector/getPendingPhoto',
         ].includes(expected)
           ? 'GET'
@@ -178,6 +179,7 @@ try {
         api.campus.redeem,
         { id: 'R', expectedVersion: 3, expectedCost: 20, idempotencyKey: 'voucher' },
       ],
+      [api.admin.createReportExport, { period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' }],
       [api.staff.payout, { amount: 1.25, idempotencyKey: 'payment' }],
     ]) {
       globalThis.fetch = async (_, options) => {
@@ -287,6 +289,49 @@ try {
       await run()
       console.log(++count, name)
     }
+    await test('Admin PDF exports persist verified snapshots and use MYT years', async () => {
+      setup('A01', Date.parse('2026-12-26T12:00:00+08:00'))
+      const legacy = seed(clock)
+      delete legacy.reportExports
+      save(legacy)
+      assert.deepEqual(await a.listReportExports(), [])
+      const input = { period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' }
+      for (const patch of [
+        { period: 'Semester' }, { format: 'CSV' }, { dateStart: '2026-02-30' },
+        { dateEnd: 'bad' }, { dateEnd: '2025-12-31' }, { dateEnd: '2026-12-30' },
+      ]) await fail(a.createReportExport({ ...input, ...patch }), 422)
+      const result = await a.createReportExport(input)
+      assert.equal(result.id, 'EXP-2026-001')
+      assert.equal(result.requestedBy.id, 'A01')
+      assert.equal(result.format, 'PDF')
+      assert.equal(result.status, 'Completed')
+      assert.equal(result.snapshot.report.totalKg, 30.66)
+      assert.equal(result.snapshot.trend.length, 12)
+      assert.deepEqual(read().reportExports, [result])
+      const frozen = structuredClone(result)
+      result.snapshot.report.totalKg = 0
+      const db = read()
+      db.items = db.items.filter((item) => item.status !== 'REUSED')
+      save(db)
+      clock = Date.parse('2026-12-31T16:01:00Z')
+      const later = await a.createReportExport(input)
+      assert.equal(later.id, 'EXP-2027-001')
+      assert.equal(later.snapshot.report.totalKg, 25)
+      assert.deepEqual(await a.listReportExports(), [later, frozen])
+      for (const id of ['C01', 'T01', user]) {
+        actor(id)
+        await fail(a.listReportExports(), 403)
+        await fail(a.createReportExport(input), 403)
+      }
+      assert.deepEqual(read().reportExports, [later, frozen])
+      actor('A01')
+      const damaged = read()
+      damaged.batches.find((batch) => batch.status === 'CONFIRMED').itemSnapshots = []
+      save(damaged)
+      await fail(a.createReportExport(input), 502)
+      assert.deepEqual(await a.listReportExports(), [later, frozen])
+    })
+
     const handoverInput = (ids) => ({
       ids,
       slotId: slot.id,

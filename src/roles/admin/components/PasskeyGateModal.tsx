@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ShieldAlert, Lock, KeyRound } from 'lucide-react'
+import { Lock, KeyRound } from 'lucide-react'
 import { ApiError } from '@/services/contract'
 import { demoPasskeyHint, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'

@@ -5,6 +5,7 @@ import type { Account, StaffDashboard, UserRole, Slot, Item, Materials } from '@
 import { settlement, units, day, hour, iso, monday } from '@/lib/format'
 
 export type Database = Omit<StaffDashboard, 'me' | 'code' | 'leaderboard'> & {
+  reportExports: import('@/types').ReportExportRecord[]
   registrations: Record<string, { id: string; name: string; email: string; credential: string }>
   emails: { purpose: import('@/types').EmailPurpose; email: string; at: string; ref: string }[]
   serial: number
@@ -154,6 +155,7 @@ export function emptySeed(now: number): Database {
     operations: [],
     attendance: [],
     weeklyEvaluations: [],
+    reportExports: [],
   }
 }
 
@@ -1265,6 +1267,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
     operations: [],
     attendance: [],
     weeklyEvaluations: [],
+    reportExports: [],
   }
 
   db.tickets.push({
@@ -1340,6 +1343,7 @@ export function loadDb(now: number): Database {
   const raw = localStorage.getItem(key)
   if (raw) {
     const db: Database = JSON.parse(raw)
+    db.reportExports ??= []
     if (db.settings.version === undefined) {
       db.settings.version = 1
       for (const recycler of db.settings.recyclers)

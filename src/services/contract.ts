@@ -1,5 +1,7 @@
 import type {
   Account,
+  CreateReportExportInput,
+  ReportExportRecord,
   BoothStatus,
   Device,
   Intake,
@@ -173,6 +175,8 @@ export interface ApcycleApi {
     payout(input: { amount: number; idempotencyKey: string }): Promise<Payout>
   }
   admin: {
+    listReportExports(): Promise<ReportExportRecord[]>
+    createReportExport(input: CreateReportExportInput): Promise<ReportExportRecord>
     invite(
       input: { name: string; email: string } & (
         | { role: 'COLLECTOR' | 'TECHNICIAN' }

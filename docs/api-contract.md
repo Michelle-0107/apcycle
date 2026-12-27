@@ -61,6 +61,8 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `tech.close` | POST | `/api/v3/tech/close` | Active technician | `{ id: string; recycle: boolean; wipe: DataWipeStatus; berInspectionConfirmed?: boolean; materials?: Materials; }` | `void` | 400, 403, 409, 422 |
 | `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; recyclerName: string; reviewConfirmed: boolean; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
 | `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Payout` | 400, 403, 409, 422 |
+| `admin.listReportExports` | GET | `/api/v3/admin/listReportExports` | Active admin | — | `ReportExportRecord[]` | 403 |
+| `admin.createReportExport` | POST | `/api/v3/admin/createReportExport` | Active admin | `CreateReportExportInput` | `ReportExportRecord` | 403, 409, 422, 502 |
 | `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; } & ({ role: 'COLLECTOR' \| 'TECHNICIAN'; } \| { role: 'ADMIN'; passkey: string; })` | `Challenge` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
 | `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; } & ({ action: 'RESEND_INVITE' \| 'REACTIVATE'; } \| { action: 'UNSUSPEND' \| 'RESET_STAKE'; reason: string; } \| { action: 'DEACTIVATE' \| 'BAN'; reason: string; passkey: string; })` | `Challenge \| void` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
 | `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; } & ({ action: 'RELEASE'; } \| { action: 'REJECT' \| 'CLOSE'; reason: string; } \| { action: 'ASSIGN'; collectorId: string; reason?: string; })` | `void` | 400, 403, 409, 422 |
@@ -119,6 +121,10 @@ Confirmed technician receipts only include still-owned IDs and original itemCoun
 Use mytWindow(firstDay, lastDay) and environmentalReport(items, window, batches) from src/lib/reporting.ts. Filter disposedAt from MYT midnight through the exclusive next midnight. Eco rates are positive integers. BACKEND_DEFERRED covers database locks, realtime infrastructure, R2, SMTP and scheduled jobs.
 
 Send all five numeric material weights explicitly. Weights and payouts accept at most two decimal places. Validate unique batch and item IDs, exact snapshot membership, frozen recycler, receipt, weights, notes and all five material sums before aggregating confirmed history. Fail closed on missing snapshots. Use frozen values only and exclude pending batches. The report includes only REUSED and RECYCLED items. Repaired items are a subset of REUSED. The conversion factor is 1.39 kg CO₂ per kg.
+
+## PDF export history
+
+Active admins can list immutable PDF snapshots newest first. Create accepts only a canonical period and inclusive YYYY-MM-DD MYT dates. Reject invalid dates, reversed ranges and noncanonical periods with 422. Reject stale All-Time bounds with 409 and invalid confirmed snapshots with 502. Resolve the requester from the session, generate EXP-YYYY-XXX using the MYT year and store the verified report, trend and batch count atomically. Completed means a snapshot was saved. Reprinting reads the saved record without creating another.
 
 ## DTO definitions
 
@@ -481,6 +487,39 @@ export interface Impact {
   count: number
   kg: number
 }
+export type ReportExportPeriod = 'Monthly' | 'Yearly' | 'Custom' | 'All-Time'
+
+export interface CreateReportExportInput {
+  period: ReportExportPeriod
+  dateStart: string
+  dateEnd: string
+}
+
+export interface ReportExportSnapshot {
+  report: EnvironmentalReport
+  confirmedBatchesCount: number
+  dateDisplay: string
+  trendGranularityLabel: string
+  trend: {
+    key: string
+    label: string
+    range: string
+    kg: number
+    co2: number
+    items: number
+  }[]
+}
+
+export interface ReportExportRecord extends CreateReportExportInput {
+  id: string
+  format: 'PDF'
+  periodLabel: string
+  generatedAt: ISO
+  requestedBy: { id: string; name: string }
+  status: 'Completed'
+  snapshot: ReportExportSnapshot
+}
+
 export interface EnvironmentalReport {
   totalItems: number
   totalKg: number
