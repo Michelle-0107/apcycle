@@ -71,6 +71,12 @@ export function installDemoClock() {
   if (installed) return
   installed = true
   Date.now = () => getVirtualNow()
+  // Storage events reach other tabs, where dashboard listeners need the same signal.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key === CLOCK_KEY) window.dispatchEvent(new Event('apcycle-clock'))
+    })
+  }
 }
 
 export function subscribeDemoClock(fn: Listener) {
@@ -95,15 +101,23 @@ export function setDemoEnabled(enabled: boolean) {
 }
 
 export function advanceDemoClock(deltaMs: number) {
-  const current = getVirtualNow()
-  writeState({
-    enabled: true,
-    baseMs: current + deltaMs,
-    startedAt: nativeNow(),
-  })
+  if (Number.isFinite(deltaMs)) setDemoTime(getVirtualNow() + deltaMs)
+}
+
+export function formatDemoMytInput(ms: number): string {
+  const local = new Date(ms + 8 * hour)
+  return Number.isFinite(local.getTime()) ? local.toISOString().slice(0, 16) : ''
+}
+
+export function parseDemoMytInput(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || value.startsWith('0000')) return null
+  const ms = Date.parse(value + ':00+08:00')
+  // Reject normalized dates such as 31 February and 24:00.
+  return formatDemoMytInput(ms) === value ? ms : null
 }
 
 export function setDemoTime(ms: number) {
+  if (!Number.isFinite(ms) || !Number.isFinite(new Date(ms).getTime())) return
   writeState({
     enabled: true,
     baseMs: ms,

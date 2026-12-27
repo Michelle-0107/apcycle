@@ -467,6 +467,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
+    checks.push(demoTime)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -546,6 +547,52 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function demoTime(ctx, { visitDb, start }, config) {
+  const tab = await openTab(ctx, config, visitDb, 'A01', start)
+  const panel = 'Demo Mode data and UI state controls'
+  await action(tab, panel)
+  await tab.getByRole('switch').click()
+  await action(tab, /Optional Time Controls/)
+  const other = await openTab(ctx, config, visitDb, 'A01', start)
+  for (const page of [tab, other]) {
+    await page.evaluate(async () => {
+      const { api } = await import('/src/services/index.ts')
+      const dashboard = api.shared.dashboard
+      window.clockEvents = []
+      window.clockReads = []
+      window.addEventListener('apcycle-clock', () => window.clockEvents.push(Date.now()))
+      api.shared.dashboard = (...args) => {
+        window.clockReads.push(Date.now())
+        return dashboard(...args)
+      }
+    })
+  }
+  const day = 86400000
+  await action(tab, '-7d')
+  for (const page of [tab, other]) {
+    await page.waitForFunction((time) => window.clockEvents.includes(time) &&
+      window.clockReads.includes(time), start - 7 * day)
+  }
+  await action(tab, '-1d')
+  assert.equal(await tab.evaluate(() => Date.now()), start - 8 * day)
+  await action(tab, '+1d')
+  assert.equal(await tab.evaluate(() => Date.now()), start - 7 * day)
+  const picker = tab.getByLabel('Jump to date and time (MYT)')
+  await picker.fill('2026-12-12T23:59')
+  await tab.waitForTimeout(1100)
+  assert.equal(await picker.inputValue(), '2026-12-12T23:59')
+  await action(tab, 'Apply Time')
+  assert.equal(await tab.evaluate(() => Date.now()), Date.parse('2026-12-12T15:59:00Z'))
+  await picker.fill('2026-12-22T00:01')
+  await action(tab, 'Apply Time')
+  await tab.reload()
+  await action(tab, panel)
+  await action(tab, /Optional Time Controls/)
+  assert.equal(await tab.evaluate(() => Date.now()), Date.parse('2026-12-21T16:01:00Z'))
+  await action(tab, 'Return to Real Time')
+  assert.equal(await tab.evaluate(() => Date.now()), start)
 }
 
 async function adminProfile(ctx, { visitDb, start }, config) {

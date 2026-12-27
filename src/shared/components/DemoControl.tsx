@@ -15,10 +15,12 @@ import { isDemoMode, resetDemoDb, setDemoMode } from '@/data/mockDb'
 import { getRoleScenarios } from '@/data/demoScenarios'
 import {
   advanceDemoClock,
+  formatDemoMytInput,
   getDemoClockState,
   getNextShiftOpenMs,
   getUpcomingSundayLockMs,
   getVirtualNow,
+  parseDemoMytInput,
   setDemoEnabled,
   setDemoTime,
   subscribeDemoClock,
@@ -41,6 +43,8 @@ export function DemoControl() {
   const [clockState, setClockState] = useState(getDemoClockState)
   const [displayNow, setDisplayNow] = useState(getVirtualNow)
   const [showClock, setShowClock] = useState(false)
+  const [jump, setJump] = useState('')
+  const jumpMs = parseDemoMytInput(jump)
   const wrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -48,6 +52,7 @@ export function DemoControl() {
     const syncClock = () => {
       setClockState(getDemoClockState())
       setDisplayNow(getVirtualNow())
+      setJump(formatDemoMytInput(getVirtualNow()))
     }
     window.addEventListener('apcycle-demo', syncDemo)
     window.addEventListener('storage', syncDemo)
@@ -229,7 +234,11 @@ export function DemoControl() {
                 <div className="rounded-lg border border-[#E2E8F0] overflow-hidden">
                   <button
                     type="button"
-                    onClick={() => setShowClock((v) => !v)}
+                    aria-expanded={showClock}
+                    onClick={() => {
+                      setJump(formatDemoMytInput(getVirtualNow()))
+                      setShowClock((v) => !v)
+                    }}
                     className="w-full px-3 py-2 bg-[#F8FAFC] hover:bg-slate-100 flex items-center justify-between text-[11.5px] font-semibold text-[#475569]"
                   >
                     <span className="inline-flex items-center gap-1.5">
@@ -255,6 +264,10 @@ export function DemoControl() {
                       </div>
                       <div className="grid grid-cols-4 gap-1.5">
                         {[
+                          { label: '-7d', delta: -7 * day },
+                          { label: '-1d', delta: -day },
+                          { label: '-1h', delta: -hour },
+                          { label: '-15m', delta: -15 * 60_000 },
                           { label: '+1m', delta: 60_000 },
                           { label: '+15m', delta: 15 * 60_000 },
                           { label: '+1h', delta: hour },
@@ -288,6 +301,30 @@ export function DemoControl() {
                           Sun Lock
                         </button>
                       </div>
+                      <label className="block pt-1 text-xs font-semibold text-slate-700">
+                        Jump to date and time (MYT)
+                        <input
+                          type="datetime-local"
+                          value={jump}
+                          onChange={(event) => setJump(event.target.value)}
+                          className="mt-1.5 block w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs tabular-nums"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={jumpMs === null}
+                          onClick={() => { if (jumpMs !== null) setDemoTime(jumpMs) }}
+                          className="h-8 flex-1 rounded-md bg-[#1D4ED8] px-2 text-xs font-semibold text-white disabled:opacity-50">
+                          Apply Time
+                        </button>
+                        <button type="button" disabled={!clockState.enabled}
+                          onClick={() => setDemoEnabled(false)}
+                          className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+                          Return to Real Time
+                        </button>
+                      </div>
+                      <p className="text-[11.5px] leading-4 text-slate-600">
+                        Changing the clock won’t undo completed actions. Reset the demo to restore its original data.
+                      </p>
                     </div>
                   )}
                 </div>

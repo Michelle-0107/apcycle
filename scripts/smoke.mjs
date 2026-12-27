@@ -39,8 +39,11 @@ try {
     const { initRuntime, getDemoSeedExports, subscribeScope } =
       await server.ssrLoadModule('/src/services/index.ts')
     const before = Date.now
+    localStorage.setItem('apcycle.demoClock', JSON.stringify({ enabled: true, baseMs: 0, startedAt: clock }))
     initRuntime()
     assert.equal(Date.now, before)
+    assert.equal(Date.now(), clock)
+    localStorage.removeItem('apcycle.demoClock')
     assert.deepEqual(getDemoSeedExports(), [])
     for (const body of ['', '<html>Unavailable</html>', '{broken']) {
       globalThis.fetch = async () => new Response(body, { status: 503 })
@@ -290,6 +293,29 @@ try {
       await run()
       console.log(++count, name)
     }
+    await test('Demo clock accepts signed shifts and strict MYT instants', async () => {
+      const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
+      const { formatDemoMytInput: formatInput, parseDemoMytInput: parseInput } = demo
+      for (const value of ['', '2026-02-29T12:00', '2026-04-31T12:00', '2026-12-31T24:00',
+        '2026-01-01T12:60', '2026-01-01T12:00Z']) assert.equal(parseInput(value), null)
+      assert.equal(parseInput('2024-02-29T00:00'), Date.parse('2024-02-28T16:00:00Z'))
+      demo.setDemoTime(parseInput('2027-01-01T00:15'))
+      demo.advanceDemoClock(-day)
+      assert.equal(formatInput(demo.getVirtualNow()), '2026-12-31T00:15')
+      demo.advanceDemoClock(-7 * day)
+      assert.equal(formatInput(demo.getVirtualNow()), '2026-12-24T00:15')
+      demo.advanceDemoClock(8 * day)
+      assert.equal(formatInput(demo.getVirtualNow()), '2027-01-01T00:15')
+      const snapshot = demo.getDemoClockState()
+      for (const invalid of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+        demo.setDemoTime(invalid)
+        demo.advanceDemoClock(invalid)
+        assert.deepEqual(demo.getDemoClockState(), snapshot)
+      }
+      demo.setDemoEnabled(false)
+      assert.equal(demo.getVirtualNow(), clock)
+      localStorage.clear()
+    })
     await test('Admin name changes are scoped, audited, retry safe and conflict checked', async () => {
       setup('A01')
       await get()
