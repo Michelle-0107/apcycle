@@ -4,7 +4,7 @@ Generated with node scripts/api-contract.mjs from the TypeScript contract and fe
 
 Use same-origin session cookies. Identity and role come from the session. Guest tickets use a browser cookie. Send JSON except for multipart uploads. GET parameters use the query string. Success returns 200 JSON or 204 for void. The mock demo switch has no backend endpoint.
 
-Error JSON contains message and optionally code, lockedUntil (ISO) and remainingAttempts. This contract uses 400 for missing records (404 equivalent), 403 for sign-in and permission failures (including 401 equivalents) and coded 403 for passkey locks (423 equivalent). 409 indicates stale state or concurrency conflicts and 422 invalid input. Clients retain the HTTP status on empty or non-JSON errors. Invalid successful JSON maps to 502.
+Error JSON contains message and optionally code, lockedUntil (ISO) and remainingAttempts. This contract uses 400 for missing records (404 equivalent), 403 for sign-in and permission failures (including 401 equivalents) and coded 403 for passkey locks (423 equivalent). 409 indicates stale state or concurrency conflicts and 422 invalid input. Clients retain the HTTP status on empty or non-JSON errors. Invalid successful JSON or missing required response bodies map to 502.
 
 | Service method | HTTP | Route | Access | Request DTO | Response DTO | Errors |
 |---|---|---|---|---|---|---|
@@ -87,7 +87,7 @@ Allocate durable IDs under the write lock using per-prefix high-water marks that
 
 Campus responses contain only public slot fields, own records and permitted summaries. Never return staff reasons or IDs, recycler details, receipt IDs, batch proofs, or demo identities. Filter notifications by recipient and durable kind. Route only by approved role targetUrl and refId. Guest tickets omit visitor identity. Deactivated staff receive only profile, earned balance and own payout history. No settings or operational data.
 
-Use Campus serverTime for cutoff decisions. On CUTOFF_CHANGED reload the dashboard and obtain fresh consent. Check booth.checkInOpen and checkInUntil on all join paths. Short codes are booth-bound and rotate at codeExpiresAt every 45 seconds. Store visitorType and entrySource independently on visits and rejections. UNKNOWN is reserved for legacy provenance.
+Campus serverTime is required. StaffDashboard, BoothStatus and GuestQueueTicket may supply serverTime at response generation. Use these offset-bearing instants plus monotonic elapsed time for cutoff decisions. Optional strike active identifies membership in the current strike cycle. Optional batch confirmedAt records Admin confirmation, distinct from submittedAt and null while pending. On CUTOFF_CHANGED reload the dashboard and obtain fresh consent. Check booth.checkInOpen and checkInUntil on all join paths. Short codes are booth-bound and rotate at codeExpiresAt every 45 seconds. Store visitorType and entrySource independently on visits and rejections. UNKNOWN is reserved for legacy provenance.
 
 GET /api/v3/events with credentials and topic dashboard, guest or pending-photo (plus formId) streams invalidate events. Authorize by session or guest cookie and re-read on reconnect. Never store live queue events. An edit form with no pending image returns the current savedUrl with its version. Keep a single fallback poller per scope.
 
@@ -134,6 +134,7 @@ Active admins can list immutable PDF snapshots newest first. Create accepts only
 ```ts
 export type QueueTicket = Ticket & { queueBoard: QueueBoard; booth?: BoothStatus }
 export interface GuestQueueTicket {
+  serverTime?: ISO
   id: string
   slotId: string
   ticketCode: string
@@ -214,6 +215,7 @@ interface AccountDetails {
   createdAt: ISO
   verified: boolean
   strikes: {
+    active?: boolean
     id: string
     at: ISO
     reason: 'BOOKING_NO_SHOW' | 'NORMAL_QUEUE_NO_SHOW' | 'LATE_CANCELLATION'
@@ -359,6 +361,7 @@ export interface Booking {
   })[]
 }
 export interface BoothStatus {
+  serverTime?: ISO
   slotId: string | null
   status: 'OPEN' | 'PAUSED' | 'CLOSED'
   checkInOpen: boolean
@@ -414,6 +417,7 @@ export interface Handover {
   itemCount?: number
 }
 export interface RecyclingBatch {
+  confirmedAt?: ISO | null
   revision: string
   id: string
   techId: string
@@ -631,6 +635,7 @@ export interface LeaderboardEntry {
   mine: boolean
 }
 export interface StaffDashboard {
+  serverTime?: ISO
   booth?: BoothStatus
   queueBoard?: undefined
   report?: EnvironmentalReport

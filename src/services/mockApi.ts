@@ -320,7 +320,7 @@ function service(db: Database, now: number) {
     const a = find(accounts, visitor)
     if (a.role !== 'CAMPUS_USER' || a.status !== 'ACTIVE') return
     expireStrikes(Date.parse(at))
-    a.strikes.push({ id: crypto.randomUUID(), at, reason, ref })
+    a.strikes.push({ active: true, id: crypto.randomUUID(), at, reason, ref })
     a.strikeCount++
     a.strikesPaused = [3, 4].includes(a.strikeCount)
     a.strikesExpireAt = a.strikeCount < 3 ? iso(expiry(at)) : null
@@ -494,11 +494,19 @@ function service(db: Database, now: number) {
         a.strikesExpireAt &&
         Date.parse(a.strikesExpireAt) <= time
       ) {
+        for (const strike of a.strikes) strike.active = false
         a.strikeCount = 0
         a.strikesExpireAt = null
       }
   }
   function tick() {
+    for (const a of accounts) {
+      if (a.role !== 'CAMPUS_USER') continue
+      // Legacy and seeded strikes are appended in issue order.
+      a.strikes.forEach((strike, index) => {
+        strike.active ??= index >= a.strikes.length - a.strikeCount
+      })
+    }
     for (const photo of Object.values(db.pendingPhotos))
       if (photo.url && photo.updatedAt && now - Date.parse(photo.updatedAt) >= day) {
         photo.url = null
@@ -615,6 +623,7 @@ function service(db: Database, now: number) {
     const end = slot ? Date.parse(slot.start) + 2 * hour : 0
     const checkInOpen = slot?.status === 'OPEN' && now >= Date.parse(slot.start) && now < end
     return {
+      serverTime: at,
       slotId: slot?.id ?? null,
       status: slot ? (slot.status === 'OPEN' ? 'OPEN' : 'PAUSED') : 'CLOSED',
       checkInOpen,
@@ -1166,7 +1175,11 @@ function service(db: Database, now: number) {
                   }
                 : h,
             ),
-          batches: db.batches.filter((b) => admin || (tech && b.techId === actor)),
+          batches: db.batches.filter((b) => admin || (tech && b.techId === actor)).map((b) => ({
+            ...b,
+            confirmedAt: b.status === 'PENDING_ADMIN' ? null : b.confirmedAt ??
+              db.auditLogs.find((l) => l.action === 'BATCH_CONFIRMED' && l.ref === b.id)?.at,
+          })),
           rewards: db.rewards.filter((r) => admin || (campus && r.isActive)),
           vouchers: db.vouchers.filter((v) => admin || v.userId === actor),
           opsLedger: db.opsLedger.filter((l) => admin || l.userId === actor),
@@ -1751,6 +1764,7 @@ function service(db: Database, now: number) {
           recyclerId,
           ...batchTotals(items, ids, recycler),
           handoverPhoto,
+          confirmedAt: null,
           status: 'PENDING_ADMIN' as const,
           receipt: { id: 'RCP-' + ref, stamp: 'PENDING_ADMIN' as const, createdAt: at },
         }
@@ -2086,6 +2100,7 @@ function service(db: Database, now: number) {
           i.status = 'RECYCLED'
           if (i.donorUserId) notify(i.donorUserId, 'ITEM_RECYCLED', i.id, 'Recycled · ' + i.id)
         }
+        b.confirmedAt = at
         b.status = b.receipt.stamp = 'CONFIRMED'
         b.revision = batchRevision(b)
         notify(b.techId, 'BATCH_CONFIRMED', id, 'Recycling batch confirmed · ' + id)

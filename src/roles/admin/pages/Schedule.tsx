@@ -1,8 +1,9 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
 import { api } from '@/services'
 import { useStaffWorkspace } from '@/state/AppContext'
-import { claimLimit, day, hour, myt } from '@/lib/format'
+import { claimLimit, day, hour, iso, myt } from '@/lib/format'
 import type { Slot } from '@/types'
 import { AdminBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
@@ -26,7 +27,7 @@ export function Schedule({
 }) {
   const { data, run, pending } = useStaffWorkspace()
   const weeks = useMemo(
-    () => Array.from(new Set(data.slots.map((s) => s.week))).sort(),
+    () => Array.from(new Set(data.slots.map((s) => Date.parse(s.week)))).sort((a, b) => a - b).map(iso),
     [data.slots],
   )
   const [weekIdx, setWeekIdx] = useState(() => Math.max(0, weeks.length - 1))
@@ -37,18 +38,8 @@ export function Schedule({
   const [replacementId, setReplacementId] = useState('')
   const [reason, setReason] = useState('')
   const [closeConfirmSlot, setCloseConfirmSlot] = useState<Slot | null>(null)
-  const [now, setNow] = useState(() => Date.now())
+  const now = useAuthoritativeNow()
   const consumedSlotRef = useRef<string>('')
-
-  useEffect(() => {
-    const sync = () => setNow(Date.now())
-    const timer = setInterval(sync, 1000)
-    window.addEventListener('apcycle-clock', sync)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('apcycle-clock', sync)
-    }
-  }, [])
 
   const collectors = useMemo(
     () => data.accounts.filter((a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE'),
@@ -61,7 +52,7 @@ export function Schedule({
         const cap = claimLimit(c.depositStakePts ?? 0)
         if (cap <= 0) return false
         const weekCount = data.slots.filter(
-          (y) => y.week === slot.week && y.collectorId === c.id && y.status !== 'TEMPORARILY_CLOSED',
+          (y) => Date.parse(y.week) === Date.parse(slot.week) && y.collectorId === c.id && y.status !== 'TEMPORARILY_CLOSED',
         ).length
         return weekCount < cap
       }),
@@ -89,13 +80,13 @@ export function Schedule({
     const target = data.slots.find((s) => s.id === initialSlotId)
     if (!target) return
     consumedSlotRef.current = initialSlotId
-    const idx = weeks.indexOf(target.week)
+    const idx = weeks.indexOf(iso(Date.parse(target.week)))
     if (idx >= 0) setWeekIdx(idx)
     openSlotDrawer(target)
   }, [initialSlotId, data.slots, weeks, openSlotDrawer])
 
   const activeWeek = weeks[Math.min(weekIdx, weeks.length - 1)]
-  const weekSlots = data.slots.filter((s) => s.week === activeWeek)
+  const weekSlots = data.slots.filter((s) => Date.parse(s.week) === Date.parse(activeWeek))
   const locked = activeWeek ? now >= Date.parse(activeWeek) - day : false
 
   const covered = weekSlots.filter((s) =>
@@ -111,7 +102,7 @@ export function Schedule({
   const canReassignSlotWindow = (slot: Slot) => now < Date.parse(slot.start) + hour / 4
   const getCollectorWeekUsage = (slot: Slot, collectorId: string) =>
     data.slots.filter(
-      (y) => y.week === slot.week && y.collectorId === collectorId && y.status !== 'TEMPORARILY_CLOSED',
+      (y) => Date.parse(y.week) === Date.parse(slot.week) && y.collectorId === collectorId && y.status !== 'TEMPORARILY_CLOSED',
     ).length
   const colName = (id: string | null) =>
     data.accounts.find((a) => a.id === id)?.name ?? 'Unassigned'
@@ -701,7 +692,7 @@ export function Schedule({
                       const cap = claimLimit(c.depositStakePts ?? 0)
                       const used = data.slots.filter(
                         (y) =>
-                          y.week === drawer.slot.week &&
+                          Date.parse(y.week) === Date.parse(drawer.slot.week) &&
                           y.collectorId === c.id &&
                           y.status !== 'TEMPORARILY_CLOSED',
                       ).length

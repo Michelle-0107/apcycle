@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
 import {
   ArrowLeft,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react'
 import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { claimLimit, myt } from '@/lib/format'
+import { claimLimit, iso, myt } from '@/lib/format'
 import type { Account } from '@/types'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
@@ -176,8 +177,8 @@ export function AccountDetailPage({
     collectorHandovers.length === 0 &&
     collectorReceivedItems.length === 0
 
-  const allSlotWeeks = Array.from(new Set(data.slots.map((s) => s.week))).sort()
-  const nowMs = Date.now()
+  const allSlotWeeks = Array.from(new Set(data.slots.map((s) => Date.parse(s.week)))).sort((a, b) => a - b).map(iso)
+  const nowMs = useAuthoritativeNow()
   const pastAndCurrentWeeks = allSlotWeeks.filter((w) => Date.parse(w) <= nowMs)
   const last4WeekKeys = (pastAndCurrentWeeks.length >= 4
     ? pastAndCurrentWeeks
@@ -185,7 +186,7 @@ export function AccountDetailPage({
   ).slice(-4)
   const attendanceWeeks = last4WeekKeys.map((weekIso) => {
     const slots = data.slots
-      .filter((s) => s.week === weekIso && s.collectorId === account.id)
+      .filter((s) => Date.parse(s.week) === Date.parse(weekIso) && s.collectorId === account.id)
       .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
     const completed = slots.filter((s) => !s.missed && s.status === 'COMPLETED').length
     const missed = slots.filter((s) => Boolean(s.missed)).length

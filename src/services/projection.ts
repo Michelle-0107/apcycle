@@ -20,13 +20,14 @@ import type {
 import type { GuestQueueTicket } from './contract'
 
 export function projectBooth({
+  serverTime,
   slotId,
   status,
   checkInOpen,
   checkInUntil,
   codeExpiresAt,
 }: BoothStatus): BoothStatus {
-  return { slotId, status, checkInOpen, checkInUntil, codeExpiresAt }
+  return { serverTime, slotId, status, checkInOpen, checkInUntil, codeExpiresAt }
 }
 
 export function projectCampusSlot(slot: Slot | CampusSlot, availablePlaces?: number): CampusSlot {
@@ -118,8 +119,10 @@ export function projectGuestTicket(
   >,
   queueBoard: QueueBoard,
   booth?: BoothStatus,
+  serverTime = booth?.serverTime,
 ): GuestQueueTicket {
   const projected: GuestQueueTicket = {
+    serverTime,
     id: ticket.id,
     slotId: ticket.slotId,
     ticketCode: ticket.ticketCode,
@@ -181,9 +184,13 @@ export function projectAccount(account: Account): Account {
     opsPointsBalance,
     ecoPoints,
     rewardPoints,
-    strikes: account.strikes.map(({ id, at, reason, ref }) =>
-      ref === undefined ? { id, at, reason } : { id, at, reason, ref },
-    ),
+    strikes: account.strikes.map(({ id, at, reason, ref, active }) => ({
+      id,
+      at,
+      reason,
+      ...(ref === undefined ? {} : { ref }),
+      ...(active === undefined ? {} : { active }),
+    })),
   }
 
   if (account.role === 'CAMPUS_USER')
@@ -482,11 +489,89 @@ export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
   }
 
   if (raw.me.status !== 'ACTIVE' || !raw.settings) throw new Error('Invalid staff dashboard.')
-  const staff = raw as StaffDashboard
+  const { id, role } = raw.me
+  const admin = role === 'ADMIN'
+  const collector = role === 'COLLECTOR'
+  const tech = role === 'TECHNICIAN'
+  const ownsSlot = (slotId: string) =>
+    collector &&
+    raw.slots.some((slot) => slot.id === slotId && 'collectorId' in slot && slot.collectorId === id)
+  const handovers = raw.handovers.filter(
+    (h) =>
+      admin ||
+      (collector ? h.collectorId === id : h.assignedTechId === id && h.status !== 'CANCELLED'),
+  )
+  const items = raw.items.filter(
+    (i) =>
+      admin ||
+      (collector
+        ? i.collectorId === id
+        : i.status === 'HANDOVER_SUBMITTED'
+          ? handovers.some(
+              (h) => h.id === i.handoverId && h.status === 'AWAITING' && h.items.includes(i.id),
+            )
+          : i.ownerTechId === id),
+  )
+  const owned = new Set(items.map((i) => i.id))
   return {
-    ...staff,
-    notifications: staff.notifications.filter(
-      (n) => n.userId === profile.id && !isQueueNotification(n),
+    me: { ...profile, role, status: 'ACTIVE', strikeCount: null },
+    serverTime: raw.serverTime,
+    booth: raw.booth && projectBooth(raw.booth),
+    report: admin && raw.report ? projectReport(raw.report) : undefined,
+    accounts: admin ? raw.accounts.map(projectAccount) : [],
+    slots: (raw.slots as Slot[]).map(
+      ({
+        id: slotId,
+        start,
+        week,
+        collectorId,
+        collectorName,
+        status,
+        availablePlaces,
+        handoverRevision,
+        dropReason,
+        missed,
+        emptySlotsAtLock,
+        emergencyReady,
+      }) => ({
+        id: slotId,
+        start,
+        week,
+        collectorId,
+        collectorName,
+        status,
+        availablePlaces,
+        handoverRevision,
+        ...(admin || collectorId === id ? { dropReason } : {}),
+        missed,
+        emptySlotsAtLock,
+        emergencyReady,
+      }),
     ),
+    bookings: raw.bookings.filter((b) => admin || ownsSlot(b.slotId)).map(projectBooking),
+    tickets: raw.tickets.filter((t) => admin || ownsSlot(t.slotId)).map(projectTicket),
+    items,
+    handovers: handovers.map((h) =>
+      tech && h.status === 'CONFIRMED'
+        ? {
+            ...h,
+            itemCount: h.itemCount ?? h.items.length,
+            items: h.items.filter((key) => owned.has(key)),
+          }
+        : h,
+    ),
+    batches: raw.batches.filter((b) => admin || (tech && b.techId === id)),
+    rewards: admin ? raw.rewards : [],
+    vouchers: admin ? raw.vouchers : [],
+    auditLogs: raw.auditLogs.filter(
+      (l) => admin || (tech ? owned.has(l.ref) : l.beneficiary === id),
+    ),
+    settings: collector ? { ...raw.settings, recyclers: [] } : raw.settings,
+    notifications: raw.notifications.filter((n) => n.userId === id && !isQueueNotification(n)),
+    payouts: raw.payouts.filter((p) => admin || p.userId === id),
+    rejections: raw.rejections.filter((r) => admin || (collector && r.collectorId === id)),
+    opsLedger: raw.opsLedger.filter((l) => admin || l.userId === id),
+    leaderboard: [],
+    code: raw.booth?.slotId && ownsSlot(raw.booth.slotId) ? raw.code : '',
   }
 }

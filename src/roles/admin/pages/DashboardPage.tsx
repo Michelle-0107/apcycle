@@ -1,7 +1,8 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
 import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
-import { iso, monday, units } from '@/lib/format'
+import { monday, units } from '@/lib/format'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
 import type { ReportPeriodSelection } from '../components/reportUtils'
 
@@ -67,7 +68,8 @@ export function DashboardPage({
   const { data } = useStaffWorkspace()
   const [alertTab, setAlertTab] = useState<'All' | 'Urgent' | 'Review' | 'Pending'>('All')
 
-  const m = computeDashboardMetrics(data)
+  const now = useAuthoritativeNow()
+  const m = computeDashboardMetrics(data, now)
   const recycled = m.recycled
   const recycledCount = recycled.length
   const recycledUnits = recycled.reduce((sum, i) => sum + units(i.actualWeightKg!), 0)
@@ -184,8 +186,8 @@ export function DashboardPage({
   const filtered = alertTab === 'All' ? alerts : alerts.filter((a) => a.tab === alertTab)
 
   // Live Operational Summary metrics (explicit 0 denominators & active MYT week scope)
-  const activeWeekIso = iso(monday(Date.now()))
-  const weekSlots = data.slots.filter((s) => s.week === activeWeekIso)
+  const activeWeek = monday(now)
+  const weekSlots = data.slots.filter((s) => Date.parse(s.week) === activeWeek)
   const openWeekSlots = weekSlots.filter((s) => s.status !== 'TEMPORARILY_CLOSED')
   const weekSlotIds = new Set(weekSlots.map((s) => s.id))
   const weekItemsCount = data.items.filter((i) => {
@@ -215,7 +217,7 @@ export function DashboardPage({
       ['INSPECTING', 'UNDER_REPAIR'].includes(i.status),
   )
   const overdueCount = openTechItems.filter(
-    (i) => i.slaDueAt && Date.parse(i.slaDueAt) < Date.now(),
+    (i) => i.slaDueAt && Date.parse(i.slaDueAt) < now,
   ).length
   const slaPct =
     openTechItems.length > 0

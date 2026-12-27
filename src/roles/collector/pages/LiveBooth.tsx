@@ -1,3 +1,5 @@
+import { authoritativeNow } from '@/lib/authoritativeClock'
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -26,14 +28,9 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
     pending,
   } = useWorkspace()
 
-  const [now, setNow] = useState(Date.now())
+  const now = useAuthoritativeNow(250)
   const [qrOpen, setQrOpen] = useState(false)
   const [walkInOpen, setWalkInOpen] = useState(false)
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(t)
-  }, [])
 
   const openOrPausedSlot = slots.find((x) => x.status === 'OPEN' || x.status === 'PAUSED')
   const isMyActiveSlot = Boolean(openOrPausedSlot && openOrPausedSlot.collectorId === me.id)
@@ -81,7 +78,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
   const rotateLeftSec = Math.max(0, Math.ceil((expiry - now) / 1000))
   useEffect(() => {
     if (!issuedCode || !Number.isFinite(expiry)) return
-    const timer = setTimeout(() => void refresh(), Math.max(0, expiry - Date.now()) + 30)
+    const timer = setTimeout(() => void refresh(), Math.max(0, expiry - authoritativeNow()) + 30)
     return () => clearTimeout(timer)
   }, [expiry, issuedCode, refresh])
 

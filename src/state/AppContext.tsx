@@ -8,7 +8,9 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { api, watchQueue, subscribeScope } from '@/services'
+import { ApiError } from '@/services/contract'
+import { authoritativeNow, nextDashboardDeadline } from '@/lib/authoritativeClock'
+import { api, watchQueue, subscribeScope, mockMode } from '@/services'
 import { isQueueNotification } from '@/lib/format'
 import type { Dashboard, Account } from '@/types'
 import { Loading, Failure } from '@/shared/components/EmptyErrorLoading'
@@ -48,18 +50,42 @@ export function Workspace({
   const [saved, setSaved] = useState(false)
   const [offline, setOffline] = useState(false)
   const waiting = useRef<(() => void) | null>(null)
+  const revoked = useRef(false)
+  const session = useRef(onSession)
+  useEffect(() => { session.current = onSession }, [onSession])
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const queue = useRef(Promise.resolve())
   const refresh = useCallback((onSynced?: () => void) => {
     // A post-write read must start after any older in-flight read.
     const read = queue.current.then(async () => {
+      if (revoked.current || !mounted.current) {
+        onSynced?.()
+        return
+      }
       if (typeof onSynced === 'function') waiting.current = onSynced
       try {
         const next = await api.shared.dashboard()
+        if (!mounted.current) return
         set(next)
         fail('')
         waiting.current?.()
         waiting.current = null
       } catch (e) {
+        // A dashboard read is authorized for every valid session, even payout-only staff.
+        // A 403 on a command (e.g. passkey rejection) is not a session revocation.
+        if (mounted.current && e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          revoked.current = true
+          set(undefined)
+          show(undefined)
+          waiting.current?.()
+          waiting.current = null
+          session.current(null)
+          return
+        }
         fail((e as Error).message)
       }
     })
@@ -77,6 +103,19 @@ export function Workspace({
     [refresh],
   )
   useEffect(() => {
+    if (mockMode || offline || !data) return
+    const now = authoritativeNow()
+    const timer = window.setTimeout(() => void refresh(), nextDashboardDeadline(data, now) - now + 30)
+    const resume = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [data, offline, refresh])
+  useEffect(() => {
     const t = setTimeout(() => tell(''), 4200)
     return () => clearTimeout(t)
   }, [toast])
@@ -91,6 +130,7 @@ export function Workspace({
       await new Promise<void>((resolve) => {
         void refresh(resolve)
       })
+      if (revoked.current) return false
       tell(message)
       return true
     } catch (e) {

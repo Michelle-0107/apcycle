@@ -58,7 +58,7 @@ export function mytDateParts(isoStr: string) {
   }
 }
 
-export function computeDashboardMetrics(data: Dashboard) {
+export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const verified = resolveVerifiedReportItems(data.items, data.batches)
   const reused = verified.filter((i) => i.status === 'REUSED')
   const recycled = verified.filter((i) => i.status === 'RECYCLED')
@@ -78,7 +78,6 @@ export function computeDashboardMetrics(data: Dashboard) {
   const suspendedUsers = data.accounts.filter(
     (a) => a.role === 'CAMPUS_USER' && a.status === 'SUSPENDED',
   )
-  const nowMs = Date.now()
   const overdueHazardous = data.items.filter(
     (i) =>
       i.isHazardous &&

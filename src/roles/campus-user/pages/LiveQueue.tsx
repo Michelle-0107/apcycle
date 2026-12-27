@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
 import { Camera, CheckCircle2, Keyboard, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
 import { CenteredModal } from '@/shared/components/CenteredModal'
@@ -11,14 +12,9 @@ export function LiveQueue() {
   const { data, run, pending } = useWorkspace()
   const [mode, setMode] = useState<'scan' | 'code' | ''>('')
   const [digits, setDigits] = useState(['', '', '', ''])
-  const [now, setNow] = useState(Date.now())
+  const now = useAuthoritativeNow()
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [optInOpen, setOptInOpen] = useState(false)
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
 
   const openSlot = data.booth?.checkInOpen && now < Date.parse(data.booth.checkInUntil ?? '')
     ? data.slots.find(x => x.status === 'OPEN' && x.id === data.booth?.slotId) : undefined

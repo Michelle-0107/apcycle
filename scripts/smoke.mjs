@@ -92,6 +92,14 @@ try {
     } finally {
       globalThis.EventSource = priorSource
     }
+    // A missing body is a protocol error for data methods (including nullable JSON).
+    const requiresBody = new Set([
+      'auth/resendVerification', 'auth/verifyEmail', 'auth/recover', 'auth/login', 'auth/register',
+      'auth/activate', 'auth/session', 'guest/booth', 'guest/join', 'guest/ticket', 'shared/dashboard',
+      'campus/reschedule', 'campus/book', 'campus/join', 'campus/redeem', 'collector/clearPendingPhoto',
+      'collector/getPendingPhoto', 'collector/uploadPendingPhoto', 'collector/accept', 'collector/handover',
+      'tech/batch', 'staff/payout', 'admin/listReportExports', 'admin/createReportExport', 'admin/invite',
+    ])
     let calls = 0
     let expected = ''
     const { demoPhoto } = await server.ssrLoadModule('/src/data/mockDb.ts')
@@ -139,7 +147,7 @@ try {
         if (g === 'auth' && m === 'demo') await assert.rejects(fn(), { status: 403 })
         else {
           expected = g + '/' + m
-          const result = await fn(
+          const response = fn(
             m === 'uploadEvidence'
               ? file
               : m === 'getPendingPhoto'
@@ -153,8 +161,12 @@ try {
                     settings: { version: 1, recyclers: [] },
                   },
           )
-          if (m === 'uploadEvidence') assert.equal(result.url, url)
-          else assert.equal(result, undefined)
+          if (requiresBody.has(expected)) await assert.rejects(response, { status: 502 })
+          else {
+            const result = await response
+            if (m === 'uploadEvidence') assert.equal(result.url, url)
+            else assert.equal(result, undefined)
+          }
         }
       }
     for (const [method, body] of [
@@ -190,7 +202,9 @@ try {
         assert.deepEqual(JSON.parse(options.body), body)
         return new Response(null, { status: 204 })
       }
-      await method(body)
+      if ([api.collector.handover, api.tech.batch, api.campus.redeem, api.admin.createReportExport,
+        api.staff.payout].includes(method)) await assert.rejects(method(body), { status: 502 })
+      else await method(body)
     }
     await assert.rejects(api.tech.close({ wipe: 'NO_STORAGE' }), { status: 422 })
     await assert.rejects(api.collector.reject({ photo: url, reason: 'Invalid' }), { status: 422 })
@@ -204,6 +218,47 @@ try {
       status: 409,
       code: 'SETTINGS_VERSION_CONFLICT',
     })
+    const { authoritativeNow } = await server.ssrLoadModule('/src/lib/authoritativeClock.ts')
+    const { seed } = await server.ssrLoadModule('/src/data/mockDb.ts')
+    const db = seed(clock)
+    const account = (id) => db.accounts.find((a) => a.id === id)
+    const sample = '2026-12-19T16:44:00+08:00'
+    const dashboard = { ...db, me: { ...account('C01'), password: 'private' }, code: '1234',
+      serverTime: sample, leaderboard: [], unexpected: 'private' }
+    const reply = (value) => { globalThis.fetch = async () => Response.json(value) }
+    for (const value of [null, [], {}, { ...dashboard, slots: null }, { ...dashboard, serverTime: 'bad' },
+      { ...dashboard, me: account('TP068419'), serverTime: undefined },
+      { ...dashboard, me: { ...dashboard.me, role: 'UNKNOWN' } }]) {
+      reply(value)
+      await assert.rejects(api.shared.dashboard(), { status: 502 })
+    }
+    reply(null)
+    assert.equal(await api.guest.ticket(), null)
+    assert.equal(await api.auth.session(), null)
+    for (const method of [api.guest.ticket, api.guest.booth, api.auth.login, api.admin.listReportExports,
+      api.campus.join, api.staff.payout]) {
+      reply({})
+      await assert.rejects(method({}), { status: 502 })
+    }
+    reply(dashboard)
+    const projected = await api.shared.dashboard()
+    assert.equal(projected.serverTime, sample)
+    assert.ok(!('unexpected' in projected) && !('credentials' in projected) && !('password' in projected.me))
+    assert.deepEqual(projected.accounts, [])
+    assert.deepEqual(projected.batches, [])
+    assert.deepEqual(projected.settings.recyclers, [])
+    assert.ok(projected.items.every((i) => i.collectorId === 'C01'))
+    assert.ok(projected.opsLedger.every((l) => l.userId === 'C01'))
+    const beforeDrift = authoritativeNow()
+    clock += 86400000
+    assert.ok(Math.abs(beforeDrift - Date.parse(sample)) < 1000)
+    assert.ok(authoritativeNow() >= beforeDrift && authoritativeNow() - beforeDrift < 1000)
+    clock -= 86400000
+    reply({ ...dashboard, me: account('T01'), serverTime: undefined })
+    const tech = await api.shared.dashboard()
+    assert.equal(tech.serverTime, undefined)
+    assert.deepEqual(tech.tickets, [])
+    assert.ok(tech.batches.every((b) => b.techId === 'T01'))
     assert.equal(localStorage.length, 0)
     console.log(calls + ' HTTP methods dispatched without mock access')
     globalThis.fetch = async () => Response.json({ key: '../bad', url: 'javascript:bad' })
@@ -293,6 +348,28 @@ try {
       await run()
       console.log(++count, name)
     }
+    await test('Authoritative samples, deadlines and immutable batch confirmation', async () => {
+      setup('A01')
+      save(seed(clock))
+      const d = await get()
+      assert.equal(d.serverTime, iso(clock))
+      assert.equal(d.booth.serverTime, iso(clock))
+      const b = d.batches.find((b) => b.status === 'PENDING_ADMIN')
+      assert.equal(b.confirmedAt, null)
+      await a.confirm({ id: b.id, expectedRevision: b.revision, reviewedIds: b.items, reviewConfirmed: true })
+      const stamp = iso(clock)
+      clock += hour
+      const confirmed = (await get()).batches.find((r) => r.id === b.id)
+      assert.equal(confirmed.confirmedAt, stamp)
+      assert.equal(confirmed.submittedAt, b.submittedAt)
+      const { nextDashboardDeadline } = await server.ssrLoadModule('/src/lib/authoritativeClock.ts')
+      setup('C01', start - hour)
+      assert.equal(nextDashboardDeadline(await get(), clock), start - hour / 2)
+      setup()
+      const guest = await g.join({ code: (await get()).code })
+      assert.equal(guest.serverTime, iso(clock))
+      assert.equal((await g.ticket()).serverTime, guest.serverTime)
+    })
     await test('Demo clock accepts signed shifts and strict MYT instants', async () => {
       const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
       const { formatDemoMytInput: formatInput, parseDemoMytInput: parseInput } = demo
@@ -2183,7 +2260,8 @@ try {
       await skip()
       const me = await login(user)
       assert.equal(me.strikeCount, 1)
-      assert.deepEqual(me.strikes.slice(0, 2), history)
+      assert.deepEqual(me.strikes.slice(0, 2), history.map((s) => ({ ...s, active: false })))
+      assert.equal(me.strikes[2].active, true)
       assert.equal(me.strikes.length, 3)
     })
     await test('H02 / L03 saved mock data upgrades once and preserves reviewed evidence', async () => {

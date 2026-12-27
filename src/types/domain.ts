@@ -27,6 +27,7 @@ interface AccountDetails {
   createdAt: ISO
   verified: boolean
   strikes: {
+    active?: boolean
     id: string
     at: ISO
     reason: 'BOOKING_NO_SHOW' | 'NORMAL_QUEUE_NO_SHOW' | 'LATE_CANCELLATION'
@@ -172,6 +173,7 @@ export interface Booking {
   })[]
 }
 export interface BoothStatus {
+  serverTime?: ISO
   slotId: string | null
   status: 'OPEN' | 'PAUSED' | 'CLOSED'
   checkInOpen: boolean
@@ -227,6 +229,7 @@ export interface Handover {
   itemCount?: number
 }
 export interface RecyclingBatch {
+  confirmedAt?: ISO | null
   revision: string
   id: string
   techId: string
@@ -444,6 +447,7 @@ export interface LeaderboardEntry {
   mine: boolean
 }
 export interface StaffDashboard {
+  serverTime?: ISO
   booth?: BoothStatus
   queueBoard?: undefined
   report?: EnvironmentalReport

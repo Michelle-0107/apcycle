@@ -1,7 +1,9 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import type { BoothStatus } from '@/types'
 import { useState, useEffect, useRef } from 'react'
 import { Clock, UserPlus, Sparkles } from 'lucide-react'
-import { api, watchQueue, subscribeScope, type GuestQueueTicket as GuestQueueTicketData } from '@/services'
+import { authoritativeNow } from '@/lib/authoritativeClock'
+import { api, mockMode, watchQueue, subscribeScope, type GuestQueueTicket as GuestQueueTicketData } from '@/services'
 import { Panel, Action } from '@/shared/components/Controls'
 import { Pill } from '@/shared/components/Pill'
 import { CenteredModal } from '@/shared/components/CenteredModal'
@@ -33,7 +35,9 @@ export function useGuestTicket(enabled: boolean) {
       setBooth(undefined)
       return
     }
-    const stop = watchQueue(async () => {
+    let deadline: number | undefined
+    let connected = false
+    async function refresh() {
       const n = ++serial.current
       try {
         const next = await api.guest.ticket()
@@ -42,13 +46,26 @@ export function useGuestTicket(enabled: boolean) {
         if (n === serial.current) {
           setBooth(status)
           update(next)
+          window.clearTimeout(deadline)
+          const now = authoritativeNow()
+          const due = Math.min(...[next?.cooldownUntil, status.checkInUntil]
+            .map((value) => Date.parse(value ?? '')).filter((ms) => ms > now))
+          if (connected && !mockMode && Number.isFinite(due)) {
+            deadline = window.setTimeout(() => void refresh(), due - now + 30)
+          }
         }
       } catch (e) {
         if (n === serial.current) fail((e as Error).message)
       }
-    }, e => fail((e as Error).message), subscribeScope({topic: 'guest'}),
-      {onStateChange: connected => setOffline(!connected)})
-    return () => { serial.current++; stop() }
+    }
+    const stop = watchQueue(refresh, e => fail((e as Error).message), subscribeScope({topic: 'guest'}), {
+      onStateChange: (online) => {
+        connected = online
+        if (!online) window.clearTimeout(deadline)
+        setOffline(!online)
+      },
+    })
+    return () => { serial.current++; window.clearTimeout(deadline); stop() }
   }, [enabled])
   return {ticket, error, fail, update, offline, booth}
 }
@@ -67,15 +84,10 @@ export function QueueTicket({
   onRegister: () => void
 }) {
   const {ticket, error, fail} = observation
-  const     [now, setNow] = useState(() => Date.now()),
-    [registerPopupOpen, setRegisterPopupOpen] = useState(false)
+  const now = useAuthoritativeNow()
+  const [registerPopupOpen, setRegisterPopupOpen] = useState(false)
   const shownEvictionIds = useRef<Set<string>>(new Set())
   const previewSkeleton = useSkeletonPreview()
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
 
   const isEvicted = ticket?.status === 'EVICTED' || ticket?.status === 'NO_SHOW'
   const cooldownMs =
@@ -103,7 +115,6 @@ export function QueueTicket({
 
   return (
     <main className="mx-auto w-full max-w-lg grow p-6 space-y-4">
-
 
       <Panel title={booth.name}>
         <div className="grid justify-items-center gap-5">

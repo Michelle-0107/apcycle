@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
@@ -32,7 +33,6 @@ export function BookSlot({go}: {go: (page: string) => void}) {
   } = useWorkspace()
 
   const { slots, me, bookings, tickets } = data
-  const serverTime = 'serverTime' in data ? data.serverTime : undefined
   const liveTicket = tickets.find(t => ['WAITING','CALLED','SKIPPED','SERVING'].includes(t.status))
   const [dateFilter, setDateFilter] = useState('All dates')
   const [periodFilter, setPeriodFilter] = useState<'All' | 'Morning' | 'Afternoon'>('All')
@@ -46,19 +46,8 @@ export function BookSlot({go}: {go: (page: string) => void}) {
   const [cutoffChangedNotice, setCutoffChangedNotice] = useState(false)
   const [rescheduleId, setRescheduleId] = useState<string | null>(null)
   const [rescheduleSlotId, setRescheduleSlotId] = useState('')
-  const [now, setNow] = useState(() => Date.now())
+  const now = useAuthoritativeNow()
 
-  useEffect(() => {
-    const offset = serverTime ? Date.parse(serverTime) - Date.now() : 0
-    const sync = () => setNow(Date.now() + offset)
-    sync()
-    const timer = setInterval(sync, 1000)
-    window.addEventListener('apcycle-clock', sync)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('apcycle-clock', sync)
-    }
-  }, [serverTime])
   const active = me.status === 'ACTIVE' && me.verified
   const future = slots.filter((x) => Date.parse(x.start) > now && now >= Date.parse(x.week) - day)
   const windows = future.length ? future : slots.filter((x) => Date.parse(x.start) > now).slice(0, 6)
@@ -520,7 +509,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
           ? slots.filter(
               (x) =>
                 currentSlot &&
-                x.week === currentSlot.week &&
+                Date.parse(x.week) === Date.parse(currentSlot.week) &&
                 x.id !== currentSlot.id &&
                 x.status === 'CLAIMED' &&
                 beforeBookingCutoff(now, x.start) &&

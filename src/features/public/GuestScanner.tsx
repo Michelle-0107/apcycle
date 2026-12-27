@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState, useEffect } from 'react'
 import type { useGuestTicket } from './GuestQueueTicket'
 import { api } from '@/services'
@@ -19,11 +20,7 @@ export function Scanner({
     [busy, set] = useState(false)
   const previewSkeleton = useSkeletonPreview()
   const {ticket, booth} = observation
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useAuthoritativeNow()
   useEffect(() => {
     if (ticket && !['COMPLETED','LEFT'].includes(ticket.status) &&
         (!['NO_SHOW','EVICTED'].includes(ticket.status) || Date.parse(ticket.cooldownUntil ?? '') > now))

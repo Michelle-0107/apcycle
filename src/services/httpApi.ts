@@ -1,3 +1,4 @@
+import { syncServerTime } from '@/lib/authoritativeClock'
 import {
   ApiError,
   type ApcycleApi,
@@ -23,6 +24,272 @@ function evidenceUrl(value: unknown) {
     return false
   const url = new URL(value)
   return !url.username && !url.password && url.pathname.length > 1
+}
+
+type Row = Record<string, unknown>
+const row = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
+const instant = (v: unknown): v is string =>
+  str(v) &&
+  /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(v) &&
+  Number.isFinite(Date.parse(v))
+const optionalTime = (v: unknown) => v === undefined || instant(v)
+const records = (v: unknown): v is Row[] => Array.isArray(v) && v.every(row)
+
+function validAccount(a: unknown) {
+  return (
+    row(a) &&
+    Number.isFinite(a.opsPointsBalance) &&
+    Number.isFinite(a.ecoPoints) &&
+    Number.isFinite(a.rewardPoints) &&
+    str(a.id) &&
+    str(a.name) &&
+    str(a.email) &&
+    str(a.accountCode) &&
+    instant(a.createdAt) &&
+    typeof a.verified === 'boolean' &&
+    (a.role === 'CAMPUS_USER'
+      ? ['ACTIVE', 'SUSPENDED', 'BANNED'].includes(String(a.status)) &&
+        Number.isInteger(a.strikeCount)
+      : ['ADMIN', 'TECHNICIAN', 'COLLECTOR'].includes(String(a.role)) &&
+        ['ACTIVE', 'DEACTIVATED', 'INVITED'].includes(String(a.status))) &&
+    records(a.strikes) &&
+    a.strikes.every(
+      (s) =>
+        str(s.id) && instant(s.at) && (s.active === undefined || typeof s.active === 'boolean'),
+    ) &&
+    (a.strikesExpireAt === null || instant(a.strikesExpireAt))
+  )
+}
+
+function validBooth(b: unknown) {
+  return (
+    row(b) &&
+    optionalTime(b.serverTime) &&
+    ['OPEN', 'PAUSED', 'CLOSED'].includes(String(b.status)) &&
+    typeof b.checkInOpen === 'boolean' &&
+    (b.slotId === null || str(b.slotId)) &&
+    (b.checkInUntil === null || instant(b.checkInUntil)) &&
+    (b.codeExpiresAt === null || instant(b.codeExpiresAt)) &&
+    (!b.checkInOpen || (b.status === 'OPEN' && b.slotId && b.checkInUntil && b.codeExpiresAt))
+  )
+}
+
+function validBoard(b: unknown) {
+  return (
+    row(b) &&
+    Array.isArray(b.upNext) &&
+    b.upNext.every(str) &&
+    (b.nowCalling === null || str(b.nowCalling)) &&
+    (b.position === null || (Number.isInteger(b.position) && Number(b.position) > 0))
+  )
+}
+
+function validBatch(b: Row) {
+  return (
+    str(b.id) &&
+    str(b.revision) &&
+    str(b.techId) &&
+    instant(b.submittedAt) &&
+    Array.isArray(b.items) &&
+    b.items.every(str) &&
+    records(b.itemSnapshots) &&
+    row(b.receipt) &&
+    row(b.recyclerSnapshot) &&
+    row(b.materialsTotal) &&
+    b.receipt.stamp === b.status &&
+    (b.status === 'PENDING_ADMIN'
+      ? b.confirmedAt == null
+      : b.status === 'CONFIRMED' && optionalTime(b.confirmedAt))
+  )
+}
+
+function validBooking(b: Row) {
+  return (
+    str(b.id) &&
+    str(b.slotId) &&
+    str(b.visitor) &&
+    str(b.number) &&
+    str(b.status) &&
+    records(b.items) &&
+    b.items.length >= 1 &&
+    b.items.length <= 5
+  )
+}
+
+function validTicket(t: Row) {
+  return (
+    str(t.id) &&
+    str(t.slotId) &&
+    str(t.ticketCode) &&
+    str(t.number) &&
+    ['WAITING', 'CALLED', 'SERVING', 'SKIPPED', 'COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(
+      String(t.status),
+    ) &&
+    Number.isInteger(t.skips) &&
+    Number.isFinite(t.remaining) &&
+    (t.deadline === null || Number.isFinite(t.deadline)) &&
+    optionalTime(t.cooldownUntil)
+  )
+}
+
+function validItem(i: Row) {
+  return (
+    str(i.id) &&
+    str(i.ticketId) &&
+    instant(i.createdAt) &&
+    str(i.status) &&
+    Array.isArray(i.tracks) &&
+    (i.slaDueAt === null || instant(i.slaDueAt)) &&
+    (i.disposedAt === null || instant(i.disposedAt))
+  )
+}
+
+function validHandover(h: Row) {
+  return (
+    str(h.id) &&
+    str(h.slotId) &&
+    str(h.collectorId) &&
+    str(h.assignedTechId) &&
+    Array.isArray(h.items) &&
+    h.items.every(str) &&
+    instant(h.submittedAt) &&
+    (h.confirmedAt === null || instant(h.confirmedAt))
+  )
+}
+
+function validReportExport(r: Row) {
+  return (
+    str(r.id) &&
+    r.format === 'PDF' &&
+    instant(r.generatedAt) &&
+    row(r.requestedBy) &&
+    row(r.snapshot) &&
+    row(r.snapshot.report) &&
+    records(r.snapshot.trend)
+  )
+}
+
+function validDashboard(d: Row) {
+  if (
+    !row(d.me) ||
+    !validAccount(d.me) ||
+    !optionalTime(d.serverTime) ||
+    (d.booth !== undefined && !validBooth(d.booth)) ||
+    ![
+      'accounts',
+      'slots',
+      'bookings',
+      'tickets',
+      'items',
+      'handovers',
+      'batches',
+      'rewards',
+      'vouchers',
+      'auditLogs',
+      'notifications',
+      'payouts',
+      'rejections',
+      'opsLedger',
+      'leaderboard',
+    ].every((k) => records(d[k])) ||
+    !records(d.slots) ||
+    !d.slots.every((s) => str(s.id) && instant(s.start) && instant(s.week) && str(s.status)) ||
+    !records(d.tickets) ||
+    !d.tickets.every(validTicket) ||
+    !records(d.items) ||
+    !d.items.every(validItem) ||
+    !records(d.handovers) ||
+    !d.handovers.every(validHandover) ||
+    !records(d.vouchers) ||
+    !d.vouchers.every((v) => instant(v.redeemedAt) && instant(v.expiresAt)) ||
+    !records(d.accounts) ||
+    !d.accounts.every(validAccount) ||
+    !records(d.batches) ||
+    !d.batches.every(validBatch) ||
+    !records(d.bookings) ||
+    !d.bookings.every(validBooking)
+  )
+    return false
+  if (d.me.role === 'CAMPUS_USER')
+    return (
+      d.me.status !== 'BANNED' && instant(d.serverTime) && validBoard(d.queueBoard) && row(d.report)
+    )
+  return (
+    d.me.status === 'DEACTIVATED' ||
+    (d.me.status === 'ACTIVE' &&
+      row(d.settings) &&
+      Number.isInteger(d.settings.version) &&
+      records(d.settings.recyclers) &&
+      row(d.settings.eco) &&
+      Array.isArray(d.settings.tech) &&
+      typeof d.code === 'string')
+  )
+}
+
+function validateResponse(path: string, value: unknown, resend: boolean) {
+  if (value === null && (path === 'auth/session' || path === 'guest/ticket')) return true
+  if (path === 'admin/listReportExports') return records(value) && value.every(validReportExport)
+  if (path === 'admin/account' && !resend && value === undefined) return true
+  const v = row(value) ? value : undefined
+  switch (path) {
+    case 'auth/session':
+    case 'auth/login':
+    case 'auth/activate':
+    case 'auth/verifyEmail':
+      return validAccount(v) && v?.status !== 'BANNED' && v?.status !== 'INVITED'
+    case 'auth/resendVerification':
+    case 'auth/recover':
+    case 'auth/register':
+    case 'admin/invite':
+    case 'admin/account':
+      return v && str(v.email)
+    case 'guest/booth':
+      return validBooth(v)
+    case 'guest/ticket':
+    case 'guest/join':
+    case 'campus/join':
+      return (
+        v &&
+        validTicket(v) &&
+        (path === 'campus/join' || v.visitorType === 'GUEST') &&
+        optionalTime(v.serverTime) &&
+        validBoard(v.queueBoard) &&
+        (v.booth === undefined || validBooth(v.booth))
+      )
+    case 'shared/dashboard':
+      return v && validDashboard(v)
+    case 'uploads/evidence':
+      return !!v
+    case 'campus/book':
+    case 'campus/reschedule':
+      return v && validBooking(v)
+    case 'campus/redeem':
+      return v && str(v.id) && str(v.code) && instant(v.expiresAt) && instant(v.redeemedAt)
+    case 'collector/getPendingPhoto':
+    case 'collector/clearPendingPhoto':
+    case 'collector/uploadPendingPhoto':
+      return (
+        v &&
+        str(v.formId) &&
+        Number.isInteger(v.version) &&
+        (v.url === null || evidenceUrl(v.url)) &&
+        (v.savedUrl === undefined || evidenceUrl(v.savedUrl)) &&
+        (v.updatedAt === null || instant(v.updatedAt))
+      )
+    case 'collector/accept':
+      return v && validItem(v)
+    case 'collector/handover':
+      return v && validHandover(v)
+    case 'tech/batch':
+      return v && validBatch(v)
+    case 'staff/payout':
+      return v && str(v.id) && v.status === 'PAID' && Number.isFinite(v.amount) && instant(v.at)
+    case 'admin/createReportExport':
+      return v && validReportExport(v)
+    default:
+      return value === undefined
+  }
 }
 
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
@@ -111,10 +378,20 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
       typeof value?.remainingAttempts === 'number' ? value.remainingAttempts : undefined,
     )
   }
-  if (parseFailed) {
-    throw new ApiError(502, 'Malformed JSON response from server.')
+  if (parseFailed || !validateResponse(path, value, fields?.action === 'RESEND_INVITE')) {
+    throw new ApiError(502, 'Invalid response from server.')
   }
   if (value && typeof value === 'object') {
+    if (
+      [
+        'auth/register',
+        'auth/resendVerification',
+        'auth/recover',
+        'admin/invite',
+        'admin/account',
+      ].includes(path)
+    )
+      return { email: value.email } as T
     delete value.demoToken
     delete value.demoAccounts
   }
@@ -132,11 +409,16 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
   if (value && typeof value === 'object') {
     if (['auth/login', 'auth/session', 'auth/activate', 'auth/verifyEmail'].includes(path))
       return projectAccount(value as unknown as Account) as T
-    if (path === 'guest/booth') return projectBooth(value as unknown as BoothStatus) as T
+    if (path === 'guest/booth') {
+      const booth = projectBooth(value as unknown as BoothStatus)
+      if (booth.serverTime) syncServerTime(booth.serverTime)
+      return booth as T
+    }
     if (path === 'campus/book' || path === 'campus/reschedule')
       return projectBooking(value as unknown as Booking) as T
     if (path === 'campus/join') {
       const row = value as unknown as QueueTicket
+      if (row.booth?.serverTime) syncServerTime(row.booth.serverTime)
       const { nowCalling, position, upNext } = row.queueBoard
       return {
         ...projectTicket(row),
@@ -146,12 +428,26 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
     }
   }
   if (path === 'shared/dashboard' && value && typeof value === 'object') {
-    return sanitizeDashboardDto(value as unknown as Dashboard) as unknown as T
+    try {
+      const dashboard = sanitizeDashboardDto(value as unknown as Dashboard)
+      const sample =
+        ('serverTime' in dashboard && dashboard.serverTime) || dashboard.booth?.serverTime
+      if (sample) syncServerTime(sample)
+      return dashboard as T
+    } catch {
+      throw new ApiError(502, 'Invalid dashboard response.')
+    }
   }
   if ((path === 'guest/join' || path === 'guest/ticket') && value && typeof value === 'object') {
     const guestVal = value as unknown as GuestQueueTicket
-    if (!guestVal.queueBoard) throw new ApiError(502, 'Missing guest queue board.')
-    return projectGuestTicket(guestVal, guestVal.queueBoard, guestVal.booth) as T
+    const ticket = projectGuestTicket(
+      guestVal,
+      guestVal.queueBoard,
+      guestVal.booth,
+      guestVal.serverTime,
+    )
+    if (ticket.serverTime) syncServerTime(ticket.serverTime)
+    return ticket as T
   }
   return value as unknown as T
 }

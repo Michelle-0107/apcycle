@@ -25,6 +25,7 @@ import type {
 } from '@/types'
 export type QueueTicket = Ticket & { queueBoard: QueueBoard; booth?: BoothStatus }
 export interface GuestQueueTicket {
+  serverTime?: ISO
   id: string
   slotId: string
   ticketCode: string

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { useState } from 'react'
 import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
+import { claimLimit, day, hour, monday, myt } from '@/lib/format'
 import type { Slot } from '@/types'
 import { Pill } from '@/shared/components/Pill'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -18,22 +19,12 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const [dropSlot, setDropSlot] = useState<Slot | null>(null)
   const [dropReason, setDropReason] = useState('')
 
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    const sync = () => setNow(Date.now())
-    const timer = setInterval(sync, 1000)
-    window.addEventListener('apcycle-clock', sync)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('apcycle-clock', sync)
-    }
-  }, [])
+  const now = useAuthoritativeNow()
 
   const stakePts = me.depositStakePts ?? 0
   const weekStart = monday(now) + (nextWeek ? 7 * day : 0)
   const locked = now >= weekStart - day
-  const weekSlots = slots.filter((x) => x.week === iso(weekStart))
+  const weekSlots = slots.filter((x) => Date.parse(x.week) === weekStart)
   const mySlots = weekSlots.filter(
     (x) => x.collectorId === me.id && x.status !== 'TEMPORARILY_CLOSED',
   )

@@ -467,7 +467,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
-    checks.push(demoTime)
+    checks.push(demoTime, mixedWeekAndRevocation)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -547,6 +547,29 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function mixedWeekAndRevocation(ctx, _, config) {
+  const now = Date.parse('2026-12-19T16:44:00+08:00')
+  const db = config.seed(now)
+  const next = db.slots.slice(-6)
+  next[0].week = '2026-12-21T00:00:00+08:00'
+  next[1].week = '2026-12-21T00:00:00.000+08:00'
+  for (const status of [401, 403]) {
+    const tab = await openTab(ctx, config, db, 'C01', now)
+    await tab.getByLabel('Select week').selectOption('1')
+    await tab.getByText('Showing 6 of 6 slots').waitFor()
+    assert.equal(await tab.getByRole('button', { name: 'Request Drop' }).count(), 2)
+    await tab.evaluate(async (status) => {
+      const { api } = await import('/src/services/index.ts')
+      const { ApiError } = await import('/src/services/contract.ts')
+      api.shared.dashboard = async () => { throw new ApiError(status, 'Session revoked') }
+      window.dispatchEvent(new Event('apcycle-clock'))
+    }, status)
+    await tab.locator('aside nav').waitFor({ state: 'detached' })
+    assert.equal(await tab.getByLabel('Select week').count(), 0)
+    await tab.close()
+  }
 }
 
 async function demoTime(ctx, { visitDb, start }, config) {
