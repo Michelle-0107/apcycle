@@ -470,7 +470,7 @@ try {
     }
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
-    const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
+    const checks = [liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
@@ -552,6 +552,93 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function liveAlerts(ctx, _, config) {
+  const now = Date.parse('2026-12-19T16:44:00+08:00')
+  const db = config.seed(now, 'col-pre-lock')
+  const [target, existing] = db.slots.slice(-6)
+  const admin = await openTab(ctx, config, db, 'A01', now)
+  const collector = await openTab(ctx, config, db, 'C01', now)
+  const feed = tab => tab.locator('section').filter({ hasText: 'Live Operational Alert Feed' })
+  const row = tab => feed(tab).getByRole('row').filter({ hasText: target.id })
+  const badge = (tab, label) => feed(tab).getByRole('button', { name: new RegExp('^' + label + '\\s*\\d+$') })
+  const counts = async tab => {
+    const result = {}
+    for (const label of ['All', 'Urgent', 'Review', 'Pending'])
+      result[label] = Number(await badge(tab, label).locator('span').last().innerText())
+    assert.equal(result.All, result.Urgent + result.Review + result.Pending)
+    await feed(tab).getByText(result.All + ' active', { exact: true }).waitFor()
+    return result
+  }
+  const resolve = async (tab, id, decision) => {
+    await action(feed(tab).getByRole('row').filter({ hasText: id }), 'Assign →')
+    const drawer = tab.getByRole('dialog')
+    await drawer.waitFor()
+    assert.ok((await drawer.innerText()).includes(id))
+    await drawer.getByRole('radio', { name: new RegExp('^' + decision) }).check()
+    if (decision === 'Reject Request') await drawer.locator('textarea').fill('Coverage required')
+    await action(drawer, decision)
+    await drawer.waitFor({ state: 'detached' })
+    await menu(tab, 'Executive Dashboard')
+    await feed(tab).waitFor()
+  }
+  await resolve(admin, existing.id, 'Approve & Release')
+  const base = await counts(admin)
+  assert.equal(base.Pending, 0)
+  const submit = async () => {
+    await collector.getByLabel('Select week').selectOption('1')
+    await action(collector, 'Request Drop')
+    await collector.getByPlaceholder('Explain why you need to drop this duty slot...').fill('Schedule conflict')
+    await action(collector, 'Submit Drop Request')
+    await collector.getByText('Drop request submitted for ' + target.id, { exact: true }).waitFor()
+  }
+  const pending = async tab => {
+    await row(tab).waitFor()
+    await row(tab).getByText('Pending Drop', { exact: true }).waitFor()
+    assert.deepEqual(await counts(tab), { ...base, All: base.All + 1, Pending: 1 })
+    await badge(tab, 'Pending').click()
+    assert.equal(await feed(tab).locator('tbody tr').count(), 1)
+    await row(tab).waitFor()
+  }
+  await badge(admin, 'Pending').click()
+  await submit()
+  await pending(admin)
+  await resolve(admin, target.id, 'Reject Request')
+  assert.deepEqual(await counts(admin), base)
+  assert.equal(await row(admin).count(), 0)
+  await admin.close()
+  await submit()
+  await action(collector, 'Account menu')
+  await collector.getByRole('menuitem', { name: /A01/ }).click()
+  await pending(collector)
+  await resolve(collector, target.id, 'Approve & Release')
+  assert.deepEqual(await counts(collector), base)
+  assert.equal(await row(collector).count(), 0)
+  const setTime = async time => {
+    await collector.clock.setFixedTime(new Date(time))
+    await collector.evaluate(() => window.dispatchEvent(new Event('apcycle-clock')))
+  }
+  await setTime(Date.parse('2026-12-20T00:00:00+08:00'))
+  await badge(collector, 'Urgent').click()
+  await row(collector).getByText('Temp. Closed', { exact: true }).waitFor()
+  const locked = await counts(collector)
+  await action(row(collector), 'Reassign →')
+  const drawer = collector.getByRole('dialog')
+  await drawer.getByText('Emergency Backup Reassignment').waitFor()
+  assert.ok((await drawer.innerText()).includes(target.id))
+  await action(drawer, 'Reassign Backup')
+  await drawer.waitFor({ state: 'detached' })
+  await menu(collector, 'Executive Dashboard')
+  await feed(collector).waitFor()
+  assert.equal(await row(collector).count(), 0)
+  assert.deepEqual(await counts(collector), { ...locked, Urgent: locked.Urgent - 1, All: locked.All - 1 })
+  const cutoff = Date.parse(existing.start) + 15 * 60000
+  const closure = feed(collector).getByRole('row').filter({ hasText: existing.id })
+  await setTime(cutoff - 1)
+  await closure.waitFor()
+  await setTime(cutoff)
+  await closure.waitFor({ state: 'detached' })
 }
 
 async function timeDisplays(ctx, _, config) {

@@ -32,6 +32,7 @@ let clock = Date.parse('2026-12-20T10:00:00+08:00')
 Date.now = () => clock
 try {
   const { api, mockMode } = await server.ssrLoadModule('/src/services/index.ts')
+  const { computeDashboardMetrics } = await server.ssrLoadModule('/src/roles/admin/components/adminMetrics.ts')
   assert.equal(mockMode, mode !== 'api')
   if (!mockMode) {
     const { httpApi } = await server.ssrLoadModule('/src/services/httpApi.ts')
@@ -259,6 +260,23 @@ try {
     assert.equal(tech.serverTime, undefined)
     assert.deepEqual(tech.tickets, [])
     assert.ok(tech.batches.every((b) => b.techId === 'T01'))
+    const lock = Date.parse('2026-12-20T00:00:00+08:00')
+    const slot = { ...db.slots.at(-6), week: '2026-12-21T00:00:00+08:00',
+      start: '2026-12-21T01:00:00Z', status: 'PENDING_DROP', collectorId: 'C01' }
+    const adminSnapshot = async (status, time, week = slot.week) => {
+      reply({ ...dashboard, me: account('A01'), serverTime: new Date(time).toISOString(),
+        slots: [{ ...slot, status, week }] })
+      const data = await api.shared.dashboard()
+      return computeDashboardMetrics(data, Date.parse(data.serverTime))
+    }
+    for (const week of [slot.week, '2026-12-20T16:00:00Z', '2026-12-21T00:00:00Z']) {
+      assert.equal((await adminSnapshot('PENDING_DROP', lock - 1, week)).awaitingDrops[0].id, slot.id)
+      assert.equal((await adminSnapshot('PENDING_DROP', lock, week)).awaitingDrops.length, 0)
+    }
+    assert.equal((await adminSnapshot('CLAIMED', lock - 1)).awaitingDrops.length, 0)
+    const end = Date.parse(slot.start) + 15 * 60000
+    for (const [time, count] of [[lock - 1, 0], [lock, 1], [end - 1, 1], [end, 0]])
+      assert.equal((await adminSnapshot('TEMPORARILY_CLOSED', time)).actionableClosures.length, count)
     assert.equal(localStorage.length, 0)
     console.log(calls + ' HTTP methods dispatched without mock access')
     globalThis.fetch = async () => Response.json({ key: '../bad', url: 'javascript:bad' })
@@ -325,6 +343,7 @@ try {
     const save = (db) => localStorage.setItem(activeDbKey(), JSON.stringify(db))
     const read = () => JSON.parse(localStorage.getItem(activeDbKey()))
     const actor = (id) => sessionStorage.setItem(dbKey, id)
+    const metrics = async () => computeDashboardMetrics(await get(), clock)
     const fail = (p, status = 409) => assert.rejects(p, { status })
     let slot,
       second,
@@ -895,7 +914,9 @@ try {
       save(locked)
       clock = Date.parse(db.slots[6].start) - hour / 2
       actor('A01')
+      assert.deepEqual((await metrics()).lockedCollectors.map(c => c.id), ['C01'])
       await a.account(reset)
+      assert.equal((await metrics()).lockedCollectors.length, 0)
       assert.equal(read().accounts.find((a) => a.id === 'C01').depositStakePts, 75)
       assert.equal(read().opsLedger[0].type, 'STAKE_RESET')
     })
@@ -1021,8 +1042,10 @@ try {
         await fail(shared.read(), 403)
         actor('A01')
         const cmd = { id: user, action: 'UNSUSPEND' }
+        assert.deepEqual((await metrics()).suspendedUsers.map(u => u.id), [user])
         await fail(a.account({ ...cmd, reason: ' ' }), 422)
         await a.account({ ...cmd, reason: 'Reviewed' })
+        assert.equal((await metrics()).suspendedUsers.length, 0)
         const restored = await login(user)
         assert.equal(restored.strikesExpireAt, iso(expiry(iso(clock))))
         assert.deepEqual(
@@ -1121,7 +1144,9 @@ try {
       assert.equal(b.itemSnapshots[0].materials.otherNote, 'glass')
       actor('A01')
       assert.equal((await get()).report.RECYCLED.count, 0)
+      assert.deepEqual((await metrics()).pendingBatches.map(row => row.id), [b.id])
       await a.confirm(confirmation(b))
+      assert.equal((await metrics()).pendingBatches.length, 0)
       await fail(a.confirm(confirmation(b)))
       const d = await get()
       assert.equal(d.report.RECYCLED.kg, 1.25)
@@ -1441,6 +1466,28 @@ try {
           if (i.slaEvaluated) checkAwards(db, i)
         }
       }
+    })
+    await test('Admin feed follows roster decisions, Sunday lock and emergency coverage', async () => {
+      const db = setup()
+      const target = db.slots[6]
+      const pending = async () => (await metrics()).awaitingDrops.map(s => s.id)
+      const closed = async () => (await metrics()).actionableClosures.some(s => s.id === target.id)
+      for (const action of ['REJECT', 'RELEASE', 'ASSIGN', 'LOCK']) {
+        actor(action === 'LOCK' ? 'C02' : 'C01')
+        if (read().slots[6].status === 'UNCLAIMED') await c.claim(target)
+        await c.drop({ id: target.id, reason: 'Conflict' })
+        actor('A01')
+        assert.deepEqual(await pending(), [target.id])
+        if (action === 'LOCK') clock = mon + 6 * day
+        else if (action === 'REJECT') await a.schedule({ id: target.id, action, reason: 'No backup' })
+        else if (action === 'RELEASE') await a.schedule({ id: target.id, action })
+        else await a.schedule({ id: target.id, action, collectorId: 'C02' })
+        assert.deepEqual(await pending(), [])
+      }
+      await a.schedule({ id: target.id, action: 'CLOSE', reason: 'Emergency' })
+      assert.ok(await closed())
+      await a.schedule({ id: target.id, action: 'ASSIGN', collectorId: 'C01' })
+      assert.equal(await closed(), false)
     })
     await test('Roster drop decisions, audit and Saturday snapshot', async () => {
       const db = setup()
@@ -1839,6 +1886,16 @@ try {
       await transfer([id])
       actor('T02')
       assert.equal((await get()).items[0].slaDueAt, iso(clock + 11 * hour))
+      await t.weigh({ id, kg: 1.25 })
+      actor('A01')
+      clock += 11 * hour
+      assert.equal((await metrics()).overdueHazardous.length, 0)
+      clock++
+      assert.deepEqual((await metrics()).overdueHazardous.map(i => i.id), [id])
+      actor('T02')
+      await t.close({ id, wipe: 'EXEMPT', recycle: true, materials: mat })
+      actor('A01')
+      assert.equal((await metrics()).overdueHazardous.length, 0)
     })
     await test('D09 healthy paired SLA clocks and hazardous material note bounds', async () => {
       setup()

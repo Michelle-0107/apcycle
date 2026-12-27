@@ -1,5 +1,5 @@
 import { resolveVerifiedReportItems } from '@/lib/reporting'
-import { day, units } from '@/lib/format'
+import { day, hour, monday, units } from '@/lib/format'
 import type { Account, Dashboard, Item } from '@/types'
 
 export const CO2_FACTOR = 1.39
@@ -58,6 +58,9 @@ export function mytDateParts(isoStr: string) {
   }
 }
 
+// The roster locks at Sunday midnight MYT immediately before its Monday.
+const sundayLock = (week: string) => monday(Date.parse(week)) - day
+
 export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const verified = resolveVerifiedReportItems(data.items, data.batches)
     .filter(i => Date.parse(i.disposedAt ?? '') <= nowMs)
@@ -72,7 +75,13 @@ export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const co2SavedKg = divertedKg * CO2_FACTOR
   const confirmedBatches = data.batches.filter((b) => b.status === 'CONFIRMED')
   const pendingBatches = data.batches.filter((b) => b.status === 'PENDING_ADMIN')
-  const awaitingDrops = data.slots.filter((s) => s.status === 'PENDING_DROP' && nowMs < Date.parse(s.week) - day)
+  const awaitingDrops = data.slots.filter(
+    (s) => s.status === 'PENDING_DROP' && nowMs < sundayLock(s.week),
+  )
+  const actionableClosures = data.slots.filter(
+    (s) => s.status === 'TEMPORARILY_CLOSED' &&
+      nowMs >= sundayLock(s.week) && nowMs < Date.parse(s.start) + hour / 4,
+  )
   const lockedCollectors = data.accounts.filter(
     (a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE' && (a.depositStakePts ?? 0) < 25,
   )
@@ -99,6 +108,7 @@ export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
     confirmedBatches,
     pendingBatches,
     awaitingDrops,
+    actionableClosures,
     lockedCollectors,
     suspendedUsers,
     overdueHazardous,

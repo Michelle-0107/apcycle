@@ -125,20 +125,22 @@ export function DashboardPage({
     })
   }
 
-  for (const s of m.awaitingDrops) {
+  for (const s of [...m.actionableClosures, ...m.awaitingDrops]) {
     const win = formatSlotWindow(s.start)
+    const closed = s.status === 'TEMPORARILY_CLOSED'
+    const tab = closed ? 'Urgent' : 'Pending'
     alerts.push({
-      id: `drop-${s.id}`,
-      tab: 'Pending',
-      type: 'Collector Drop Request',
+      id: `slot-${s.id}`,
+      tab,
+      type: closed ? 'Temp. Closed' : 'Pending Drop',
       record: `${s.id} · ${win.dayDate} ${win.shortTime} MYT`,
-      owner: `${accName(s.collectorId ?? null)} · Reassign or release`,
-      severity: 'Pending',
-      sevCls: 'bg-[#DBEAFE] text-[#1D4ED8]',
-      icoCls: 'text-[#1D4ED8]',
+      owner: closed ? 'Backup collector needed' : accName(s.collectorId ?? null),
+      severity: tab,
+      sevCls: closed ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#DBEAFE] text-[#1D4ED8]',
+      icoCls: closed ? 'text-[#DC2626]' : 'text-[#1D4ED8]',
       icon: 'calendar',
-      cta: 'Assign →',
-      ctaPrimary: false,
+      cta: closed ? 'Reassign →' : 'Assign →',
+      ctaPrimary: closed,
       onAction: () => go('Schedule Oversight', { slotId: s.id }),
     })
   }
@@ -382,8 +384,7 @@ export function DashboardPage({
               No escalations in this filter
             </div>
             <p className="text-[13px] text-[#334155]">
-              All pending batches, collector drop requests, stake locks, and hazardous SLAs for
-              this category are currently resolved.
+              No operational alerts currently match this filter.
             </p>
           </div>
         ) : (
