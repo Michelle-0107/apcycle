@@ -10,6 +10,12 @@ export interface DemoScenario {
   apply: () => void
 }
 
+export function reseedDemoAt(now: number, variant: 'full' | 'col-pre-lock' = 'full') {
+  // Build before changing the clock. Clock subscribers must see the replacement database.
+  saveDemoDb(seed(now, variant))
+  setDemoTime(now)
+}
+
 function liveQueue(preset: 'col-live-queue' | 'user-live-queue') {
   const now = monday(getRealNow()) + 9.25 * hour
   setDemoTime(now)
@@ -141,6 +147,12 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
           setDemoEnabled(false)
           saveDemoDb(seed(getRealNow()))
         },
+      },
+      {
+        id: 'col-pre-lock',
+        label: 'Pre-Lock Claim & Drop (Sat 19 Dec)',
+        desc: '19 Dec 2026, 16:44 MYT · C01 has one claim left and one pending drop next week.',
+        apply: () => reseedDemoAt(Date.parse('2026-12-19T16:44:00+08:00'), 'col-pre-lock'),
       },
       {
         id: 'col-empty',

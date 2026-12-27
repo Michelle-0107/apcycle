@@ -1,6 +1,6 @@
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
-import { checkAwards, checkOracle, checkSeed } from './seed-checks.mjs'
+import { checkAwards, checkOracle, checkSeed, checkSeedChronology } from './seed-checks.mjs'
 const mode = process.env.VITE_DATA_MODE ?? 'mock'
 const server = await createServer({
   define: { 'import.meta.env.VITE_DATA_MODE': JSON.stringify(mode) },
@@ -298,7 +298,7 @@ try {
     const format = await server.ssrLoadModule('/src/lib/format.ts')
     const { hour, day, iso, claimLimit } = format
     const reporting = await server.ssrLoadModule('/src/lib/reporting.ts')
-    const { getRoleScenarios } = await server.ssrLoadModule('/src/data/demoScenarios.ts')
+    const { getRoleScenarios, reseedDemoAt } = await server.ssrLoadModule('/src/data/demoScenarios.ts')
     const { auth, collector: c, campus: u, guest: g, admin: a, tech: t, staff, shared } = api
     const get = shared.dashboard,
       user = 'TP068419',
@@ -1196,6 +1196,13 @@ try {
     await test('D01–D03, D13 full seed, all role presets, reset and MYT 2026 PDF oracle', async () => {
       setup('A01', mon + 5 * day + 12 * hour)
       const base = seed(clock)
+      const { getVirtualNow } = await server.ssrLoadModule('/src/lib/demoClock.ts')
+      assert.equal(base.items.length, 19)
+      assert.deepEqual(base.batches.map((b) => [b.id, b.items]), [
+        ['RB-005', ['APC-000111', 'APC-000112']],
+        ['RB-002', ['APC-000106', 'APC-000107']],
+        ['RB-001', ['APC-000102', 'APC-000104']],
+      ])
       checkOracle(base, reporting)
       assert.deepEqual(
         base.opsLedger
@@ -1226,6 +1233,7 @@ try {
           preset.apply()
           const db = read()
           checkSeed(db, { ...format, batchRevision })
+          checkSeedChronology(db, getVirtualNow())
           if (preset.id.endsWith('-empty')) assert.equal(db.items.length, 0)
           else if (preset.id !== 'admin-confirmed') checkOracle(db, reporting)
           if (preset.id === 'col-stake-lock')
@@ -1255,6 +1263,63 @@ try {
       assert.deepEqual([before.initialWeightKg, before.actualWeightKg], [null, null])
       await t.weigh({ id, kg: 0.42 })
       assert.ok(!read().auditLogs.some((l) => l.action === 'WEIGHT_EDITED' && l.ref === id))
+    })
+    await test('Raw MYT seeds reconcile the snapshot, Sunday lock and Monday claim window', async () => {
+      const lock = mon - day
+      for (const time of [lock - 60001, lock - 60000, lock, mon - 1, mon, mon + hour]) {
+        const db = seed(time)
+        checkSeedChronology(db, time)
+        checkSeedChronology(emptySeed(time), time)
+        checkSeed(db, { ...format, batchRevision })
+        const next = db.slots.slice(-6)
+        const locked = time >= lock && time < mon
+        const snapped = time >= lock - 60000 && time < mon
+        assert.ok(next.every((s) => s.emptySlotsAtLock === (snapped ? 3 : undefined)))
+        assert.equal(next[1].status, locked ? 'CLAIMED' : 'PENDING_DROP')
+        assert.equal(next.filter((s) => s.status === 'TEMPORARILY_CLOSED').length, locked ? 3 : 0)
+        if (locked) {
+          assert.equal(next[1].dropReason, undefined)
+          assert.equal(db.auditLogs.filter((l) => l.action === 'DROP_REJECTED' && l.at === iso(lock)).length, 1)
+          assert.equal(db.notifications.filter((n) => n.kind === 'DROP_DECISION' && n.at === iso(lock)).length, 1)
+        }
+      }
+    })
+    await test('Saturday re-seed, instant claim, pending drop and forward-only settlement', async () => {
+      const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
+      const sat = Date.parse('2026-12-19T16:44:00+08:00')
+      setup('C01', mon + 5 * day + 12 * hour)
+      reseedDemoAt(clock)
+      assert.ok(read().attendance.some((a) => Date.parse(a.at) > sat))
+      reseedDemoAt(sat)
+      assert.equal(demo.getVirtualNow(), sat)
+      checkSeedChronology(read(), sat)
+      assert.deepEqual(read(), JSON.parse(JSON.stringify(seed(sat))))
+      const preset = getRoleScenarios('COLLECTOR').find((p) => p.id === 'col-pre-lock')
+      preset.apply()
+      assert.equal(demo.getVirtualNow(), sat)
+      // The smoke harness injects Date.now independently of the browser clock.
+      clock = sat
+      const db = await get()
+      assert.equal(db.me.depositStakePts, 75)
+      const next = db.slots.filter((s) => Date.parse(s.week) === mon)
+      assert.deepEqual(next.map((s) => s.status), ['CLAIMED', 'PENDING_DROP', ...Array(4).fill('UNCLAIMED')])
+      assert.deepEqual(next.slice(0, 2).map((s) => s.collectorId), ['C01', 'C01'])
+      await c.claim(next[2])
+      await fail(c.claim(next[3]))
+      await c.drop({ id: next[0].id, reason: 'Saturday test' })
+      actor('A01')
+      await a.schedule({ id: next[1].id, action: 'RELEASE' })
+      await a.schedule({ id: next[0].id, action: 'REJECT', reason: 'No backup' })
+      actor('C01')
+      await c.claim(next[3])
+      clock = mon - day
+      await g.booth()
+      const locked = (await get()).slots.slice(-6)
+      assert.equal(locked[1].status, 'TEMPORARILY_CLOSED')
+      assert.equal(locked[2].collectorId, 'C01')
+      assert.ok(locked.every((s) => s.emptySlotsAtLock === 3))
+      await fail(c.drop({ id: next[2].id, reason: 'Locked' }))
+      demo.setDemoEnabled(false)
     })
     await test('Seed and finalized scenario referential integrity', async () => {
       setup()

@@ -12,7 +12,35 @@ export function checkAwards(db, i) {
   }
 }
 
+export function checkSeedChronology(db, now) {
+  const hour = 3600000
+  for (const slot of db.slots) {
+    if (slot.status === 'COMPLETED') assert.ok(Date.parse(slot.start) + 2 * hour <= now, slot.id)
+    if (Date.parse(slot.week) - 24 * hour <= now) {
+      assert.ok(!['UNCLAIMED', 'PENDING_DROP'].includes(slot.status), slot.id)
+      assert.ok(Number.isInteger(slot.emptySlotsAtLock), slot.id)
+    }
+  }
+  for (const table of ['auditLogs', 'opsLedger', 'notifications', 'attendance', 'weeklyEvaluations',
+    'payouts', 'emails', 'items', 'rejections', 'vouchers', 'handovers', 'batches', 'accounts']) {
+    for (const row of db[table]) {
+      for (const field of ['at', 'createdAt', 'submittedAt', 'confirmedAt', 'disposedAt', 'redeemedAt']) {
+        if (row[field] != null) assert.ok(Date.parse(row[field]) <= now, table + ' ' + row.id + ' ' + field)
+      }
+    }
+  }
+  for (const event of db.auditLogs.filter((l) => l.action === 'DROP_REQUESTED')) {
+    const week = Date.parse(db.slots.find((s) => s.id === event.ref).week)
+    const at = Date.parse(event.at)
+    assert.ok(at >= week - 7 * 24 * hour && at < week - 24 * hour, event.ref)
+    if (db.notifications.length) assert.ok(db.notifications.some((n) =>
+      n.kind === 'DROP_REQUESTED' && n.refId === event.ref && n.at === event.at))
+  }
+}
+
 export function checkSeed(db, { hour, units, settlement, batchRevision }) {
+  for (const r of db.rewards)
+    assert.equal(r.version, 1 + db.vouchers.filter((v) => v.rewardId === r.id).length, r.id)
   const refs = new Set(db.settled)
   for (const rows of [
     db.accounts,
@@ -139,6 +167,15 @@ export function checkSeed(db, { hour, units, settlement, batchRevision }) {
     }
   }
   for (const h of db.handovers) {
+    const slot = db.slots.find((s) => s.id === h.slotId)
+    assert.equal(slot.collectorId, h.collectorId)
+    assert.equal(slot.status, 'COMPLETED')
+    if (h.confirmedAt) assert.ok(Date.parse(h.confirmedAt) >= Date.parse(h.submittedAt), h.id)
+    const visits = new Set(db.tickets.filter((t) => t.slotId === h.slotId).map((t) => t.id))
+    const ready = db.items.filter((i) => visits.has(i.ticketId) && i.collectorId === h.collectorId &&
+      Date.parse(i.createdAt) <= Date.parse(h.submittedAt))
+    assert.deepEqual([...h.items].sort(), ready.map((i) => i.id).sort(), h.id)
+    for (const i of ready) assert.equal(i.handoverId, h.id)
     const submitted = db.auditLogs.find((l) => l.ref === h.id && l.action === 'HANDOVER_SUBMITTED')
     assert.equal(submitted.at, h.submittedAt)
     assert.ok(submitted.detail.startsWith(h.items.length + ' item'))

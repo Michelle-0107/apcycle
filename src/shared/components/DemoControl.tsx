@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { mockMode } from '@/services'
 import { isDemoMode, resetDemoDb, setDemoMode } from '@/data/mockDb'
-import { getRoleScenarios } from '@/data/demoScenarios'
+import { getRoleScenarios, reseedDemoAt } from '@/data/demoScenarios'
 import {
   advanceDemoClock,
   formatDemoMytInput,
@@ -36,7 +36,7 @@ const ROLE_TITLES = {
 } as const
 
 export function DemoControl() {
-  const { data } = useWorkspace()
+  const { data, pending } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [demoOn, setDemoOn] = useState(isDemoMode)
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null)
@@ -322,8 +322,20 @@ export function DemoControl() {
                           Return to Real Time
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        disabled={pending || jumpMs === null}
+                        onClick={() => {
+                          if (jumpMs === null) return
+                          reseedDemoAt(jumpMs)
+                          setActiveScenarioId(null)
+                        }}
+                        className="h-8 w-full rounded-md border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+                      >
+                        Apply &amp; Re-seed at Date
+                      </button>
                       <p className="text-[11.5px] leading-4 text-slate-600">
-                        Changing the clock won’t undo completed actions. Reset the demo to restore its original data.
+                        Apply Time keeps your actions. Re-seeding replaces unsaved demo actions. Reset Demo restores the default scenario.
                       </p>
                     </div>
                   )}

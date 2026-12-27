@@ -1,4 +1,4 @@
-import type { Audit, OpsLedgerEntry, StaffDashboard } from '@/types'
+import type { Audit, OpsLedgerEntry, Slot, StaffDashboard } from '@/types'
 import { day, hour, iso, monday, units } from '@/lib/format'
 import type { Database, SeedVariant } from './mockDb'
 
@@ -86,7 +86,7 @@ export function replaySeedHistory(db: Database, now: number, variant: SeedVarian
       actor: 'A01',
       action: 'DROP_REJECTED',
       ref: db.auditLogs.find((l) => l.action === 'DROP_REQUESTED')!.ref,
-      at: iso(now),
+      at: iso(Math.min(now, monday(now) + 6 * day - 1)),
       detail: 'No replacement available',
     })
     db.notifications = []
@@ -104,16 +104,47 @@ type Post = (
   at: string,
 ) => void
 
+// Fresh rosters have no next-week bookings to cancel. Match the live snapshot
+// and lock boundaries before returning a seed, even without a dashboard read.
+export function reconcileSeedRoster(slots: Slot[], now: number) {
+  const lock = Date.parse(slots[0].week) - day
+  if (now < lock - 60000) return
+  const empty = slots.filter((s) => !s.collectorId).length
+  for (const s of slots) {
+    s.emptySlotsAtLock ??= empty
+    if (now >= lock && s.status === 'UNCLAIMED') s.status = 'TEMPORARILY_CLOSED'
+  }
+}
+
 function replayRoster(db: Database, now: number, log: Log, post: Post) {
   const { settings: s, accounts, slots } = db
-  const weeks = [...new Set(slots.map((x) => x.week))].sort()
-  for (const week of weeks) {
-    const start = Date.parse(week)
+  const weeks = [...new Set(slots.map((x) => Date.parse(x.week)))].sort((a, b) => a - b)
+  for (const start of weeks) {
+    const week = iso(start)
     const end = start + 7 * day - 60000
     const roster = slots
-      .filter((x) => x.week === week)
-      .sort((a, b) => a.start.localeCompare(b.start))
+      .filter((x) => Date.parse(x.week) === start)
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+    reconcileSeedRoster(roster, now)
     for (const slot of roster) {
+      if (slot.status === 'PENDING_DROP' && now >= start - day) {
+        const at = iso(start - day)
+        slot.status = 'CLAIMED'
+        delete slot.dropReason
+        log({ actor: 'SYSTEM', action: 'DROP_REJECTED', ref: slot.id, at, detail: 'Roster lock' })
+        db.notifications.push({
+          id: 'N-lock-' + slot.id,
+          kind: 'DROP_DECISION',
+          category: 'SCHEDULE_COMPLIANCE',
+          userId: slot.collectorId!,
+          refId: slot.id,
+          title: 'Drop request declined at roster lock',
+          message: 'Drop request declined at roster lock · ' + slot.id,
+          targetUrl: '/collector/schedule/' + slot.id,
+          read: false,
+          at,
+        })
+      }
       if (!slot.collectorId || !(slot.missed || slot.status === 'COMPLETED')) continue
       const id = slot.collectorId
       const a = accounts.find((a) => a.id === id)!
@@ -168,7 +199,7 @@ function replayRoster(db: Database, now: number, log: Log, post: Post) {
       const worked = own.filter((r) => r.week === week && r.outcome === 'COMPLETED').length
       const missed = own.some((r) => r.week === week && r.outcome === 'NO_SHOW')
       const prior = own.filter(
-        (r) => r.week < week && Date.parse(r.week) >= start - 28 * day && r.outcome === 'COMPLETED',
+        (r) => Date.parse(r.week) < start && Date.parse(r.week) >= start - 28 * day && r.outcome === 'COMPLETED',
       ).length
       const active = a.status === 'ACTIVE'
       const eligible =
@@ -291,6 +322,9 @@ function replayWork(db: Database, now: number, log: Log, post: Post) {
       post(p.userId, 'PAYOUT', p.amount, p.id, p.at)
   for (const v of db.vouchers) {
     const donor = accounts.find((a) => a.id === v.userId)!
+    // Stock in the fixture is the remaining inventory after these redemptions.
+    const reward = db.rewards.find((r) => r.id === v.rewardId)!
+    reward.version++
     donor.rewardPoints -= v.cost
     if (v.status === 'ACTIVE')
       db.notifications.push({

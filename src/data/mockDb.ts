@@ -1,4 +1,4 @@
-import { ledgerDimension, replaySeedHistory } from './seedHistory'
+import { ledgerDimension, reconcileSeedRoster, replaySeedHistory } from './seedHistory'
 export { expiry, ledgerDimension } from './seedHistory'
 import { keys } from '@/types'
 import type { Account, StaffDashboard, UserRole, Slot, Item, Materials } from '@/types'
@@ -112,6 +112,10 @@ export function batchTotals(
 }
 export function emptySeed(now: number): Database {
   const week = monday(now)
+  const current = roster(week)
+  const next = roster(week + 7 * day)
+  reconcileSeedRoster(current, now)
+  reconcileSeedRoster(next, now)
   const users: [string, string, UserRole][] = [
     ['A01', 'Sarah Tan', 'ADMIN'],
     ['C01', 'Ahmad Faiz', 'COLLECTOR'],
@@ -132,7 +136,7 @@ export function emptySeed(now: number): Database {
     emails: [],
     serial: 1,
     accounts,
-    slots: [...roster(week, false), ...roster(week + 7 * day, false)],
+    slots: [...current, ...next],
     items: [],
     bookings: [],
     tickets: [],
@@ -240,6 +244,7 @@ export const demoPhoto =
 
 export type SeedVariant =
   | 'full'
+  | 'col-pre-lock'
   | 'col-stake-lock'
   | 'tech-overdue'
   | 'tech-handover'
@@ -389,11 +394,14 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       s.collectorId = 'C01'
       s.status = 'PENDING_DROP'
       s.dropReason = 'Requested release'
-    } else if (idx === 2) {
+    } else if (idx === 2 && variant !== 'col-pre-lock') {
       s.collectorId = 'C01'
       s.status = 'CLAIMED'
     }
   })
+
+  // The request belongs to this MYT claim week, even just after Monday midnight.
+  const dropAt = iso(Math.max(week, Math.min(now - 18 * hour, nextWeek - day - 1)))
 
   // Place each visit one hour into a real historical shift, even under the demo clock.
   const visitAt = (weeksAgo: number, shiftHour: number) =>
@@ -408,6 +416,8 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
   const dec3 = visitAt(2, 57)
   const dec4 = visitAt(1, 9)
   const lastVisit = visitAt(1, 105)
+  const finalized = variant === 'admin-confirmed'
+  const pairedIntake = variant === 'tech-handover' || finalized
   function visitSlot(createdAt: string, collectorId: string) {
     const slot = history.find(
       (s) => s.collectorId === collectorId && Date.parse(s.start) + hour === Date.parse(createdAt),
@@ -423,7 +433,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       donorUserId: 'TP068419',
       collectorId: 'C01',
       ticketId: 'VIS-102',
-      createdAt: iso(oct),
+      createdAt: iso(visitAt(9, 57)),
       model: 'Dell OptiPlex 7070 Tower',
       category: 'Desktop',
       sizeTier: 'LARGE',
@@ -838,7 +848,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       donorUserId: 'TP068420',
       collectorId: 'C01',
       ticketId: 'VIS-126',
-      createdAt: iso(lastVisit),
+      createdAt: iso(pairedIntake ? lastVisit : visitAt(1, 57)),
       model: 'Logitech MX Master 3S',
       category: 'Peripheral',
       sizeTier: 'SMALL',
@@ -885,10 +895,9 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
   ]
 
   const settings = defaultSettings()
-  const finalized = variant === 'admin-confirmed'
   const handovers: Database['handovers'] = []
   for (const i of fixtures) {
-    if ((variant === 'tech-handover' || finalized) && i.id === 'APC-000128') {
+    if (pairedIntake && i.id === 'APC-000128') {
       i.handoverId = 'HND-201'
       i.ownerTechId = 'T01'
       i.status = 'HANDOVER_SUBMITTED'
@@ -896,8 +905,14 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
     // Independent delayed receipts keep the two overdue clocks distinct without
     // moving the already settled devices on HND-199.
     if (variant === 'tech-overdue') {
-      if (i.id === 'APC-000118') i.handoverId = 'HND-202'
-      if (i.id === 'APC-000119') i.handoverId = 'HND-203'
+      if (i.id === 'APC-000118') {
+        i.createdAt = iso(visitAt(2, 105))
+        i.handoverId = 'HND-202'
+      }
+      if (i.id === 'APC-000119') {
+        i.createdAt = iso(visitAt(2, 9))
+        i.handoverId = 'HND-203'
+      }
     }
     const slot = visitSlot(i.createdAt, i.collectorId!)
     slot.handoverRevision++
@@ -1152,7 +1167,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         action: 'DROP_REQUESTED',
         ref: nextWeekSlots[1].id,
         detail: 'Ahmad Faiz requested drop for Mon 15:00–17:00 MYT slot',
-        at: iso(now - 18 * hour),
+        at: dropAt,
       },
       {
         actor: 'A01',
@@ -1204,7 +1219,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         message:
           'Drop request submitted · ' + nextWeekSlots[1].id + ' · Ahmad Faiz requested release',
         read: false,
-        at: iso(now - 18 * hour),
+        at: dropAt,
       },
       {
         userId: 'A01',

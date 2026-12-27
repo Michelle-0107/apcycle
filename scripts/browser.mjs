@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { checkSeedChronology } from './seed-checks.mjs'
 
 assert.notEqual(process.env.VITE_DATA_MODE, 'api', 'Browser fixtures require mock mode')
 const server = await createServer({
@@ -467,7 +468,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
-    checks.push(demoTime, mixedWeekAndRevocation)
+    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -570,6 +571,59 @@ async function mixedWeekAndRevocation(ctx, _, config) {
     assert.equal(await tab.getByLabel('Select week').count(), 0)
     await tab.close()
   }
+}
+
+async function reseedAndClaim(ctx, _, config) {
+  const pin = Date.parse('2026-12-26T12:00:00+08:00')
+  const sat = Date.parse('2026-12-19T16:44:00+08:00')
+  const tab = await openTab(ctx, config, config.seed(pin), 'C01', pin)
+  const panel = 'Demo Mode data and UI state controls'
+  const picker = tab.getByLabel('Jump to date and time (MYT)')
+  const read = () => tab.evaluate(async () => {
+    const { activeDbKey } = await import('/src/data/mockDb.ts')
+    return JSON.parse(localStorage.getItem(activeDbKey()))
+  })
+  await action(tab, panel)
+  await tab.getByRole('switch').click()
+  await action(tab, /Optional Time Controls/)
+  await picker.fill('2026-12-19T16:44')
+  await action(tab, 'Apply Time')
+  assert.ok((await read()).attendance.some((r) => Date.parse(r.at) > sat))
+  await action(tab, 'Apply & Re-seed at Date')
+  assert.equal(await tab.evaluate(() => Date.now()), sat)
+  checkSeedChronology(await read(), sat)
+  assert.equal((await read()).slots.slice(-6)[2].status, 'CLAIMED')
+  await action(tab, /Pre-Lock Claim & Drop/)
+  await action(tab, 'Close demo panel')
+  await tab.getByText(/Weekly roster locked/).waitFor()
+  const week = tab.getByLabel('Select week')
+  assert.match(await week.locator('option:checked').innerText(), /14 Dec.*20 Dec/)
+  await week.selectOption('1')
+  assert.match(await week.locator('option:checked').innerText(), /21 Dec.*27 Dec/)
+  assert.equal(await tab.getByText(/Weekly roster locked/).count(), 0)
+  const claim = tab.getByRole('button', { name: 'Claim Slot' })
+  await claim.first().click()
+  await tab.waitForFunction(() => document.body.innerText.includes('Claimed slot'))
+  assert.equal(await tab.getByRole('button', { name: 'Request Drop' }).count(), 2)
+  await action(tab, 'Request Drop')
+  await tab.getByPlaceholder('Explain why you need to drop this duty slot...').fill('Forward step test')
+  await action(tab, 'Submit Drop Request')
+  await tab.getByRole('alertdialog').waitFor({ state: 'detached' })
+  await action(tab, panel)
+  await action(tab, '+15m')
+  await tab.reload()
+  await tab.locator('aside nav').waitFor()
+  assert.equal(await tab.evaluate(() => Date.now()), sat + 15 * 60000)
+  const advanced = await read()
+  assert.deepEqual(advanced.slots.slice(-6, -3).map((s) => s.status),
+    ['PENDING_DROP', 'PENDING_DROP', 'CLAIMED'])
+  assert.equal(advanced.slots.at(-6).dropReason, 'Forward step test')
+  assert.equal(advanced.auditLogs.filter((l) => l.action === 'SLOT_CLAIMED' &&
+    l.ref === advanced.slots.at(-4).id).length, 1)
+  await action(tab, panel)
+  await action(tab, 'Reset Demo')
+  assert.equal(await tab.evaluate(() => Date.now()), pin)
+  assert.deepEqual((await read()).slots, config.seed(pin).slots)
 }
 
 async function demoTime(ctx, { visitDb, start }, config) {
