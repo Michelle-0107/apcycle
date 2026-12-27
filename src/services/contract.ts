@@ -173,11 +173,12 @@ export interface ApcycleApi {
     payout(input: { amount: number; idempotencyKey: string }): Promise<Payout>
   }
   admin: {
-    invite(input: {
-      name: string
-      email: string
-      role: 'COLLECTOR' | 'TECHNICIAN' | 'ADMIN'
-    }): Promise<Challenge>
+    invite(
+      input: { name: string; email: string } & (
+        | { role: 'COLLECTOR' | 'TECHNICIAN' }
+        | { role: 'ADMIN'; passkey: string }
+      ),
+    ): Promise<Challenge>
     account(
       input: { id: string } & (
         | { action: 'RESEND_INVITE' | 'REACTIVATE' }

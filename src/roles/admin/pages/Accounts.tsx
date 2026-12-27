@@ -4,6 +4,7 @@ import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { RoleLabel, StandingBadge } from '../components/AdminBadges'
+import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { getTechCustodySummary } from '../components/adminMetrics'
 import { AccountDetailPage } from './AccountDetailPage'
@@ -30,13 +31,45 @@ export function Accounts({
   const [roleFilter, setRoleFilter] = useState<string>('ALL')
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(initialAccountId ?? null)
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteStep, setInviteStep] = useState<'details' | 'passkey' | null>(null)
   const [inviteRole, setInviteRole] = useState<'TECHNICIAN' | 'COLLECTOR' | 'ADMIN'>('TECHNICIAN')
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [lastInvite, setLastInvite] = useState<{ email: string; token: string; url: string } | null>(
     null,
   )
+
+  const email = inviteEmail.trim()
+  const normalizedEmail = email.toLowerCase()
+  const inviteError =
+    inviteRole !== 'ADMIN' || !email
+      ? ''
+      : !/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@apu\.edu\.my$/.test(normalizedEmail)
+        ? 'Enter a valid @apu.edu.my email address.'
+        : data.accounts.some((account) => account.email.toLowerCase() === normalizedEmail)
+          ? 'An account already uses this email address.'
+          : ''
+
+  async function sendInvite(input: Parameters<typeof api.admin.invite>[0]) {
+    let failure: unknown
+    const ok = await run(async () => {
+      try {
+        const res = await api.admin.invite(input)
+        if (mockMode && res.demoToken) {
+          const url = `${window.location.origin}/?view=activate&email=${encodeURIComponent(res.email)}&token=${encodeURIComponent(res.demoToken)}`
+          setLastInvite({ email: res.email, token: res.demoToken, url })
+        }
+        setInviteName('')
+        setInviteEmail('')
+        setInviteStep(null)
+      } catch (error) {
+        failure = error
+        throw error
+      }
+    }, 'Staff invitation created')
+    if (input.role === 'ADMIN' && failure) throw failure
+    return ok
+  }
 
   const consumedAccountRef = useRef<string>('')
 
@@ -109,7 +142,7 @@ export function Accounts({
         </h1>
         <button
           type="button"
-          onClick={() => setInviteOpen(true)}
+          onClick={() => setInviteStep('details')}
           className="inline-flex items-center justify-center gap-2 h-[44px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[14px] font-semibold transition shrink-0"
         >
           <Plus className="w-4 h-4" />
@@ -309,40 +342,26 @@ export function Accounts({
 
       {/* Invite Staff Drawer (v3: Collector / Technician / Admin, self-activation) */}
       <AdminDrawer
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
+        open={inviteStep === 'details'}
+        onClose={() => setInviteStep(null)}
         title="Invite Staff Account"
         subtitle="Creates an INVITED account awaiting self-activation"
         footer={
           <>
             <button
               type="button"
-              onClick={() => setInviteOpen(false)}
+              onClick={() => setInviteStep(null)}
               className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
             >
               Cancel
             </button>
             <button
               type="button"
-              disabled={pending || !inviteName.trim() || !inviteEmail.trim()}
-              onClick={() =>
-                run(async () => {
-                  const email = inviteEmail.trim()
-                  const res = await api.admin.invite({
-                    name: inviteName.trim(),
-                    email,
-                    role: inviteRole,
-                  })
-                  if (res.demoToken) {
-                    const url = `${window.location.origin}/?view=activate&email=${encodeURIComponent(res.email)}&token=${encodeURIComponent(res.demoToken)}`
-                    setLastInvite({ email: res.email, token: res.demoToken, url })
-                  }
-                  setInviteName('')
-                  setInviteEmail('')
-                  setInviteOpen(false)
-                  return res
-                }, 'Staff invitation created')
-              }
+              disabled={pending || !inviteName.trim() || !email || !!inviteError}
+              onClick={() => {
+                if (inviteRole === 'ADMIN') setInviteStep('passkey')
+                else void sendInvite({ name: inviteName.trim(), email, role: inviteRole })
+              }}
               className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
             >
               Send Invite
@@ -379,9 +398,11 @@ export function Accounts({
               type="email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
+              aria-invalid={!!inviteError}
               placeholder="amir.hakim@apu.edu.my"
               className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] text-[#0F172A]"
             />
+            {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
           </div>
           <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
             Staff accounts activate themselves via the invitation token link (no admin password
@@ -389,6 +410,18 @@ export function Accounts({
           </div>
         </div>
       </AdminDrawer>
+      {inviteStep === 'passkey' && (
+        <PasskeyGateModal
+          title="Invite Admin"
+          subtitle={`Confirm the Admin invitation for ${email}.`}
+          actionLabel="Send Invite"
+          requireReason={false}
+          onCancel={() => setInviteStep('details')}
+          onSubmit={({ passkey }) =>
+            sendInvite({ name: inviteName.trim(), email, role: 'ADMIN', passkey })
+          }
+        />
+      )}
     </div>
   )
 }

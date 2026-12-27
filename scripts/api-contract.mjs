@@ -43,6 +43,7 @@ function errorsFor(group, method) {
     'shared.read': '403',
     'shared.dashboard': '403, 409, 502',
     'shared.uploadEvidence': '403, 409, 422, 502',
+    'admin.invite': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
     'admin.account': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
     'admin.settings': '403, 409 SETTINGS_VERSION_CONFLICT, 422',
     'campus.cancel': '400, 403, 409 CUTOFF_CHANGED or unavailable',
@@ -153,6 +154,8 @@ for (const group of methods) {
 lines.push(
   '',
   '## Persistence and concurrency',
+  '',
+  'Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.',
   '',
   'For Admin BAN and DEACTIVATE require a reason and passkey. Failures 1–4 return PASSKEY_INVALID with remainingAttempts. Failure 5 and blocked retries return PASSKEY_LOCKED with the same actor-scoped lockedUntil and zero attempts. Allow retry at or after that instant, 30 minutes from failure 5. Never deactivate the final active Admin. Deactivated Admins have an empty payout view and cannot withdraw.',
   '',

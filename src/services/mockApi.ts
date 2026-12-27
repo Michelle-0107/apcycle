@@ -569,6 +569,33 @@ function service(db: Database, now: number) {
     )
     delete db.tokens[id]
   }
+  function verifyAdminPasskey(passkey: unknown) {
+    const attempts = (db.passkeyAttempts[actor] ??= { failures: 0, lockedUntil: 0 })
+    const locked = () =>
+      new ApiError(403, 'Passkey locked.', 'PASSKEY_LOCKED', iso(attempts.lockedUntil), 0)
+    if (now < attempts.lockedUntil) throw locked()
+    valid(typeof passkey === 'string' && passkey.trim(), 'Passkey required.')
+    if (passkey !== (import.meta.env.VITE_MOCK_ADMIN_PASSKEY || 'APCycle-Demo-2026')) {
+      if (++attempts.failures >= 5) {
+        attempts.lockedUntil = now + hour / 2
+        attempts.failures = 0
+      }
+      // Persist only the failed attempt, without committing a failed command.
+      const saved = loadDb(now)
+      saved.passkeyAttempts[actor] = attempts
+      localStorage.setItem(activeDbKey(), JSON.stringify(saved))
+      if (now < attempts.lockedUntil) throw locked()
+      throw new ApiError(
+        403,
+        'Invalid passkey.',
+        'PASSKEY_INVALID',
+        undefined,
+        5 - attempts.failures,
+      )
+    }
+    delete db.passkeyAttempts[actor]
+  }
+
   const pending = Object.values(db.registrations)
   const identityTaken = (id: string, email: string) =>
     [...accounts, ...pending].some((a) => a.id === id || a.email === email)
@@ -1743,7 +1770,8 @@ function service(db: Database, now: number) {
     },
 
     admin: {
-      invite({ name, email, role }) {
+      invite(input) {
+        let { name, email, role } = input
         email = email.trim().toLowerCase()
         valid(
           name.trim() &&
@@ -1752,6 +1780,7 @@ function service(db: Database, now: number) {
         )
         const key = id(role[0])
         check(!identityTaken(key, email), 'Email or ID already in use.')
+        if (input.role === 'ADMIN') verifyAdminPasskey(input.passkey)
         const a = account(key, name, role, email, now, accountSequence())
         accounts.push(a)
         log('ACCOUNT_INVITED', a.id)
@@ -1770,30 +1799,7 @@ function service(db: Database, now: number) {
         const a = find(accounts, id)
         if (action === 'DEACTIVATE' || action === 'BAN') {
           valid(reason?.trim(), 'Reason required.')
-          const attempts = (db.passkeyAttempts[actor] ??= { failures: 0, lockedUntil: 0 })
-          const locked = () =>
-            new ApiError(403, 'Passkey locked.', 'PASSKEY_LOCKED', iso(attempts.lockedUntil), 0)
-          if (now < attempts.lockedUntil) throw locked()
-          valid(typeof passkey === 'string' && passkey.trim(), 'Passkey required.')
-          if (passkey !== (import.meta.env.VITE_MOCK_ADMIN_PASSKEY || 'APCycle-Demo-2026')) {
-            if (++attempts.failures >= 5) {
-              attempts.lockedUntil = now + hour / 2
-              attempts.failures = 0
-            }
-            // Persist only the failed attempt, without committing a failed command.
-            const saved = loadDb(now)
-            saved.passkeyAttempts[actor] = attempts
-            localStorage.setItem(activeDbKey(), JSON.stringify(saved))
-            if (now < attempts.lockedUntil) throw locked()
-            throw new ApiError(
-              403,
-              'Invalid passkey.',
-              'PASSKEY_INVALID',
-              undefined,
-              5 - attempts.failures,
-            )
-          }
-          delete db.passkeyAttempts[actor]
+          verifyAdminPasskey(passkey)
         }
         if (action === 'RESEND_INVITE') {
           check(a.status === 'INVITED')

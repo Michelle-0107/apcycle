@@ -40,6 +40,7 @@ export function PasskeyGateModal({
   title,
   subtitle,
   actionLabel,
+  requireReason = true,
   reasonLabel = 'Mandatory Reason',
   reasonPlaceholder = 'Enter audit reason for this irreversible action...',
   onCancel,
@@ -48,6 +49,7 @@ export function PasskeyGateModal({
   title: string
   subtitle: string
   actionLabel: string
+  requireReason?: boolean
   reasonLabel?: string
   reasonPlaceholder?: string
   onCancel: () => void
@@ -85,7 +87,7 @@ export function PasskeyGateModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (isLocked) return
-    if (!reason.trim()) {
+    if (requireReason && !reason.trim()) {
       setError('A mandatory reason is required.')
       return
     }
@@ -126,13 +128,6 @@ export function PasskeyGateModal({
       onRequestClose={onCancel}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-900">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-          <p className="m-0 leading-snug">
-            <strong>Security Check Required.</strong> This action is logged in the immutable audit
-            trail. 5 consecutive failed passkey attempts trigger a <strong>30-minute lockout</strong>.
-          </p>
-        </div>
 
         {isLocked && (
           <div
@@ -149,23 +144,25 @@ export function PasskeyGateModal({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label className="text-[12.5px] font-semibold text-[#0F172A]">
-            {reasonLabel} <span className="text-red-600">*</span>
-          </label>
-          <textarea
-            required
-            rows={3}
-            disabled={isLocked || busy}
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value)
-              setError('')
-            }}
-            placeholder={reasonPlaceholder}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-[#0F172A] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-700/20 disabled:bg-slate-100"
-          />
-        </div>
+        {requireReason && (
+          <div className="space-y-1.5">
+            <label className="text-[12.5px] font-semibold text-[#0F172A]">
+              {reasonLabel} <span className="text-red-600">*</span>
+            </label>
+            <textarea
+              required
+              rows={3}
+              disabled={isLocked || busy}
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value)
+                setError('')
+              }}
+              placeholder={reasonPlaceholder}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-[#0F172A] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-700/20 disabled:bg-slate-100"
+            />
+          </div>
+        )}
 
         <Field
           label="Admin Passkey"
@@ -201,7 +198,7 @@ export function PasskeyGateModal({
               type="submit"
               variant="danger"
               loading={busy}
-              disabled={isLocked || !reason.trim() || !passkey.trim()}
+              disabled={isLocked || (requireReason && !reason.trim()) || !passkey.trim()}
             >
               {actionLabel}
             </Button>

@@ -61,7 +61,7 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `tech.close` | POST | `/api/v3/tech/close` | Active technician | `{ id: string; recycle: boolean; wipe: DataWipeStatus; berInspectionConfirmed?: boolean; materials?: Materials; }` | `void` | 400, 403, 409, 422 |
 | `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; recyclerName: string; reviewConfirmed: boolean; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
 | `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Payout` | 400, 403, 409, 422 |
-| `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; role: 'COLLECTOR' \| 'TECHNICIAN' \| 'ADMIN'; }` | `Challenge` | 400, 403, 409, 422 |
+| `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; } & ({ role: 'COLLECTOR' \| 'TECHNICIAN'; } \| { role: 'ADMIN'; passkey: string; })` | `Challenge` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
 | `admin.account` | POST | `/api/v3/admin/account` | Active admin | `{ id: string; } & ({ action: 'RESEND_INVITE' \| 'REACTIVATE'; } \| { action: 'UNSUSPEND' \| 'RESET_STAKE'; reason: string; } \| { action: 'DEACTIVATE' \| 'BAN'; reason: string; passkey: string; })` | `Challenge \| void` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
 | `admin.schedule` | POST | `/api/v3/admin/schedule` | Active admin | `{ id: string; } & ({ action: 'RELEASE'; } \| { action: 'REJECT' \| 'CLOSE'; reason: string; } \| { action: 'ASSIGN'; collectorId: string; reason?: string; })` | `void` | 400, 403, 409, 422 |
 | `admin.reassign` | POST | `/api/v3/admin/reassign` | Active admin | `{ ids: string[]; targetType: 'HANDOVER' \| 'ITEM'; techId: string; reason: string; }` | `void` | 400, 403, 409, 422 |
@@ -71,6 +71,8 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 403, 409 SETTINGS_VERSION_CONFLICT, 422 |
 
 ## Persistence and concurrency
+
+Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.
 
 For Admin BAN and DEACTIVATE require a reason and passkey. Failures 1–4 return PASSKEY_INVALID with remainingAttempts. Failure 5 and blocked retries return PASSKEY_LOCKED with the same actor-scoped lockedUntil and zero attempts. Allow retry at or after that instant, 30 minutes from failure 5. Never deactivate the final active Admin. Deactivated Admins have an empty payout view and cannot withdraw.
 

@@ -430,6 +430,39 @@ try {
     assert.equal(await directRate.inputValue(),'35')
     assert.ok((await page.getByRole('spinbutton').evaluateAll(nodes => nodes.map(n => n.value))).includes('19'))
     await publisher.close()
+
+    await nav('Accounts & Moderation')
+    const inviteDialog = page.getByRole('dialog')
+    const sendInvite = inviteDialog.getByRole('button', { name: 'Send Invite' })
+    const passkeyField = page.getByPlaceholder('Enter admin passkey')
+    for (const role of ['COLLECTOR', 'TECHNICIAN', 'ADMIN']) {
+      const email = 'invite.' + role.toLowerCase() + '@apu.edu.my'
+      await click('Invite Staff')
+      await inviteDialog.getByRole('combobox').selectOption(role)
+      const emailField = inviteDialog.getByPlaceholder('amir.hakim@apu.edu.my')
+      await emailField.fill(email)
+      assert.ok(await sendInvite.isDisabled())
+      await inviteDialog.getByPlaceholder('e.g. Amir Hakim').fill('Invite Test')
+      if (role === 'ADMIN') {
+        for (const invalid of ['bad@example.org', 'Invite.Collector@apu.edu.my']) {
+          await emailField.fill(invalid)
+          assert.ok(await sendInvite.isDisabled())
+          assert.equal(await passkeyField.count(), 0)
+        }
+        await emailField.fill(email)
+        await sendInvite.click()
+        await passkeyField.waitFor()
+        assert.ok(await sendInvite.isDisabled())
+        assert.equal(await inviteDialog.locator('textarea').count(), 0)
+        await passkeyField.fill('wrong')
+        await sendInvite.click()
+        await page.getByText('Attempts used: 1/5').waitFor()
+        await passkeyField.fill('APCycle-Demo-2026')
+      }
+      await sendInvite.click()
+      await page.getByText('Mock Staff Invite Created · ' + email).waitFor()
+      assert.equal(await passkeyField.count(), 0)
+    }
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]

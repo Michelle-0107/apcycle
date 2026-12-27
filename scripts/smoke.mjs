@@ -930,6 +930,35 @@ try {
       clock++
       await a.account(cmd)
     })
+    await test('Admin invite validates before counting failures and shares the actor lock', async () => {
+      const db = setup('A01')
+      const inv = { name: 'New Admin', email: 'new.admin@apu.edu.my', role: 'ADMIN' }
+      const wrong = { ...inv, passkey: 'wrong' }
+      const correct = { ...inv, passkey: 'APCycle-Demo-2026' }
+      await fail(a.invite(inv), 422)
+      await fail(a.invite({ ...wrong, name: ' ' }), 422)
+      await fail(a.invite({ ...wrong, email: 'bad@example.org' }), 422)
+      await fail(a.invite({ ...wrong, email: db.accounts.find(x => x.id === 'A01').email }), 409)
+      for (let remainingAttempts = 4; remainingAttempts > 0; remainingAttempts--) {
+        await assert.rejects(a.invite(wrong), {
+          status: 403, code: 'PASSKEY_INVALID', remainingAttempts,
+        })
+      }
+      const lockedUntil = iso(clock + 1800000)
+      const locked = { status: 403, code: 'PASSKEY_LOCKED', lockedUntil, remainingAttempts: 0 }
+      await assert.rejects(a.invite(wrong), locked)
+      clock += 1000
+      await assert.rejects(a.invite(correct), locked)
+      assert.equal(read().passkeyAttempts.A01.lockedUntil, Date.parse(lockedUntil))
+      assert.equal(read().accounts.length, db.accounts.length)
+      for (const role of ['COLLECTOR', 'TECHNICIAN']) {
+        const email = role.toLowerCase() + '.new@apu.edu.my'
+        assert.equal((await a.invite({ name: 'New Staff', email, role })).email, email)
+      }
+      clock = Date.parse(lockedUntil)
+      assert.equal((await a.invite(correct)).email, inv.email)
+      assert.equal(read().passkeyAttempts.A01, undefined)
+    })
     await test('Verification separate from invited staff + Admin resend', async () => {
       setup('A01')
       const ch = await auth.register({
@@ -941,7 +970,7 @@ try {
       assert.ok(!read().accounts.some((x) => x.email === ch.email))
       await auth.verifyEmail({ email: ch.email, token: ch.demoToken })
       actor('A01')
-      const inv = { name: 'Test', role: 'ADMIN', email: 'admin@apu.edu.my' }
+      const inv = { name: 'Test', role: 'ADMIN', email: 'admin@apu.edu.my', passkey: 'APCycle-Demo-2026' }
       await fail(a.invite({ ...inv, email: 'x@example.org' }), 422)
       const first = await a.invite(inv)
       const admin = read().accounts.at(-1)
