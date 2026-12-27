@@ -40,11 +40,13 @@ function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned:
         ? 3
         : strikeCount === 3
           ? 2
-          : strikeCount >= 1
+          : strikeCount === 2
             ? 1
             : 0
-  const pct = (idx / (nodes.length - 1)) * 100
-  const lineCls = idx >= 2 ? 'bg-[#B91C1C]' : idx === 1 ? 'bg-[#D97706]' : 'bg-transparent'
+  const isOneStrike = !isBanned && strikeCount === 1
+  const progress = isOneStrike ? 0.5 : idx
+  const pct = (progress / (nodes.length - 1)) * 100
+  const lineCls = idx >= 2 ? 'bg-[#B91C1C]' : progress > 0 ? 'bg-[#D97706]' : 'bg-transparent'
 
   return (
     <div className="rounded-[10px] border border-[#E2E8F0] bg-white px-5 py-4">
@@ -53,7 +55,7 @@ function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned:
         <div className="absolute left-7 right-7 top-[14px] h-[3px] rounded-full bg-[#E2E8F0]" />
         <div
           className={`absolute left-7 top-[14px] h-[3px] rounded-full transition-all ${lineCls}`}
-          style={{ width: idx === 0 ? '0%' : `calc(${pct}% - ${(pct / 100) * 56}px)` }}
+          style={{ width: progress === 0 ? '0%' : `calc(${pct}% - ${(pct / 100) * 56}px)` }}
         />
         <div className="relative z-10 flex items-start justify-between">
           {nodes.map((n, i) => {
@@ -61,7 +63,7 @@ function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned:
             const done = i < idx
             let circ = 'bg-white border-slate-300 text-[#64748B]'
             let lblCls = 'text-[#64748B] font-medium'
-            if (idx === 0 && i === 0) {
+            if (idx === 0 && !isOneStrike && i === 0) {
               circ = 'bg-[#15803D] border-[#15803D] text-white ring-4 ring-emerald-100'
               lblCls = 'text-[#15803D] font-semibold'
             } else if (i <= 1 && (cur || done)) {
@@ -396,32 +398,16 @@ export function AccountDetailPage({
                 </div>
                 <AdminBadge
                   value={stakePts < 25 ? 'BANNED' : 'ACTIVE'}
-                  label={stakePts < 25 ? 'Stake Locked (< 25)' : 'Stake Healthy'}
+                  label={
+                    stakePts < 25
+                      ? `Stake Locked (${stakePts}/75)`
+                      : `Stake Healthy (${stakePts}/75)`
+                  }
+                  className="tabular-nums"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div
-                  className={`rounded-[10px] border p-4 ${
-                    stakePts < 25
-                      ? 'border-[#FCA5A5] bg-[#FEF2F2]'
-                      : 'border-[#E2E8F0] bg-white'
-                  }`}
-                >
-                  <div className="text-[12.5px] font-medium text-[#64748B]">Deposit Stake</div>
-                  <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
-                    {stakePts} / 75
-                  </div>
-                  <div
-                    className={`text-[12px] font-medium mt-1 ${
-                      stakePts < 25 ? 'text-[#B91C1C]' : 'text-[#15803D]'
-                    }`}
-                  >
-                    {stakePts < 25
-                      ? 'Reset required to claim'
-                      : 'Eligible to claim slots'}
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
                 <button
                   type="button"
@@ -790,7 +776,7 @@ export function AccountDetailPage({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-[18px] font-bold text-[#0F172A]">
-                      Workbench Custody Summary ({account.opsPointsBalance} Ops Pts)
+                      Workbench Custody Summary
                     </h2>
                     <p className="text-[13px] text-[#64748B] mt-0.5">
                       Open items held across active inspection and repair stages
