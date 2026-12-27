@@ -13,6 +13,7 @@ import { formatSlotWindow, formatWeekRange } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
 type DrawerState =
+  | { kind: 'view-slot'; slot: Slot }
   | { kind: 'review-drop'; slot: Slot }
   | { kind: 'manage-slot'; slot: Slot }
   | { kind: 'closure-log'; slot: Slot }
@@ -63,6 +64,10 @@ export function Schedule({
 
   const openSlotDrawer = useCallback(
     (s: Slot) => {
+      if (s.status === 'UNCLAIMED') {
+        setDrawer({ kind: 'view-slot', slot: s })
+        return
+      }
       const eligible = getEligibleCollectors(s)
       setReplacementId(eligible[0]?.id ?? '')
       setDecision('ASSIGN')
@@ -96,6 +101,7 @@ export function Schedule({
   const slot = weekSlots.find(s => s.id === selection?.slot.id)
   const drawer = selection && slot && slot.status === selection.slot.status &&
     slot.collectorId === selection.slot.collectorId &&
+    (selection.kind !== 'view-slot' || !locked) &&
     (selection.kind !== 'review-drop' || (!locked && slot.dropReason === selection.slot.dropReason))
     ? { kind: selection.kind, slot } : null
   const closeConfirmSlot = locked && drawer?.kind === 'manage-slot' && closing?.id === drawer.slot.id
@@ -117,6 +123,7 @@ export function Schedule({
 
   const canReassignSlotWindow = (slot: Slot) =>
     now < Date.parse(slot.start) + hour / 4 && (locked || slot.status === 'PENDING_DROP')
+  const showReassignment = drawer?.kind === 'closure-log' && canReassignSlotWindow(drawer.slot)
   const getCollectorWeekUsage = (slot: Slot, collectorId: string) =>
     data.slots.filter(
       (y) => Date.parse(y.week) === Date.parse(slot.week) && y.collectorId === collectorId && y.status !== 'TEMPORARILY_CLOSED',
@@ -157,7 +164,7 @@ export function Schedule({
           {locked ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-semibold whitespace-nowrap">
               <Lock className="w-3.5 h-3.5" />
-              Sunday Lock Active
+              Roster Locked
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] text-[12px] font-semibold whitespace-nowrap">
@@ -261,6 +268,9 @@ export function Schedule({
             <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
               {filtered.map((s) => {
                 const win = formatSlotWindow(s.start)
+                const hasSlotAction = locked
+                  ? ['CLAIMED', 'CONFIRMED', 'TEMPORARILY_CLOSED'].includes(s.status)
+                  : s.status === 'UNCLAIMED'
                 return (
                   <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
                     <td className="py-4 pl-6 pr-4">
@@ -304,7 +314,7 @@ export function Schedule({
                         >
                           Review Drop
                         </button>
-                      ) : !(s.status === 'TEMPORARILY_CLOSED' || (locked && ['CLAIMED', 'CONFIRMED'].includes(s.status))) ? (
+                      ) : !hasSlotAction ? (
                         <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
                       ) : (
                         <button
@@ -312,7 +322,9 @@ export function Schedule({
                           onClick={() => openSlotDrawer(s)}
                           className="min-w-[82px] h-[36px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A] text-[13px] font-semibold"
                         >
-                          {s.status === 'TEMPORARILY_CLOSED' ? 'View Log' : 'Manage'}
+                          {s.status === 'TEMPORARILY_CLOSED'
+                            ? canReassignSlotWindow(s) ? 'Reassign' : 'View Log'
+                            : s.status === 'UNCLAIMED' ? 'View' : 'Manage'}
                         </button>
                       )}
                     </td>
@@ -324,7 +336,7 @@ export function Schedule({
         </div>
       </section>
 
-      {/* Review Drop / Manage / Assign / Closure Log Drawers */}
+      {/* Slot inspection, drop review, management and closure log */}
       <AdminDrawer
         open={drawer !== null}
         onClose={() => setDrawer(null)}
@@ -332,8 +344,8 @@ export function Schedule({
           drawer?.kind === 'review-drop'
             ? 'Review Drop Request'
             : drawer?.kind === 'closure-log'
-              ? 'Slot Closure Log'
-              : 'Manage Slot'
+              ? showReassignment ? 'Emergency Reassignment' : 'Slot Closure Log'
+              : drawer?.kind === 'view-slot' ? 'Slot Details' : 'Manage Slot'
         }
         subtitle={
           drawer
@@ -342,9 +354,8 @@ export function Schedule({
         }
         badge={drawer ? <AdminBadge value={drawer.slot.status} /> : undefined}
         footer={
-          drawer?.kind === 'closure-log' ? (() => {
-            const eligible = getEligibleCollectors(drawer.slot)
-            const inWindow = canReassignSlotWindow(drawer.slot)
+          drawer?.kind === 'closure-log' || drawer?.kind === 'view-slot' ? (() => {
+            const eligible = showReassignment ? getEligibleCollectors(drawer.slot) : []
             const selectedCollectorId = resolveReplacementId(eligible)
             const validChoice = Boolean(selectedCollectorId)
             return (
@@ -356,9 +367,9 @@ export function Schedule({
               >
                 Close
               </button>
-              <button
+              {showReassignment && <button
                 type="button"
-                disabled={pending || !locked || !inWindow || !validChoice}
+                disabled={pending || !validChoice}
                 onClick={() =>
                   run(async () => {
                     await api.admin.schedule({
@@ -374,7 +385,7 @@ export function Schedule({
                 className="h-[42px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Reassign Backup
-              </button>
+              </button>}
             </>
             )
           })() : drawer?.kind === 'review-drop' ? (() => {
@@ -645,13 +656,13 @@ export function Schedule({
           </div>
         )}
 
-        {drawer?.kind === 'closure-log' && (
+        {(drawer?.kind === 'closure-log' || drawer?.kind === 'view-slot') && (
           <div className="space-y-4">
             <dl className="divide-y divide-[#E2E8F0] rounded-[10px] border border-[#E2E8F0] bg-white text-[13.5px]">
               <div className="px-4 py-3 flex justify-between gap-3">
                 <dt className="text-[#64748B]">Status</dt>
                 <dd>
-                  <AdminBadge value="TEMPORARILY_CLOSED" />
+                  <AdminBadge value={drawer.slot.status} />
                 </dd>
               </div>
               <div className="px-4 py-3 flex justify-between gap-3">
@@ -661,20 +672,30 @@ export function Schedule({
                   {formatSlotWindow(drawer.slot.start).time}
                 </dd>
               </div>
+              {drawer.kind === 'view-slot' ? (
+                <div className="px-4 py-3 flex justify-between gap-3">
+                  <dt className="text-[#64748B]">Assigned Collector</dt>
+                  <dd>Unassigned</dd>
+                </div>
+              ) : <>
               <div className="px-4 py-3 flex justify-between gap-3">
                 <dt className="text-[#64748B]">Strike Impact</dt>
                 <dd className="font-semibold text-[#15803D]">0 User Strikes Issued</dd>
               </div>
               <div className="px-4 py-3 space-y-1">
-                <dt className="text-[#64748B]">Empty Slots at Lock</dt>
-                <dd className="font-semibold text-[#0F172A] tabular-nums">
-                  {drawer.slot.emptySlotsAtLock ?? 0}
+                <dt className="text-[#64748B]">Closure Reason</dt>
+                <dd className="font-semibold text-[#0F172A] [overflow-wrap:anywhere]">
+                  {drawer.slot.missed
+                    ? 'Collector no-show'
+                    : data.auditLogs.find(
+                        (entry) => entry.ref === drawer.slot.id && entry.action === 'BOOTH_EMERGENCY_CLOSED',
+                      )?.detail.trim() || (drawer.slot.collectorId ? 'Admin closure' : 'Unclaimed at Sunday Lock')}
                 </dd>
               </div>
+              </>}
             </dl>
-            {(() => {
+            {showReassignment && (() => {
               const eligible = getEligibleCollectors(drawer.slot)
-              const inWindow = canReassignSlotWindow(drawer.slot)
               return (
             <div className="rounded-[10px] border border-[#DBEAFE] bg-[#EFF6FF] p-4 space-y-3">
               <div className="space-y-0.5">
@@ -682,9 +703,7 @@ export function Schedule({
                   Emergency Backup Reassignment
                 </div>
                 <p className="m-0 text-[12px] text-[#1E40AF]">
-                  {inWindow
-                    ? 'Assign an eligible active collector (stake ≥ 25 pts & under weekly cap) before T+15 min.'
-                    : 'Reassignment window closed (past T+15 min after slot start).'}
+                  Assign an eligible active collector (stake ≥ 25 pts &amp; under weekly cap) before T+15 min.
                 </p>
               </div>
               <div>
@@ -693,7 +712,7 @@ export function Schedule({
                 </label>
                 <select
                   value={resolveReplacementId(eligible)}
-                  disabled={!inWindow || eligible.length === 0}
+                  disabled={eligible.length === 0}
                   onChange={(e) => setReplacementId(e.target.value)}
                   className="w-full h-[40px] rounded-[8px] border border-[#93C5FD] bg-white px-3 text-[13.5px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
                 >
@@ -723,11 +742,10 @@ export function Schedule({
                 </label>
                 <input
                   type="text"
-                  disabled={!inWindow}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Reason for emergency reassignment..."
-                  className="w-full h-[38px] rounded-[8px] border border-[#93C5FD] bg-white px-3 text-[13px] text-[#0F172A] disabled:bg-slate-100"
+                  className="w-full h-[38px] rounded-[8px] border border-[#93C5FD] bg-white px-3 text-[13px] text-[#0F172A]"
                 />
               </div>
             </div>

@@ -441,7 +441,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     }}
                     className="w-full px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums bg-transparent outline-none"
                   />
-                  <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">pts</span>
+                  <span className="pr-3 text-[11.5px] font-medium text-[#94A3B8]">pts/item</span>
                 </div>
                 {invalid && (
                   <p className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">

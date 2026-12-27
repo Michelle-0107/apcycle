@@ -19,6 +19,8 @@ export function checkSeedChronology(db, now) {
     if (Date.parse(slot.week) - 24 * hour <= now) {
       assert.ok(!['UNCLAIMED', 'PENDING_DROP'].includes(slot.status), slot.id)
       assert.ok(Number.isInteger(slot.emptySlotsAtLock), slot.id)
+    } else if (!slot.collectorId) {
+      assert.equal(slot.status, 'UNCLAIMED', slot.id)
     }
   }
   for (const table of ['auditLogs', 'opsLedger', 'notifications', 'attendance', 'weeklyEvaluations',

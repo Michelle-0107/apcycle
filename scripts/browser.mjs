@@ -354,7 +354,8 @@ try {
       console.log(role, names.length, 'pages')
     }
     await nav('Schedule Oversight')
-    await page.getByText('Sunday Lock Active').waitFor()
+    await page.getByText('Roster Locked', { exact: true }).waitFor()
+    assert.equal(await page.getByText('Sunday Lock Active').count(), 0)
     await click('Next week')
     await page.getByText('Open Pre-Lock Window').waitFor()
     await click('Previous week')
@@ -471,7 +472,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
-    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, timeDisplays)
+    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -652,6 +653,70 @@ async function mixedWeekAndRevocation(ctx, _, config) {
     assert.equal(await tab.getByLabel('Select week').count(), 0)
     await tab.close()
   }
+}
+
+async function scheduleReseed(ctx, _, config) {
+  const later = Date.parse('2026-12-28T12:00:00+08:00')
+  const target = Date.parse('2026-12-25T00:23:00+08:00')
+  const tab = await openTab(ctx, config, config.seed(later), 'A01', later)
+  await menu(tab, 'Schedule Oversight')
+  await action(tab, 'Demo Mode data and UI state controls')
+  await tab.getByRole('switch').click()
+  await action(tab, /Optional Time Controls/)
+  await tab.getByLabel('Jump to date and time (MYT)').fill('2026-12-25T00:23')
+  await tab.evaluate(() => {
+    window.addEventListener('apcycle-demo', () => {
+      document.documentElement.dataset.publishedAt = String(Date.now())
+    }, { once: true })
+  })
+  await action(tab, 'Apply & Re-seed at Date')
+  await action(tab, 'Close demo panel')
+  const slots = await tab.evaluate(async () => {
+    const { api } = await import('/src/services/index.ts')
+    return (await api.shared.dashboard()).slots
+  })
+  const status = id => slots.find(s => s.id === id).status
+  assert.equal(status('SLT-7836'), 'CLAIMED')
+  const empty = ['SLT-7841', 'SLT-7842', 'SLT-7843']
+  assert.deepEqual(empty.map(status), Array(3).fill('UNCLAIMED'))
+  assert.equal(await tab.evaluate(() => Number(document.documentElement.dataset.publishedAt)), target)
+  const row = id => tab.getByRole('row').filter({ hasText: id })
+  await row('SLT-7836').getByText('Claimed', { exact: true }).waitFor()
+  await tab.getByText('Roster Locked', { exact: true }).waitFor()
+  await action(tab, 'Next week')
+  await tab.getByText('Open Pre-Lock Window').waitFor()
+  const drawer = tab.getByRole('dialog')
+  const closeOnly = async () => {
+    assert.equal(await drawer.locator('select, textarea, input').count(), 0)
+    assert.deepEqual(await drawer.locator('button:not([aria-label])').allTextContents(), ['Close'])
+    await action(drawer, 'Close')
+  }
+  for (const id of empty) {
+    await action(row(id), 'View')
+    await drawer.getByText('Slot Details').waitFor()
+    assert.ok((await drawer.innerText()).includes(id))
+    await closeOnly()
+  }
+  await action(tab, 'Previous week')
+  const afternoon = row('SLT-7837')
+  const setTime = time => tab.evaluate(async time => {
+    const { setDemoTime } = await import('/src/lib/demoClock.ts')
+    setDemoTime(time)
+  }, time)
+  const cutoff = Date.parse('2026-12-25T15:15:00+08:00')
+  await setTime(cutoff - 1)
+  await action(afternoon, 'Reassign')
+  await drawer.getByText('Emergency Backup Reassignment').waitFor()
+  await drawer.locator('select').waitFor()
+  await drawer.getByRole('button', { name: 'Reassign Backup' }).waitFor()
+  await drawer.getByRole('button', { name: 'Close', exact: true }).waitFor()
+  await setTime(cutoff)
+  await drawer.getByText('Slot Closure Log').waitFor()
+  await closeOnly()
+  await action(afternoon, 'View Log')
+  await drawer.getByText('Closure Reason').waitFor()
+  assert.doesNotMatch(await drawer.innerText(), /Empty Slots at Lock|Emergency Backup Reassignment/)
+  await closeOnly()
 }
 
 async function reseedAndClaim(ctx, _, config) {

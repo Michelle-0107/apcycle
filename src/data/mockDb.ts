@@ -1341,9 +1341,10 @@ export function setDemoMode(enabled: boolean) {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 
-export function saveDemoDb(db: Database) {
+export function saveDemoDb(db: Database, beforeNotify?: () => void) {
   localStorage.setItem(DEMO_MODE_KEY, 'true')
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db))
+  beforeNotify?.()
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 

@@ -11,9 +11,8 @@ export interface DemoScenario {
 }
 
 export function reseedDemoAt(now: number, variant: 'full' | 'col-pre-lock' = 'full') {
-  // Build before changing the clock. Clock subscribers must see the replacement database.
-  saveDemoDb(seed(now, variant))
-  setDemoTime(now)
+  // Both clock and database subscribers must see the new seed at its target time.
+  saveDemoDb(seed(now, variant), () => setDemoTime(now))
 }
 
 function liveQueue(preset: 'col-live-queue' | 'user-live-queue') {

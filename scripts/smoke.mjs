@@ -1312,6 +1312,28 @@ try {
         }
       }
     })
+    await test('Friday MYT re-seed keeps future shifts and Sunday lock in order', async () => {
+      const target = Date.parse('2026-12-25T00:23:00+08:00')
+      setup('A01', Date.parse('2026-12-28T12:00:00+08:00'))
+      reseedDemoAt(target)
+      // The harness supplies its own Date.now independently of the demo clock.
+      clock = target
+      const ids = ['SLT-7841', 'SLT-7842', 'SLT-7843']
+      const empty = db => db.slots.filter(s => ids.includes(s.id))
+      for (const db of [read(), await get(), await get()]) {
+        assert.equal(db.slots.find(s => s.id === 'SLT-7836').status, 'CLAIMED')
+        assert.deepEqual(empty(db).map(s => s.status), Array(3).fill('UNCLAIMED'))
+      }
+      checkSeedChronology(read(), target)
+      await fail(a.schedule({ id: ids[0], action: 'ASSIGN', collectorId: 'C02' }))
+      const lock = Date.parse('2026-12-27T00:00:00+08:00')
+      clock = lock - 1
+      assert.deepEqual(empty(await get()).map(s => s.status), Array(3).fill('UNCLAIMED'))
+      clock = lock
+      for (const db of [await get(), await get()]) {
+        assert.deepEqual(empty(db).map(s => s.status), Array(3).fill('TEMPORARILY_CLOSED'))
+      }
+    })
     await test('Saturday re-seed, instant claim, pending drop and forward-only settlement', async () => {
       const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
       const sat = Date.parse('2026-12-19T16:44:00+08:00')
