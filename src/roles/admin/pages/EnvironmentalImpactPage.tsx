@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, Check, ChevronDown, ShieldAlert } from 'lucide-react'
+import { AlertCircle, Calendar, Check, ChevronDown, Printer, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
-import { categories } from '@/types'
-import { units } from '@/lib/format'
-import { CO2_FACTOR, MATERIAL_META, MONTH_NAMES, MONTH_SHORT } from '../components/adminMetrics'
-import { buildRealReport, SIZE_META } from '../components/reportUtils'
+import { BatchSnapshotError } from '@/lib/reporting'
+import { CO2_FACTOR, MONTH_NAMES } from '../components/adminMetrics'
+import {
+  buildValidatedReportSummary,
+  getMytClockParts,
+  getReportDataBounds,
+  resolveReportItems,
+  validateCustomDateRange,
+  type ReportPeriod,
+} from '../components/reportUtils'
+import type { AdminNavPayload } from './DashboardPage'
 
 function niceScale(maxVal: number) {
   const safe = Math.max(maxVal, 4)
@@ -18,7 +25,7 @@ function ImpactComboSvg({
   bars,
   showPointLabels,
 }: {
-  bars: { label: string; kg: number; co2: number }[]
+  bars: { key: string; label: string; kg: number; co2: number }[]
   showPointLabels: boolean
 }) {
   const W = 1080
@@ -77,7 +84,7 @@ function ImpactComboSvg({
         )
       })}
       {pts.map((p) => (
-        <g key={p.label}>
+        <g key={p.key}>
           <rect
             x={(p.cx - barW / 2).toFixed(1)}
             y={p.barY.toFixed(1)}
@@ -105,7 +112,7 @@ function ImpactComboSvg({
               fontWeight={600}
               fill="#FFFFFF"
             >
-              {p.kg.toFixed(1)} kg
+              {p.kg.toFixed(2)} kg
             </text>
           )}
         </g>
@@ -119,7 +126,7 @@ function ImpactComboSvg({
         strokeLinecap="round"
       />
       {pts.map((p) => (
-        <g key={`dot-${p.label}`}>
+        <g key={`dot-${p.key}`}>
           <circle
             cx={p.cx.toFixed(1)}
             cy={p.lineY.toFixed(1)}
@@ -137,7 +144,7 @@ function ImpactComboSvg({
               fontWeight={600}
               fill="#0F172A"
             >
-              {p.co2.toFixed(1)} kg
+              {p.co2.toFixed(2)} kg
             </text>
           )}
         </g>
@@ -229,15 +236,27 @@ function OutcomeDonutSvg({
   )
 }
 
-export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void }) {
+const IMPACT_PERIODS: Extract<ReportPeriod, 'Yearly' | 'Monthly' | 'All-Time' | 'Custom'>[] = [
+  'Yearly',
+  'Monthly',
+  'All-Time',
+  'Custom',
+]
+
+export function EnvironmentalImpactPage({
+  go,
+}: {
+  go?: (page: string, payload?: AdminNavPayload) => void
+}) {
   const { data } = useWorkspace()
-  const nowYear = new Date(Date.now() + 8 * 3600_000).getUTCFullYear()
-  const nowMonth = new Date(Date.now() + 8 * 3600_000).getUTCMonth()
-  const [period, setPeriod] = useState<'Monthly' | 'Yearly' | 'Custom'>('Yearly')
+  const nowParts = getMytClockParts(Date.now())
+  const nowYear = nowParts.year
+  const nowMonth = nowParts.month
+  const [period, setPeriod] = useState<'Yearly' | 'Monthly' | 'All-Time' | 'Custom'>('Yearly')
   const [year, setYear] = useState(nowYear)
   const [month, setMonth] = useState(nowMonth)
   const [customStart, setCustomStart] = useState(`${nowYear}-01-01`)
-  const [customEnd, setCustomEnd] = useState(`${nowYear}-12-31`)
+  const [customEnd, setCustomEnd] = useState(nowParts.ymd)
   const [openMenu, setOpenMenu] = useState<'period' | 'year' | 'month' | null>(null)
   const barRef = useRef<HTMLElement>(null)
 
@@ -249,59 +268,83 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
     return () => document.removeEventListener('mousedown', close)
   }, [])
 
-  const summary = useMemo(
-    () =>
-      buildRealReport(
-        data.items,
+  const computed = useMemo(() => {
+    try {
+      const verified = resolveReportItems(data.items, data.batches)
+      const bounds = getReportDataBounds(verified)
+      const customError =
+        period === 'Custom' ? validateCustomDateRange(customStart, customEnd, bounds) : null
+      const summary = buildValidatedReportSummary(data.items, data.batches, {
         period,
         year,
         month,
         customStart,
         customEnd,
-        MONTH_SHORT,
-        data.batches,
-      ),
-    [data.items, data.batches, period, year, month, customStart, customEnd],
-  )
-
-  const { report, totalItems, totalKg, rangeText, periodLabel, bars } = summary
-  const materialTotal =
-    MATERIAL_META.reduce((acc, m) => acc + units(report.materials[m.key]), 0) / 100
-  const maxMaterial = Math.max(
-    ...MATERIAL_META.map((m) => report.materials[m.key]),
-    0.01,
-  )
-  const activeBatchIds = new Set(
-    summary.filteredItems
-      .filter((i) => i.status === 'RECYCLED' && i.batchId)
-      .map((i) => i.batchId!),
-  )
-  const confirmedBatchesCount = data.batches.filter((b) => {
-    if (b.status !== 'CONFIRMED') return false
-    if (activeBatchIds.has(b.id)) return true
-    if (summary.window && (b.itemSnapshots?.length ?? b.items.length) === 0) {
-      const ts = Date.parse(b.submittedAt || b.receipt.createdAt)
-      return Number.isFinite(ts) && ts >= summary.window.start && ts < summary.window.endExclusive
+      })
+      return { summary, bounds, customError, error: null as BatchSnapshotError | null }
+    } catch (err) {
+      return {
+        summary: null,
+        bounds: null,
+        customError: null,
+        error: err instanceof BatchSnapshotError ? err : new BatchSnapshotError('REPORT', String(err)),
+      }
     }
-    return false
-  }).length
-  const selectableYears = Array.from(
-    { length: Math.max(3, nowYear - 2023 + 1) },
-    (_, i) => nowYear - i,
-  )
-  const reusedPct = totalItems > 0 ? Math.round((report.REUSED.count / totalItems) * 100) : 0
-  const maxCategoryKg = Math.max(...categories.map((c) => report.categories[c].kg), 0.01)
-  const activeCategoryCount = categories.filter(
-    (c) => report.categories[c].count > 0 || report.categories[c].kg > 0,
-  ).length
-  const maxSizeKg = Math.max(...SIZE_META.map((s) => report.sizes[s.key].kg), 0.01)
-  const sizePalette: Record<(typeof SIZE_META)[number]['key'], { color: string; tint: string; border: string; name: string; dim: string }> = {
-    SMALL: { color: '#0F766E', tint: 'bg-teal-50/60', border: 'border-teal-200/80', name: 'Small', dim: '≤ 10 × 10 cm' },
-    MEDIUM: { color: '#214DDB', tint: 'bg-blue-50/60', border: 'border-blue-200/80', name: 'Medium', dim: '≤ 30 × 30 cm' },
-    LARGE: { color: '#C25206', tint: 'bg-orange-50/60', border: 'border-orange-200/80', name: 'Large', dim: '> 30 × 30 cm' },
+  }, [data.items, data.batches, period, year, month, customStart, customEnd])
+
+  const openReportsWithPeriod = (openPreview = false) => {
+    if (!go) return
+    go('Reports & Export', {
+      reportPeriod: {
+        period,
+        year,
+        month,
+        customStart,
+        customEnd,
+        openPreview,
+      },
+    })
   }
-  const hazardPct = totalItems > 0 ? (report.hazardousCount / totalItems) * 100 : 0
-  const recycledPct = totalItems > 0 ? 100 - reusedPct : 0
+
+  if (computed.error || !computed.summary || !computed.bounds) {
+    return (
+      <div className="max-w-[1156px] space-y-4">
+        <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
+          Environmental Impact
+        </h1>
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-[9px] p-4 flex items-start gap-3 text-[#991B1B]"
+        >
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-[13px]">
+            <div className="font-bold">Confirmed batch snapshot validation failed</div>
+            <p>{computed.error?.message ?? 'Unable to verify confirmed batch snapshots.'}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const { summary, bounds, customError } = computed
+  const { totalItems, totalKg, co2Kg, rangeText, periodLabel, trend } = summary
+  const maxMaterial = Math.max(...summary.materials.map((m) => m.kg), 0.01)
+  const selectableYears = Array.from(
+    { length: Math.max(1, bounds.maxYear - bounds.minYear + 1) },
+    (_, i) => bounds.maxYear - i,
+  )
+  const maxCategoryKg = Math.max(...summary.categories.map((c) => c.kg), 0.01)
+  const activeCategoryCount = summary.categories.filter((c) => c.count > 0 || c.kg > 0).length
+  const maxSizeKg = Math.max(...summary.sizes.map((s) => s.kg), 0.01)
+  const sizePalette: Record<
+    (typeof summary.sizes)[number]['key'],
+    { color: string; tint: string; border: string }
+  > = {
+    SMALL: { color: '#0F766E', tint: 'bg-teal-50/60', border: 'border-teal-200/80' },
+    MEDIUM: { color: '#214DDB', tint: 'bg-blue-50/60', border: 'border-blue-200/80' },
+    LARGE: { color: '#C25206', tint: 'bg-orange-50/60', border: 'border-orange-200/80' },
+  }
+  const hazardPct = totalItems > 0 ? (summary.hazardousCount / totalItems) * 100 : 0
 
   return (
     <div className="space-y-[16px] max-w-[1156px]">
@@ -316,13 +359,25 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
         </div>
         <div className="flex items-center gap-2">
           {go && (
-            <button
-              type="button"
-              onClick={() => go('Reports & Export')}
-              className="h-[34px] px-[12px] rounded-[6px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold transition whitespace-nowrap"
-            >
-              Open Reports &amp; PDF
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={Boolean(customError)}
+                onClick={() => openReportsWithPeriod(false)}
+                className="h-[34px] px-[12px] rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-50 text-[#0F172A] text-[13px] font-semibold transition whitespace-nowrap"
+              >
+                Open Reports &amp; PDF
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(customError)}
+                onClick={() => openReportsWithPeriod(true)}
+                className="h-[34px] px-[12px] rounded-[6px] bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-400 text-white text-[13px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                Preview A4 PDF
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -337,14 +392,14 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           <button
             type="button"
             onClick={() => setOpenMenu(openMenu === 'period' ? null : 'period')}
-            className="h-[32px] min-w-[98px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2"
+            className="h-[32px] min-w-[104px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2"
           >
             {period}
-            <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
           </button>
           {openMenu === 'period' && (
             <div className="absolute left-0 top-[calc(100%+6px)] w-[180px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[5px] z-30">
-              {(['Yearly', 'Monthly', 'Custom'] as const).map((p) => (
+              {IMPACT_PERIODS.map((p) => (
                 <button
                   key={p}
                   type="button"
@@ -359,7 +414,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                   }`}
                 >
                   <span>{p}</span>
-                  {period === p && <Check className="w-3.5 h-3.5" />}
+                  {period === p && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
                 </button>
               ))}
             </div>
@@ -374,7 +429,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               className="h-[32px] min-w-[84px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2 tabular-nums"
             >
               {year}
-              <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
             </button>
             {openMenu === 'year' && (
               <div className="absolute left-0 top-[calc(100%+6px)] w-[140px] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[5px] z-30">
@@ -393,7 +448,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                     }`}
                   >
                     <span>{y}</span>
-                    {year === y && <Check className="w-3.5 h-3.5" />}
+                    {year === y && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
                 ))}
               </div>
@@ -409,7 +464,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               className="h-[32px] min-w-[155px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center justify-between gap-2"
             >
               {MONTH_NAMES[month]} {year}
-              <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
             </button>
             {openMenu === 'month' && (
               <div className="absolute left-0 top-[calc(100%+6px)] w-[320px] max-w-[90vw] bg-white border border-[#DCE3EC] rounded-[9px] shadow-lg p-[6px] grid grid-cols-2 gap-[2px] z-30">
@@ -430,7 +485,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                     <span className="truncate">
                       {mName} {year}
                     </span>
-                    {month === idx && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    {month === idx && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                   </button>
                 ))}
               </div>
@@ -441,9 +496,10 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
         {period === 'Custom' ? (
           <div className="flex flex-wrap items-center gap-2">
             <label className="h-[32px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center gap-1.5 tabular-nums">
-              <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
+              <Calendar className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
               <input
                 type="date"
+                aria-label="Custom start date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
@@ -451,9 +507,10 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             </label>
             <span className="text-[#64748B] text-[12px]">→</span>
             <label className="h-[32px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center gap-1.5 tabular-nums">
-              <Calendar className="w-3.5 h-3.5 text-[#64748B]" />
+              <Calendar className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
               <input
                 type="date"
+                aria-label="Custom end date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
@@ -464,6 +521,13 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
         ) : (
           <span className="text-[13px] font-medium text-[#475569]">{rangeText}</span>
         )}
+
+        {customError && (
+          <div className="w-full mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[#B91C1C]">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{customError}</span>
+          </div>
+        )}
       </section>
 
       {/* Overview KPIs + Chart */}
@@ -471,7 +535,9 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-[17px] font-bold text-[#0F172A]">{periodLabel} · Live Totals</h2>
-            <p className="text-[13px] font-medium text-[#475569] mt-0.5">{rangeText}</p>
+            <p className="text-[13px] font-medium text-[#475569] mt-0.5">
+              {rangeText} · {summary.trendGranularityLabel}
+            </p>
           </div>
           <div className="flex items-center gap-4 text-[12px] font-medium text-[#0F172A]">
             <span className="inline-flex items-center gap-1.5">
@@ -498,7 +564,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           <div className="p-[14px_16px] space-y-1">
             <div className="text-[13px] font-medium text-[#475569]">Estimated CO₂ Saved</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {report.co2Kg.toFixed(2)} kg
+              {co2Kg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#475569]">
               1.39 kg CO₂ / kg
@@ -507,10 +573,11 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           <div className="p-[14px_16px] space-y-1">
             <div className="text-[13px] font-medium text-[#475569]">Confirmed Recycled</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
-              {report.RECYCLED.kg.toFixed(2)} kg
+              {summary.recycled.kg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#475569]">
-              {confirmedBatchesCount} confirmed batch{confirmedBatchesCount === 1 ? '' : 'es'}
+              {summary.recycled.confirmedBatchesCount} confirmed batch
+              {summary.recycled.confirmedBatchesCount === 1 ? '' : 'es'}
             </div>
           </div>
           <div className="p-[14px_16px] space-y-1">
@@ -519,14 +586,14 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               {totalItems}
             </div>
             <div className="text-[12px] font-medium text-[#B91C1C]">
-              {report.hazardousCount} hazardous item{report.hazardousCount === 1 ? '' : 's'}
+              {summary.hazardousCount} hazardous item{summary.hazardousCount === 1 ? '' : 's'}
             </div>
           </div>
         </div>
 
         <div className="overflow-x-auto pt-1">
           <div className="min-w-[540px] w-full">
-            <ImpactComboSvg bars={bars} showPointLabels={period !== 'Yearly'} />
+            <ImpactComboSvg bars={trend} showPointLabels={trend.length <= 7} />
           </div>
         </div>
       </section>
@@ -534,18 +601,21 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
       {/* Two Canonical Outcomes & 5 Materials */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px]">
         <section className="bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm p-[17px] space-y-4">
-          <h3 className="text-[16px] font-bold text-[#0F172A]">
-            5 Recyclable Materials ({periodLabel})
-          </h3>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-[16px] font-bold text-[#0F172A]">
+              5 Recyclable Materials ({periodLabel})
+            </h3>
+            <span className="text-[11.5px] font-medium text-[#475569] tabular-nums">
+              % of Recycled kg ({summary.recycled.kg.toFixed(2)} kg)
+            </span>
+          </div>
           <div className="space-y-4 pt-1">
-            {MATERIAL_META.map((m) => {
-              const val = report.materials[m.key]
-              const pct = materialTotal > 0 ? (val / materialTotal) * 100 : 0
-              const barW = val > 0 ? Math.max(4, (val / maxMaterial) * 100) : 0
+            {summary.materials.map((m) => {
+              const barW = m.kg > 0 ? Math.max(4, (m.kg / maxMaterial) * 100) : 0
               return (
                 <div
                   key={m.key}
-                  className="grid grid-cols-[76px_1fr_114px] items-center gap-3 text-[13px] font-medium"
+                  className="grid grid-cols-[76px_1fr_132px] items-center gap-3 text-[13px] font-medium"
                 >
                   <span className="text-[#0F172A]">{m.name}</span>
                   <div className="h-[13px] rounded-[7px] bg-[#EEF2F7] overflow-hidden">
@@ -555,7 +625,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                     />
                   </div>
                   <span className="text-[#475569] text-right tabular-nums whitespace-nowrap">
-                    {val.toFixed(2)} kg · {pct.toFixed(1)}%
+                    {m.kg.toFixed(2)} kg · {m.pctOfRecycled.toFixed(1)}%
                   </span>
                 </div>
               )
@@ -569,8 +639,8 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           </h3>
           <div className="flex flex-col sm:flex-row items-center gap-6 pt-1">
             <OutcomeDonutSvg
-              reusedCount={report.REUSED.count}
-              recycledCount={report.RECYCLED.count}
+              reusedCount={summary.reused.count}
+              recycledCount={summary.recycled.count}
             />
             <div className="flex-1 w-full space-y-3 text-[13px]">
               <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
@@ -580,19 +650,20 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                     REUSED
                   </span>
                   <span className="tabular-nums">
-                    {report.REUSED.count} · {report.REUSED.kg.toFixed(2)} kg ({reusedPct}%)
+                    {summary.reused.count} · {summary.reused.kg.toFixed(2)} kg (
+                    {summary.reused.pctOfItems.toFixed(1)}%)
                   </span>
                 </div>
                 <div className="pl-5 text-[12px] text-slate-600 flex justify-between tabular-nums">
                   <span>Direct Reuse</span>
                   <span>
-                    {report.REUSED.directReuse.count} · {report.REUSED.directReuse.kg.toFixed(2)} kg
+                    {summary.reused.directReuse.count} · {summary.reused.directReuse.kg.toFixed(2)} kg
                   </span>
                 </div>
                 <div className="pl-5 text-[12px] text-slate-600 flex justify-between tabular-nums">
-                  <span>Repaired to Reuse</span>
+                  <span>Repaired</span>
                   <span>
-                    {report.REUSED.repaired.count} · {report.REUSED.repaired.kg.toFixed(2)} kg
+                    {summary.reused.repaired.count} · {summary.reused.repaired.kg.toFixed(2)} kg
                   </span>
                 </div>
               </div>
@@ -603,7 +674,8 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                   RECYCLED
                 </span>
                 <span className="tabular-nums">
-                  {report.RECYCLED.count} · {report.RECYCLED.kg.toFixed(2)} kg ({recycledPct}%)
+                  {summary.recycled.count} · {summary.recycled.kg.toFixed(2)} kg (
+                  {summary.recycled.pctOfItems.toFixed(1)}%)
                 </span>
               </div>
             </div>
@@ -620,7 +692,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                 Breakdown by 9 Canonical Categories
               </h3>
               <p className="text-[12px] font-medium text-[#64748B] mt-0.5 tabular-nums">
-                {activeCategoryCount} of {categories.length} categories active in {periodLabel}
+                {activeCategoryCount} of {summary.categories.length} categories active in {periodLabel}
               </p>
             </div>
             <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#334155] tabular-nums">
@@ -628,7 +700,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             </span>
           </div>
 
-          <div className="px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_110px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_110px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+          <div className="px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
             <span>Category</span>
             <span className="hidden sm:block">Share</span>
             <span className="text-right">Items</span>
@@ -636,15 +708,13 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           </div>
 
           <div className="flex-1 divide-y divide-[#F1F5F9]">
-            {categories.map((c) => {
-              const row = report.categories[c]
+            {summary.categories.map((row) => {
               const hasData = row.count > 0 || row.kg > 0
-              const pct = totalKg > 0 ? (row.kg / totalKg) * 100 : 0
               const barW = row.kg > 0 ? Math.max(4, (row.kg / maxCategoryKg) * 100) : 0
               return (
                 <div
-                  key={c}
-                  className={`px-[17px] py-2.5 grid grid-cols-[minmax(120px,1.2fr)_54px_110px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_110px] items-center gap-3 text-[13px] transition-colors ${
+                  key={row.category}
+                  className={`px-[17px] py-2.5 grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[13px] transition-colors ${
                     hasData ? 'hover:bg-[#F8FAFC]' : 'text-[#94A3B8]'
                   }`}
                 >
@@ -658,7 +728,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                         hasData ? 'bg-[#214DDB]' : 'bg-[#CBD5E1]'
                       }`}
                     />
-                    <span className="truncate">{c}</span>
+                    <span className="truncate">{row.category}</span>
                   </span>
                   <div className="hidden sm:block h-[9px] rounded-[5px] bg-[#EEF2F7] overflow-hidden">
                     <div
@@ -677,8 +747,8 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                     <strong className={hasData ? 'text-[#0F172A]' : 'font-medium text-[#94A3B8]'}>
                       {row.kg.toFixed(2)} kg
                     </strong>
-                    <span className="text-[11.5px] text-[#64748B] ml-1.5 inline-block w-[38px] text-right">
-                      {pct.toFixed(0)}%
+                    <span className="text-[11.5px] text-[#64748B] ml-1.5 inline-block w-[42px] text-right">
+                      {row.pctOfTotalKg.toFixed(1)}%
                     </span>
                   </span>
                 </div>
@@ -690,7 +760,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
             <span className="font-semibold text-[#475569]">Total Finalized</span>
             <span className="font-bold text-[#0F172A]">
               {totalItems} item{totalItems === 1 ? '' : 's'} · {totalKg.toFixed(2)} kg (
-              {totalKg > 0 ? '100%' : '0%'})
+              {totalKg > 0 ? '100.0%' : '0.0%'})
             </span>
           </div>
         </section>
@@ -706,21 +776,19 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
           </div>
 
           <div className="flex-1 p-[17px] flex flex-col gap-4">
-            {/* Stacked proportion bar */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#64748B] tabular-nums">
                 <span>Mass Proportion</span>
                 <span>{totalKg.toFixed(2)} kg total</span>
               </div>
               <div className="h-[12px] rounded-[6px] bg-[#EEF2F7] overflow-hidden flex gap-px">
-                {SIZE_META.map((s) => {
-                  const pct = totalKg > 0 ? (report.sizes[s.key].kg / totalKg) * 100 : 0
-                  if (pct <= 0) return null
+                {summary.sizes.map((tier) => {
+                  if (tier.pctOfTotalKg <= 0) return null
                   return (
                     <div
-                      key={s.key}
-                      title={`${sizePalette[s.key].name}: ${pct.toFixed(1)}%`}
-                      style={{ width: `${pct}%`, background: sizePalette[s.key].color }}
+                      key={tier.key}
+                      title={`${tier.name}: ${tier.pctOfTotalKg.toFixed(1)}%`}
+                      style={{ width: `${tier.pctOfTotalKg}%`, background: sizePalette[tier.key].color }}
                       className="h-full transition-all first:rounded-l-[6px] last:rounded-r-[6px]"
                     />
                   )
@@ -728,30 +796,27 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               </div>
             </div>
 
-            {/* 3 Tier Cards matching Outcome cards above */}
             <div className="space-y-2.5 flex-1">
-              {SIZE_META.map((s) => {
-                const meta = sizePalette[s.key]
-                const tier = report.sizes[s.key]
+              {summary.sizes.map((tier) => {
+                const palette = sizePalette[tier.key]
                 const hasData = tier.count > 0 || tier.kg > 0
-                const pct = totalKg > 0 ? (tier.kg / totalKg) * 100 : 0
                 const barW = tier.kg > 0 ? Math.max(4, (tier.kg / maxSizeKg) * 100) : 0
                 return (
                   <div
-                    key={s.key}
+                    key={tier.key}
                     className={`rounded-lg border p-3 space-y-2 transition-colors ${
-                      hasData ? `${meta.border} ${meta.tint}` : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                      hasData ? `${palette.border} ${palette.tint}` : 'border-[#E2E8F0] bg-[#F8FAFC]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-[13px]">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-[10px] h-[10px] rounded-[2px] shrink-0"
-                          style={{ background: hasData ? meta.color : '#CBD5E1' }}
+                          style={{ background: hasData ? palette.color : '#CBD5E1' }}
                         />
-                        <span className="font-bold text-[#0F172A]">{meta.name}</span>
+                        <span className="font-bold text-[#0F172A]">{tier.name}</span>
                         <span className="px-1.5 py-0.5 rounded bg-white/80 border border-[#E2E8F0] text-[11px] font-medium text-[#64748B] whitespace-nowrap">
-                          {meta.dim}
+                          {tier.dimensions}
                         </span>
                       </div>
                       <span className="text-right tabular-nums whitespace-nowrap">
@@ -759,7 +824,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                           {tier.kg.toFixed(2)} kg
                         </strong>
                         <span className="text-[11.5px] text-[#64748B] ml-1.5">
-                          ({pct.toFixed(0)}%)
+                          ({tier.pctOfTotalKg.toFixed(1)}%)
                         </span>
                       </span>
                     </div>
@@ -767,7 +832,7 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
                       <div className="flex-1 h-[7px] rounded-full bg-white border border-[#E2E8F0]/80 overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all"
-                          style={{ width: `${barW}%`, background: meta.color }}
+                          style={{ width: `${barW}%`, background: palette.color }}
                         />
                       </div>
                       <span className="text-[11.5px] font-semibold text-[#475569] tabular-nums whitespace-nowrap w-[52px] text-right">
@@ -779,10 +844,9 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               })}
             </div>
 
-            {/* Hazardous Summary Card */}
             <div
               className={`rounded-lg border p-3.5 flex items-center justify-between gap-3 ${
-                report.hazardousCount > 0
+                summary.hazardousCount > 0
                   ? 'border-[#FECACA] bg-[#FEF2F2]'
                   : 'border-[#E2E8F0] bg-[#F8FAFC]'
               }`}
@@ -790,32 +854,32 @@ export function EnvironmentalImpactPage({ go }: { go?: (page: string) => void })
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                    report.hazardousCount > 0
+                    summary.hazardousCount > 0
                       ? 'bg-[#FEE2E2] text-[#B91C1C]'
                       : 'bg-white border border-[#E2E8F0] text-[#64748B]'
                   }`}
                 >
-                  <ShieldAlert className="w-4 h-4" />
+                  <ShieldAlert className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                   <div
                     className={`text-[13px] font-bold ${
-                      report.hazardousCount > 0 ? 'text-[#991B1B]' : 'text-[#0F172A]'
+                      summary.hazardousCount > 0 ? 'text-[#991B1B]' : 'text-[#0F172A]'
                     }`}
                   >
                     Hazardous Items Processed
                   </div>
                   <div className="text-[11.5px] text-[#64748B]">
-                    Fireproof containment · {hazardPct.toFixed(0)}% of finalized items
+                    Fireproof containment · {hazardPct.toFixed(1)}% of finalized items
                   </div>
                 </div>
               </div>
               <strong
                 className={`text-[22px] font-extrabold tabular-nums shrink-0 ${
-                  report.hazardousCount > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'
+                  summary.hazardousCount > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'
                 }`}
               >
-                {report.hazardousCount}
+                {summary.hazardousCount}
               </strong>
             </div>
           </div>

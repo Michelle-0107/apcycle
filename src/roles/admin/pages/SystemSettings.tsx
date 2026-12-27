@@ -508,7 +508,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
       <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card overflow-hidden">
         <div className="px-5 sm:px-6 py-4 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold text-[#0F172A]">
-            Authorized 3rd-Party Recyclers (REC-xxx)
+            Authorized 3rd-Party Recyclers
           </h2>
           <span className="text-[12px] text-[#64748B] tabular-nums">
             {draft.recyclers.filter((r) => r.isActive).length} active

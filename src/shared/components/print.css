@@ -1,9 +1,19 @@
 @layer components {
  @media print {
+   @page {
+     size: A4 portrait;
+     margin: 10mm 11mm 11mm 11mm;
+   }
    body:has(.apc-print-label) * {visibility:hidden}
    body:has(.apc-print-label) .apc-print-label {visibility:visible;position:fixed;inset:0 auto auto 0}
    dialog:has(.apc-print-label)::backdrop {background:transparent}
-   body:has(.apc-print-report) {background:#fff !important;margin:0 !important;padding:0 !important}
+   body:has(.apc-print-report) {
+     background:#fff !important;
+     margin:0 !important;
+     padding:0 !important;
+     -webkit-print-color-adjust:exact;
+     print-color-adjust:exact;
+   }
    body:has(.apc-print-report) > *:not(.apc-print-report-backdrop) {display:none !important}
    body:has(.apc-print-report) .apc-print-report-backdrop {
      position:static !important;
@@ -12,6 +22,7 @@
      overflow:visible !important;
      background:#fff !important;
      padding:0 !important;
+     height:auto !important;
    }
    body:has(.apc-print-report) .apc-print-report-toolbar {display:none !important}
    body:has(.apc-print-report) .apc-print-report-scroll {
@@ -19,6 +30,7 @@
      overflow:visible !important;
      padding:0 !important;
      background:#fff !important;
+     height:auto !important;
    }
    body:has(.apc-print-report) .apc-print-report {
      max-width:none !important;
@@ -27,8 +39,33 @@
      border:none !important;
      border-radius:0 !important;
      box-shadow:none !important;
-     padding:20px 28px !important;
+     padding:0 !important;
      background:#fff !important;
+   }
+   body:has(.apc-print-report) .apc-print-section {
+     break-inside:avoid;
+     page-break-inside:avoid;
+   }
+   body:has(.apc-print-report) .apc-print-footer {
+     break-before:avoid;
+     page-break-before:avoid;
+     break-inside:avoid;
+     page-break-inside:avoid;
+   }
+   body:has(.apc-print-report) .apc-print-report table {
+     min-width:0 !important;
+     width:100% !important;
+   }
+   body:has(.apc-print-report) .apc-print-report th,
+   body:has(.apc-print-report) .apc-print-report td {
+     height:auto !important;
+   }
+   body:has(.apc-print-report) thead {
+     display:table-header-group;
+   }
+   body:has(.apc-print-report) tr {
+     break-inside:avoid;
+     page-break-inside:avoid;
    }
    main section {break-inside:avoid}
  }

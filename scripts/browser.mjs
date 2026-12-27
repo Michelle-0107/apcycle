@@ -62,7 +62,7 @@ try {
     })
   monitor(context)
   const page = await context.newPage()
-  const { emptySeed, REAL_DB_KEY, dbKey } = await server.ssrLoadModule('/src/data/mockDb.ts')
+  const { seed, emptySeed, REAL_DB_KEY, dbKey } = await server.ssrLoadModule('/src/data/mockDb.ts')
   const monday = Date.parse('2026-12-21T00:00:00+08:00')
   const db = emptySeed(monday)
   const slot = db.slots[0]
@@ -445,6 +445,8 @@ try {
           url: server.resolvedUrls.local[0],
           key: REAL_DB_KEY,
           dbKey,
+          seed,
+          newTimezoneContext: (timezoneId) => browser.newContext({ viewport: desktop, timezoneId }),
         })
         console.log('PASS', check.name)
       } catch (e) {
@@ -847,110 +849,191 @@ async function reportExport(ctx, { finalDb, start }, config) {
   console.log('NEW-05 disposedAt:', finalized[0].disposedAt, kg, co2, weights)
 
   const formats = new Set()
-  async function inspectExports() {
-    const controls = await tab.locator('button,a,[role=button],[role=menuitem],option,[download]')
-      .evaluateAll((nodes) => nodes.map((el) => [
-        el.textContent, ...['title', 'aria-label', 'download', 'href'].map((k) => el.getAttribute(k)),
-      ].join(' ').trim()))
+  async function inspectExports(targetTab = tab) {
+    const controls = await targetTab
+      .locator('button,a,[role=button],[role=menuitem],option,[download]')
+      .evaluateAll((nodes) =>
+        nodes.map((el) =>
+          [
+            el.textContent,
+            ...['title', 'aria-label', 'download', 'href'].map((k) => el.getAttribute(k)),
+          ]
+            .join(' ')
+            .trim(),
+        ),
+      )
     for (const control of controls) {
       if (/\b(csv|html?|png|xlsx?)\b/i.test(control)) formats.add(control)
     }
   }
-  await menu(tab, 'Reports & Export')
+
+  // Transfer selected Yearly (2026) period from Environmental Impact to Reports & Export
+  await action(tab, 'Open Reports & PDF')
+  await tab.getByText('Yearly (2026) · Live Summary').waitFor()
   await inspectExports()
-  await action(tab, 'Monthly')
-  await action(tab, 'Yearly')
-  await inspectExports()
-  const period = await tab.getByText('Date Range (MYT)', { exact: true })
-    .locator('../..').innerText()
-  check(/2026-01-01\s*→\s*2026-12-31/.test(period) && !/18 Dec|2026-12-18/.test(period),
-    'Yearly selector: ' + period)
-  await action(tab, 'Generate PDF Export')
-  const row = tab.getByRole('row').filter({ hasText: 'Yearly (2026)' })
-  await row.getByRole('button', { name: 'View Charts' }).click()
-  const drawer = tab.getByRole('dialog')
-  await drawer.getByText('Metals', { exact: true }).waitFor()
-  const charts = await drawer.innerText()
-  await inspectExports()
-  await action(tab, 'Preview A4')
+  const period = await tab.getByText('Date Range (MYT)', { exact: true }).locator('../..').innerText()
+  check(
+    /2026-01-01\s*→\s*2026-12-31/.test(period) && !/18 Dec|2026-12-18/.test(period),
+    'Yearly selector: ' + period,
+  )
+  const pageText = await tab.locator('main').innerText()
+  check(!/State Catalog|EXP-2026-064|412\.5/.test(pageText), 'ReportsPage leaked prototype catalog or fake history')
+
+  await action(tab, 'Preview A4 PDF')
   await tab.getByRole('heading', { name: 'Sustainability Export' }).waitFor()
   await inspectExports()
   console.log('NEW-05 non-PDF controls:', [...formats])
   check(![...formats].some((s) => /\bcsv\b/i.test(s)), 'ReportsPage exposes CSV')
   check(!formats.size, 'PDF-only violation: ' + [...formats].join(', '))
-  // The print stylesheet hides the toolbar. Click on screen, then capture the sheet
-  // under print media only if the button actually invoked window.print().
-  await tab.evaluate(() => {
-    window.print = () => {
-      window.matchMedia('print').addEventListener('change', () => {
-        const title = [...document.querySelectorAll('h2')].find(
-          (el) => el.textContent === 'Sustainability Export',
-        )
-        document.documentElement.dataset.printed = title.parentElement.parentElement.innerText
-      }, { once: true })
-    }
-  })
-  await action(tab, 'Print PDF')
-  await tab.emulateMedia({ media: 'print' })
-  await tab.waitForFunction(() => document.documentElement.dataset.printed !== undefined)
-  const printed = await tab.evaluate(() => document.documentElement.dataset.printed)
-  assert.ok(printed, 'Print control did not invoke window.print')
-  const text = printed.replace(/\s+/g, ' ')
-  const pdf = await tab.pdf({ format: 'A4', printBackground: true })
-  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
-  console.log('NEW-05 print:', text.slice(0, 550))
-  // Preserve the original one-decimal check alongside the exact raw KPI checks below.
-  const oneDecimal = text.replace(/CO₂e saved (\d+\.\d+) kg/g,
-    (_, value) => 'CO₂e saved ' + Number(value).toFixed(1) + ' kg')
-  const missing = [
-    '01 Jan 2026 – 31 Dec 2026',
-    'Total diverted 1.0 kg',
-    'CO₂e saved 1.4 kg',
-    'Total items 1',
-    'Recycled 1 items',
-    ...materials.map((label) => label + ' 0.2 kg'),
-  ].filter((v) => !oneDecimal.includes(v))
-  // Chromium paints each row in order. Keep that order instead of grouping table columns.
+
+  // Helper to run print + extract per-page PDF text via pdfplumber
   const { execFileSync } = await import('node:child_process')
-  const extracted = execFileSync(process.env.PYTHON || 'python', ['-c', [
-    'import sys, io, pdfplumber',
-    'with pdfplumber.open(io.BytesIO(sys.stdin.buffer.read())) as pdf:',
-    '    for page in pdf.pages:',
-    '        sys.stdout.buffer.write("".join(c["text"] for c in page.chars).encode("utf-8"))',
-  ].join('\n')], { input: pdf, encoding: 'utf8' })
-  console.log('NEW-05 PDF:', extracted.replace(/\s+/g, ' ').slice(0, 1300))
-  console.log('NEW-05 charts:', charts.replace(/\s+/g, ' ').slice(0, 700))
-  const sheet = extracted.split(/Sustainability\s*Export/i)
-  const pdfText = extracted.normalize('NFKC').replace(/\s+/g, '')
-  check(!/Reports&Export|StateCatalog|GenerateNewExport|ExportHistory|ViewCharts|PrintableReport|PrintPDF|HTML|PNG|CSV/i.test(pdfText),
-    'PDF contains background page or toolbar text')
+  async function printAndExtractPdf(targetTab) {
+    await targetTab.evaluate(() => {
+      delete document.documentElement.dataset.printed
+      window.print = () => {
+        window.matchMedia('print').addEventListener(
+          'change',
+          () => {
+            const sheetEl = document.querySelector('.apc-print-report')
+            document.documentElement.dataset.printed = sheetEl ? sheetEl.innerText : ''
+          },
+          { once: true },
+        )
+      }
+    })
+    await action(targetTab, 'Print PDF')
+    await targetTab.emulateMedia({ media: 'print' })
+    await targetTab.waitForFunction(() => document.documentElement.dataset.printed !== undefined)
+    const printed = await targetTab.evaluate(() => document.documentElement.dataset.printed)
+    assert.ok(printed, 'Print control did not invoke window.print')
+    const pdf = await targetTab.pdf({ format: 'A4', printBackground: true })
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+    const rawJson = execFileSync(
+      process.env.PYTHON || 'python',
+      [
+        '-c',
+        [
+          'import sys, io, json, pdfplumber',
+          'with pdfplumber.open(io.BytesIO(sys.stdin.buffer.read())) as pdf:',
+          '    pages = ["".join(c["text"] for c in p.chars) for p in pdf.pages]',
+          '    sys.stdout.buffer.write(json.dumps(pages).encode("utf-8"))',
+        ].join('\n'),
+      ],
+      { input: pdf, encoding: 'utf8' },
+    )
+    const pages = JSON.parse(rawJson)
+    return { printed, pages, extracted: pages.join('\n') }
+  }
+
+  const singleRun = await printAndExtractPdf(tab)
+  const text = singleRun.printed.replace(/\s+/g, ' ')
+  console.log('NEW-05 print (1-item):', text.slice(0, 550))
+  console.log('NEW-05 PDF pages (1-item):', singleRun.pages.length)
+  check(singleRun.pages.length === 1, '1-item A4 PDF must fit cleanly on 1 page, got ' + singleRun.pages.length)
+  check(!/\b1\s*\/\s*1\b/.test(singleRun.extracted), 'PDF must not contain hardcoded 1 / 1 counter')
+  const sheet = singleRun.extracted.split(/Sustainability\s*Export/i)
+  const pdfText = singleRun.extracted.normalize('NFKC').replace(/\s+/g, '')
+  check(
+    !/Reports&Export|StateCatalog|GenerateNewExport|ExportHistory|PrintableA4Preview|PrintPDF|HTML|PNG|CSV/i.test(
+      pdfText,
+    ),
+    'PDF contains background page or toolbar text',
+  )
   check(sheet.length === 2, 'PDF must contain exactly one Sustainability Export')
-  check(!/18\s*Dec|2026-12-18/i.test(extracted), 'PDF contains stale December cutoff')
-  for (const [source, content] of [['charts', charts], ['print', text], ['PDF', sheet[1] ?? '']]) {
+  check(!/18\s*Dec|2026-12-18/i.test(singleRun.extracted), 'PDF contains stale December cutoff')
+
+  for (const [source, content] of [
+    ['print', text],
+    ['PDF', sheet[1] ?? ''],
+  ]) {
     const s = content.normalize('NFKC').replace(/\s+/g, '')
     const expect = (condition, label) => check(condition, source + ': ' + label)
     expect(s.includes('01Jan2026–31Dec2026') && !s.includes('18Dec'), 'MYT range')
-    if (source !== 'charts') expect(s.includes('(MYT)'), 'MYT label')
-    const metric = (pattern, expected, label) => {
-      const match = s.match(pattern)
-      expect(match && Number(match[1]) === expected,
-        label + ' expected ' + expected + ', got ' + (match?.[1] ?? 'missing'))
+    expect(s.includes('(MYT)'), 'MYT label')
+    expect(s.includes('TotalDiverted1.00kg'), '2-decimal total diverted 1.00 kg')
+    expect(s.includes('CO2eSaved1.39kgCO2'), '2-decimal CO2e 1.39 kg CO2')
+    expect(s.includes('FinalizedItems1'), 'finalized items 1')
+    expect(s.includes('HazardousItems0'), 'hazardous items 0')
+    expect(s.includes('REUSED0·0.00kg'), 'REUSED 0 · 0.00 kg')
+    expect(s.includes('RECYCLED1·1.00kg'), 'RECYCLED 1 · 1.00 kg')
+    expect(s.includes('%ofRecycledkg(1.00kg)'), 'Recycled kg denominator label')
+    for (const name of materials) {
+      expect(s.includes(name + '0.20kg20.0%'), name + ' 0.20 kg 20.0%')
     }
-    metric(/Recycled(\d+)items/, finalized.length, 'recycled count')
-    metric(/Reused(\d+)items/, 0, 'reused count')
-    metric(source === 'charts' ? /Distribution(\d+)Items/ : /Totalitems(\d+)/,
-      finalized.length, 'total count')
-    metric(/([\d.]+)kgdiverted/, kg, 'weight')
-    metric(/kgdiverted·([\d.]+)kgCO2esaved/, co2, 'CO2 trend')
-    if (source !== 'charts') {
-      metric(/Totaldiverted([\d.]+)kg/, kg, 'total weight')
-      metric(/CO2esaved([\d.]+)kg/, co2, 'CO2 KPI')
-    }
-    materials.forEach((name, i) => metric(new RegExp(name + '([0-9.]+)kg'), weights[i], name))
   }
+
+  // Full-seed 2026 Section 4 PDF Acceptance Oracle in non-MYT timezone (America/New_York)
+  const oracleClock = Date.parse('2026-12-26T12:00:00+08:00')
+  const oracleDb = config.seed(oracleClock)
+  const nyCtx = await config.newTimezoneContext('America/New_York')
+  try {
+    const nyTab = await openTab(nyCtx, config, oracleDb, 'A01', oracleClock)
+    await menu(nyTab, 'Reports & Export')
+    await nyTab.getByText('Yearly (2026) · Live Summary').waitFor()
+    await action(nyTab, 'Preview A4 PDF')
+    await nyTab.getByRole('heading', { name: 'Sustainability Export' }).waitFor()
+    const oracleRun = await printAndExtractPdf(nyTab)
+    console.log('NEW-05 Oracle PDF pages (America/New_York):', oracleRun.pages.length)
+    console.log('NEW-05 Oracle PDF text:', oracleRun.extracted.replace(/\s+/g, ' ').slice(0, 1400))
+    check(
+      oracleRun.pages.length === 1,
+      'Oracle full-seed 2026 A4 PDF must fit cleanly on 1 page without orphan footer, got ' +
+        oracleRun.pages.length,
+    )
+    const os = oracleRun.extracted.normalize('NFKC').replace(/\s+/g, '')
+    const expectOracle = (cond, label) => check(cond, 'Oracle PDF: ' + label)
+    expectOracle(os.includes('26Dec2026,12:00MYT'), 'strict MYT timestamp (12:00 MYT in America/New_York)')
+    expectOracle(!os.includes('23:00'), 'no local NY hour leak (23:00)')
+    expectOracle(!/\b1\s*\/\s*1\b/.test(oracleRun.extracted), 'no hardcoded 1 / 1 page counter')
+    expectOracle(os.includes('TotalDiverted30.66kg') && !os.includes('30.7kg'), '30.66 kg exact 2 decimals')
+    expectOracle(os.includes('CO2eSaved42.62kgCO2'), '42.62 kg CO2')
+    expectOracle(os.includes('FinalizedItems9'), '9 finalized items')
+    expectOracle(os.includes('HazardousItems1'), '1 hazardous item')
+    expectOracle(os.includes('REUSED5·5.66kg'), 'REUSED 5 · 5.66 kg')
+    expectOracle(os.includes('DirectReuse2·1.31kg'), 'Direct Reuse 2 · 1.31 kg')
+    expectOracle(os.includes('Repaired3·4.35kg'), 'Repaired 3 · 4.35 kg')
+    expectOracle(os.includes('RECYCLED4·25.00kg'), 'RECYCLED 4 · 25.00 kg (RB-005 excluded)')
+    expectOracle(os.includes('%ofRecycledkg(25.00kg)'), '% of Recycled kg denominator')
+    for (const [m, w, pct] of [
+      ['Metals', '13.10', '52.4%'],
+      ['Plastics', '4.10', '16.4%'],
+      ['PCB', '3.00', '12.0%'],
+      ['Batteries', '3.10', '12.4%'],
+      ['Other', '1.70', '6.8%'],
+    ]) {
+      expectOracle(os.includes(`${m}${w}kg${pct}`), `${m} ${w} kg ${pct}`)
+    }
+    for (const [cat, cnt, w] of [
+      ['Laptop', '3', '4.35'],
+      ['Phone/Tablet', '1', '0.46'],
+      ['Battery/Powerbank', '1', '5.60'],
+      ['Charger/Cable', '0', '0.00'],
+      ['Audio/Accessory', '0', '0.00'],
+      ['Peripheral', '1', '0.85'],
+      ['Monitor', '1', '4.20'],
+      ['Desktop', '2', '15.20'],
+      ['E-Waste/Metal', '0', '0.00'],
+    ]) {
+      expectOracle(os.includes(`${cat}${cnt}${w}kg`), `Category ${cat} ${cnt} / ${w} kg`)
+    }
+    for (const [sz, cnt, w] of [
+      ['Small≤10×10cm', '0', '0.00'],
+      ['Medium≤30×30cm', '2', '1.31'],
+      ['Large>30×30cm', '7', '29.35'],
+    ]) {
+      expectOracle(os.includes(`${sz}${cnt}${w}kg`), `Size ${sz} ${cnt} / ${w} kg`)
+    }
+    for (const mon of ['Jan2026', 'Jun2026', 'Jul2026', 'Nov2026', 'Dec2026']) {
+      expectOracle(os.includes(mon), `Yearly trend includes ${mon} (no 6-item truncation)`)
+    }
+    await nyTab.close()
+  } finally {
+    await nyCtx.close()
+  }
+
   console.log('NEW-05 discrepancies:', failures)
-  assert.deepEqual(missing, [], 'Print disagrees with yearly screen/CSV (print uses one decimal)')
-  assert.deepEqual(failures, [], 'ReportsPage PDF-only parity')
+  assert.deepEqual(failures, [], 'ReportsPage PDF-only & Oracle parity')
 }
 
 async function historicalReceipt(ctx, { finalDb, batch, start }, config) {

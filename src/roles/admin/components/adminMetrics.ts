@@ -6,8 +6,8 @@ export const CO2_FACTOR = 1.39
 
 export const MATERIAL_META = [
   { key: 'metalsKg', name: 'Metals', color: '#214DDB' },
-  { key: 'pcbKg', name: 'PCB', color: '#C25206' },
   { key: 'plasticsKg', name: 'Plastics', color: '#0F766E' },
+  { key: 'pcbKg', name: 'PCB', color: '#C25206' },
   { key: 'batteriesKg', name: 'Batteries', color: '#6D28D9' },
   { key: 'otherKg', name: 'Other', color: '#64748B' },
 ] as const

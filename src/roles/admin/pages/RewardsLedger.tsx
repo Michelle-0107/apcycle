@@ -155,7 +155,7 @@ export function RewardsLedger({
           [
             ['catalog', 'Digital Voucher Catalog'],
             ['ledger', 'Points Ledger'],
-            ['payouts', `Staff Payouts (${data.payouts.length})`],
+            ['payouts', `Staff Payouts`],
           ] as const
         ).map(([k, lbl]) => (
           <button
@@ -294,7 +294,7 @@ export function RewardsLedger({
         <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <span className="text-[13px] font-bold text-[#0F172A]">
-              Disbursed Staff Payouts (PAY-xxxx · Read-Only)
+              Disbursed Staff Payouts
             </span>
             <div className="relative w-full sm:w-[220px]">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />

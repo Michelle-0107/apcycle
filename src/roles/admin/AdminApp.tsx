@@ -55,7 +55,7 @@ export function AdminApp() {
     [
       'Reports & Export',
       FileText,
-      <ReportsPage />,
+      <ReportsPage initialSelection={navPayload?.reportPeriod} />,
       'Printable A4 sustainability reports',
     ],
     [

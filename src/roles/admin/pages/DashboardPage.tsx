@@ -3,6 +3,7 @@ import { AlertTriangle, Box, Calendar, Package, ShieldAlert, UserX } from 'lucid
 import { useStaffWorkspace } from '@/state/AppContext'
 import { iso, monday, units } from '@/lib/format'
 import { computeDashboardMetrics, formatSlotWindow } from '../components/adminMetrics'
+import type { ReportPeriodSelection } from '../components/reportUtils'
 
 export interface AdminNavPayload {
   opsTab?: 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
@@ -13,6 +14,7 @@ export interface AdminNavPayload {
   ledgerRole?: 'ALL' | 'CAMPUS_USER' | 'STAFF'
   ledgerUserId?: string
   ledgerSearch?: string
+  reportPeriod?: ReportPeriodSelection
 }
 
 function Sparkline({ color, points }: { color: string; points: number[] }) {
