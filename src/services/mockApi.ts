@@ -1,6 +1,6 @@
 import { projectAccount, projectGuestTicket, sanitizeDashboardDto } from './projection'
 import { publishMockInvalidation } from './realtimeBus'
-import { httpApi } from './httpApi'
+import { httpApi, validateNotificationRead } from './httpApi'
 import {
   expiry,
   batchTotals,
@@ -1225,9 +1225,10 @@ function service(db: Database, now: number) {
           code: col && live()?.collectorId === actor ? boothCode() : '',
         })
       },
-      read() {
+      read(input) {
+        validateNotificationRead(input)
         db.notifications.forEach((n) => {
-          if (n.userId === actor) n.read = true
+          if (n.userId === actor && (input?.id === undefined || n.id === input.id)) n.read = true
         })
       },
     },

@@ -40,7 +40,7 @@ function errorsFor(group, method) {
     'guest.ticket': '403, 502',
     'guest.join': '409, 422, 502',
     'guest.leave': '409',
-    'shared.read': '403',
+    'shared.read': '403, 422',
     'shared.dashboard': '403, 409, 502',
     'shared.uploadEvidence': '403, 409, 422, 502',
     'admin.listReportExports': '403',
@@ -157,6 +157,8 @@ for (const group of methods) {
 lines.push(
   '',
   '## Persistence and concurrency',
+  '',
+  'shared.read accepts an optional JSON body. No body or {} marks all notifications for the active session recipient as read. With { id }, update only that recipient’s matching notification. Already-read, unknown and other recipients’ IDs succeed without changes. Reject malformed bodies, unexpected fields and blank or non-string IDs with 422. Never fall back to marking all on invalid input.',
   '',
   'admin.updateProfile accepts only id, name and expectedName. Active admins may change their own name or any ACTIVE or SUSPENDED account name. Reject unexpected fields, control characters and names outside 1–100 Unicode code points after trimming (422). Reject ineligible targets (409). If the name already matches, succeed without logging. Otherwise compare expectedName exactly with the stored name (409 on conflict), update only name and record ADMIN_PROFILE_UPDATED with the session actor, target ID and old and new names atomically.',
   '',

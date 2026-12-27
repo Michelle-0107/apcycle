@@ -1,5 +1,4 @@
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
-import type { AppNotification } from '@/types'
 import { notificationTarget } from '@/lib/notificationTarget'
 import { useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
@@ -12,12 +11,10 @@ import { Pill } from '@/shared/components/Pill'
 export function NotificationsPage({go}: {go: (page: string) => void}) {
   const { data, run, unread, pending } = useWorkspace()
   const [filter, setFilter] = useState<'All' | 'Unread'>('All')
-  const [selected, setSelected] = useState<AppNotification | null>(
-    null,
-  )
-
-  const target = selected && notificationTarget(data.me.role, selected)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const notifications = data.notifications.filter((n) => !isQueueNotification(n))
+  const selected = notifications.find(n => n.id === selectedId)
+  const target = selected && notificationTarget(data.me.role, selected)
   const list = notifications.filter((n) => filter === 'All' || !n.read)
   const todayKey = midnight(useAuthoritativeNow())
 
@@ -75,18 +72,23 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
                 {label}
               </h2>
               <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 shadow-[0_1px_3px_rgba(15,30,54,0.04)]">
-                {group.map((n, i) => {
+                {group.map((n) => {
                   return (
                     <button
-                      key={`${n.at}-${i}`}
+                      key={n.id}
                       type="button"
-                      onClick={() => setSelected(n)}
+                      disabled={pending && !n.read}
+                      onClick={() => {
+                        setSelectedId(n.id)
+                        if (!n.read && data.me.status === 'ACTIVE') void run(() => api.shared.read({ id: n.id }), '')
+                      }}
                       className={`w-full text-left flex gap-3 px-4 py-3.5 hover:bg-slate-50/75 transition-colors ${
                         !n.read ? 'border-l-[3px] border-l-[#1D4ED8] bg-blue-50/30' : ''
                       }`}
                     >
                       <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-50 text-[#1D4ED8] flex items-center justify-center mt-0.5">
                         <Bell className="w-4 h-4" />
+                        {!n.read && <span className="sr-only">Unread</span>}
                       </div>
                       <div className="grow min-w-0">
                         <div className="flex flex-wrap justify-between gap-2">
@@ -121,11 +123,11 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
           title={selected.title}
           subtitle={`${myt(selected.at)} MYT`}
           headerBadge={<Pill tone={selected.read ? 'slate' : 'blue'}>{selected.read ? 'Read' : 'New'}</Pill>}
-          onRequestClose={() => setSelected(null)}
+          onRequestClose={() => setSelectedId(null)}
           footer={
             <button
               type="button"
-              onClick={() => setSelected(null)}
+              onClick={() => setSelectedId(null)}
               className="w-full h-10 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-[13.5px] text-[#334155]"
             >
               Close

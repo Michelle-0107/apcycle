@@ -86,7 +86,7 @@ export interface ApcycleApi {
   shared: {
     uploadEvidence(file: Blob): Promise<Evidence>
     dashboard(): Promise<Dashboard>
-    read(): Promise<void>
+    read(input?: { id?: string }): Promise<void>
   }
   campus: {
     leaveQueue(input: { id: string }): Promise<void>

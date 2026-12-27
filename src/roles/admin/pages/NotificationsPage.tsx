@@ -23,7 +23,7 @@ type NotifCategory =
   | 'Accounts & Rewards'
 
 interface DecoratedNotif {
-  idx: number
+  id: string
   title: string
   message: string
   at: string
@@ -66,11 +66,11 @@ export function NotificationsPage({
 
   const decorated: DecoratedNotif[] = data.notifications
     .filter((n) => !isQueueNotification(n))
-    .map((n, idx) => {
+    .map((n) => {
       const route = resolveAdminNotificationRoute(n)
 
       return {
-        idx,
+        id: n.id,
         title: n.title,
         message: n.message,
         at: n.at,
@@ -225,16 +225,22 @@ export function NotificationsPage({
         ) : (
           pageRows.map((n) => (
             <button
-              key={n.idx}
+              key={n.id}
               type="button"
-              onClick={() => setDetail(n)}
+              disabled={pending && n.unread}
+              onClick={() => {
+                setDetail(n)
+                if (n.unread) void run(() => api.shared.read({ id: n.id }), '')
+              }}
               className="w-full text-left px-[20px] py-[16px] flex items-center gap-[14px] hover:bg-[#F8FAFC] transition"
             >
               <span
                 className={`w-[8px] h-[8px] rounded-full shrink-0 ${
                   n.unread ? 'bg-[#1D4ED8]' : 'bg-transparent'
                 }`}
-              />
+              >
+                {n.unread && <span className="sr-only">Unread</span>}
+              </span>
               {iconBox(n)}
               <div className="flex-1 min-w-0 flex flex-wrap items-center gap-[10px]">
                 <span

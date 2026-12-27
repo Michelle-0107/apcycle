@@ -1,7 +1,7 @@
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
+import { Calendar, ChevronDown, Lock, Search, Unlock } from 'lucide-react'
 import { api } from '@/services'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
@@ -9,8 +9,23 @@ import type { Slot } from '@/types'
 import { AdminBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
-import { formatSlotWindow, formatWeekRange } from '../components/adminMetrics'
+import { formatSlotWindow } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
+
+function weekLabel(week: string, current: number) {
+  const start = Date.parse(week)
+  const end = start + 6 * day
+  const offset = (start - current) / (7 * day)
+  const relative = offset === -1 ? 'Last Week' : offset === 0 ? 'This Week' : offset === 1 ? 'Next Week' : ''
+  const format = (date: number, year: boolean) => new Date(date).toLocaleDateString('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    day: 'numeric',
+    month: 'short',
+    year: year ? 'numeric' : undefined,
+  })
+  const crossesYear = new Date(start + 8 * hour).getUTCFullYear() !== new Date(end + 8 * hour).getUTCFullYear()
+  return `${relative ? relative + ' · ' : ''}${format(start, crossesYear)}–${format(end, crossesYear || !relative)}`
+}
 
 type DrawerState =
   | { kind: 'view-slot'; slot: Slot }
@@ -90,11 +105,10 @@ export function Schedule({
     openSlotDrawer(target)
   }, [initialSlotId, data.slots, weeks, openSlotDrawer])
 
-  const current = iso(monday(now))
+  const current = monday(now)
   const activeWeek = selectedWeek && weeks.includes(selectedWeek)
     ? selectedWeek
-    : weeks.find(w => w >= current) ?? weeks.at(-1)
-  const weekIdx = activeWeek ? weeks.indexOf(activeWeek) : -1
+    : weeks.find(w => Date.parse(w) >= current) ?? weeks.at(-1)
   const weekSlots = data.slots.filter((s) => activeWeek && Date.parse(s.week) === Date.parse(activeWeek))
   const locked = activeWeek ? now >= Date.parse(activeWeek) - day : false
 
@@ -172,34 +186,26 @@ export function Schedule({
               Open Pre-Lock Window
             </span>
           )}
-          <div className="inline-flex items-center h-[42px] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
-            <button
-              type="button"
-              disabled={weekIdx <= 0}
-              onClick={() => setSelectedWeek(weeks[weekIdx - 1])}
-              aria-label="Previous week"
-              className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="px-3 text-[13px] font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
-              {activeWeek ? formatWeekRange(activeWeek) : '—'}
-            </span>
-            <button
-              type="button"
-              disabled={weekIdx >= weeks.length - 1}
-              onClick={() => setSelectedWeek(weeks[weekIdx + 1])}
-              aria-label="Next week"
-              className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Segmented Filter Tabs & Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="relative max-w-full">
+              <Calendar className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                aria-label="Select week"
+                value={activeWeek ?? ''}
+                disabled={!weeks.length}
+                onChange={(e) => setSelectedWeek(e.target.value)}
+                className="appearance-none h-9 pl-8 pr-8 rounded-lg border border-slate-200/90 bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8] max-w-full"
+              >
+                {!weeks.length && <option value="">No weeks available</option>}
+                {weeks.map(week => <option key={week} value={week}>{weekLabel(week, current)}</option>)}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
         <div
           role="tablist"
           aria-label="Filter schedule slots by status"
@@ -222,7 +228,7 @@ export function Schedule({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(k)}
-                className={`px-4 py-2 rounded-[7px] text-[13px] font-semibold transition inline-flex items-center gap-2 whitespace-nowrap ${
+                className={`px-2 py-1.5 rounded-[7px] text-[12px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap ${
                   active
                     ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
                     : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
@@ -240,7 +246,8 @@ export function Schedule({
             )
           })}
         </div>
-        <div className="relative w-full sm:w-[228px] shrink-0">
+          </div>
+        <div className="relative w-full sm:w-[200px] shrink-0 sm:ml-auto">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
           <input
             type="text"
@@ -250,10 +257,7 @@ export function Schedule({
             className="w-full h-[38px] pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
           />
         </div>
-      </div>
-
-      {/* Table */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

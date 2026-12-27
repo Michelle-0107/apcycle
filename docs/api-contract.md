@@ -24,7 +24,7 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `guest.leave` | POST | `/api/v3/guest/leave` | Guest browser | — | `void` | 409 |
 | `shared.uploadEvidence` | POST | `/v3/uploads/evidence` | Active collector or technician | `multipart/form-data (file: Blob \| File)` | `Evidence` | 403, 409, 422, 502 |
 | `shared.dashboard` | GET | `/api/v3/shared/dashboard` | Signed in | — | `Dashboard` | 403, 409, 502 |
-| `shared.read` | POST | `/api/v3/shared/read` | Active account | — | `void` | 403 |
+| `shared.read` | POST | `/api/v3/shared/read` | Active account | `{ id?: string; }` | `void` | 403, 422 |
 | `campus.leaveQueue` | POST | `/api/v3/campus/leaveQueue` | Active campus user | `{ id: string; }` | `void` | 400, 403, 409 |
 | `campus.reschedule` | POST | `/api/v3/campus/reschedule` | Active campus user | `{ id: string; slotId: string; }` | `Booking` | 400, 403, 409 |
 | `campus.updateProfile` | POST | `/api/v3/campus/updateProfile` | Active campus user | `{ name: string; }` | `void` | 400, 403, 409, 422 |
@@ -74,6 +74,8 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 403, 409 SETTINGS_VERSION_CONFLICT, 422 |
 
 ## Persistence and concurrency
+
+shared.read accepts an optional JSON body. No body or {} marks all notifications for the active session recipient as read. With { id }, update only that recipient’s matching notification. Already-read, unknown and other recipients’ IDs succeed without changes. Reject malformed bodies, unexpected fields and blank or non-string IDs with 422. Never fall back to marking all on invalid input.
 
 admin.updateProfile accepts only id, name and expectedName. Active admins may change their own name or any ACTIVE or SUSPENDED account name. Reject unexpected fields, control characters and names outside 1–100 Unicode code points after trimming (422). Reject ineligible targets (409). If the name already matches, succeed without logging. Otherwise compare expectedName exactly with the stored name (409 on conflict), update only name and record ADMIN_PROFILE_UPDATED with the session actor, target ID and old and new names atomically.
 

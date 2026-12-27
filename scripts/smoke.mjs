@@ -2,6 +2,7 @@ import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { checkAwards, checkOracle, checkSeed, checkSeedChronology } from './seed-checks.mjs'
 const mode = process.env.VITE_DATA_MODE ?? 'mock'
+const invalidReads = [null, [], { wrongId: 'N-1' }, { id: undefined }, { id: null }, { id: 1 }, { id: ' ' }]
 const server = await createServer({
   define: { 'import.meta.env.VITE_DATA_MODE': JSON.stringify(mode) },
   server: { middlewareMode: true, hmr: false, watch: null },
@@ -151,6 +152,8 @@ try {
           const response = fn(
             m === 'uploadEvidence'
               ? file
+              : expected === 'shared/read'
+                ? undefined
               : m === 'getPendingPhoto'
                 ? { formId: 'x' }
                 : {
@@ -170,6 +173,18 @@ try {
           }
         }
       }
+    const readBodies = []
+    globalThis.fetch = async (path, options) => {
+      assert.equal(path, '/api/v3/shared/read')
+      assert.equal(options.method, 'POST')
+      readBodies.push(options.body)
+      return new Response(null, { status: 204 })
+    }
+    await api.shared.read()
+    await api.shared.read({})
+    await api.shared.read({ id: 'N-1' })
+    for (const input of invalidReads) await assert.rejects(api.shared.read(input), { status: 422 })
+    assert.deepEqual(readBodies, [undefined, '{}', '{"id":"N-1"}'])
     for (const [method, body] of [
       [api.collector.missing, { id: 'V', declaration: 'D', expectedVersion: 2 }],
       [
@@ -1040,6 +1055,7 @@ try {
         assert.equal((await get()).me.status, 'SUSPENDED')
         await fail(u.join({ code }), 403)
         await fail(shared.read(), 403)
+        await fail(shared.read({ id: 'N-1' }), 403)
         actor('A01')
         const cmd = { id: user, action: 'UNSUSPEND' }
         assert.deepEqual((await metrics()).suspendedUsers.map(u => u.id), [user])
@@ -2596,6 +2612,27 @@ try {
       for (const recycle of [undefined, null, 'false', 0])
         await fail(t.close({ ...x, recycle, wipe: 'NO_STORAGE' }), 422)
       assert.equal(read().items[0].status, 'INSPECTING')
+    })
+    await test('Individual notification reads are recipient-scoped and never widen on invalid IDs', async () => {
+      const db = setup('A01')
+      db.notifications = ['A01', 'A01', user].map((userId, index) => ({
+        id: 'N-' + index, userId, kind: 'LEGACY', category: 'OPERATIONS', targetUrl: '',
+        title: 'Update', message: 'Update', read: false, at: iso(clock),
+      }))
+      save(db)
+      const flags = () => read().notifications.map(n => n.read)
+      for (const input of invalidReads) await fail(shared.read(input), 422)
+      for (const id of ['missing', 'N-2']) await shared.read({ id })
+      assert.deepEqual(flags(), [false, false, false])
+      await shared.read({ id: 'N-1' })
+      await shared.read({ id: 'N-1' })
+      assert.deepEqual(flags(), [false, true, false])
+      assert.deepEqual((await get()).notifications.filter(n => !n.read).map(n => n.id), ['N-0'])
+      await shared.read()
+      assert.deepEqual(flags(), [true, true, false])
+      actor(user)
+      await shared.read({})
+      assert.deepEqual(flags(), [true, true, true])
     })
     await test('N02 U01 typed notifications, active booking and priority leave', async () => {
       const { isQueueNotification } = await server.ssrLoadModule('/src/lib/format.ts')

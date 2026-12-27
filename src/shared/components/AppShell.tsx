@@ -33,7 +33,7 @@ function NotificationPopover({
   onViewAll?: () => void
   showViewAll?: boolean
 }) {
-  const { data, run } = useWorkspace()
+  const { data, run, pending } = useWorkspace()
   const ref = useRef<HTMLDivElement>(null)
   const notifications = data.notifications.filter((n) => !isQueueNotification(n))
   const unread = notifications.filter((n) => !n.read).length
@@ -70,6 +70,7 @@ function NotificationPopover({
         {unread > 0 && data.me.status === 'ACTIVE' && (
           <button
             type="button"
+            disabled={pending}
             onClick={() => void run(api.shared.read, 'Marked all read')}
             className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
           >
@@ -82,12 +83,22 @@ function NotificationPopover({
         {notifications.length === 0 ? (
           <div className="py-8 text-center text-[12px] text-slate-500">No notifications</div>
         ) : (
-          notifications.slice(0, 12).map((n, idx) => {
+          notifications.slice(0, 12).map((n) => {
             const target = notificationTarget(data.me.role, n)
+            const canRead = !n.read && data.me.status === 'ACTIVE'
             return (
-              <div
-                key={`${n.at}-${idx}`}
-                className={`px-4 py-3 flex items-start gap-2.5 ${!n.read ? 'bg-blue-50/30' : ''}`}
+              <button
+                key={n.id}
+                type="button"
+                disabled={canRead ? pending : !target}
+                onClick={() => {
+                  if (canRead) void run(() => api.shared.read({ id: n.id }), '')
+                  if (target) {
+                    onClose()
+                    onOpen(n)
+                  }
+                }}
+                className={`w-full text-left px-4 py-3 flex items-start gap-2.5 enabled:hover:bg-slate-50 ${!n.read ? 'bg-blue-50/30' : ''}`}
               >
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-blue-50 text-[#1D4ED8]">
                   <Bell className="w-4 h-4" />
@@ -113,10 +124,9 @@ function NotificationPopover({
                   <span className="text-[11px] text-slate-500 mt-1 block tabular-nums">
                     {myt(n.at)}
                   </span>
-                  {target && <button type="button" onClick={() => { onClose(); onOpen(n) }}
-                    className="ml-2 text-xs text-blue-700 underline">Open {target.page}</button>}
+                  {target && <span className="ml-2 text-xs text-blue-700 underline">Open {target.page}</span>}
                 </div>
-              </div>
+              </button>
             )
           })
         )}

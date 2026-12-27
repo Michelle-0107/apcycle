@@ -16,6 +16,12 @@ const server = await createServer({
 })
 const action = (tab, name) => tab.getByRole('button', { name, exact: true }).first().click()
 const menu = (tab, name) => tab.locator('aside').getByTitle(name, { exact: true }).click()
+async function selectAdminWeek(tab, label) {
+  const selector = tab.getByRole('combobox', { name: 'Select week' })
+  const option = selector.locator('option').filter({ hasText: label + ' ·' })
+  await selector.selectOption({ label: await option.textContent() })
+  assert.equal(await selector.inputValue(), await option.getAttribute('value'))
+}
 const painted = (tab) =>
   tab.evaluate(
     () =>
@@ -356,9 +362,9 @@ try {
     await nav('Schedule Oversight')
     await page.getByText('Roster Locked', { exact: true }).waitFor()
     assert.equal(await page.getByText('Sunday Lock Active').count(), 0)
-    await click('Next week')
+    await selectAdminWeek(page, 'Next Week')
     await page.getByText('Open Pre-Lock Window').waitFor()
-    await click('Previous week')
+    await selectAdminWeek(page, 'This Week')
     await click('Manage')
     const candidates = page.getByRole('dialog').getByRole('combobox')
     await page.getByRole('dialog').waitFor()
@@ -470,7 +476,7 @@ try {
     }
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
-    const checks = [liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
+    const checks = [notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
@@ -554,6 +560,86 @@ async function openTab(ctx, config, seed, user, time) {
   return tab
 }
 
+async function notificationReads(ctx, _, config) {
+  const now = Date.parse('2026-12-19T16:44:00+08:00')
+  const db = config.seed(now, 'col-pre-lock')
+  const drop = db.slots.find(s => s.status === 'PENDING_DROP')
+  const users = ['A01', 'TP068419']
+  db.notifications = users.flatMap(userId => [1, 2, 3, 4].map(i => ({
+    id: 'N-' + userId + '-' + i, userId, title: 'Notice ' + i, message: 'Details ' + i,
+    read: false, at: new Date(now - i * 1000).toISOString(),
+    category: 'SCHEDULE_COMPLIANCE',
+    kind: userId === 'A01' ? 'DROP_REQUESTED' : 'BOOKING_CONFIRMED',
+    targetUrl: userId === 'A01' ? '/admin/schedule/' + drop.id : '/campus/bookings',
+  })))
+  for (const user of users) {
+    const tab = await openTab(ctx, config, db, user, now)
+    const bell = tab.locator('button[aria-label="Notifications"]')
+    const modal = tab.getByRole('dialog')
+    const row = i => tab.getByRole('button').filter({ hasText: 'Notice ' + i })
+    const badge = n => bell.getByText(String(n), { exact: true })
+    const unread = n => tab.getByRole('button', { name: new RegExp('^Unread\\s*' + n + '$') })
+    const counts = async n => {
+      await unread(n).waitFor()
+      assert.equal((await bell.innerText()).trim(), n ? String(n) : '')
+    }
+    const openList = async () => {
+      await bell.click()
+      await action(tab, 'View all notifications')
+    }
+    await bell.click()
+    await row(1).click()
+    await badge(3).waitFor()
+    assert.equal(await tab.getByRole('status').count(), 0)
+    if (user === 'A01') {
+      await modal.waitFor()
+      assert.ok((await modal.innerText()).includes(drop.id))
+      assert.equal(await tab.getByLabel('Select week').inputValue(), new Date(drop.week).toISOString())
+      await action(modal, 'Close drawer')
+    } else await tab.getByRole('heading', { name: 'Book Slot' }).first().waitFor()
+    await openList()
+    await counts(3)
+    await row(2).click()
+    await modal.getByText('Details 2').waitFor()
+    await badge(2).waitFor()
+    if (user !== 'A01') await modal.getByText('Read', { exact: true }).waitFor()
+    await action(modal, 'Close')
+    await counts(2)
+    assert.equal(await tab.getByRole('status').count(), 0)
+    const indicator = i => row(i).getByText('Unread', { exact: true })
+    assert.equal(await indicator(2).count(), 0)
+    assert.equal(await indicator(3).count(), 1)
+    await row(2).click()
+    await action(modal, 'Close')
+    await counts(2)
+    await unread(2).click()
+    assert.equal(await row(2).count(), 0)
+    await row(3).click()
+    await modal.getByText('Details 3').waitFor()
+    await badge(1).waitFor()
+    await action(modal, 'Close')
+    await counts(1)
+    assert.equal(await row(3).count(), 0)
+    await row(4).waitFor()
+    await tab.evaluate(async path => {
+      const { api } = await import(path)
+      api.shared.read = async () => { throw new Error('Notification update failed') }
+    }, serviceModule)
+    await row(4).click()
+    await tab.getByText('Notification update failed', { exact: true }).waitFor()
+    await action(modal, 'Close')
+    await counts(1)
+    await tab.reload()
+    await tab.locator('aside nav').waitFor()
+    await openList()
+    await counts(1)
+    await action(tab, 'Mark all as read')
+    await counts(0)
+    await tab.getByText('All notifications marked as read').waitFor()
+    await tab.close()
+  }
+}
+
 async function liveAlerts(ctx, _, config) {
   const now = Date.parse('2026-12-19T16:44:00+08:00')
   const db = config.seed(now, 'col-pre-lock')
@@ -576,6 +662,7 @@ async function liveAlerts(ctx, _, config) {
     const drawer = tab.getByRole('dialog')
     await drawer.waitFor()
     assert.ok((await drawer.innerText()).includes(id))
+    assert.equal(await tab.getByLabel('Select week').inputValue(), new Date(target.week).toISOString())
     await drawer.getByRole('radio', { name: new RegExp('^' + decision) }).check()
     if (decision === 'Reject Request') await drawer.locator('textarea').fill('Coverage required')
     await action(drawer, decision)
@@ -692,7 +779,7 @@ async function timeDisplays(ctx, _, config) {
   assert.match(await row.innerText(), /On Time/)
   assert.doesNotMatch(await row.innerText(), /Overdue/)
   await menu(admin, 'Schedule Oversight')
-  await action(admin, 'Next week')
+  await selectAdminWeek(admin, 'Next Week')
   assert.equal(await admin.getByRole('button', { name: 'Assign', exact: true }).count(), 0)
   await action(admin, 'Review Drop')
   await admin.getByRole('dialog').waitFor()
@@ -770,7 +857,26 @@ async function scheduleReseed(ctx, _, config) {
   const row = id => tab.getByRole('row').filter({ hasText: id })
   await row('SLT-7836').getByText('Claimed', { exact: true }).waitFor()
   await tab.getByText('Roster Locked', { exact: true }).waitFor()
-  await action(tab, 'Next week')
+  const week = tab.getByLabel('Select week')
+  assert.equal(await week.locator('option').count(), new Set(slots.map(s => Date.parse(s.week))).size)
+  assert.match(await week.locator('option:checked').textContent(), /This Week · 21 Dec–27 Dec/)
+  assert.equal(await tab.getByRole('button', { name: /^(Next|Previous) week$/ }).count(), 0)
+  const toolbar = week.locator('xpath=ancestor::section[1]')
+  const controls = [week, toolbar.getByRole('tablist'), toolbar.getByPlaceholder('Search slot or collector...')]
+  await tab.setViewportSize({ width: 1366, height: 850 })
+  const boxes = await Promise.all(controls.map(control => control.boundingBox()))
+  assert.ok(boxes.every(b => Math.abs(b.y + b.height / 2 - boxes[0].y - boxes[0].height / 2) < 2))
+  assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x)
+  await tab.setViewportSize({ width: 390, height: 844 })
+  for (const control of controls) {
+    const box = await control.boundingBox()
+    assert.ok(box.x >= 0 && box.x + box.width <= 390)
+  }
+  await tab.setViewportSize({ width: 1366, height: 850 })
+  await selectAdminWeek(tab, 'Last Week')
+  await tab.getByText('Roster Locked', { exact: true }).waitFor()
+  await selectAdminWeek(tab, 'Next Week')
+  assert.match(await week.locator('option:checked').textContent(), /28 Dec 2026–3 Jan 2027/)
   await tab.getByText('Open Pre-Lock Window').waitFor()
   const drawer = tab.getByRole('dialog')
   const closeOnly = async () => {
@@ -784,7 +890,7 @@ async function scheduleReseed(ctx, _, config) {
     assert.ok((await drawer.innerText()).includes(id))
     await closeOnly()
   }
-  await action(tab, 'Previous week')
+  await selectAdminWeek(tab, 'This Week')
   const afternoon = row('SLT-7837')
   const setTime = time => tab.evaluate(async time => {
     const { setDemoTime } = await import('/src/lib/demoClock.ts')

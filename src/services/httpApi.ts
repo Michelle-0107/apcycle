@@ -292,7 +292,16 @@ function validateResponse(path: string, value: unknown, resend: boolean) {
   }
 }
 
+export function validateNotificationRead(input: unknown) {
+  if (input === undefined) return
+  if (!input || typeof input !== 'object' || Array.isArray(input) ||
+      Object.keys(input).some(key => key !== 'id') ||
+      ('id' in input && (typeof input.id !== 'string' || !input.id.trim())))
+    throw new ApiError(422, 'Invalid notification ID.')
+}
+
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
+  if (path === 'shared/read') validateNotificationRead(body)
   const fields = body as Record<string, unknown> | undefined
   if (path === 'collector/reject' && !rejectionReasons.includes(fields?.reason as RejectionReason))
     throw new ApiError(422, 'Choose a listed rejection reason.')
@@ -474,7 +483,7 @@ export const httpApi: ApcycleApi = {
   shared: {
     uploadEvidence: (file) => request('uploads/evidence', file),
     dashboard: () => request('shared/dashboard', undefined, 'GET'),
-    read: () => request('shared/read'),
+    read: (input) => request('shared/read', input),
   },
   campus: {
     leaveQueue: (input) => request('campus/leaveQueue', input),
