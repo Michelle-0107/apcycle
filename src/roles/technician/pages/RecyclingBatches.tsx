@@ -300,7 +300,7 @@ export function RecyclingBatches() {
           <label htmlFor="proof-photo" className="text-[12px] font-semibold text-[#334155]">
             Handover Proof Photo <span className="text-red-500">*</span>
           </label>
-          {mockMode && !photoCompressing && !photoUrl && (
+          {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && !photoCompressing && !photoUrl && (
             <button
               type="button"
               onClick={handleSimulateCamera}

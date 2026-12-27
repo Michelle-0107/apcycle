@@ -141,7 +141,7 @@ export function StaffUserMenu({
               </>
             )}
 
-            {mockMode && demoAccounts && demoAccounts.length > 0 && (
+            {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && demoAccounts && demoAccounts.length > 0 && (
               <>
                 <div className="px-2.5 pt-1 pb-0.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
                   Switch demo account

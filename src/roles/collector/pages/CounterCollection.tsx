@@ -149,7 +149,7 @@ export function EvidencePhotoPanel({
         <span className="text-[12px] font-semibold text-[#334155]">
           {label} <span className="text-red-500">*</span>
         </span>
-        {mockMode && !photo && !compressing && (
+        {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && !photo && !compressing && (
           <button
             type="button"
             onClick={() =>
