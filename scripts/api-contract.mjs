@@ -44,6 +44,7 @@ function errorsFor(group, method) {
     'shared.dashboard': '403, 409, 502',
     'shared.uploadEvidence': '403, 409, 422, 502',
     'admin.listReportExports': '403',
+    'admin.updateProfile': '400, 403, 409, 422',
     'admin.createReportExport': '403, 409, 422, 502',
     'admin.invite': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
     'admin.account': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
@@ -156,6 +157,8 @@ for (const group of methods) {
 lines.push(
   '',
   '## Persistence and concurrency',
+  '',
+  'admin.updateProfile accepts only id, name and expectedName. Active admins may change their own name or any ACTIVE or SUSPENDED account name. Reject unexpected fields, control characters and names outside 1–100 Unicode code points after trimming (422). Reject ineligible targets (409). If the name already matches, succeed without logging. Otherwise compare expectedName exactly with the stored name (409 on conflict), update only name and record ADMIN_PROFILE_UPDATED with the session actor, target ID and old and new names atomically.',
   '',
   'Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.',
   '',

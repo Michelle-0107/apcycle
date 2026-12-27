@@ -181,6 +181,7 @@ try {
       ],
       [api.admin.createReportExport, { period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' }],
       [api.staff.payout, { amount: 1.25, idempotencyKey: 'payment' }],
+      [api.admin.updateProfile, { id: 'A01', name: 'Sarah Lee', expectedName: 'Sarah Tan' }],
     ]) {
       globalThis.fetch = async (_, options) => {
         assert.deepEqual(JSON.parse(options.body), body)
@@ -289,6 +290,54 @@ try {
       await run()
       console.log(++count, name)
     }
+    await test('Admin name changes are scoped, audited, retry safe and conflict checked', async () => {
+      setup('A01')
+      await get()
+      const target = (id) => read().accounts.find((row) => row.id === id)
+      const status = (id, value) => {
+        const db = read()
+        db.accounts.find((row) => row.id === id).status = value
+        save(db)
+      }
+      const logs = () => read().auditLogs.filter((row) => row.action === 'ADMIN_PROFILE_UPDATED')
+      status(other, 'SUSPENDED')
+      for (const id of [user, other, 'C01', 'T01', 'A01']) {
+        const before = target(id)
+        const name = "李 Anne-Marie O'Neil"
+        const input = { id, name: '  ' + name + '  ', expectedName: before.name }
+        const countBefore = logs().length
+        await a.updateProfile(input)
+        await a.updateProfile(input)
+        await fail(a.updateProfile({ ...input, name: 'Stale' }))
+        assert.deepEqual(target(id), { ...before, name })
+        assert.equal(logs().length, countBefore + 1)
+        const entry = logs()[0]
+        assert.equal(entry.actor, 'A01')
+        assert.equal(entry.ref, id)
+        assert.equal(entry.detail, `Name changed from "${before.name}" to "${name}"`)
+      }
+      assert.equal((await get()).me.name, target('A01').name)
+      const edit = { id: user, expectedName: target(user).name, name: 'Correction' }
+      for (const patch of [
+        { name: ' ' }, { name: 'x'.repeat(101) }, { name: 'A\nB' }, { name: null },
+        { id: '' }, { expectedName: undefined }, { email: 'a@apu.edu.my' },
+        { role: 'ADMIN' }, { status: 'BANNED' }, { accountCode: 'X' },
+      ]) await fail(a.updateProfile({ ...edit, ...patch }), 422)
+      await fail(a.updateProfile({ ...edit, id: 'missing' }), 400)
+      for (const [id, value] of [[other, 'BANNED'], ['C02', 'INVITED'], ['T02', 'DEACTIVATED']]) {
+        status(id, value)
+        await fail(a.updateProfile({ ...edit, id, expectedName: target(id).name }))
+      }
+      sessionStorage.clear()
+      await fail(a.updateProfile(edit), 403)
+      for (const id of [user, 'C01', 'T01', 'A01']) {
+        if (id === 'A01') status(id, 'DEACTIVATED')
+        actor(id)
+        await fail(a.updateProfile(edit), 403)
+      }
+      assert.equal(logs().length, 5)
+      assert.equal(target(user).name, edit.expectedName)
+    })
     await test('Admin PDF exports persist verified snapshots and use MYT years', async () => {
       setup('A01', Date.parse('2026-12-26T12:00:00+08:00'))
       const legacy = seed(clock)

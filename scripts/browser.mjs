@@ -466,6 +466,7 @@ try {
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
+    checks.push(adminProfile)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -545,6 +546,62 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function adminProfile(ctx, { visitDb, start }, config) {
+  const admin = visitDb.accounts.find((a) => a.id === 'A01')
+  const blocked = visitDb.accounts.find((a) => a.id === 'C02')
+  blocked.status = 'DEACTIVATED'
+  const tab = await openTab(ctx, config, visitDb, admin.id, start)
+  await menu(tab, 'Accounts & Moderation')
+  await action(tab, 'View ' + blocked.name)
+  await tab.getByRole('heading', { name: blocked.name }).waitFor()
+  assert.equal(await tab.getByRole('button', { name: 'Edit Profile' }).count(), 0)
+  await action(tab, 'Back to Accounts & Moderation')
+  await action(tab, 'View ' + admin.name)
+  const dialog = tab.getByRole('dialog', { name: 'Edit Profile' })
+  const field = dialog.getByRole('textbox', { name: 'Full Name' })
+  const save = dialog.getByRole('button', { name: 'Save Changes' })
+  await action(tab, 'Edit Profile')
+  await dialog.getByText(admin.email).waitFor()
+  await dialog.getByText(admin.accountCode).waitFor()
+  assert.equal(await field.inputValue(), admin.name)
+  assert.ok(await save.isDisabled())
+  await field.fill('   ')
+  assert.ok(await save.isDisabled())
+  await field.fill('Draft')
+  await tab.setViewportSize({ width: 390, height: 844 })
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= innerWidth))
+  await action(tab, 'Cancel')
+  await tab.setViewportSize({ width: 1366, height: 850 })
+  await action(tab, 'Edit Profile')
+  assert.equal(await field.inputValue(), admin.name)
+  await field.fill('Draft')
+  await tab.evaluate(async (expectedName) => {
+    const { api } = await import('/src/services/index.ts')
+    await api.admin.updateProfile({ id: 'A01', name: 'Concurrent Edit', expectedName })
+  }, admin.name)
+  await dialog.getByText(/The name changed/).waitFor()
+  assert.ok(await save.isDisabled())
+  await action(tab, 'Cancel')
+  await action(tab, 'Edit Profile')
+  const name = 'Sarah Tan Lee'
+  await field.fill(name)
+  const originalDocument = await tab.evaluateHandle(() => document)
+  await save.click()
+  await dialog.waitFor({ state: 'hidden' })
+  const accountMenu = tab.getByRole('button', { name: 'Account menu' })
+  assert.equal(await accountMenu.locator('strong').innerText(), name)
+  assert.ok(await tab.evaluate((original) => document === original, originalDocument))
+  await accountMenu.click()
+  await tab.getByRole('menu').getByText(name, { exact: true }).first().waitFor()
+  await accountMenu.click()
+  await tab.getByRole('heading', { name, exact: true }).waitFor()
+  const audit = await tab.evaluate((key) => JSON.parse(localStorage.getItem(key)).auditLogs
+    .find((row) => row.action === 'ADMIN_PROFILE_UPDATED'), config.key)
+  assert.equal(audit.detail, 'Name changed from "Concurrent Edit" to "Sarah Tan Lee"')
+  await tab.reload()
+  await accountMenu.getByText(name, { exact: true }).waitFor()
 }
 
 async function photoSync(ctx, { visitDb, start, booking }, config) {

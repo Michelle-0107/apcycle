@@ -1780,6 +1780,27 @@ function service(db: Database, now: number) {
     },
 
     admin: {
+      updateProfile(input) {
+        valid(
+          input &&
+            Object.keys(input).every((key) => ['id', 'name', 'expectedName'].includes(key)) &&
+            typeof input.id === 'string' && input.id.trim() &&
+            typeof input.expectedName === 'string' &&
+            typeof input.name === 'string',
+        )
+        const name = input.name.trim()
+        valid(name && [...name].length <= 100 && !/\p{Cc}/u.test(input.name),
+          'Enter a name of 1–100 characters without control characters.')
+        const target = find(accounts, input.id)
+        check(target.status === 'ACTIVE' || target.status === 'SUSPENDED',
+          'This account cannot be edited.')
+        if (target.name === name) return
+        check(target.name === input.expectedName, 'The name changed. Review the latest profile.')
+        const previous = target.name
+        target.name = name
+        log('ADMIN_PROFILE_UPDATED', target.id,
+          `Name changed from ${JSON.stringify(previous)} to ${JSON.stringify(name)}`)
+      },
       listReportExports() {
         return db.reportExports
       },

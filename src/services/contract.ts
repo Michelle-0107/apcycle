@@ -175,6 +175,7 @@ export interface ApcycleApi {
     payout(input: { amount: number; idempotencyKey: string }): Promise<Payout>
   }
   admin: {
+    updateProfile(input: { id: string; name: string; expectedName: string }): Promise<void>
     listReportExports(): Promise<ReportExportRecord[]>
     createReportExport(input: CreateReportExportInput): Promise<ReportExportRecord>
     invite(

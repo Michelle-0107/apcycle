@@ -61,6 +61,7 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `tech.close` | POST | `/api/v3/tech/close` | Active technician | `{ id: string; recycle: boolean; wipe: DataWipeStatus; berInspectionConfirmed?: boolean; materials?: Materials; }` | `void` | 400, 403, 409, 422 |
 | `tech.batch` | POST | `/api/v3/tech/batch` | Active technician | `{ ids: string[]; recyclerId: string; recyclerName: string; reviewConfirmed: boolean; handoverPhoto: string; }` | `RecyclingBatch` | 400, 403, 409, 422 |
 | `staff.payout` | POST | `/api/v3/staff/payout` | Collector or technician, active or deactivated | `{ amount: number; idempotencyKey: string; }` | `Payout` | 400, 403, 409, 422 |
+| `admin.updateProfile` | POST | `/api/v3/admin/updateProfile` | Active admin | `{ id: string; name: string; expectedName: string; }` | `void` | 400, 403, 409, 422 |
 | `admin.listReportExports` | GET | `/api/v3/admin/listReportExports` | Active admin | — | `ReportExportRecord[]` | 403 |
 | `admin.createReportExport` | POST | `/api/v3/admin/createReportExport` | Active admin | `CreateReportExportInput` | `ReportExportRecord` | 403, 409, 422, 502 |
 | `admin.invite` | POST | `/api/v3/admin/invite` | Active admin | `{ name: string; email: string; } & ({ role: 'COLLECTOR' \| 'TECHNICIAN'; } \| { role: 'ADMIN'; passkey: string; })` | `Challenge` | 400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422 |
@@ -73,6 +74,8 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `admin.settings` | POST | `/api/v3/admin/settings` | Active admin | `{ settings: Settings; }` | `void` | 403, 409 SETTINGS_VERSION_CONFLICT, 422 |
 
 ## Persistence and concurrency
+
+admin.updateProfile accepts only id, name and expectedName. Active admins may change their own name or any ACTIVE or SUSPENDED account name. Reject unexpected fields, control characters and names outside 1–100 Unicode code points after trimming (422). Reject ineligible targets (409). If the name already matches, succeed without logging. Otherwise compare expectedName exactly with the stored name (409 on conflict), update only name and record ADMIN_PROFILE_UPDATED with the session actor, target ID and old and new names atomically.
 
 Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.
 

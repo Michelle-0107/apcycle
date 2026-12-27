@@ -21,6 +21,7 @@ import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { CenteredModal } from '@/shared/components/CenteredModal'
+import { Button } from '@/shared/components/Button'
 import { formatSlotWindow, formatWeekRange, MONTH_SHORT } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -103,6 +104,16 @@ export function AccountDetailPage({
 }) {
   const { data, run, pending } = useWorkspace()
   const [auditOpen, setAuditOpen] = useState(false)
+  const [profile, setProfile] = useState<{ id: string; expectedName: string; name: string } | null>(null)
+  const canEdit = data.me.role === 'ADMIN' && data.me.status === 'ACTIVE' &&
+    (account.status === 'ACTIVE' || account.status === 'SUSPENDED')
+  const name = profile?.name.trim() ?? ''
+  const stale = profile && profile.expectedName !== account.name
+  const nameError = stale
+    ? 'The name changed. Close this dialog and review the latest profile.'
+    : !name || [...name].length > 100 || /\p{Cc}/u.test(profile?.name ?? '')
+      ? 'Enter a name of 1–100 characters without control characters.'
+      : ''
   const [techStageTab, setTechStageTab] = useState<string | null>(null)
   const [collectorTab, setCollectorTab] = useState<'slots' | 'handovers' | null>(null)
   const [selectedAttWeek, setSelectedAttWeek] = useState<string | null>(null)
@@ -221,7 +232,7 @@ export function AccountDetailPage({
       <section className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+            <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em] [overflow-wrap:anywhere]">
               {account.name}
             </h1>
             <StandingBadge account={account} isProtectedTech={isProtectedTech} />
@@ -243,6 +254,12 @@ export function AccountDetailPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {canEdit && (
+            <Button type="button" variant="secondary" disabled={pending}
+              onClick={() => setProfile({ id: account.id, name: account.name, expectedName: account.name })}>
+              Edit Profile
+            </Button>
+          )}
           {isCollector && account.status === 'ACTIVE' && stakePts < 25 && (
             <button
               type="button"
@@ -1129,6 +1146,39 @@ export function AccountDetailPage({
           </div>
         )}
       </AdminDrawer>
+
+      {canEdit && profile?.id === account.id && (
+        <CenteredModal title="Edit Profile" subtitle="Update this account’s full name."
+          close={() => { if (!pending) setProfile(null) }}>
+          <form className="space-y-4" onSubmit={async (event) => {
+            event.preventDefault()
+            if (pending || nameError || name === profile.expectedName) return
+            const saved = await run(() => api.admin.updateProfile({ ...profile, name }), 'Profile updated')
+            if (saved) setProfile(null)
+          }}>
+            <div className="rounded-lg bg-slate-50 p-3 text-sm [overflow-wrap:anywhere]">
+              <p className="font-semibold">{account.accountCode}</p>
+              <p className="text-slate-600">{account.email}</p>
+            </div>
+            <label className="block font-semibold">
+              Full Name
+              <input className="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                value={profile.name} disabled={pending || !!stale} aria-invalid={!!nameError}
+                aria-describedby={nameError ? 'profile-error' : undefined}
+                onChange={(event) => setProfile({ ...profile, name: event.target.value })} />
+            </label>
+            {nameError && <p id="profile-error" role="alert" className="text-sm text-red-700">{nameError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => setProfile(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={pending || !!nameError || name === profile.expectedName}>
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </CenteredModal>
+      )}
 
       {passkeyAction && (
         <PasskeyGateModal
