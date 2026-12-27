@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
@@ -559,25 +560,19 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   const savingRef = useRef(false)
   const [failure, setFailure] = useState<{ input: CreateReportExportInput; message: string } | null>(null)
   const pageRef = useRef<HTMLDivElement>(null)
-  const [, setClockTick] = useState(0)
-
-  const initialParts = getMytClockParts(Date.now())
+  const now = useAuthoritativeNow()
+  const initialParts = getMytClockParts(now)
+  const today = getRptSimToday(now)
   const [period, setPeriod] = useState<ReportPeriod>(initialSelection?.period ?? 'Yearly')
-  const [selectedMonth, setSelectedMonth] = useState(() => ({
-    year: initialSelection?.year ?? initialParts.year,
-    month: initialSelection?.month ?? initialParts.month,
-  }))
-  const [selectedYear, setSelectedYear] = useState(() => initialSelection?.year ?? initialParts.year)
-  const [selectedWeekStart, setSelectedWeekStart] = useState(() => {
-    const parsed = initialSelection?.weekStart ? rptParseYMD(initialSelection.weekStart) : null
-    return rptGetMonday(parsed ?? getRptSimToday())
-  })
-  const [customStart, setCustomStart] = useState(
-    () => initialSelection?.customStart ?? rptFormatYMD(rptAddDays(getRptSimToday(), -6)),
-  )
-  const [customEnd, setCustomEnd] = useState(
-    () => initialSelection?.customEnd ?? rptFormatYMD(getRptSimToday()),
-  )
+  const [monthChoice, setSelectedMonth] = useState<{ year: number; month: number }>()
+  const [yearChoice, setSelectedYear] = useState<number>()
+  const [weekChoice, setSelectedWeekStart] = useState<Date>()
+  const [custom, setCustom] = useState<{ start: string; end: string }>()
+  const selectedMonth = monthChoice ?? initialParts
+  const selectedYear = yearChoice ?? initialParts.year
+  const selectedWeekStart = weekChoice ?? rptGetMonday(today)
+  const customStart = custom?.start ?? rptFormatYMD(rptAddDays(today, -6))
+  const customEnd = custom?.end ?? initialParts.ymd
   const [customCalTarget, setCustomCalTarget] = useState<'start' | 'end'>('start')
   const [pickerYearView, setPickerYearView] = useState(
     () => initialSelection?.year ?? initialParts.year,
@@ -595,30 +590,16 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   useEffect(() => {
     if (!initialSelection) return
     setPeriod(initialSelection.period)
-    if (typeof initialSelection.year === 'number') {
-      setSelectedYear(initialSelection.year)
-      setPickerYearView(initialSelection.year)
-      setSelectedMonth((prev) => ({
-        year: initialSelection.year!,
-        month: typeof initialSelection.month === 'number' ? initialSelection.month : prev.month,
-      }))
-    } else if (typeof initialSelection.month === 'number') {
-      setSelectedMonth((prev) => ({ ...prev, month: initialSelection.month! }))
-    }
-    if (initialSelection.weekStart) {
-      const dt = rptParseYMD(initialSelection.weekStart)
-      if (dt) setSelectedWeekStart(rptGetMonday(dt))
-    }
-    if (initialSelection.customStart) setCustomStart(initialSelection.customStart)
-    if (initialSelection.customEnd) setCustomEnd(initialSelection.customEnd)
+    const { year, month, weekStart, customStart, customEnd } = initialSelection
+    if (year !== undefined) setPickerYearView(year)
+    setSelectedYear(initialSelection.period === 'Yearly' ? year : undefined)
+    setSelectedMonth(initialSelection.period === 'Monthly'
+      ? { year: year ?? initialParts.year, month: month ?? initialParts.month } : undefined)
+    const dt = weekStart && rptParseYMD(weekStart)
+    setSelectedWeekStart(dt ? rptGetMonday(dt) : undefined)
+    setCustom(customStart && customEnd ? { start: customStart, end: customEnd } : undefined)
     if (initialSelection.openPreview) setPreviewOpen(true)
   }, [initialSelection])
-
-  useEffect(() => {
-    const syncClock = () => setClockTick((t) => t + 1)
-    window.addEventListener('apcycle-clock', syncClock)
-    return () => window.removeEventListener('apcycle-clock', syncClock)
-  }, [])
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -639,13 +620,12 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
     }
   }, [])
 
-  const today = getRptSimToday()
 
   const computed = useMemo(() => {
     if (historyOpen) return { summary: null, bounds: null, customError: null, error: null }
     try {
       const verified = resolveReportItems(data.items, data.batches)
-      const bounds = getReportDataBounds(verified)
+      const bounds = getReportDataBounds(verified, now)
       const customError =
         period === 'Custom' ? validateCustomDateRange(customStart, customEnd, bounds) : null
       const summary = buildValidatedReportSummary(data.items, data.batches, {
@@ -655,7 +635,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
         weekStart: rptFormatYMD(selectedWeekStart),
         customStart,
         customEnd,
-      })
+      }, now)
       return { summary, bounds, customError, error: null as BatchSnapshotError | null }
     } catch (err) {
       return {
@@ -667,6 +647,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
     }
   }, [
     historyOpen,
+    now,
     data.items,
     data.batches,
     period,
@@ -1202,10 +1183,10 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                         disabled={dis}
                         onClick={() => {
                           if (customCalTarget === 'start') {
-                            setCustomStart(ymd)
+                            setCustom({ start: ymd, end: customEnd })
                             setCustomCalTarget('end')
                           } else {
-                            setCustomEnd(ymd)
+                            setCustom({ start: customStart, end: ymd })
                             setOpenMenu(null)
                           }
                         }}
@@ -1234,8 +1215,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                     <button
                       type="button"
                       onClick={() => {
-                        setCustomStart(rptFormatYMD(rptAddDays(today, -6)))
-                        setCustomEnd(rptFormatYMD(today))
+                        setCustom({ start: rptFormatYMD(rptAddDays(today, -6)), end: rptFormatYMD(today) })
                         setOpenMenu(null)
                       }}
                       className="text-slate-500 font-medium hover:text-blue-600"
@@ -1245,8 +1225,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                     <button
                       type="button"
                       onClick={() => {
-                        setCustomStart(rptFormatYMD(rptAddDays(today, -29)))
-                        setCustomEnd(rptFormatYMD(today))
+                        setCustom({ start: rptFormatYMD(rptAddDays(today, -29)), end: rptFormatYMD(today) })
                         setOpenMenu(null)
                       }}
                       className="text-slate-500 font-medium hover:text-blue-600"
@@ -1256,8 +1235,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                     <button
                       type="button"
                       onClick={() => {
-                        setCustomStart('')
-                        setCustomEnd('')
+                        setCustom({ start: '', end: '' })
                         setOpenMenu(null)
                       }}
                       className="text-rose-500 font-medium hover:text-rose-700"

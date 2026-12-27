@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Calendar, Check, ChevronDown, Printer, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
@@ -249,14 +250,18 @@ export function EnvironmentalImpactPage({
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
   const { data } = useWorkspace()
-  const nowParts = getMytClockParts(Date.now())
+  const now = useAuthoritativeNow()
+  const nowParts = getMytClockParts(now)
   const nowYear = nowParts.year
   const nowMonth = nowParts.month
   const [period, setPeriod] = useState<'Yearly' | 'Monthly' | 'All-Time' | 'Custom'>('Yearly')
-  const [year, setYear] = useState(nowYear)
-  const [month, setMonth] = useState(nowMonth)
-  const [customStart, setCustomStart] = useState(`${nowYear}-01-01`)
-  const [customEnd, setCustomEnd] = useState(nowParts.ymd)
+  const [chosenYear, setYear] = useState<number>()
+  const [chosenMonth, setMonth] = useState<number>()
+  const [custom, setCustom] = useState<{ start: string; end: string }>()
+  const year = chosenYear ?? nowYear
+  const month = chosenMonth ?? nowMonth
+  const customStart = custom?.start ?? `${nowYear}-01-01`
+  const customEnd = custom?.end ?? nowParts.ymd
   const [openMenu, setOpenMenu] = useState<'period' | 'year' | 'month' | null>(null)
   const barRef = useRef<HTMLElement>(null)
 
@@ -271,7 +276,7 @@ export function EnvironmentalImpactPage({
   const computed = useMemo(() => {
     try {
       const verified = resolveReportItems(data.items, data.batches)
-      const bounds = getReportDataBounds(verified)
+      const bounds = getReportDataBounds(verified, now)
       const customError =
         period === 'Custom' ? validateCustomDateRange(customStart, customEnd, bounds) : null
       const summary = buildValidatedReportSummary(data.items, data.batches, {
@@ -280,7 +285,7 @@ export function EnvironmentalImpactPage({
         month,
         customStart,
         customEnd,
-      })
+      }, now)
       return { summary, bounds, customError, error: null as BatchSnapshotError | null }
     } catch (err) {
       return {
@@ -290,7 +295,7 @@ export function EnvironmentalImpactPage({
         error: err instanceof BatchSnapshotError ? err : new BatchSnapshotError('REPORT', String(err)),
       }
     }
-  }, [data.items, data.batches, period, year, month, customStart, customEnd])
+  }, [now, data.items, data.batches, period, year, month, customStart, customEnd])
 
   const openReportsWithPeriod = (openPreview = false) => {
     if (!go) return
@@ -473,6 +478,7 @@ export function EnvironmentalImpactPage({
                     key={mName}
                     type="button"
                     onClick={() => {
+                      setYear(year)
                       setMonth(idx)
                       setOpenMenu(null)
                     }}
@@ -501,7 +507,7 @@ export function EnvironmentalImpactPage({
                 type="date"
                 aria-label="Custom start date"
                 value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
+                onChange={(e) => setCustom({ start: e.target.value, end: customEnd })}
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
               />
             </label>
@@ -512,7 +518,7 @@ export function EnvironmentalImpactPage({
                 type="date"
                 aria-label="Custom end date"
                 value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
+                onChange={(e) => setCustom({ start: customStart, end: e.target.value })}
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
               />
             </label>

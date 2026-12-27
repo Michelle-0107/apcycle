@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRightLeft,
@@ -50,6 +51,7 @@ export function Operations({
   initialBatchId?: string
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
+  const now = useAuthoritativeNow()
   const { data, run, pending } = useWorkspace()
   const [tab, setTab] = useState<OpsTab>(initialTab ?? 'Tech Workload')
   const [holderFilter, setHolderFilter] = useState('ALL')
@@ -430,7 +432,8 @@ export function Operations({
                 const locked = Boolean(item.batchId)
                 const checked = !locked && selectedIds.includes(item.id)
                 const overdue =
-                  item.slaDueAt !== null && Date.parse(item.slaDueAt) < Date.now()
+                  !item.slaEvaluated && ['INSPECTING', 'UNDER_REPAIR'].includes(item.status) &&
+                  item.slaDueAt !== null && Date.parse(item.slaDueAt) < now
                 return (
                   <div
                     key={item.id}
@@ -502,7 +505,12 @@ export function Operations({
                       ) : overdue ? (
                         'SLA Overdue'
                       ) : (
-                        accName(item.ownerTechId)
+                        <>
+                          {accName(item.ownerTechId)}
+                          {item.slaEvaluated && item.slaOutcome && (
+                            <div>{item.slaOutcome === 'ON_TIME' ? 'On Time' : 'Overdue'}</div>
+                          )}
+                        </>
                       )}
                     </div>
                     <div className="w-[90px] text-right shrink-0">
@@ -1007,6 +1015,9 @@ export function Operations({
                   <div className="text-[11.5px] text-[#64748B]">Created (MYT)</div>
                   <div className="font-medium text-[#0F172A] mt-0.5 tabular-nums">
                     {myt(batchDrawer.receipt.createdAt)}
+                    {batchDrawer.status === 'CONFIRMED' && batchDrawer.confirmedAt && (
+                      <div>Confirmed {mytFull(batchDrawer.confirmedAt)} MYT</div>
+                    )}
                   </div>
                 </div>
               </div>

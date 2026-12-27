@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { notificationTarget } from '@/lib/notificationTarget'
 import type { AppNotification } from '@/types'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -185,7 +186,7 @@ export function AppShell({
   const campus = me.role === 'CAMPUS_USER'
   const tech = me.role === 'TECHNICIAN'
   const collector = me.role === 'COLLECTOR'
-  const nowMs = Date.now()
+  const nowMs = useAuthoritativeNow()
   const activeCampusTicket = campus
     ? data.tickets.find(
         (t) =>

@@ -143,7 +143,7 @@ interface LiveSlaMeta {
 
 export function getLiveSlaMeta(item: Item, nowMs: number): LiveSlaMeta {
   const open = item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR'
-  if (!open || !item.slaDueAt) {
+  if (item.slaEvaluated || !open || !item.slaDueAt) {
     if (item.slaEvaluated && item.slaOutcome === 'ON_TIME') {
       return { label: 'On Time', tone: 'emerald', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0 }
     }
@@ -157,14 +157,14 @@ export function getLiveSlaMeta(item: Item, nowMs: number): LiveSlaMeta {
   }
   const diff = Date.parse(item.slaDueAt) - nowMs
   if (diff < 0) {
-    const h = Math.max(1, Math.floor(Math.abs(diff) / hour))
-    return { label: `Overdue ${h}h`, tone: 'red', isAtRisk: true, isOverdue: true, sortGroup: 0, sortDiff: diff }
+    const elapsed = -diff < hour ? '<1h' : `${Math.floor(-diff / hour)}h`
+    return { label: `Overdue ${elapsed}`, tone: 'red', isAtRisk: true, isOverdue: true, sortGroup: 0, sortDiff: diff }
   }
   const h = Math.floor(diff / hour)
   const m = Math.floor((diff % hour) / 60000)
   if (diff <= 24 * hour) {
     return {
-      label: h > 0 ? `${h}h ${m}m left` : `${Math.max(1, m)}m left`,
+      label: diff === 0 ? 'Due now' : h > 0 ? `${h}h ${m}m left` : m ? `${m}m left` : '<1m left',
       tone: 'amber',
       isAtRisk: true,
       isOverdue: false,
@@ -514,7 +514,7 @@ export function BatchDetailDrawer({
       title={batch.id}
       idCopyValue={batch.id}
       idCopyLabel="Batch ID"
-      subtitle={`${recyclerName} · Submitted ${myt(batch.receipt.createdAt)} MYT`}
+      subtitle={`${recyclerName} · Submitted ${myt(batch.receipt.createdAt)} MYT${batch.status === 'CONFIRMED' && batch.confirmedAt ? ` · Confirmed ${myt(batch.confirmedAt)} MYT` : ''}`}
       headerBadge={<BatchBadge status={batch.status} />}
       onRequestClose={onClose}
       wide

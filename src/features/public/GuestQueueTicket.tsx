@@ -300,8 +300,9 @@ export function QueueTicket({
           <div className="space-y-2.5 text-[13px] text-slate-700 leading-relaxed">
             <p className="m-0">
               Your anonymous guest ticket was skipped once (1/1 limit) and removed from the queue.{' '}
-              <strong>No strikes apply to guests.</strong> A 5-minute browser cooldown is active
-              before you can check in again.
+              <strong>No strikes apply to guests.</strong> {inCooldown
+                ? 'A 5-minute browser cooldown is active before you can check in again.'
+                : 'Your cooldown has ended. You may join the queue again.'}
             </p>
             <p className="m-0">
               Register with your APU email to book <strong>Priority slots (3 call attempts)</strong>,

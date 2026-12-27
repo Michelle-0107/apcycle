@@ -1,6 +1,8 @@
 import { useStaffWorkspace } from '@/state/AppContext'
 
-const sections = [
+export function BoothGuide() {
+  const { data: { settings: s } } = useStaffWorkspace()
+  const sections = [
   [
     'Intake, Rejections & Evidence Photo',
     'Accept all electronics: Take in working, damaged, or swollen-battery devices. Record category, size tier, and model description only.',
@@ -11,7 +13,7 @@ const sections = [
   ],
   [
     '2-Box Segregation & Shift Handover',
-    'Normal vs. Fireproof Box: Place swollen or leaking batteries in the Fireproof Box (72h Tech SLA) and all other electronics in the Normal Box (120h Tech SLA).',
+    `Normal vs. Fireproof Box: Place swollen or leaking batteries in the Fireproof Box (${s.hazardHours}h Tech SLA) and all other electronics in the Normal Box (${s.normalHours}h Tech SLA).`,
     "Final hazard flag: You may correct an item's hazard flag before shift handover with an audit reason. Once handed over, the flag is final for Technicians.",
     'Auto-assignment: After completing the 2-hour shift (auto-closes at slot end), place both boxes in the Technician Room cabinets and submit the shift in Collected Items. The least-loaded active Technician receives it automatically.',
     'Tie-breaking rule: Fewest awaiting + owned open items first, then longest since last confirmation (never confirmed first), then lowest staff ID.',
@@ -20,10 +22,10 @@ const sections = [
   [
     'Roster Lock, Deposit Stake & Cash Payouts',
     'Weekly roster cycle: Claim Mon–Sat. Drops require Admin approval (0 pts). Empty slots are snapshotted Sat 23:59 MYT; Sun 00:00 MYT locks the roster.',
-    'Opening deadlines: Confirm attendance 120–30 minutes before duty (T−120 to T−30) and open within 15 minutes of start (T+15). Either miss deducts 25 virtual stake points.',
+    `Opening deadlines: Confirm attendance 120–30 minutes before duty (T−120 to T−30) and open within 15 minutes of start (T+15). Either miss deducts ${s.stakeLoss} virtual stake points.`,
     'Virtual stake vs. cash: Deposit stake (75 / 50 / 25 / <25 pts → 3 / 2 / 1 / 0 weekly claims) is non-redeemable. Below 25 requires Admin reset; existing claims remain scheduled.',
-    'Shift payouts (1 pt = RM 1.00): Completing the 2-hour shift (auto-closes at slot end) credits +30 pts for the first weekly shift and +20 pts for each additional shift (up to 70 pts/wk). Keep your PAY-ID for staff payout records (instant disbursement, status PAID).',
-    'Sun 23:59 empty-slot miss: Deducts 10 earned points (floored at 0) only if empty slots existed at lock, age ≥ 28 days, no no-show, 0 completed duties this week, and < 3 duties in the prior 4 weeks.',
+    `Shift payouts (1 pt = RM 1.00): Completing the 2-hour shift (auto-closes at slot end) credits +${s.first} pts for the first weekly shift and +${s.extra} pts for each additional shift (up to ${s.first + 2 * s.extra} pts/wk). Keep your PAY-ID for staff payout records (instant disbursement, status PAID).`,
+    `Sun 23:59 empty-slot miss: Deducts ${s.miss} earned points (floored at 0) only if empty slots existed at lock, age ≥ ${s.collectorGraceDays} days, no no-show, 0 completed duties this week, and < 3 duties in the prior 4 weeks.`,
   ],
   [
     'Live Queue Rotation & Automated Strikes',
@@ -34,21 +36,6 @@ const sections = [
     'No manual waiving: Automated queue strikes and cooldowns cannot be waived manually.',
   ],
 ]
-
-export function BoothGuide() {
-  const {
-    data: { settings: s },
-  } = useStaffWorkspace()
-  const rates = (v: string) =>
-    v
-      .replace('72h Tech', `${s.hazardHours}h Tech`)
-      .replace('120h Tech', `${s.normalHours}h Tech`)
-      .replace('deducts 25', `deducts ${s.stakeLoss}`)
-      .replace('+30 pts', `+${s.first} pts`)
-      .replace('+20 pts', `+${s.extra} pts`)
-      .replace('70 pts/wk', `${s.first + 2 * s.extra} pts/wk`)
-      .replace('Deducts 10', `Deducts ${s.miss}`)
-      .replace('age ≥ 28 days', `age ≥ ${s.collectorGraceDays} days`)
 
   return (
     <div className="space-y-4">
@@ -93,7 +80,7 @@ export function BoothGuide() {
                 return (
                   <li key={l}>
                     <strong className="text-[#0F172A]">{l.slice(0, idx + 1)}</strong>
-                    {rates(l.slice(idx + 1))}
+                    {l.slice(idx + 1)}
                   </li>
                 )
               })}

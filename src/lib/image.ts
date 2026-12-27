@@ -1,3 +1,4 @@
+import { authoritativeNow } from '@/lib/authoritativeClock'
 export const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_EVIDENCE_BYTES = 500000
 const MIN_EVIDENCE_DIMENSION = 1280
@@ -296,7 +297,7 @@ export function simulateCameraPhoto(label: string, sublabel = 'APCycle Capture')
   ctx.fillStyle = '#047857'
   ctx.font = 'bold 13px system-ui, sans-serif'
   ctx.fillText(
-    'Verified < 500 KB · ' + new Date().toLocaleTimeString('en-GB', { hour12: false }) + ' MYT',
+    'Verified < 500 KB · ' + new Date(authoritativeNow()).toLocaleTimeString('en-GB', { hour12: false, timeZone: 'Asia/Kuala_Lumpur' }) + ' MYT',
     236,
     240,
   )

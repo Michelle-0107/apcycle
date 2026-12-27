@@ -370,6 +370,34 @@ try {
       assert.equal(guest.serverTime, iso(clock))
       assert.equal((await g.ticket()).serverTime, guest.serverTime)
     })
+    await test('Clock boundaries for strikes, booth admission, QR expiry, SLA and live reports', async () => {
+      const { activeStrikeIds, acceptsCheckIn, voucherStatus } = await server.ssrLoadModule('/src/lib/timeDisplay.ts')
+      const { getLiveSlaMeta } = await server.ssrLoadModule('/src/shared/components/BatchArtifacts.tsx')
+      const { buildValidatedReportSummary } = await server.ssrLoadModule('/src/roles/admin/components/reportUtils.ts')
+      const now = Date.parse('2026-12-26T12:00:00+08:00')
+      const db = seed(now)
+      const user = { strikeCount: 1, strikesExpireAt: iso(now), strikes: [
+        { id: 'new', at: iso(now - day) }, { id: 'old', at: iso(now - 200 * day), active: false },
+      ] }
+      assert.deepEqual([...activeStrikeIds(user, now - 1)], ['new'])
+      assert.equal(activeStrikeIds(user, now).size, 0)
+      assert.deepEqual([...activeStrikeIds({ ...user, strikesPaused: true }, now)], ['new'])
+      const booth = { status: 'OPEN', checkInOpen: true, checkInUntil: iso(now) }
+      assert.ok(acceptsCheckIn(booth, now - 1))
+      assert.equal(acceptsCheckIn({ ...booth, checkInOpen: false }, now - 1), false)
+      assert.equal(acceptsCheckIn(booth, now), false)
+      const voucher = { status: 'ACTIVE', expiresAt: iso(now) }
+      assert.equal(voucherStatus(voucher, now - 1), 'ACTIVE')
+      assert.equal(voucherStatus(voucher, now), 'EXPIRED')
+      const live = { status: 'INSPECTING', slaDueAt: iso(now) }
+      assert.equal(getLiveSlaMeta(live, now).label, 'Due now')
+      assert.equal(getLiveSlaMeta(live, now + 1).label, 'Overdue <1h')
+      assert.equal(getLiveSlaMeta(db.items.find(i => i.id === 'APC-000113'), now).label, 'On Time')
+      const totals = ms => buildValidatedReportSummary(db.items, db.batches, { period: 'Yearly', year: 2026 }, ms).totalItems
+      const last = Math.max(...db.items.filter(i => ['REUSED', 'RECYCLED'].includes(i.status)).map(i => Date.parse(i.disposedAt)))
+      assert.ok(totals(last - 1) < totals(last))
+      assert.equal(totals(now), 9)
+    })
     await test('Demo clock accepts signed shifts and strict MYT instants', async () => {
       const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
       const { formatDemoMytInput: formatInput, parseDemoMytInput: parseInput } = demo

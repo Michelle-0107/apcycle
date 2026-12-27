@@ -1,3 +1,4 @@
+import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState, useEffect } from 'react'
 import type { useGuestTicket } from './GuestQueueTicket'
@@ -26,7 +27,7 @@ export function Scanner({
         (!['NO_SHOW','EVICTED'].includes(ticket.status) || Date.parse(ticket.cooldownUntil ?? '') > now))
       onJoin(booths[0])
   }, [ticket, onJoin, now])
-  const open = booth?.checkInOpen && booth.status === 'OPEN' && now < Date.parse(booth.checkInUntil ?? '')
+  const open = acceptsCheckIn(booth, now)
   if (previewSkeleton) return <GuestScannerSkeleton />
   return (
     <main className="mx-auto w-full max-w-lg grow p-6">

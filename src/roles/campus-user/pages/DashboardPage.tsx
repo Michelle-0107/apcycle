@@ -1,3 +1,5 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { Award, CalendarDays, ChevronRight, Leaf, Sparkles } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { kg, myt, units } from '@/lib/format'
@@ -121,7 +123,7 @@ const TIER_STYLES: Record<
 
 export function DashboardPage({ go }: { go: (v: string) => void }) {
   const {
-    data: { me, items, bookings, slots, tickets, leaderboard },
+    data: { me, items, bookings, slots, tickets, leaderboard, booth },
   } = useWorkspace()
 
   const tier = getTier(me.ecoPoints)
@@ -151,7 +153,8 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
   const activeTicket = tickets.find(
     (tk) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(tk.status),
   )
-  const openSlot = slots.find((x) => x.status === 'OPEN')
+  const openSlot = acceptsCheckIn(booth, useAuthoritativeNow()) &&
+    slots.find((x) => x.status === 'OPEN' && x.id === booth?.slotId)
   const nextSlot = activeBooking ? slots.find((x) => x.id === activeBooking.slotId) : undefined
 
   const completedItems = items.filter((i) => i.status === 'REUSED' || i.status === 'RECYCLED')

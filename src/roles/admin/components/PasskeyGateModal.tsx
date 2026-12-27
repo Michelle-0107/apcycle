@@ -1,3 +1,5 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useState, useEffect } from 'react'
 import { Lock, KeyRound } from 'lucide-react'
 import { ApiError } from '@/services/contract'
@@ -62,22 +64,17 @@ export function PasskeyGateModal({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [lockState, setLockState] = useState<LockState>(() => readLockState(lockoutKey))
-  const [now, setNow] = useState(() => Date.now())
+  const now = useAuthoritativeNow()
 
   useEffect(() => {
     const sync = () => {
       const state = readLockState(lockoutKey)
-      setLockState(state.lockedUntil && state.lockedUntil <= Date.now() ? {failures: 0, lockedUntil: 0} : state)
+      setLockState(state.lockedUntil && state.lockedUntil <= authoritativeNow() ? {failures: 0, lockedUntil: 0} : state)
     }
     sync()
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [lockoutKey])
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
 
   const isLocked = now < lockState.lockedUntil
   const remainSec = Math.max(0, Math.ceil((lockState.lockedUntil - now) / 1000))
@@ -112,8 +109,7 @@ export function PasskeyGateModal({
         }
         writeLockState(lockoutKey, next)
         setLockState(next)
-        setNow(Date.now())
-        if (next.lockedUntil > Date.now()) return
+        if (next.lockedUntil > authoritativeNow()) return
       }
       setError((err as Error).message || 'Verification failed.')
     } finally {

@@ -218,11 +218,11 @@ export function BookSlot({go}: {go: (page: string) => void}) {
               const selected = x.id === slotId
               const statusLabel = tempClosed
                 ? 'Temporarily Closed'
-                : bookable
-                  ? 'Bookable'
-                  : free === 0
-                    ? 'Full'
-                    : 'Closed'
+                : now < Date.parse(x.week) - day
+                  ? 'Awaiting roster lock'
+                  : x.status !== 'CLAIMED' || !beforeBookingCutoff(now, x.start)
+                    ? 'Booking closed'
+                    : free === 0 ? 'Full' : bookable ? 'Bookable' : 'Ineligible'
               return (
                 <button
                   key={x.id}

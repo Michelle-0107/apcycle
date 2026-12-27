@@ -1,9 +1,10 @@
+import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Lock, Search, Unlock } from 'lucide-react'
 import { api } from '@/services'
 import { useStaffWorkspace } from '@/state/AppContext'
-import { claimLimit, day, hour, iso, myt } from '@/lib/format'
+import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
 import type { Slot } from '@/types'
 import { AdminBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
@@ -14,7 +15,6 @@ import type { AdminNavPayload } from './DashboardPage'
 type DrawerState =
   | { kind: 'review-drop'; slot: Slot }
   | { kind: 'manage-slot'; slot: Slot }
-  | { kind: 'assign-slot'; slot: Slot }
   | { kind: 'closure-log'; slot: Slot }
   | null
 
@@ -30,14 +30,14 @@ export function Schedule({
     () => Array.from(new Set(data.slots.map((s) => Date.parse(s.week)))).sort((a, b) => a - b).map(iso),
     [data.slots],
   )
-  const [weekIdx, setWeekIdx] = useState(() => Math.max(0, weeks.length - 1))
+  const [selectedWeek, setSelectedWeek] = useState<string>()
   const [filter, setFilter] = useState<'all' | 'pending' | 'claimed' | 'unclaimed' | 'closed'>('all')
   const [search, setSearch] = useState('')
-  const [drawer, setDrawer] = useState<DrawerState>(null)
+  const [selection, setDrawer] = useState<DrawerState>(null)
   const [decision, setDecision] = useState<'ASSIGN' | 'RELEASE' | 'REJECT'>('ASSIGN')
   const [replacementId, setReplacementId] = useState('')
   const [reason, setReason] = useState('')
-  const [closeConfirmSlot, setCloseConfirmSlot] = useState<Slot | null>(null)
+  const [closing, setCloseConfirmSlot] = useState<Slot | null>(null)
   const now = useAuthoritativeNow()
   const consumedSlotRef = useRef<string>('')
 
@@ -68,9 +68,9 @@ export function Schedule({
       setDecision('ASSIGN')
       setReason('')
       if (s.status === 'PENDING_DROP') setDrawer({ kind: 'review-drop', slot: s })
-      else if (s.status === 'UNCLAIMED') setDrawer({ kind: 'assign-slot', slot: s })
       else if (s.status === 'TEMPORARILY_CLOSED') setDrawer({ kind: 'closure-log', slot: s })
-      else setDrawer({ kind: 'manage-slot', slot: s })
+      else if (s.status === 'CLAIMED' || s.status === 'CONFIRMED') setDrawer({ kind: 'manage-slot', slot: s })
+      else setDrawer(null)
     },
     [getEligibleCollectors],
   )
@@ -81,13 +81,29 @@ export function Schedule({
     if (!target) return
     consumedSlotRef.current = initialSlotId
     const idx = weeks.indexOf(iso(Date.parse(target.week)))
-    if (idx >= 0) setWeekIdx(idx)
+    if (idx >= 0) setSelectedWeek(weeks[idx])
     openSlotDrawer(target)
   }, [initialSlotId, data.slots, weeks, openSlotDrawer])
 
-  const activeWeek = weeks[Math.min(weekIdx, weeks.length - 1)]
-  const weekSlots = data.slots.filter((s) => Date.parse(s.week) === Date.parse(activeWeek))
+  const current = iso(monday(now))
+  const activeWeek = selectedWeek && weeks.includes(selectedWeek)
+    ? selectedWeek
+    : weeks.find(w => w >= current) ?? weeks.at(-1)
+  const weekIdx = activeWeek ? weeks.indexOf(activeWeek) : -1
+  const weekSlots = data.slots.filter((s) => activeWeek && Date.parse(s.week) === Date.parse(activeWeek))
   const locked = activeWeek ? now >= Date.parse(activeWeek) - day : false
+
+  const slot = weekSlots.find(s => s.id === selection?.slot.id)
+  const drawer = selection && slot && slot.status === selection.slot.status &&
+    slot.collectorId === selection.slot.collectorId &&
+    (selection.kind !== 'review-drop' || (!locked && slot.dropReason === selection.slot.dropReason))
+    ? { kind: selection.kind, slot } : null
+  const closeConfirmSlot = locked && drawer?.kind === 'manage-slot' && closing?.id === drawer.slot.id
+    ? drawer.slot : null
+  useEffect(() => {
+    if (selection && !drawer) setDrawer(null)
+    if (closing && !closeConfirmSlot) setCloseConfirmSlot(null)
+  }, [selection, drawer, closing, closeConfirmSlot])
 
   const covered = weekSlots.filter((s) =>
     ['CLAIMED', 'CONFIRMED', 'OPEN', 'PAUSED', 'PENDING_DROP', 'COMPLETED'].includes(s.status),
@@ -99,7 +115,8 @@ export function Schedule({
   const pendingDrops = weekSlots.filter((s) => s.status === 'PENDING_DROP').length
   const closed = weekSlots.filter((s) => s.status === 'TEMPORARILY_CLOSED').length
 
-  const canReassignSlotWindow = (slot: Slot) => now < Date.parse(slot.start) + hour / 4
+  const canReassignSlotWindow = (slot: Slot) =>
+    now < Date.parse(slot.start) + hour / 4 && (locked || slot.status === 'PENDING_DROP')
   const getCollectorWeekUsage = (slot: Slot, collectorId: string) =>
     data.slots.filter(
       (y) => Date.parse(y.week) === Date.parse(slot.week) && y.collectorId === collectorId && y.status !== 'TEMPORARILY_CLOSED',
@@ -152,7 +169,7 @@ export function Schedule({
             <button
               type="button"
               disabled={weekIdx <= 0}
-              onClick={() => setWeekIdx((w) => Math.max(0, w - 1))}
+              onClick={() => setSelectedWeek(weeks[weekIdx - 1])}
               aria-label="Previous week"
               className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
             >
@@ -164,7 +181,7 @@ export function Schedule({
             <button
               type="button"
               disabled={weekIdx >= weeks.length - 1}
-              onClick={() => setWeekIdx((w) => Math.min(weeks.length - 1, w + 1))}
+              onClick={() => setSelectedWeek(weeks[weekIdx + 1])}
               aria-label="Next week"
               className="w-9 h-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-35"
             >
@@ -279,7 +296,7 @@ export function Schedule({
                       <AdminBadge value={s.status} />
                     </td>
                     <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
-                      {s.status === 'PENDING_DROP' ? (
+                      {s.status === 'PENDING_DROP' && !locked ? (
                         <button
                           type="button"
                           onClick={() => openSlotDrawer(s)}
@@ -287,7 +304,7 @@ export function Schedule({
                         >
                           Review Drop
                         </button>
-                      ) : s.status === 'COMPLETED' ? (
+                      ) : !(s.status === 'TEMPORARILY_CLOSED' || (locked && ['CLAIMED', 'CONFIRMED'].includes(s.status))) ? (
                         <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
                       ) : (
                         <button
@@ -295,11 +312,7 @@ export function Schedule({
                           onClick={() => openSlotDrawer(s)}
                           className="min-w-[82px] h-[36px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A] text-[13px] font-semibold"
                         >
-                          {s.status === 'UNCLAIMED'
-                            ? 'Assign'
-                            : s.status === 'TEMPORARILY_CLOSED'
-                              ? 'View Log'
-                              : 'Manage'}
+                          {s.status === 'TEMPORARILY_CLOSED' ? 'View Log' : 'Manage'}
                         </button>
                       )}
                     </td>
@@ -318,11 +331,9 @@ export function Schedule({
         title={
           drawer?.kind === 'review-drop'
             ? 'Review Drop Request'
-            : drawer?.kind === 'assign-slot'
-              ? 'Assign Collector'
-              : drawer?.kind === 'closure-log'
-                ? 'Slot Closure Log'
-                : 'Manage Slot'
+            : drawer?.kind === 'closure-log'
+              ? 'Slot Closure Log'
+              : 'Manage Slot'
         }
         subtitle={
           drawer
@@ -347,7 +358,7 @@ export function Schedule({
               </button>
               <button
                 type="button"
-                disabled={pending || !inWindow || !validChoice}
+                disabled={pending || !locked || !inWindow || !validChoice}
                 onClick={() =>
                   run(async () => {
                     await api.admin.schedule({
@@ -389,6 +400,7 @@ export function Schedule({
                   (decision === 'REJECT' && !reason.trim())
                 }
                 onClick={() => {
+                  if (authoritativeNow() >= Date.parse(drawer.slot.week) - day) return
                   if (decision === 'ASSIGN' && (!canReassignSlotWindow(drawer.slot) || !selectedCollectorId)) return
                   void run(async () => {
                     const id = drawer.slot.id
@@ -542,7 +554,7 @@ export function Schedule({
           </div>
         )}
 
-        {(drawer?.kind === 'manage-slot' || drawer?.kind === 'assign-slot') && (
+        {drawer?.kind === 'manage-slot' && (
           <div className="space-y-4">
             <dl className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] divide-y divide-[#E2E8F0] text-[13px]">
               <div className="px-4 py-3 flex justify-between gap-3">

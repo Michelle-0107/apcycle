@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -57,6 +58,7 @@ export function ItemDetailPage({
   back: () => void
   onOpenBatch?: (batchId: string) => void
 }) {
+  const nowMs = useAuthoritativeNow()
   const { data, run, pending } = useStaffWorkspace()
   const detailRef = useRef<HTMLDivElement>(null)
   const formRef = useRef<HTMLElement>(null)
@@ -134,7 +136,6 @@ export function ItemDetailPage({
     }
   }, [expandedStep])
 
-  const nowMs = Date.now()
   const sla = getLiveSlaMeta(item, nowMs)
   const rawWeight = weightInput.trim() === '' ? NaN : Number(weightInput)
   const effectiveWeight = precise(rawWeight) ? rawWeight : NaN
@@ -565,7 +566,7 @@ export function ItemDetailPage({
                 <Lock className="w-4 h-4 shrink-0" />
                 <span>
                   {batch.status === 'CONFIRMED'
-                    ? `Recycled in confirmed batch ${batch.id} (${batch.recyclerSnapshot?.name || data.settings.recyclers.find((r) => r.id === batch.recyclerId)?.name || batch.recyclerId})`
+                    ? `Recycled in confirmed batch ${batch.id} (${batch.recyclerSnapshot?.name || batch.recyclerId})`
                     : `Read-only · Locked in batch ${batch.id} awaiting Admin confirmation`}
                 </span>
               </div>
@@ -652,7 +653,7 @@ export function ItemDetailPage({
             <>
               {item.isHazardous && (
                 <div className="rounded-lg bg-red-50 text-red-800 border border-red-200 p-3 text-[12px] font-semibold">
-                  Hazardous · {data.settings.hazardHours}h SLA · Direct recycle only. Data wipe exempt.
+                  Hazardous · Direct recycle only. Data wipe exempt.
                 </div>
               )}
 

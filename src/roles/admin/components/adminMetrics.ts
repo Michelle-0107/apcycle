@@ -1,5 +1,5 @@
 import { resolveVerifiedReportItems } from '@/lib/reporting'
-import { units } from '@/lib/format'
+import { day, units } from '@/lib/format'
 import type { Account, Dashboard, Item } from '@/types'
 
 export const CO2_FACTOR = 1.39
@@ -60,6 +60,7 @@ export function mytDateParts(isoStr: string) {
 
 export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const verified = resolveVerifiedReportItems(data.items, data.batches)
+    .filter(i => Date.parse(i.disposedAt ?? '') <= nowMs)
   const reused = verified.filter((i) => i.status === 'REUSED')
   const recycled = verified.filter((i) => i.status === 'RECYCLED')
   const inLab = data.items.filter(
@@ -71,7 +72,7 @@ export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const co2SavedKg = divertedKg * CO2_FACTOR
   const confirmedBatches = data.batches.filter((b) => b.status === 'CONFIRMED')
   const pendingBatches = data.batches.filter((b) => b.status === 'PENDING_ADMIN')
-  const awaitingDrops = data.slots.filter((s) => s.status === 'PENDING_DROP')
+  const awaitingDrops = data.slots.filter((s) => s.status === 'PENDING_DROP' && nowMs < Date.parse(s.week) - day)
   const lockedCollectors = data.accounts.filter(
     (a) => a.role === 'COLLECTOR' && a.status === 'ACTIVE' && (a.depositStakePts ?? 0) < 25,
   )
@@ -81,6 +82,7 @@ export function computeDashboardMetrics(data: Dashboard, nowMs: number) {
   const overdueHazardous = data.items.filter(
     (i) =>
       i.isHazardous &&
+      !i.slaEvaluated &&
       ['INSPECTING', 'UNDER_REPAIR'].includes(i.status) &&
       i.slaDueAt !== null &&
       Date.parse(i.slaDueAt) < nowMs,
@@ -155,7 +157,7 @@ export function formatSlotWindow(startIso: string) {
 
 export function formatWeekRange(weekIso: string) {
   const start = new Date(Date.parse(weekIso) + 8 * 3600_000)
-  const end = new Date(Date.parse(weekIso) + 4 * 86400_000 + 8 * 3600_000)
+  const end = new Date(Date.parse(weekIso) + 6 * day + 8 * 3600_000)
   const sDay = start.getUTCDate()
   const eDay = end.getUTCDate()
   const sMon = MONTH_SHORT[start.getUTCMonth()]

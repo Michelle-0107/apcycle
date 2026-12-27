@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
@@ -42,7 +43,7 @@ export function UnifiedWorkbench() {
     content: ReactNode
   } | null>(null)
 
-  const nowMs = Date.now()
+  const nowMs = useAuthoritativeNow()
   const myItems = useMemo(
     () => data.items.filter((i) => i.ownerTechId === data.me.id),
     [data.items, data.me.id],

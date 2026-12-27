@@ -1,3 +1,5 @@
+import { acceptsCheckIn } from '@/lib/timeDisplay'
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import {Monitor,Computer,Headphones,Recycle} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
@@ -68,13 +70,14 @@ const CATEGORY_DETAILS: Record<string, CategoryDetail> = {
 
 export function GuideScreen() {
   const {
-    data: { slots },
+    data: { slots, booth },
   } = useWorkspace()
   const [open, setOpen] = useState('How to prepare your device')
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
   const liveSlot = slots.find((s) => s.status === 'OPEN' || s.status === 'PAUSED')
   const accepted=[{n:'Laptop',i:Laptop,t:'Sign out & wipe drive'},{n:'Phone / Tablet',i:Smartphone,t:'Remove SIM & reset'},{n:'Battery / Powerbank',i:Zap,t:'Swollen/leaking OK (Fireproof Box)'},{n:'Charger / Cable',i:Cable,t:'Working or damaged cables accepted'},{n:'Audio / Accessory',i:Headphones,t:'Earbuds, watches'},{n:'Peripheral',i:MousePointer2,t:'Keyboards & mice'},{n:'Monitor',i:Monitor,t:'Protect the screen'},{n:'Desktop',i:Computer,t:'Back up your data'},{n:'E-Waste / Metal',i:Recycle,t:'Other electronics'}]
- const today = new Date(Date.now()+8*3600000).getUTCDay()
+  const now = useAuthoritativeNow()
+  const today = new Date(now + 8 * 3600000).getUTCDay()
   const booths: [string,string,number[]][]=[['Atrium Booth A','Mon, Wed, Fri · 09:00–11:00 / 15:00–17:00 MYT',[1,3,5]]]
   const accordions: Record<string, ReactNode> = {
     'How to prepare your device': <ol><li>Back up and securely wipe all personal data (hazardous battery items are exempt from data wipe).</li><li>Remove your SIM and memory cards.</li><li>Tape exposed battery terminals before drop-off.</li></ol>,
@@ -131,7 +134,7 @@ const categories:Record<string,CategoryDetail>={
             const isScheduledToday = days.includes(today)
             const badge =
               liveSlot?.status === 'OPEN'
-                ? { text: 'Live now', cls: 'bg-[#DCFCE7] text-[#14532D]' }
+                ? { text: acceptsCheckIn(booth, now) ? 'Live now' : 'Check-in closed', cls: 'bg-[#DCFCE7] text-[#14532D]' }
                 : liveSlot?.status === 'PAUSED'
                   ? { text: 'Paused', cls: 'bg-[#FEF3C7] text-[#92400E]' }
                   : isScheduledToday

@@ -1,10 +1,11 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import type { AppNotification } from '@/types'
 import { notificationTarget } from '@/lib/notificationTarget'
 import { useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { isQueueNotification, myt } from '@/lib/format'
+import { isQueueNotification, midnight, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Pill } from '@/shared/components/Pill'
 
@@ -18,7 +19,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
   const target = selected && notificationTarget(data.me.role, selected)
   const notifications = data.notifications.filter((n) => !isQueueNotification(n))
   const list = notifications.filter((n) => filter === 'All' || !n.read)
-  const todayKey = myt(Date.now()).slice(0, -5)
+  const todayKey = midnight(useAuthoritativeNow())
 
   return (
     <div className="max-w-[820px] space-y-4">
@@ -66,7 +67,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
         </div>
       ) : (
         (['Today', 'Earlier'] as const).map((label) => {
-          const group = list.filter((n) => (myt(n.at).slice(0, -5) === todayKey) === (label === 'Today'))
+          const group = list.filter((n) => (midnight(Date.parse(n.at)) === todayKey) === (label === 'Today'))
           if (!group.length) return null
           return (
             <section key={label} className="space-y-2">

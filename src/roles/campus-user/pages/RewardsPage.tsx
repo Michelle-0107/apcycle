@@ -1,15 +1,21 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { voucherStatus } from '@/lib/timeDisplay'
 import { useState } from 'react'
 import { Award, ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
 import { getTierLabel } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
-import { formatDate, formatPoints, myt } from '@/lib/format'
+import { formatPoints, myt } from '@/lib/format'
 import type { CatalogReward } from '@/types'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { Pill } from '@/shared/components/Pill'
 import { QrCodeDisplay } from '@/shared/components/QrCodeDisplay'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
+
+const expiryMyt = (iso: string) => new Date(iso).toLocaleString('en-GB', {
+  timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'medium',
+}) + ' MYT'
 
 export function RewardsPage() {
   const { data, run, pending } = useWorkspace()
@@ -18,7 +24,10 @@ export function RewardsPage() {
   const [sortBy, setSortBy] = useState<'Recommended' | 'Low to high' | 'High to low'>('Recommended')
   const [redeemTarget, setRedeemTarget] = useState<(CatalogReward & { idempotencyKey: string }) | null>(null)
   const [qrVoucherId, setQrVoucherId] = useState<string | null>(null)
-  const qrVoucher = qrVoucherId ? data.vouchers.find((v) => v.id === qrVoucherId) ?? null : null
+  const qrExpiry = data.vouchers.find(v => v.id === qrVoucherId)?.expiresAt
+  const now = useAuthoritativeNow(1000, qrExpiry ? Date.parse(qrExpiry) : Infinity)
+  const vouchers = data.vouchers.map(v => ({ ...v, status: voucherStatus(v, now) }))
+  const qrVoucher = qrVoucherId ? vouchers.find((v) => v.id === qrVoucherId) ?? null : null
 
   const tierLabel = getTierLabel(data.me.ecoPoints)
   const activeAccount = data.me.status === 'ACTIVE'
@@ -210,7 +219,7 @@ export function RewardsPage() {
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {data.vouchers.map((v) => (
+              {vouchers.map((v) => (
                 <div
                   key={v.id}
                   className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
@@ -222,7 +231,7 @@ export function RewardsPage() {
                       <CopyIdButton value={v.code} label="Voucher code" />
                       <span>· {v.category}</span>
                       <span>· {v.cost.toLocaleString()} pts</span>
-                      <span>· Expires {formatDate(v.expiresAt)}</span>
+                      <span>· Expires {expiryMyt(v.expiresAt)}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -311,7 +320,7 @@ export function RewardsPage() {
       {qrVoucher && (
         <CenteredModal
           title="Digital Voucher QR"
-          subtitle={`${qrVoucher.name} · Expires ${formatDate(qrVoucher.expiresAt)}`}
+          subtitle={`${qrVoucher.name} · Expires ${expiryMyt(qrVoucher.expiresAt)}`}
           maxWidthCls="sm:max-w-[380px]"
           onRequestClose={() => setQrVoucherId(null)}
           footer={
@@ -341,10 +350,10 @@ export function RewardsPage() {
               <Pill tone={qrVoucher.status === 'ACTIVE' ? 'emerald' : 'slate'}>
                 {qrVoucher.status}
               </Pill>
-              <CopyIdButton value={qrVoucher.code} label="Voucher code" />
+              {qrVoucher.status === 'ACTIVE' && <CopyIdButton value={qrVoucher.code} label="Voucher code" />}
             </div>
             <p className="m-0 text-[12px] text-[#64748B]">
-              Valid until <strong>{formatDate(qrVoucher.expiresAt)}</strong>. Issued{' '}
+              Valid until <strong>{expiryMyt(qrVoucher.expiresAt)}</strong>. Issued{' '}
               {myt(qrVoucher.redeemedAt)} MYT.
             </p>
           </div>

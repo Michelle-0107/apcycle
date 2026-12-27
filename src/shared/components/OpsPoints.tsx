@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
@@ -120,9 +121,10 @@ export function OpsPoints() {
   )
 
   // 4-week attendance summary bars for Collector Attendance tab (sorted chronologically by MYT week)
+  const today = midnight(useAuthoritativeNow())
+  const currentWeekMs = monday(today)
   const attendanceWeeks = useMemo(() => {
     if (tech) return []
-    const currentWeekMs = monday(Date.now())
     const groups = new Map<
       number,
       { weekMs: number; week: string; label: string; completed: number; missed: number; open: number }
@@ -145,13 +147,12 @@ export function OpsPoints() {
     return Array.from(groups.values())
       .sort((a, b) => a.weekMs - b.weekMs)
       .slice(-4)
-  }, [mySlots, tech])
+  }, [mySlots, tech, currentWeekMs])
 
   const q = search.trim().toLowerCase()
   const matchesDate = (at: string) => {
     if (!dateDays) return true
     const ts = Date.parse(at)
-    const today = midnight(Date.now())
     return ts >= today - (dateDays - 1) * day && ts < today + day
   }
 
@@ -164,7 +165,7 @@ export function OpsPoints() {
         }
         return true
       }),
-    [ledgerEntries, dateDays, q],
+    [ledgerEntries, dateDays, q, today],
   )
 
   const filteredLedger = scopedLedger.filter((r) => {

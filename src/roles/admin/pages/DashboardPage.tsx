@@ -516,7 +516,7 @@ export function DashboardPage({
             </div>
             <div className="grid grid-cols-[132px_36px_1fr_118px] items-center gap-[10px]">
               <span className="text-[12.5px] text-[#475569] truncate">
-                Tech {data.settings.normalHours}h / {data.settings.hazardHours}h SLA
+                Current policy · Tech {data.settings.normalHours}h / {data.settings.hazardHours}h SLA
               </span>
               <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums">
                 {slaPct !== null ? `${slaPct}%` : '—'}

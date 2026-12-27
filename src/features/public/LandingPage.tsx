@@ -1,3 +1,4 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
 import { mockMode } from '@/services'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
@@ -136,8 +137,8 @@ const faqItems = [
 
 const boothDays:Record<string,string[]>={A:['Mon','Wed','Fri']}
 
-function getCampusWeekday() {
-  return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date())
+function getCampusWeekday(now: number) {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Kuala_Lumpur' }).format(now)
 }
 
 export function LandingPage({
@@ -151,7 +152,7 @@ export function LandingPage({
 }) {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
   const previewSkeleton = useSkeletonPreview()
-  const today = getCampusWeekday()
+  const today = getCampusWeekday(useAuthoritativeNow())
 
   if (previewSkeleton) return <LandingPageSkeleton />
 

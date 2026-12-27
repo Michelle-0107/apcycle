@@ -1,3 +1,4 @@
+import { authoritativeNow } from '@/lib/authoritativeClock'
 import {
   categories,
   type Category,
@@ -192,7 +193,7 @@ const MYT_PARTS_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 })
 
-export function getMytClockParts(ms = Date.now()) {
+export function getMytClockParts(ms = authoritativeNow()) {
   const parts = MYT_PARTS_FORMATTER.formatToParts(new Date(ms))
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? '00'
@@ -212,13 +213,13 @@ export function getMytClockParts(ms = Date.now()) {
   }
 }
 
-export function formatMytTimestamp(ms = Date.now()): string {
+export function formatMytTimestamp(ms = authoritativeNow()): string {
   const p = getMytClockParts(ms)
   return `${rptPad2(p.day)} ${RPT_MONTH_SHORT[p.month]} ${p.year}, ${rptPad2(p.hour)}:${rptPad2(p.minute)} MYT`
 }
 
-export function getRptSimToday(): Date {
-  const p = getMytClockParts(Date.now())
+export function getRptSimToday(now = authoritativeNow()): Date {
+  const p = getMytClockParts(now)
   return new Date(Date.UTC(p.year, p.month, p.day))
 }
 
@@ -292,7 +293,7 @@ export function resolveReportItems(
 
 export function getReportDataBounds(
   sourceItems: readonly Item[],
-  nowMs = Date.now(),
+  nowMs = authoritativeNow(),
 ): ReportDataBounds {
   const today = getMytClockParts(nowMs)
   let minYmd: string | null = null
@@ -301,7 +302,7 @@ export function getReportDataBounds(
   for (const item of sourceItems) {
     if (item.status !== 'REUSED' && item.status !== 'RECYCLED') continue
     const ms = Date.parse(item.disposedAt ?? '')
-    if (!Number.isFinite(ms) || !item.actualWeightKg || !Number.isFinite(item.actualWeightKg)) {
+    if (ms > nowMs || !Number.isFinite(ms) || !item.actualWeightKg || !Number.isFinite(item.actualWeightKg)) {
       continue
     }
     const ymd = mytDateParts(item.disposedAt!).ymd
@@ -334,7 +335,7 @@ export function validateCustomDateRange(
   const latestAllowedYmd =
     bounds?.maxYmd && bounds.maxYmd > bounds.todayYmd
       ? bounds.maxYmd
-      : (bounds?.todayYmd ?? getMytClockParts(Date.now()).ymd)
+      : (bounds?.todayYmd ?? getMytClockParts(authoritativeNow()).ymd)
   const latestAllowed = rptParseYMD(latestAllowedYmd)
   if (latestAllowed && e.getTime() > latestAllowed.getTime()) {
     return `End Date must be on or before ${rptFormatShortDisplay(latestAllowed)} (MYT).`
@@ -691,9 +692,9 @@ export function buildValidatedReportSummary(
     customStart?: string
     customEnd?: string
   },
-  nowMs = Date.now(),
+  nowMs = authoritativeNow(),
 ): ValidatedReportSummary {
-  const sourceItems = resolveReportItems(items, batches)
+  const sourceItems = resolveReportItems(items, batches).filter(item => Date.parse(item.disposedAt ?? '') <= nowMs)
   const bounds = getReportDataBounds(sourceItems, nowMs)
   const todayDt = rptParseYMD(bounds.todayYmd) ?? getRptSimToday()
 
@@ -784,9 +785,7 @@ export function buildValidatedReportSummary(
   const filteredItems = sourceItems.filter((item) => {
     if (item.status !== 'REUSED' && item.status !== 'RECYCLED') return false
     const ms = Date.parse(item.disposedAt ?? '')
-    if (!Number.isFinite(ms) || !item.actualWeightKg || !Number.isFinite(item.actualWeightKg)) {
-      return false
-    }
+    if (!item.actualWeightKg || !Number.isFinite(item.actualWeightKg)) return false
     if (selection.period === 'All-Time') return true
     if (!win) return false
     return ms >= win.start && ms < win.endExclusive

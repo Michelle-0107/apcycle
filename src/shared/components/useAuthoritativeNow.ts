@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react'
 import { authoritativeNow, subscribeClock } from '@/lib/authoritativeClock'
 
-export function useAuthoritativeNow(intervalMs = 1000) {
+export function useAuthoritativeNow(intervalMs = 1000, deadline = Infinity) {
   const [now, setNow] = useState(authoritativeNow)
   useEffect(() => {
-    const sync = () => setNow(authoritativeNow())
+    let timer: number
+    const sync = () => {
+      window.clearTimeout(timer)
+      const time = authoritativeNow()
+      setNow(time)
+      const delay = deadline > time ? Math.min(intervalMs, deadline - time) : intervalMs
+      timer = window.setTimeout(sync, delay)
+    }
     sync()
     const stop = subscribeClock(sync)
-    const timer = window.setInterval(sync, intervalMs)
     return () => {
       stop()
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
-  }, [intervalMs])
+  }, [intervalMs, deadline])
   return now
 }

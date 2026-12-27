@@ -1,3 +1,4 @@
+import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
@@ -72,8 +73,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
   const declaredTotal = currentBooking?.items.length ?? 0
   const declaredResolved = currentBooking?.items.filter((x) => x.status !== 'PENDING').length ?? 0
   const expiry = Date.parse(booth?.codeExpiresAt ?? '')
-  const checkIn = booth?.checkInOpen && booth.slotId === activeSlot?.id && activeSlot?.collectorId === me.id &&
-    now < Date.parse(booth.checkInUntil ?? '')
+  const checkIn = acceptsCheckIn(booth, now) && booth?.slotId === activeSlot?.id && activeSlot?.collectorId === me.id
   const code = checkIn && now < expiry ? issuedCode : ''
   const rotateLeftSec = Math.max(0, Math.ceil((expiry - now) / 1000))
   useEffect(() => {

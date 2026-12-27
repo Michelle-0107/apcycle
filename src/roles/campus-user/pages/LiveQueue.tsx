@@ -1,3 +1,4 @@
+import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
 import { Camera, CheckCircle2, Keyboard, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
@@ -16,11 +17,12 @@ export function LiveQueue() {
   const [leaveConfirm, setLeaveConfirm] = useState(false)
   const [optInOpen, setOptInOpen] = useState(false)
 
-  const openSlot = data.booth?.checkInOpen && now < Date.parse(data.booth.checkInUntil ?? '')
+  const openSlot = acceptsCheckIn(data.booth, now)
     ? data.slots.find(x => x.status === 'OPEN' && x.id === data.booth?.slotId) : undefined
   const pausedSlot = data.slots.find((x) => x.status === 'PAUSED')
   const activeSlot = data.slots.find(s => s.id === data.booth?.slotId)
   const isPaused = Boolean(!openSlot && pausedSlot)
+  const draining = !openSlot && activeSlot?.status === 'OPEN'
   const myTicket = data.tickets.find(
     (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
   )
@@ -129,7 +131,7 @@ export function LiveQueue() {
                   : 'bg-slate-400'
             }`}
           />
-          {openSlot ? 'Booth OPEN' : isPaused ? 'Booth Paused' : 'Booth Closed'}
+          {openSlot ? 'Booth OPEN' : isPaused ? 'Booth Paused' : draining ? 'Check-in closed' : 'Booth Closed'}
         </Pill>
         <span className="text-[12.5px] text-[#64748B]">Atrium Booth A · Level 3 Atrium</span>
       </div>
@@ -146,7 +148,9 @@ export function LiveQueue() {
             ? 'Connected to Atrium Booth A queue stream'
             : isPaused
               ? 'Atrium Booth A is temporarily paused — check-in resumes when reopened'
-              : 'Booth is currently closed — check Book Slot for next operating window'}
+              : draining
+                ? 'Serving the remaining queue. New check-ins are closed.'
+                : 'Booth is currently closed — check Book Slot for next operating window'}
         </span>
         <span className="text-[#64748B] tabular-nums">Rotating booth code</span>
       </div>

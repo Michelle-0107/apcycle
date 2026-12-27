@@ -354,6 +354,9 @@ try {
       console.log(role, names.length, 'pages')
     }
     await nav('Schedule Oversight')
+    await page.getByText('Sunday Lock Active').waitFor()
+    await click('Next week')
+    await page.getByText('Open Pre-Lock Window').waitFor()
     await click('Previous week')
     await click('Manage')
     const candidates = page.getByRole('dialog').getByRole('combobox')
@@ -468,7 +471,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile)
-    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim)
+    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, timeDisplays)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -548,6 +551,84 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function timeDisplays(ctx, _, config) {
+  const now = Date.parse('2026-12-19T16:44:00+08:00')
+  const db = config.seed(now, 'col-pre-lock')
+  const user = db.accounts.find(a => a.id === 'TP068419')
+  user.strikes = [{ id: 'history', at: '2026-01-01T00:00:00Z', reason: 'LATE_CANCELLATION', active: false }]
+  user.strikeCount = 0
+  user.strikesExpireAt = null
+  const sync = (tab, ms) => tab.evaluate(async iso => {
+    const { syncServerTime } = await import('/src/lib/authoritativeClock.ts')
+    syncServerTime(iso)
+  }, new Date(ms).toISOString())
+  const campus = await openTab(ctx, config, db, user.id, now)
+  await campus.evaluate(async () => {
+    const { api } = await import('/src/services/index.ts')
+    const dashboard = api.shared.dashboard
+    api.shared.dashboard = async () => {
+      const d = await dashboard()
+      d.bookings = []
+      d.tickets = []
+      d.slots[0].status = 'OPEN'
+      d.booth = { status: 'OPEN', slotId: d.slots[0].id, checkInOpen: false, checkInUntil: '2026-12-19T08:43:00Z' }
+      d.me.name = 'Draining Test'
+      return d
+    }
+    window.dispatchEvent(new Event('apcycle-clock'))
+  })
+  await campus.getByText(/Draining Test/).first().waitFor()
+  await campus.getByText('Atrium Booth A · Drop-Off Schedule').waitFor()
+  assert.equal(await campus.getByText(/ready to drop off e-waste/).count(), 0)
+  await action(campus, 'Account menu')
+  await campus.getByText('Account Status', { exact: true }).first().click()
+  await campus.getByText('Expired', { exact: true }).waitFor()
+  await menu(campus, 'Rewards')
+  await campus.getByText(/My Vouchers/).first().click()
+  await action(campus, 'View QR')
+  const qr = campus.locator('svg[aria-label="VCH-00482"]')
+  await qr.waitFor()
+  await sync(campus, Date.parse(db.vouchers.find(v => v.id === 'VCH-00482').expiresAt))
+  await qr.waitFor({ state: 'detached' })
+  await campus.getByText(/QR code is no longer valid/).waitFor()
+  await campus.close()
+
+  const admin = await openTab(ctx, config, db, 'A01', now)
+  await menu(admin, 'Accounts & Moderation')
+  await action(admin, 'View ' + user.name)
+  await admin.getByText('Expired', { exact: true }).waitFor()
+  await menu(admin, 'Operations & Audits')
+  const row = admin.getByText('APC-000113', { exact: true }).first().locator('..')
+  assert.match(await row.innerText(), /On Time/)
+  assert.doesNotMatch(await row.innerText(), /Overdue/)
+  await menu(admin, 'Schedule Oversight')
+  await action(admin, 'Next week')
+  assert.equal(await admin.getByRole('button', { name: 'Assign', exact: true }).count(), 0)
+  await action(admin, 'Review Drop')
+  await admin.getByRole('dialog').waitFor()
+  await sync(admin, Date.parse('2026-12-20T00:00:00+08:00'))
+  await admin.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.equal(await admin.getByRole('button', { name: 'Review Drop' }).count(), 0)
+  await menu(admin, 'Reports & Export')
+  await admin.getByText('Yearly (2026) · Live Summary').waitFor()
+  await sync(admin, Date.parse('2027-01-01T00:00:00+08:00'))
+  await admin.getByText('Yearly (2027) · Live Summary').waitFor()
+  await action(admin, '2027')
+  await action(admin, '2026')
+  await sync(admin, Date.parse('2028-01-01T00:00:00+08:00'))
+  await admin.getByText('Yearly (2026) · Live Summary').waitFor()
+  await admin.close()
+
+  const tech = await openTab(ctx, config, db, 'T01', now)
+  await menu(tech, 'Unified Workbench')
+  const due = Date.parse(db.items.find(i => i.id === 'APC-000119').slaDueAt)
+  await sync(tech, due - 30000)
+  await tech.getByText('<1m left', { exact: true }).filter({ visible: true }).first().waitFor()
+  await sync(tech, due + 1)
+  await tech.getByText('Overdue <1h', { exact: true }).filter({ visible: true }).first().waitFor()
+  await tech.close()
 }
 
 async function mixedWeekAndRevocation(ctx, _, config) {

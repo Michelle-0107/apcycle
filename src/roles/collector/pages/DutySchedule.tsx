@@ -16,7 +16,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   } = useStaffWorkspace()
   const [nextWeek, setNextWeek] = useState(false)
   const [filter, setFilter] = useState<'All' | 'Mine' | 'Available'>('All')
-  const [dropSlot, setDropSlot] = useState<Slot | null>(null)
+  const [dropTarget, setDropSlot] = useState<Slot | null>(null)
   const [dropReason, setDropReason] = useState('')
 
   const now = useAuthoritativeNow()
@@ -28,6 +28,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
   const mySlots = weekSlots.filter(
     (x) => x.collectorId === me.id && x.status !== 'TEMPORARILY_CLOSED',
   )
+  const dropSlot = !locked && mySlots.find(s => s.id === dropTarget?.id && s.status === 'CLAIMED')
   const myCompletedCount = mySlots.filter((x) => x.status === 'COMPLETED').length
   const availableSlots = weekSlots.filter((x) => x.status === 'UNCLAIMED')
   const cap = claimLimit(stakePts)
@@ -88,7 +89,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           onClick={() => run(() => api.collector.claim({ id: s.id }), `Claimed slot ${s.id}`)}
           className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[12px] font-semibold transition-colors whitespace-nowrap"
         >
-          Claim Slot
+          {locked ? 'Roster locked' : cap === 0 ? 'Stake locked' : mySlots.length >= cap ? 'Weekly cap reached' : 'Claim Slot'}
         </button>
       )
     }

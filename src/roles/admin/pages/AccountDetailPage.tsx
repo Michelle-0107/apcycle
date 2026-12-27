@@ -1,3 +1,4 @@
+import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
 import {
@@ -180,10 +181,9 @@ export function AccountDetailPage({
   const allSlotWeeks = Array.from(new Set(data.slots.map((s) => Date.parse(s.week)))).sort((a, b) => a - b).map(iso)
   const nowMs = useAuthoritativeNow()
   const pastAndCurrentWeeks = allSlotWeeks.filter((w) => Date.parse(w) <= nowMs)
-  const last4WeekKeys = (pastAndCurrentWeeks.length >= 4
-    ? pastAndCurrentWeeks
-    : allSlotWeeks
-  ).slice(-4)
+  const last4WeekKeys = pastAndCurrentWeeks.slice(-4)
+  const activeIds = activeStrikeIds(account, nowMs)
+  const currentStrikes = account.strikes.length && !isBanned ? activeIds.size : (account.strikeCount ?? 0)
   const attendanceWeeks = last4WeekKeys.map((weekIso) => {
     const slots = data.slots
       .filter((s) => Date.parse(s.week) === Date.parse(weekIso) && s.collectorId === account.id)
@@ -980,21 +980,21 @@ export function AccountDetailPage({
                       className={
                         isBanned || isSuspended
                           ? 'text-[#B91C1C]'
-                          : (account.strikeCount ?? 0) >= 1
+                          : currentStrikes >= 1
                             ? 'text-[#C2410C]'
                             : 'text-[#15803D]'
                       }
                     >
-                      {account.strikeCount ?? 0}
+                      {currentStrikes}
                     </strong>{' '}
                     <span className="text-[#64748B]">/ 5 active</span>
                   </div>
                   <AdminBadge
                     value={isBanned ? 'BANNED' : isSuspended ? 'SUSPENDED' : 'ACTIVE'}
-                    label={isBanned ? 'Permanent Ban' : isSuspended ? 'Frozen' : 'Running'}
+                    label={isBanned ? 'Permanent Ban' : isSuspended ? 'Frozen' : currentStrikes ? 'Running' : 'Clear'}
                   />
                 </div>
-                <StrikeTrack strikeCount={account.strikeCount ?? 0} isBanned={isBanned} />
+                <StrikeTrack strikeCount={currentStrikes} isBanned={isBanned} />
                 {account.strikes.length === 0 ? (
                   <div className="py-8 text-center space-y-1">
                     <div className="text-[14px] font-semibold text-[#0F172A]">
@@ -1021,7 +1021,7 @@ export function AccountDetailPage({
                             isBanned ? 'text-[#B91C1C]' : 'text-[#334155]'
                           }`}
                         >
-                          {isBanned ? 'Archived' : 'Active'}
+                          {isBanned ? 'Archived' : activeIds.has(s.id) ? 'Active' : 'Expired'}
                         </span>
                       </div>
                     ))}

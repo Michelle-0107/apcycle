@@ -1,3 +1,5 @@
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, Clock, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { api } from '@/services'
@@ -26,7 +28,8 @@ export function ProfilePage({
   } = useWorkspace()
   const [name, setName] = useState(me.name)
 
-  const strikeCount = me.strikeCount ?? 0
+  const activeIds = activeStrikeIds(me, useAuthoritativeNow())
+  const strikeCount = me.strikes.length ? activeIds.size : (me.strikeCount ?? 0)
   const isSuspended = me.status === 'SUSPENDED' || me.strikesPaused
 
   if (status) {
@@ -88,7 +91,7 @@ export function ProfilePage({
               <strong className={isSuspended ? 'text-amber-700' : 'text-[#0F172A]'}>
                 {isSuspended
                   ? 'Clock Paused'
-                  : me.strikesExpireAt
+                  : strikeCount > 0 && me.strikesExpireAt
                     ? formatDate(me.strikesExpireAt)
                     : 'No active strikes'}
               </strong>
@@ -157,9 +160,9 @@ export function ProfilePage({
                       </div>
                     </div>
                     <span className="font-semibold text-slate-700">
-                      {isSuspended
+                      {!activeIds.has(s.id) ? 'Expired' : isSuspended
                         ? 'Clock Paused'
-                        : me.strikesExpireAt
+                        : strikeCount > 0 && me.strikesExpireAt
                           ? `Expires ${formatDate(me.strikesExpireAt)}`
                           : 'Active'}
                     </span>
@@ -276,14 +279,14 @@ export function ProfilePage({
             <strong className={isSuspended ? 'text-amber-700' : 'text-[#0F172A]'}>
               {isSuspended
                 ? 'Clock Paused'
-                : me.strikesExpireAt
+                : strikeCount > 0 && me.strikesExpireAt
                   ? formatDate(me.strikesExpireAt)
                   : 'Clear'}
             </strong>
           </div>
           {me.strikes.length > 0 && (
             <ul className="m-0 list-none p-0 divide-y divide-slate-100 rounded-lg border border-slate-200 text-[12px]">
-              {me.strikes.slice(0, 3).map((s) => (
+              {[...me.strikes].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 3).map((s) => (
                 <li key={s.id} className="px-3 py-2 flex items-center justify-between gap-2">
                   <span className="font-semibold text-[#0F172A]">{STRKE_LABEL(s.reason)}</span>
                   <span className="text-slate-500 tabular-nums">{formatDate(s.at)}</span>
