@@ -1,3 +1,4 @@
+import { formatQueueCooldown, queueCooldownMs } from '@/lib/queueCooldown'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
@@ -26,11 +27,14 @@ export function LiveQueue() {
   const myTicket = data.tickets.find(
     (t) => !['COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(t.status),
   )
+  const cooldownTicket = data.tickets.find(t => queueCooldownMs(t.cooldownUntil, now) !== 0)
+  const cooldownMs = queueCooldownMs(cooldownTicket?.cooldownUntil, now)
+  const inCooldown = cooldownMs !== 0
   const miss = data.bookings.find(
     (b) =>
       b.status === 'NO_SHOW' &&
       openSlot?.id === b.slotId && data.me.status === 'ACTIVE' && data.me.verified && !myTicket &&
-      !data.tickets.some(t => t.cooldownUntil && Date.parse(t.cooldownUntil) > now) &&
+      !inCooldown &&
       !data.tickets.some((t) => t.slotId === b.slotId && !t.bookingId),
   )
   useEffect(() => {
@@ -44,15 +48,7 @@ export function LiveQueue() {
     }
     setOptInOpen(true)
   }, [data.me.id, miss?.id, miss?.status])
-  const evictedTicket = data.tickets.find(
-    (t) => t.status === 'EVICTED' && t.cooldownUntil && Date.parse(t.cooldownUntil) > now,
-  )
-  const cooldownTicket = data.tickets.find(
-    (t) => t.cooldownUntil && Date.parse(t.cooldownUntil) > now,
-  )
-  const cooldownSec = cooldownTicket?.cooldownUntil
-    ? Math.max(0, Math.ceil((Date.parse(cooldownTicket.cooldownUntil) - now) / 1000))
-    : 0
+  const evictedTicket = cooldownTicket?.status === 'EVICTED'
 
   const queueBoard = data.queueBoard
   const board = data.tickets.filter((t) => ['CALLED', 'SERVING', 'WAITING', 'SKIPPED'].includes(t.status))
@@ -107,7 +103,7 @@ export function LiveQueue() {
   const activeAccount = data.me.status === 'ACTIVE' && data.me.verified
 
   const submitCode = async (code: string) => {
-    if (!openSlot || !activeAccount || cooldownSec || myTicket) return
+    if (!openSlot || !activeAccount || inCooldown || myTicket) return
     const ok = await run(() => api.campus.join({ code }), 'Joined Live Queue')
     if (ok) {
       setMode('')
@@ -181,7 +177,7 @@ export function LiveQueue() {
       </div>
 
       {/* Cooldown / Evicted Alert */}
-      {cooldownSec > 0 && (
+      {inCooldown && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-[13px] text-red-900 flex items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-red-700" />
@@ -191,13 +187,16 @@ export function LiveQueue() {
                   ? 'Evicted after 2/2 skips (+1 Strike recorded).'
                   : '5-minute account cooldown active.'}
               </strong>{' '}
-              Wait until the countdown reaches 00:00 before rejoining the normal queue.
+              {cooldownMs === null
+                ? 'The remaining time is unavailable.'
+                : 'Wait until the countdown reaches 00:00 before rejoining the normal queue.'}
             </span>
           </div>
-          <strong className="text-[18px] font-extrabold font-mono tabular-nums shrink-0">
-            {String(Math.floor(cooldownSec / 60)).padStart(2, '0')}:
-            {String(cooldownSec % 60).padStart(2, '0')}
-          </strong>
+          {cooldownMs !== null && (
+            <strong className="text-[18px] font-extrabold font-mono tabular-nums shrink-0">
+              {formatQueueCooldown(cooldownMs)}
+            </strong>
+          )}
         </div>
       )}
 
@@ -291,7 +290,7 @@ export function LiveQueue() {
                 </div>
                 <button
                   type="button"
-                  disabled={pending || !activeAccount || cooldownSec > 0}
+                  disabled={pending || !activeAccount || inCooldown}
                   onClick={() => setOptInOpen(true)}
                   className="h-9 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[12.5px] font-semibold"
                 >
@@ -310,7 +309,7 @@ export function LiveQueue() {
                     maxLength={1}
                     aria-label={`Code character ${i + 1}`}
                     value={d}
-                    disabled={!openSlot || cooldownSec > 0 || !activeAccount}
+                    disabled={!openSlot || inCooldown || !activeAccount}
                     onChange={(e) => {
                       const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
                       const next = [...digits]
@@ -327,7 +326,7 @@ export function LiveQueue() {
               </div>
               <button
                 type="button"
-                disabled={!openSlot || joinedCode.length !== 4 || pending || cooldownSec > 0 || !activeAccount}
+                disabled={!openSlot || joinedCode.length !== 4 || pending || inCooldown || !activeAccount}
                 onClick={() => submitCode(joinedCode)}
                 className="h-12 px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold transition-colors"
               >
@@ -338,7 +337,7 @@ export function LiveQueue() {
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
-                disabled={!openSlot || cooldownSec > 0 || !activeAccount}
+                disabled={!openSlot || inCooldown || !activeAccount}
                 onClick={() => setMode('scan')}
                 className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
               >
@@ -347,7 +346,7 @@ export function LiveQueue() {
               </button>
               <button
                 type="button"
-                disabled={!openSlot || cooldownSec > 0 || !activeAccount}
+                disabled={!openSlot || inCooldown || !activeAccount}
                 onClick={() => setMode('code')}
                 className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
               >
@@ -411,7 +410,7 @@ export function LiveQueue() {
             <CodeInput camera={mode === 'scan'} label="Four-character booth code" />
             <button
               type="submit"
-              disabled={!openSlot || pending || !activeAccount || cooldownSec > 0}
+              disabled={!openSlot || pending || !activeAccount || inCooldown}
               className="w-full h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold"
             >
               Join Queue

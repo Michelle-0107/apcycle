@@ -519,7 +519,7 @@ try {
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
     const checks = [mixedTransferReceipt, campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
-    checks.push(adminProfile, sameDayBooking, historicalSchedule)
+    checks.push(queueCooldowns, adminProfile, sameDayBooking, historicalSchedule)
     checks.push(technicianActivation, technicianActivationStorage)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
@@ -535,7 +535,11 @@ try {
           key: REAL_DB_KEY,
           dbKey,
           seed,
-          newTimezoneContext: (timezoneId) => browser.newContext({ viewport: desktop, timezoneId }),
+          newTimezoneContext: async (timezoneId) => {
+            const ctx = await browser.newContext({ viewport: desktop, timezoneId })
+            monitor(ctx)
+            return ctx
+          },
         })
         console.log('PASS', check.name)
       } catch (e) {
@@ -1578,6 +1582,88 @@ async function photoSync(ctx, { visitDb, start, booking }, config) {
   assert.equal(await phone.getByRole('img', { name: 'Rejection Evidence Photo' }).count(), 0)
   console.log('NEW-07 synchronized two photos, rejected stale GET/write, verified consumption')
   assert.ok(!staleAck, 'NEW-07 delayed successful upload v1 replaced newer v2 preview on phone')
+}
+
+async function queueCooldowns(ctx, { visitDb, booking, start }, config) {
+  const ny = await config.newTimezoneContext('America/New_York')
+  try {
+    for (const context of [ctx, ny]) {
+      const seed = structuredClone(visitDb)
+      seed.bookings = []
+      const guest = seed.tickets[0]
+      Object.assign(guest, {
+        visitor: 'G-' + randomUUID(), donorUserId: null, visitorType: 'GUEST',
+        bookingId: undefined, entrySource: 'QR_WALK_IN', status: 'EVICTED',
+        skips: 1, deadline: null, remaining: 60000, ticketCode: 'Q001', number: 'Q001',
+        cooldownUntil: new Date(start + 300000).toISOString(),
+      })
+      seed.tickets.push({ ...guest, id: randomUUID(), visitor: booking.visitor,
+        donorUserId: booking.visitor, visitorType: 'WALK_IN', skips: 2, number: 'Q002', ticketCode: 'Q002' })
+      const tab = await openTab(context, config, seed, null, start)
+      await tab.evaluate(async ({ seed, start }) => {
+        const { saveDemoDb } = await import('/src/data/mockDb.ts')
+        const { setDemoTime } = await import('/src/lib/demoClock.ts')
+        saveDemoDb(seed, () => setDemoTime(start))
+      }, { seed, start })
+      await action(tab, /Join as a Guest/i)
+      await action(tab, 'Dismiss')
+      const timer = page => page.locator('main').getByText('05:00', { exact: true })
+      await timer(tab).waitFor()
+      await tab.reload()
+      await timer(tab).waitFor()
+      const campus = await openTab(context, config, seed, booking.visitor, start)
+      await menu(campus, 'Live Queue')
+      await campus.getByText(/Evicted after 2\/2 skips/).waitFor()
+      await timer(campus).waitFor()
+      await tab.evaluate(async () => (await import('/src/lib/demoClock.ts')).advanceDemoClock(1000))
+      for (const page of [tab, campus])
+        await page.locator('main').getByText('04:59', { exact: true }).waitFor()
+
+      // Hold the response across paints so the old ticket must render with the new clock.
+      await tab.evaluate(async path => {
+        const { api } = await import(path)
+        const { advanceDemoClock } = await import('/src/lib/demoClock.ts')
+        const read = api.guest.ticket
+        const pending = new Promise(resolve => { window.releaseRead = resolve })
+        api.guest.ticket = async () => {
+          await pending
+          return read()
+        }
+        window.oversized = []
+        new MutationObserver(() => {
+          for (const node of document.querySelectorAll('main .tabular-nums')) {
+            const match = node.textContent.match(/^(\d+):\s*(\d+)$/)
+            if (match && Number(match[1]) * 60 + Number(match[2]) > 300)
+              window.oversized.push(node.textContent)
+          }
+        }).observe(document.body, { subtree: true, characterData: true, childList: true })
+        advanceDemoClock(-8 * 86400000)
+      }, serviceModule)
+      await tab.getByText('Time unavailable', { exact: true }).waitFor()
+      await painted(tab)
+      await tab.evaluate(() => window.releaseRead())
+      await tab.getByText('Your visit has ended.').waitFor()
+      assert.deepEqual(await tab.evaluate(() => window.oversized), [])
+      await campus.getByText(/Evicted after 2\/2 skips/).waitFor({ state: 'hidden' })
+      await campus.close()
+      for (const reset of ['reseed', 'reset']) {
+        await tab.evaluate(async ({ seed, start }) => {
+          const { saveDemoDb } = await import('/src/data/mockDb.ts')
+          const { setDemoTime } = await import('/src/lib/demoClock.ts')
+          saveDemoDb(seed, () => setDemoTime(start))
+        }, { seed, start })
+        await timer(tab).waitFor()
+        await tab.evaluate(async ({ reset, start }) => {
+          if (reset === 'reseed') (await import('/src/data/demoScenarios.ts')).reseedDemoAt(start)
+          else (await import('/src/data/mockDb.ts')).resetDemoDb()
+        }, { reset, start })
+        await tab.getByText('Your visit has ended.').waitFor()
+      }
+      await tab.close()
+    }
+  } finally {
+    await ny.close()
+  }
 }
 
 async function terminalPopups(ctx, { visitDb, booking, serving, start }, config) {

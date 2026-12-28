@@ -1,3 +1,4 @@
+import { queueCooldownMs } from '@/lib/queueCooldown'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState, useEffect } from 'react'
@@ -24,7 +25,7 @@ export function Scanner({
   const now = useAuthoritativeNow()
   useEffect(() => {
     if (ticket && !['COMPLETED','LEFT'].includes(ticket.status) &&
-        (!['NO_SHOW','EVICTED'].includes(ticket.status) || Date.parse(ticket.cooldownUntil ?? '') > now))
+        (!['NO_SHOW','EVICTED'].includes(ticket.status) || queueCooldownMs(ticket.cooldownUntil, now) !== 0))
       onJoin(booths[0])
   }, [ticket, onJoin, now])
   const open = acceptsCheckIn(booth, now)

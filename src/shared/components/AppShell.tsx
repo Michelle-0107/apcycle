@@ -1,3 +1,4 @@
+import { queueCooldownMs } from '@/lib/queueCooldown'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { notificationTarget } from '@/lib/notificationTarget'
 import type { AppNotification } from '@/types'
@@ -203,7 +204,7 @@ export function AppShell({
           (t.donorUserId === me.id || t.visitor === me.id) &&
           (['CALLED', 'SKIPPED'].includes(t.status) ||
             (t.status === 'EVICTED' &&
-              Boolean(t.cooldownUntil && Date.parse(t.cooldownUntil) > nowMs))),
+              queueCooldownMs(t.cooldownUntil, nowMs) !== 0)),
       ) ?? null
     : null
 

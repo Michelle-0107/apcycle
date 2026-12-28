@@ -35,6 +35,16 @@ try {
   const { api, mockMode } = await server.ssrLoadModule('/src/services/index.ts')
   const { computeDashboardMetrics } = await server.ssrLoadModule('/src/roles/admin/components/adminMetrics.ts')
   assert.equal(mockMode, mode !== 'api')
+  const { queueCooldownMs, formatQueueCooldown } = await server.ssrLoadModule('/src/lib/queueCooldown.ts')
+  for (const delta of [300000, 300001, 305000]) {
+    const remaining = queueCooldownMs(new Date(clock + delta).toISOString(), clock)
+    assert.equal(remaining, 300000)
+    assert.equal(formatQueueCooldown(remaining), '05:00')
+  }
+  assert.equal(queueCooldownMs(new Date(clock + 305001).toISOString(), clock), null)
+  assert.equal(queueCooldownMs('bad', clock), null)
+  assert.equal(queueCooldownMs(new Date(clock).toISOString(), clock), 0)
+  assert.equal(formatQueueCooldown(1), '00:01')
   if (!mockMode) {
     const { httpApi } = await server.ssrLoadModule('/src/services/httpApi.ts')
     assert.equal(api, httpApi)
@@ -251,6 +261,27 @@ try {
     const dashboard = { ...db, me: { ...account('C01'), password: 'private' }, code: '1234',
       serverTime: sample, leaderboard: [], unexpected: 'private' }
     const reply = (value) => { globalThis.fetch = async () => Response.json(value) }
+    for (const boothOnly of [false, true]) {
+      const at = clock + (boothOnly ? -8 : 8) * 86400000
+      const serverTime = new Date(at).toISOString()
+      const ticket = {
+        id: 'visit', slotId: 'slot', ticketCode: 'Q001', number: 'Q001', skips: 1,
+        status: 'EVICTED', visitorType: 'GUEST', entrySource: 'QR_WALK_IN', donorUserId: null,
+        deadline: null, remaining: 60000, override: false, cooldownUntil: new Date(at + 300000).toISOString(),
+        queueBoard: { nowCalling: null, position: null, upNext: [] },
+        serverTime: boothOnly ? undefined : serverTime,
+        booth: { status: 'CLOSED', slotId: null, checkInOpen: false, checkInUntil: null,
+          codeExpiresAt: null, serverTime: boothOnly ? serverTime : undefined },
+      }
+      reply(ticket)
+      const guest = await api.guest.ticket()
+      assert.equal(guest.serverTime, serverTime)
+      assert.equal(formatQueueCooldown(queueCooldownMs(guest.cooldownUntil, authoritativeNow())), '05:00')
+      reply({ ...ticket, cooldownUntil: new Date(at + 8 * 86400000).toISOString() })
+      const stale = await api.guest.ticket()
+      assert.equal(queueCooldownMs(stale.cooldownUntil, authoritativeNow()), null)
+      assert.equal(stale.status, 'EVICTED')
+    }
     for (const value of [null, [], {}, { ...dashboard, slots: null }, { ...dashboard, serverTime: 'bad' },
       { ...dashboard, me: account('TP068419'), serverTime: undefined },
       { ...dashboard, me: { ...dashboard.me, accountCode: 'C01' } },
@@ -807,6 +838,61 @@ try {
           .map((x) => x.status),
         ['COMPLETED', 'CALLED'],
       )
+    })
+    await test('Rewind reconciles guest and account cooldowns without changing strike history', async () => {
+      for (const guest of [true, false]) {
+        setup()
+        const code = (await get()).code
+        if (guest) await g.join({ code })
+        else {
+          actor(user)
+          await u.join({ code })
+          actor('C01')
+          await skip()
+        }
+        await skip()
+        const eviction = read().tickets[0]
+        assert.equal(eviction.skips, guest ? 1 : 2)
+        assert.equal(Date.parse(eviction.cooldownUntil) - clock, 300000)
+        const strikes = read().accounts.flatMap(a => a.strikes)
+        assert.equal(strikes.length, guest ? 0 : 1)
+        const issued = clock
+        clock -= 8 * day
+        assert.equal(await g.ticket(), null)
+        const db = read()
+        assert.equal(db.tickets[0].cooldownUntil, undefined)
+        assert.equal(db.tickets[0].status, 'EVICTED')
+        assert.deepEqual(db.accounts.flatMap(a => a.strikes), strikes)
+        clock = issued
+        const fresh = (await get()).code
+        if (guest) await g.join({ code: fresh })
+        else {
+          actor(user)
+          await u.join({ code: fresh })
+        }
+      }
+    })
+    await test('Strict mock deadline repair, guest identity and demo replacement', async () => {
+      const { resetDemoDb, saveDemoDb } = await server.ssrLoadModule('/src/data/mockDb.ts')
+      setup()
+      await g.join({ code: (await get()).code })
+      await skip()
+      const seed = read()
+      const identity = localStorage.getItem(dbKey + '.guest')
+      for (const until of ['bad', null, iso(clock + 300001), iso(clock + 8 * day)]) {
+        const db = structuredClone(seed)
+        db.tickets[0].cooldownUntil = until
+        save(db)
+        assert.equal(await g.ticket(), null)
+        assert.equal(read().tickets[0].cooldownUntil, undefined)
+      }
+      for (const reset of [() => reseedDemoAt(clock), resetDemoDb]) {
+        saveDemoDb(seed)
+        assert.equal((await g.ticket()).status, 'EVICTED')
+        reset()
+        assert.equal(await g.ticket(), null)
+        assert.equal(localStorage.getItem(dbKey + '.guest'), identity)
+      }
     })
     await test('Guest 60s pause, eviction and exact 5min expiry', async () => {
       setup()
@@ -3063,6 +3149,25 @@ try {
       } finally {
         globalThis.window = savedWindow
       }
+    })
+    await test('Guest eviction on a shifted Demo clock then return to real time', async () => {
+      const { installDemoClock, setDemoTime, setDemoEnabled } =
+        await server.ssrLoadModule('/src/lib/demoClock.ts')
+      setup()
+      clock -= 8 * day
+      installDemoClock()
+      setDemoTime(start)
+      assert.equal(Date.now(), start)
+      await g.join({ code: (await get()).code })
+      await skip()
+      const ticket = await g.ticket()
+      assert.equal(Date.parse(ticket.cooldownUntil) - Date.parse(ticket.serverTime), 300000)
+      clock += 12000
+      assert.equal(queueCooldownMs((await g.ticket()).cooldownUntil, Date.now()), 288000)
+      setDemoEnabled(false)
+      assert.equal(Date.now(), clock)
+      assert.equal(await g.ticket(), null)
+      assert.equal(read().tickets[0].cooldownUntil, undefined)
     })
     console.log(count + ' regression scenarios passed')
   }

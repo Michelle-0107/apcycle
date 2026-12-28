@@ -3,6 +3,7 @@ import type { BoothStatus } from '@/types'
 import { useState, useEffect, useRef } from 'react'
 import { Clock, UserPlus, Sparkles } from 'lucide-react'
 import { authoritativeNow } from '@/lib/authoritativeClock'
+import { formatQueueCooldown, queueCooldownMs } from '@/lib/queueCooldown'
 import { api, mockMode, watchQueue, subscribeScope, type GuestQueueTicket as GuestQueueTicketData } from '@/services'
 import { Panel, Action } from '@/shared/components/Controls'
 import { Pill } from '@/shared/components/Pill'
@@ -10,13 +11,6 @@ import { CenteredModal } from '@/shared/components/CenteredModal'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import type { PublicBooth } from './booths'
 import { GuestQueueTicketSkeleton } from './skeletons'
-
-function formatCountdown(ms: number) {
-  const totalSec = Math.max(0, Math.ceil(ms / 1000))
-  const m = Math.floor(totalSec / 60)
-  const s = totalSec % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
 
 export function useGuestTicket(enabled: boolean) {
   const [ticket, set] = useState<GuestQueueTicketData | null>()
@@ -90,9 +84,8 @@ export function QueueTicket({
   const previewSkeleton = useSkeletonPreview()
 
   const isEvicted = ticket?.status === 'EVICTED' || ticket?.status === 'NO_SHOW'
-  const cooldownMs =
-    isEvicted && ticket?.cooldownUntil ? Math.max(0, Date.parse(ticket.cooldownUntil) - now) : 0
-  const inCooldown = isEvicted && cooldownMs > 0
+  const cooldownMs = isEvicted ? queueCooldownMs(ticket?.cooldownUntil, now) : 0
+  const inCooldown = cooldownMs !== 0
 
   useEffect(() => {
     if (!isEvicted || !ticket?.id) return
@@ -148,7 +141,7 @@ export function QueueTicket({
                 </p>
                 {inCooldown && (
                   <div className="pt-1 font-mono text-2xl font-extrabold text-red-900 tabular-nums">
-                    {formatCountdown(cooldownMs)}
+                    {cooldownMs === null ? 'Time unavailable' : formatQueueCooldown(cooldownMs)}
                   </div>
                 )}
               </div>

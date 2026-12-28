@@ -1,3 +1,4 @@
+import { QUEUE_COOLDOWN_MS } from '@/lib/queueCooldown'
 import { campusEmail, isAccountCode, validEmail } from '@/lib/accountIdentity'
 import { projectAccount, projectGuestTicket, sanitizeDashboardDto } from './projection'
 import { publishMockInvalidation } from './realtimeBus'
@@ -501,6 +502,16 @@ function service(db: Database, now: number) {
       }
   }
   function tick() {
+    // A clock rewind can strand an eviction in the future. Reconcile before
+    // reads and join checks using the same transaction clock that issued it.
+    for (const ticket of tickets) {
+      if (ticket.status !== 'EVICTED' || ticket.cooldownUntil === undefined ||
+          (ticket.visitorType !== 'GUEST' && ticket.visitorType !== 'WALK_IN')) continue
+      const until = ticket.cooldownUntil
+      const end = typeof until === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(until)
+        ? Date.parse(until) : NaN
+      if (!Number.isFinite(end) || end > now + QUEUE_COOLDOWN_MS) delete ticket.cooldownUntil
+    }
     for (const a of accounts) {
       if (a.role !== 'CAMPUS_USER') continue
       // Legacy and seeded strikes are appended in issue order.
@@ -1466,7 +1477,7 @@ function service(db: Database, now: number) {
             b.status = 'NO_SHOW'
             strike(t.visitor, 'BOOKING_NO_SHOW', b.id)
           } else {
-            t.cooldownUntil = iso(now + 300000)
+            t.cooldownUntil = iso(now + QUEUE_COOLDOWN_MS)
             if (!guest) strike(t.visitor, 'NORMAL_QUEUE_NO_SHOW', id)
           }
           return
