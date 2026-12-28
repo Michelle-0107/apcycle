@@ -498,6 +498,14 @@ export function Schedule({
                 ({formatSlotWindow(drawer.slot.start).time}).
               </div>
             </div>
+            <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-1">
+              <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#64748B]">
+                Drop Reason
+              </div>
+              <div className="text-[13px] font-medium text-[#0F172A] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {drawer.slot.dropReason?.trim() || 'No reason provided.'}
+              </div>
+            </div>
             <fieldset className="space-y-2.5">
               <legend className="text-[13px] font-bold text-[#0F172A] mb-1">Admin Decision</legend>
               {(

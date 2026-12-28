@@ -314,13 +314,22 @@
 
   /* Print tag styles for plain-text APC item labels (zero QR) */
   @media print {
-    body:has(#apcycle-print-tag-root) * { visibility: hidden !important; }
-    .apcycle-no-print { display: none !important; }
-    #apcycle-print-tag-root,
-    #apcycle-print-tag-root * { visibility: visible !important; }
+    body:has(#apcycle-print-tag-root) {
+      background: #FFFFFF !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    body:has(#apcycle-print-tag-root) > *:not(#apcycle-print-tag-root) {
+      display: none !important;
+    }
+    body:has(#apcycle-print-tag-root) .apcycle-no-print {
+      display: none !important;
+    }
     #apcycle-print-tag-root {
-      position: fixed !important;
-      inset: 0 !important;
+      position: static !important;
+      inset: auto !important;
       width: 100% !important;
       height: auto !important;
       margin: 0 !important;
@@ -345,8 +354,7 @@
       box-shadow: none !important;
       background: #FFFFFF !important;
     }
-    #apcycle-print-tag-card {
-      border: 2px solid #0F172A !important;
+    #apcycle-print-tag-root .apc-print-label {
       box-shadow: none !important;
       break-inside: avoid !important;
       page-break-inside: avoid !important;

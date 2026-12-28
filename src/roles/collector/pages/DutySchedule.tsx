@@ -71,8 +71,8 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
     if (s.status === 'COMPLETED') return { label: 'Completed', tone: 'slate' as const }
     if (s.status === 'CLAIMED') {
       return isMine
-        ? { label: 'Claimed (You)', tone: 'blue' as const }
-        : { label: 'Staffed', tone: 'slate' as const }
+        ? { label: 'Claimed', tone: 'blue' as const }
+        : { label: 'Claimed', tone: 'slate' as const }
     }
     return { label: 'Available', tone: 'emerald' as const }
   }

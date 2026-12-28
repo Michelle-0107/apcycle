@@ -33,7 +33,7 @@ export function ItemTagPrint({
   const boxLabel = isHazardous ? 'Fireproof Box' : 'Normal Box'
 
   return (
-    <div className="space-y-3">
+    <div className="w-full max-w-[320px] space-y-3">
       <div
         className={`apc-print-label w-full max-w-[320px] rounded-xl border-2 bg-white p-5 font-sans text-[#0F172A] ${
           isHazardous ? 'border-red-600' : 'border-slate-900'

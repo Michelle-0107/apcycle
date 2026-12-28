@@ -4,8 +4,10 @@
      size: A4 portrait;
      margin: 10mm 11mm 11mm 11mm;
    }
-   body:has(.apc-print-label) * {visibility:hidden}
-   body:has(.apc-print-label) .apc-print-label {visibility:visible;position:fixed;inset:0 auto auto 0}
+   body:has(.apc-print-label):not(:has(#apcycle-print-tag-root)) * {visibility:hidden}
+   body:has(.apc-print-label):not(:has(#apcycle-print-tag-root)) .apc-print-label,
+   body:has(.apc-print-label):not(:has(#apcycle-print-tag-root)) .apc-print-label * {visibility:visible}
+   body:has(.apc-print-label):not(:has(#apcycle-print-tag-root)) .apc-print-label {position:fixed;inset:0 auto auto 0}
    dialog:has(.apc-print-label)::backdrop {background:transparent}
    body:has(.apc-print-report) {
      background:#fff !important;

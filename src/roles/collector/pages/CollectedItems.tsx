@@ -319,7 +319,7 @@ export function CollectedItems() {
           item={data.items.find(i => i.id === editItem.id) ?? editItem}
           pending={pending}
           onClose={() => setEditItem(null)}
-          onPrint={() => setPrintItem(editItem)}
+          onPrint={() => setPrintItem(data.items.find((i) => i.id === editItem.id) ?? editItem)}
           onSave={async (device, reason, expectedVersion, onPhotoConflict) => {
             const ok = await run(async () => {
               try {
@@ -389,20 +389,15 @@ function HandoverModal({
   )
 
   return (
-    <ConfirmDialog
+    <CenteredModal
+      alert
+      dismissOnBackdrop
       maxWidthCls="sm:max-w-[640px]"
-      icon={Boxes}
-      tone="primary"
+      maxHeightCls="h-[640px] max-h-[88vh] sm:max-h-[85vh]"
       title={`Submit Handover · ${slotId}`}
-      description="Verify both segregated boxes before submitting the shift batch. Zero weights are passed to Technicians."
-      cancelLabel="Cancel"
-      confirmLabel={`Submit Handover (${items.length})`}
-      confirmDisabled={!checked || pending}
-      onCancel={onClose}
-      onConfirm={() => onConfirm(checked)}
-    >
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+      subtitle="Verify both segregated boxes before submitting the shift batch. Zero weights are passed to Technicians."
+      headerBadge={
+        <div className="basis-full flex flex-wrap items-center gap-1.5 pt-1">
           <Pill tone="red" icon={ShieldAlert}>
             Fireproof Box · {fireproofCount}
           </Pill>
@@ -410,15 +405,55 @@ function HandoverModal({
             Normal Box · {normalCount}
           </Pill>
         </div>
+      }
+      onRequestClose={onClose}
+      footer={
+        <div className="space-y-3">
+          <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer text-[12.5px] text-[#334155]">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => setChecked(e.target.checked)}
+              className="w-4 h-4 mt-0.5 shrink-0"
+            />
+            <span>
+              I confirm both segregated boxes with attached plain-text tags are placed in the
+              Technician Room cabinets.
+            </span>
+          </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!checked || pending}
+              onClick={() => onConfirm(checked)}
+              className="h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors"
+            >
+              Submit Handover ({items.length})
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <SearchBox
+        value={query}
+        onChange={setQuery}
+        placeholder="Search items inside boxes..."
+        className="w-full"
+      />
 
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          placeholder="Search items inside boxes..."
-          className="w-full"
-        />
-
-        <div className="max-h-[44vh] overflow-y-auto space-y-2.5 ap-scroll pr-1">
+      {filteredItems.length === 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 py-8 text-center text-[13px] text-slate-500">
+          No items match your search inside these boxes.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
           {[true, false].map((flag) => {
             const group = filteredItems.filter((i) => i.isHazardous === flag)
             if (!group.length) return null
@@ -460,28 +495,15 @@ function HandoverModal({
             )
           })}
         </div>
+      )}
 
-        <div className="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-[12px] text-[#1E40AF] flex items-center gap-2">
-          <Info className="w-4 h-4 shrink-0" />
-          <span>
-            Technician assignment is automatic based on the lowest active lab workload.
-          </span>
-        </div>
-
-        <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer text-[12.5px] text-[#334155]">
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(e) => setChecked(e.target.checked)}
-            className="w-4 h-4 mt-0.5 shrink-0"
-          />
-          <span>
-            I confirm both segregated boxes with attached plain-text tags are placed in the
-            Technician Room cabinets.
-          </span>
-        </label>
+      <div className="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-[12px] text-[#1E40AF] flex items-center gap-2">
+        <Info className="w-4 h-4 shrink-0" />
+        <span>
+          Technician assignment is automatic based on the lowest active lab workload.
+        </span>
       </div>
-    </ConfirmDialog>
+    </CenteredModal>
   )
 }
 

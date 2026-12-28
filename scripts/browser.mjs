@@ -563,7 +563,7 @@ try {
     const checks = [mixedTransferReceipt, campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(queueCooldowns, adminProfile, sameDayBooking, historicalSchedule)
     checks.push(technicianActivation, technicianActivationStorage)
-    checks.push(localClockPolicy, clockPanel, apiClockPanel, demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
+    checks.push(localClockPolicy, clockPanel, apiClockPanel, demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays, uiCrossRoleParity)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -2389,4 +2389,253 @@ async function historicalReceipt(ctx, { finalDb, batch, start }, config) {
     !list.includes(marker),
     'B06 history list displays current recycler when snapshot missing',
   )
+}
+
+async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
+  // Issues 1 & 3: Claimed parity across Collector & Admin + Drop Reason visibility & privacy
+  const mondayMs = Date.parse('2026-12-21T09:00:00+08:00')
+  const parityDb = config.seed(mondayMs)
+  const nextWeekStart = Date.parse('2026-12-28T00:00:00+08:00')
+  const nextWeekSlots = parityDb.slots.filter((s) => Date.parse(s.week) === nextWeekStart)
+  const dropReasonText = 'Attending mandatory FYP viva defense in Block E at 09:30'
+  Object.assign(nextWeekSlots[0], { status: 'CLAIMED', collectorId: 'C01' })
+  delete nextWeekSlots[0].dropReason
+  Object.assign(nextWeekSlots[1], { status: 'CLAIMED', collectorId: 'C02' })
+  delete nextWeekSlots[1].dropReason
+  Object.assign(nextWeekSlots[2], {
+    status: 'PENDING_DROP',
+    collectorId: 'C02',
+    dropReason: dropReasonText,
+  })
+
+  const collectorSchedule = await openTab(ctx, config, parityDb, 'C01', mondayMs)
+  await menu(collectorSchedule, 'Duty Schedule')
+  await collectorSchedule.getByRole('combobox', { name: 'Select week' }).selectOption('1')
+  const cOwnRow = collectorSchedule.getByRole('row').filter({ hasText: nextWeekSlots[0].id })
+  const cOtherRow = collectorSchedule.getByRole('row').filter({ hasText: nextWeekSlots[1].id })
+  await cOwnRow.getByText('Claimed', { exact: true }).waitFor()
+  await cOtherRow.getByText('Claimed', { exact: true }).waitFor()
+  assert.equal(await collectorSchedule.getByText('Claimed (You)', { exact: true }).count(), 0)
+  assert.equal(await collectorSchedule.getByText('Staffed', { exact: true }).count(), 0)
+  await collectorSchedule.close()
+
+  const adminSchedule = await openTab(ctx, config, parityDb, 'A01', mondayMs)
+  await menu(adminSchedule, 'Schedule Oversight')
+  await selectAdminWeek(adminSchedule, 'Next Week')
+  const aOwnRow = adminSchedule.getByRole('row').filter({ hasText: nextWeekSlots[0].id })
+  const aOtherRow = adminSchedule.getByRole('row').filter({ hasText: nextWeekSlots[1].id })
+  await aOwnRow.getByText('Claimed', { exact: true }).waitFor()
+  await aOtherRow.getByText('Claimed', { exact: true }).waitFor()
+  await adminSchedule
+    .getByRole('row')
+    .filter({ hasText: nextWeekSlots[2].id })
+    .getByRole('button', { name: 'Review Drop' })
+    .click()
+  const reviewDrawer = adminSchedule.getByRole('dialog')
+  await reviewDrawer.getByText('Drop Reason', { exact: true }).waitFor()
+  await reviewDrawer.getByText(dropReasonText, { exact: true }).waitFor()
+  await adminSchedule.close()
+
+  const campusUserId = parityDb.accounts.find((a) => a.role === 'CAMPUS_USER').id
+  const campusTab = await openTab(ctx, config, parityDb, campusUserId, mondayMs)
+  const campusPayload = await campusTab.evaluate(async (path) => {
+    const { api } = await import(path)
+    return api.shared.dashboard()
+  }, serviceModule)
+  assert.ok(campusPayload.slots.every((s) => !('dropReason' in s)))
+  assert.ok(!(await campusTab.locator('body').innerText()).includes(dropReasonText))
+  await campusTab.evaluate((key) => localStorage.removeItem(key), config.key)
+  await campusTab.close()
+
+  // Issues 2 & 4: Print Tag preview/@media print + 3-part fixed Submit Handover modal
+  const tagDb = structuredClone(visitDb)
+  const baseSlot = tagDb.slots.find((s) => s.status === 'OPEN') ?? tagDb.slots[0]
+  const activeTicket = tagDb.tickets.find((t) => t.slotId === baseSlot.id && t.status === 'SERVING')
+    ?? tagDb.tickets.find((t) => t.slotId === baseSlot.id)
+  if (activeTicket) activeTicket.status = 'SERVING'
+  const ticketId = activeTicket?.id ?? 'TKT-PARITY-01'
+  const baseItem = tagDb.items[0] ?? config.seed(start).items[0]
+  const cleanItemBase = {
+    ...structuredClone(baseItem),
+    handoverId: null,
+    ownerTechId: null,
+    batchId: null,
+    outcome: null,
+    activeRepairTrack: null,
+    tracks: [],
+    initialWeightKg: null,
+    actualWeightKg: null,
+    slaDueAt: null,
+    dataWipeStatus: 'PENDING',
+    slaEvaluated: false,
+    slaOutcome: null,
+    disposedAt: null,
+    settledEcoPoints: 0,
+    settledRewardPoints: 0,
+    settledOpsPoints: 0,
+  }
+  const receivedItems = [
+    {
+      ...structuredClone(cleanItemBase),
+      id: 'APC-900101',
+      ticketId,
+      collectorId: 'C01',
+      category: 'Battery / Powerbank',
+      sizeTier: 'SMALL',
+      model: 'Anker PowerCore 20000',
+      isHazardous: true,
+      dataWipeStatus: 'EXEMPT',
+      status: 'RECEIVED',
+    },
+    {
+      ...structuredClone(cleanItemBase),
+      id: 'APC-900102',
+      ticketId,
+      collectorId: 'C01',
+      category: 'Laptop',
+      sizeTier: 'LARGE',
+      model: 'ThinkPad T14 Gen 2',
+      isHazardous: false,
+      status: 'RECEIVED',
+    },
+    ...Array.from({ length: 4 }, (_, idx) => ({
+      ...structuredClone(cleanItemBase),
+      id: `APC-90010${idx + 3}`,
+      ticketId,
+      collectorId: 'C01',
+      category: 'Peripheral',
+      sizeTier: 'MEDIUM',
+      model: `Logitech Mouse ${idx + 1}`,
+      isHazardous: false,
+      status: 'RECEIVED',
+    })),
+  ]
+  tagDb.items = receivedItems
+
+  const verifyPrintTag = async (tab, expected) => {
+    const root = tab.locator('#apcycle-print-tag-root')
+    await root.waitFor()
+    const check = await tab.evaluate(() => {
+      const rootEl = document.getElementById('apcycle-print-tag-root')
+      const cardEl = rootEl?.querySelector('.apc-print-label')
+      const hasQr = Boolean(
+        cardEl?.querySelector('canvas, img, svg[width="120"], svg[data-qr]') ||
+          Array.from(cardEl?.querySelectorAll('svg') ?? []).some(
+            (svg) => svg.getBoundingClientRect().width > 24,
+          ),
+      )
+      return {
+        isBodyChild: rootEl?.parentElement === document.body,
+        text: cardEl?.innerText ?? '',
+        hasQr,
+        rect: cardEl?.getBoundingClientRect() ?? null,
+      }
+    })
+    assert.equal(check.isBodyChild, true, '#apcycle-print-tag-root must be direct child of body')
+    assert.equal(check.hasQr, false, 'Plain-text tag must contain zero QR elements')
+    assert.ok(check.rect && check.rect.width > 150 && check.rect.height > 150)
+    for (const token of expected) {
+      assert.ok(
+        check.text.toLowerCase().includes(token.toLowerCase()),
+        `Missing tag token: ${token} in ${JSON.stringify(check.text)}`,
+      )
+    }
+
+    await tab.emulateMedia({ media: 'print' })
+    const printCheck = await tab.evaluate(() => {
+      const rootEl = document.getElementById('apcycle-print-tag-root')
+      const cardEl = rootEl?.querySelector('.apc-print-label')
+      const appEl = document.getElementById('root')
+      const noPrintEl = rootEl?.querySelector('.apcycle-no-print')
+      const idEl = Array.from(cardEl?.querySelectorAll('div, dd') ?? []).find((el) =>
+        el.textContent?.includes('APC-'),
+      )
+      return {
+        appDisplay: appEl ? getComputedStyle(appEl).display : '',
+        noPrintDisplay: noPrintEl ? getComputedStyle(noPrintEl).display : '',
+        cardVis: cardEl ? getComputedStyle(cardEl).visibility : '',
+        idVis: idEl ? getComputedStyle(idEl).visibility : '',
+        cardRect: cardEl?.getBoundingClientRect() ?? null,
+      }
+    })
+    assert.equal(printCheck.appDisplay, 'none')
+    assert.equal(printCheck.noPrintDisplay, 'none')
+    assert.equal(printCheck.cardVis, 'visible')
+    assert.equal(printCheck.idVis, 'visible')
+    assert.ok(printCheck.cardRect && printCheck.cardRect.width > 150 && printCheck.cardRect.height > 150)
+    await tab.emulateMedia({ media: 'screen' })
+    await action(tab, 'Close tag preview')
+    await root.waitFor({ state: 'hidden' })
+  }
+
+  const colTab = await openTab(ctx, config, tagDb, 'C01', start + 60000)
+  await colTab.setViewportSize({ width: 1280, height: 800 })
+  await menu(colTab, 'Live Booth & Queue')
+  await action(colTab, 'Continue Collection')
+  await colTab.getByRole('button', { name: 'Print Tag', exact: true }).first().click()
+  await verifyPrintTag(colTab, ['APC-900101', 'Battery / Powerbank', 'Small', 'Fireproof Box'])
+
+  await menu(colTab, 'Collected Items')
+  const secondRow = colTab
+    .getByText('APC-900102', { exact: true })
+    .locator('xpath=ancestor::div[.//button[@aria-label="Print Tag"]][1]')
+  await secondRow.getByRole('button', { name: 'Print Tag', exact: true }).click()
+  await verifyPrintTag(colTab, ['APC-900102', 'Laptop', 'Large', 'Normal Box'])
+
+  // Open Submit Handover modal on Desktop (1280x800) and verify fixed dimensions
+  await colTab.getByRole('button', { name: /^Submit Handover/ }).click()
+  const handoverModal = colTab.getByRole('alertdialog')
+  await handoverModal.waitFor()
+  await handoverModal.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+
+  const assertHandoverStable = async (vpHeight) => {
+    const initial = await handoverModal.boundingBox()
+    assert.ok(initial && initial.height > 400 && initial.height <= vpHeight)
+    const boxOrder = await handoverModal.locator('details summary').allInnerTexts()
+    assert.ok(boxOrder[0].includes('Fireproof Box') && boxOrder[1].includes('Normal Box'))
+    await handoverModal.locator('details summary').first().click()
+    await handoverModal.locator('details summary').nth(1).click()
+    const afterCollapse = await handoverModal.boundingBox()
+    assert.ok(Math.abs(afterCollapse.height - initial.height) <= 1)
+    assert.ok(Math.abs(afterCollapse.width - initial.width) <= 1)
+    await handoverModal.getByPlaceholder('Search items inside boxes...').fill('ThinkPad')
+    const afterFilter = await handoverModal.boundingBox()
+    assert.ok(Math.abs(afterFilter.height - initial.height) <= 1)
+    await handoverModal.getByPlaceholder('Search items inside boxes...').fill('')
+    await handoverModal.locator('details summary').first().click()
+    await handoverModal.locator('details summary').nth(1).click()
+    const cbBox = await handoverModal.getByRole('checkbox').boundingBox()
+    const submitBox = await handoverModal.getByRole('button', { name: /^Submit Handover/ }).boundingBox()
+    assert.ok(cbBox && cbBox.y >= 0 && cbBox.y + cbBox.height <= vpHeight)
+    assert.ok(submitBox && submitBox.y >= 0 && submitBox.y + submitBox.height <= vpHeight)
+  }
+
+  await assertHandoverStable(800)
+
+  // Verify on Mobile (390x844) without clipping or squishing
+  await colTab.setViewportSize({ width: 390, height: 844 })
+  await painted(colTab)
+  await assertHandoverStable(844)
+  const mobileHeader = await handoverModal.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const header = el.firstElementChild
+    const pills = Array.from(header?.querySelectorAll('span') ?? []).filter((s) =>
+      /Fireproof Box|Normal Box/.test(s.textContent ?? ''),
+    )
+    return {
+      fitsWidth: box.width <= 390 && header.scrollWidth <= header.clientWidth + 1,
+      pillsInBounds:
+        pills.length === 2 &&
+        pills.every((p) => {
+          const r = p.getBoundingClientRect()
+          return r.left >= box.left && r.right <= box.right && r.height >= 20
+        }),
+    }
+  })
+  assert.equal(mobileHeader.fitsWidth, true)
+  assert.equal(mobileHeader.pillsInBounds, true)
+  await handoverModal.getByRole('checkbox').check()
+  await handoverModal.getByRole('button', { name: /^Submit Handover/ }).click()
+  await handoverModal.waitFor({ state: 'hidden' })
+  await colTab.close()
 }
