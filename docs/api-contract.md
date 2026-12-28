@@ -117,6 +117,12 @@ Suspending or banning a donor cancels confirmed bookings and ends active visits 
 
 Use a fresh idempotencyKey per confirmed redemption or payout intent. A matching retry by the same principal returns the original voucher or payment before checking stock or funds. Reject changed parameters with 409. Redemption requires the displayed reward version and cost. New catalog entries start at version 1. Editing, deactivating and redeeming increment the version. Submit the existing version for edits and deactivation, and version 0 for creation.
 
+Handover.origin defaults to COLLECTOR when absent. Collector handovers retain collectorId and slotId. Only the submitting Collector may cancel before confirmation. Reject Collector cancellation of ADMIN_REASSIGN with 403.
+
+For admin.reassign, lock the selected handovers and items, validate the entire selection and active target, then commit atomically. Reject stale membership, duplicate, pending or batch-locked item selections. HANDOVER redirects a whole awaiting handover without changing its origin, source or submittedAt. ITEM creates one AWAITING ADMIN_REASSIGN handover per previous holder, even across shifts. Set its collectorId and slotId to empty strings. Keep original item.handoverId, stage and progress. Supply sourceAccountCode (ACC-YYYY-XXXXXX), sourceDisplayName and reassignmentReason only to Admin and the assigned Technician. Never send an account directory to technicians.
+
+During transfer, ownerTechId is null. Project review items by awaiting handover membership, deny all bench and packing writes, and count each item once against the assigned technician for load and deactivation. Clear slaDueAt only for INSPECTING and UNDER_REPAIR. On tech.receive, lock and verify the current assignment and exact reviewed membership, assign custody and restart only unsettled clocks from confirmedAt using settings.normalHours or settings.hazardHours. AWAITING_BATCH keeps all settlement and ledger values. Preserve idempotency and reject conflicting transitions with 409.
+
 Submit slotId, the reviewed slot.handoverRevision as expectedRevision, placement confirmation and exactly the received IDs for that shift. Receipt requires every reviewed ID. Batch submission requires the current active recycler ID and name, evidence and confirmation. Verify the submitted revision, exact reviewed and linked IDs, frozen recycler, receipt, evidence, item weights and material totals before Admin confirmation. Later directory edits leave submitted snapshots intact.
 
 ## Integration notes
@@ -416,6 +422,10 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  origin?: 'COLLECTOR' | 'ADMIN_REASSIGN'
+  sourceAccountCode?: string
+  sourceDisplayName?: string
+  reassignmentReason?: string
   collectorAccountCode?: string
   assignedTechAccountCode?: string
   slotId: string

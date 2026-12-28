@@ -144,15 +144,18 @@ interface LiveSlaMeta {
 
 export function getLiveSlaMeta(item: Item, nowMs: number): LiveSlaMeta {
   const open = item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR'
+  if (item.status === 'AWAITING_BATCH' || (open && !item.slaEvaluated && !item.slaDueAt)) {
+    return {
+      label: item.status === 'AWAITING_BATCH' ? 'SLA Settled' : 'SLA Paused',
+      tone: 'slate', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0,
+    }
+  }
   if (item.slaEvaluated || !open || !item.slaDueAt) {
     if (item.slaEvaluated && item.slaOutcome === 'ON_TIME') {
       return { label: 'On Time', tone: 'emerald', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0 }
     }
     if (item.slaEvaluated && item.slaOutcome === 'OVERDUE') {
       return { label: 'Overdue', tone: 'red', isAtRisk: false, isOverdue: true, sortGroup: 3, sortDiff: 0 }
-    }
-    if (item.status === 'AWAITING_BATCH') {
-      return { label: 'SLA Met', tone: 'emerald', isAtRisk: false, isOverdue: false, sortGroup: 3, sortDiff: 0 }
     }
     return { label: 'Closed', tone: 'slate', isAtRisk: false, isOverdue: false, sortGroup: 4, sortDiff: 0 }
   }

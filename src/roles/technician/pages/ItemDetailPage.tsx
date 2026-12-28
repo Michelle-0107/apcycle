@@ -384,9 +384,9 @@ export function ItemDetailPage({
       : 0
   const closed = ['REUSED', 'AWAITING_BATCH', 'RECYCLED'].includes(item.status)
   const batch = item.batchId ? data.batches.find((b) => b.id === item.batchId) : undefined
-  const handover = item.handoverId
-    ? data.handovers.find((h) => h.id === item.handoverId)
-    : undefined
+  const handover = data.handovers
+    .filter((h) => h.status === 'CONFIRMED' && h.items.includes(item.id))
+    .sort((a, b) => Date.parse(b.confirmedAt!) - Date.parse(a.confirmedAt!))[0]
   const overdue = canEditWeight && item.slaDueAt && nowMs > Date.parse(item.slaDueAt)
   const wipeValue = item.isHazardous
     ? 'Not required'
@@ -422,10 +422,10 @@ export function ItemDetailPage({
     ['Received (MYT)', handover?.confirmedAt ? formatMYTShort(handover.confirmedAt) : '—'],
     [
       'Handover ID',
-      item.handoverId ? (
+      (handover?.id ?? item.handoverId) ? (
         <span className="inline-flex items-center gap-1 tabular-nums">
-          {item.handoverId}
-          <CopyIdButton value={item.handoverId} label="Handover ID" />
+          {handover?.id ?? item.handoverId!}
+          <CopyIdButton value={handover?.id ?? item.handoverId!} label="Handover ID" />
         </span>
       ) : (
         '—'

@@ -287,6 +287,28 @@ try {
     assert.equal(tech.serverTime, undefined)
     assert.deepEqual(tech.tickets, [])
     assert.ok(tech.batches.every((b) => b.techId === 'T01'))
+    const pendingItem = { ...db.items.find(i => i.id === 'APC-000122'), ownerTechId: null, slaDueAt: null }
+    const transfer = {
+      id: 'HND-999', origin: 'ADMIN_REASSIGN', sourceAccountCode: account('T03').accountCode,
+      sourceDisplayName: account('T03').name, reassignmentReason: 'Redistribute', status: 'AWAITING',
+      submittedAt: sample, confirmedAt: null, assignedTechId: 'T01', collectorId: '', slotId: '', items: [pendingItem.id],
+    }
+    const pendingDto = { ...dashboard, me: account('T01'), items: [pendingItem], handovers: [transfer] }
+    reply(pendingDto)
+    const incoming = await api.shared.dashboard()
+    assert.deepEqual(incoming.accounts, [])
+    assert.deepEqual(incoming.handovers, [transfer])
+    assert.equal(incoming.items[0].ownerTechId, null)
+    for (const invalid of [{ sourceAccountCode: 'T03' }, { origin: 'OTHER' }, { reassignmentReason: '' }]) {
+      reply({ ...pendingDto, handovers: [{ ...transfer, ...invalid }] })
+      await assert.rejects(api.shared.dashboard(), { status: 502 })
+    }
+    for (const invalid of [{ ownerTechId: 'T01' }, { slaDueAt: sample }, { batchId: 'RB-005' }]) {
+      reply({ ...pendingDto, items: [{ ...pendingItem, ...invalid }] })
+      await assert.rejects(api.shared.dashboard(), { status: 502 })
+    }
+    reply({ ...pendingDto, me: account('C01') })
+    assert.deepEqual((await api.shared.dashboard()).handovers, [])
     const lock = Date.parse('2026-12-20T00:00:00+08:00')
     const slot = { ...db.slots.at(-6), week: '2026-12-21T00:00:00+08:00',
       start: '2026-12-21T01:00:00Z', status: 'PENDING_DROP', collectorId: 'C01' }
@@ -438,7 +460,12 @@ try {
       const live = { status: 'INSPECTING', slaDueAt: iso(now) }
       assert.equal(getLiveSlaMeta(live, now).label, 'Due now')
       assert.equal(getLiveSlaMeta(live, now + 1).label, 'Overdue <1h')
-      assert.equal(getLiveSlaMeta(db.items.find(i => i.id === 'APC-000113'), now).label, 'On Time')
+      const settled = db.items.find(i => i.id === 'APC-000113')
+      assert.equal(settled.slaOutcome, 'ON_TIME')
+      assert.equal(getLiveSlaMeta(settled, now).label, 'SLA Settled')
+      const paused = getLiveSlaMeta({ ...live, slaDueAt: null }, now)
+      assert.equal(paused.label, 'SLA Paused')
+      assert.equal(paused.isOverdue, false)
       const totals = ms => buildValidatedReportSummary(db.items, db.batches, { period: 'Yearly', year: 2026 }, ms).totalItems
       const last = Math.max(...db.items.filter(i => ['REUSED', 'RECYCLED'].includes(i.status)).map(i => Date.parse(i.disposedAt)))
       assert.ok(totals(last - 1) < totals(last))
@@ -1803,6 +1830,20 @@ try {
     })
     const transfer = (ids, techId = 'T02', targetType = 'ITEM') =>
       a.reassign({ ids, techId, targetType, reason: 'workload' })
+    async function pendingTransfer(ids) {
+      const d = await get()
+      const h = d.handovers.find(h => h.origin === 'ADMIN_REASSIGN' && h.status === 'AWAITING' && h.items.includes(ids[0]))
+      assert.deepEqual([...h.items].sort(), [...ids].sort())
+      assert.match(h.sourceAccountCode, /^ACC-\d{4}-\d{6}$/)
+      assert.equal(h.reassignmentReason, 'workload')
+      assert.deepEqual(d.accounts, [])
+      for (const id of ids) {
+        const i = d.items.find(i => i.id === id)
+        assert.equal(i.ownerTechId, null)
+        if (!i.slaEvaluated) assert.equal(i.slaDueAt, null)
+      }
+      return h
+    }
     await test('Tier 1 whole handover and atomic invalid selection', async () => {
       setup()
       const x = await direct()
@@ -1836,6 +1877,18 @@ try {
       await fail(transfer([x.id], 'T01'))
       await transfer([x.id])
       actor('T02')
+      const h = await pendingTransfer([x.id])
+      await fail(t.weigh({ ...x, kg: 2 }))
+      actor(user)
+      assert.equal((await get()).items[0].status, 'UNDER_REPAIR')
+      assert.deepEqual((await get()).handovers, [])
+      actor('C01')
+      assert.ok(!(await get()).handovers.some(row => row.id === h.id))
+      await fail(c.cancelHandover({ id: h.id }), 403)
+      clock += 25 * hour
+      actor('T02')
+      await t.receive(review(h))
+      await fail(t.receive(review(h)))
       assert.deepEqual((await get()).items[0], {
         ...before,
         ownerTechId: 'T02',
@@ -1872,6 +1925,12 @@ try {
       const batch = (ids) => t.batch(batchInput(ids))
       await fail(batch([x.id]))
       actor('T02')
+      const h = await pendingTransfer([x.id])
+      await fail(batch([x.id]))
+      const ledger = read()
+      await t.receive(review(h))
+      assert.deepEqual(read().opsLedger, ledger.opsLedger)
+      assert.deepEqual(read().accounts, ledger.accounts)
       assert.deepEqual((await get()).items[0], { ...before.items[0], ownerTechId: 'T02' })
       await fail(batch([x.id, 'unknown']), 400)
       assert.equal(read().items[0].batchId, null)
@@ -1935,6 +1994,53 @@ try {
     })
     const deactivate = (id) =>
       a.account({ id, action: 'DEACTIVATE', passkey: 'APCycle-Demo-2026', reason: 'end duty' })
+    await test('Pending custody, least load, redirect, deactivation and mixed SLA restart', async () => {
+      setup()
+      const x = await direct()
+      const ids = []
+      for (const expectedVersion of [0, 1])
+        ids.push((await c.accept({ ...x, expectedVersion, device: { ...device, isHazardous: !!expectedVersion } })).id)
+      await c.finish(x)
+      const first = await c.handover(handoverInput(ids))
+      actor('T01')
+      await t.receive(review(first))
+      actor('A01')
+      await transfer(ids)
+      await fail(transfer(ids, 'T01'))
+      await fail(deactivate('T02'))
+      actor('T02')
+      const h = await pendingTransfer(ids)
+      await fail(t.receive({ id: h.id, reviewedIds: ids.slice(1) }))
+      actor(user)
+      assert.ok((await get()).items.every(i => i.status === 'INSPECTING'))
+      actor('C01')
+      const next = await direct(other)
+      const extra = await c.accept({ ...next, expectedVersion: 0, device })
+      await c.finish(next)
+      const least = await c.handover(handoverInput([extra.id]))
+      assert.equal(least.assignedTechId, 'T01')
+      await c.cancelHandover({ id: least.id })
+      actor('A01')
+      await deactivate('T01')
+      await a.account({ id: 'T01', action: 'REACTIVATE' })
+      const db = read()
+      db.accounts.push({ ...db.accounts.find(a => a.id === 'T02'), id: 'T03', accountCode: 'ACC-2026-000099', email: 'third@example.com' })
+      save(db)
+      clock += 26 * hour
+      await transfer([h.id], 'T03', 'HANDOVER')
+      actor('T02')
+      await fail(t.receive(review(h)))
+      assert.equal((await get()).items.length, 0)
+      actor('T03')
+      const redirected = await pendingTransfer(ids)
+      assert.equal(redirected.submittedAt, h.submittedAt)
+      assert.equal(redirected.sourceAccountCode, h.sourceAccountCode)
+      await t.receive(review(redirected))
+      for (const i of (await get()).items) {
+        assert.equal(i.ownerTechId, 'T03')
+        assert.equal(i.slaDueAt, iso(clock + (i.isHazardous ? 72 : 120) * hour))
+      }
+    })
     await test('Eight independent staff deactivation guards', async () => {
       for (const [id, prepare] of [
         ['C01', (db) => db.slots.push({ ...slot, status: 'OPEN' })],
@@ -2082,6 +2188,9 @@ try {
       await fail(a.reassign({ ids: [id], targetType: 'ITEM', techId: 'T02', reason: ' ' }), 422)
       await transfer([id])
       actor('T02')
+      const moved = await pendingTransfer([id])
+      clock += hour
+      await t.receive(review(moved))
       assert.equal((await get()).items[0].slaDueAt, iso(clock + 11 * hour))
       await t.weigh({ id, kg: 1.25 })
       actor('A01')
@@ -2156,6 +2265,8 @@ try {
       actor('A01')
       await transfer(['APC-000113', 'APC-000122'])
       actor('T02')
+      const mixed = await pendingTransfer(['APC-000113', 'APC-000122'])
+      await t.receive(review(mixed))
       const secondBatch = await t.batch(batchInput(['APC-000113']))
       assert.equal(secondBatch.techId, 'T02')
       const after = read()

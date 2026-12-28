@@ -482,7 +482,7 @@ ANONYMOUS GUEST:
   2. Inside **Collected Items**, Collector clicks **`Submit Handover (X)`**.
   3. Modal shows the 2-box summary (**Fireproof Box pinned at top**, collapsible/searchable — **no Technician dropdown**).
   4. Collector ticks the physical placement confirmation checkbox and submits.
-  5. **Cancel Handover (Pre-Confirm Only):** While the handover is still `AWAITING` (before the assigned Technician clicks `Confirm Receipt`), Collector can click **`Cancel Handover`** in the awaiting banner to unlock all items back to editable `RECEIVED`.
+  5. **Cancel Handover (Pre-Confirm Only):** Only while their own Collector-originated handover is still `AWAITING` (before the assigned Technician clicks `Confirm Receipt`), Collector can click **`Cancel Handover`** in the awaiting banner to unlock all items back to editable `RECEIVED`.
 - **Requirements & Inputs:** At least `1` `RECEIVED` item + physical placement checkbox ticked.
 - **Rules, Limits & Edge Cases:**
   - **Automatic Least-Loaded Assignment:** System atomically assigns the entire handover (`HND-xxx`) to the **`ACTIVE` Technician** with the **fewest open items** (`AWAITING` assigned items + `Owned Open` items). **Tie-breaker:** Technician whose **most recent confirmed handover (`confirmed_at`) is longest ago** (`NULLS FIRST`, then lowest account `id`).
@@ -547,7 +547,7 @@ ANONYMOUS GUEST:
 ### Phase Flow Diagram
 
 ```text
-[Phase 1: Review Handover Drawer & Confirm Receipt (SLA Starts)]
+[Phase 1: Review Handover Drawer & Confirm Receipt (fresh SLA for unsettled items)]
         |
         v
 [Phase 2: Single-Point Weighing, Read-Only Safety/Size & Data Wipe]
@@ -564,21 +564,21 @@ ANONYMOUS GUEST:
 ## Phase 1: Receiving & Confirming Handovers
 
 ### 1.1 Review Handover Drawer & Confirm Receipt *(Receive Handover)*
-- **Purpose:** Lets the assigned Technician verify received physical items cleanly before taking end-to-end ownership and starting the SLA clock.
+- **Purpose:** Lets the assigned Technician verify received physical items cleanly before taking end-to-end ownership and starting the SLA clock for unsettled items.
 - **How It Works (Step-by-Step):**
-  1. Technician opens **Receive Handover** to see all `AWAITING` handovers (`HND-xxx`) auto-assigned to them (or Tier-1 reassigned by Admin).
-  2. Technician clicks a handover (`Review >`) to open **`HandoverReviewDrawer`**, displaying every item's `APC-XXXXXX`, category, read-only **`size_tier`**, **`is_hazardous` highlight warning** (Fireproof Box), and weight shown as **`Pending Weighing`** (zero weight passed from Collector).
+  1. **Receive Handover** lists assigned `AWAITING` handovers. **Source / From** distinguishes **Collector Handover** and **Admin Reassigned** with a scoped public account code. Show **Pending > 24h** strictly after 24 hours using authoritative time. Summarize Standard, Hazardous and settled items separately.
+  2. Open **HandoverReviewDrawer** to review each tag, model, category, read-only size tier and hazardous warning. Collector receipts show **Pending Weighing**. Admin transfers include the reason, previous holder, preserved stage and active repair track, actual kg (Pending Weighing only when null), Data Wipe status and each item's fresh configured SLA or **SLA Already Settled**.
   3. Technician ticks each item checkbox (or clicks **`Mark all checked`**) — **no barcode/QR scanning required** — then clicks **`Confirm Receipt (X item(s))`**.
 - **Requirements & Inputs:** All items in the handover checked (individually or via `Mark all checked`).
 - **Rules, Limits & Edge Cases:**
-  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record to confirm it is still `AWAITING` (not just cancelled by Collector).
+  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record and linked items. Verify the current assignee, exact reviewed membership and `AWAITING` state before committing. Reject stale confirmation, redirection or cancellation.
   - **Zero Handover Disputes:** No `Disputed` status or discrepancy queue.
-  - **Calendar-Day Dual-Tier SLA Starts on Confirm:**
-    - **Normal (`is_hazardous = false`):** `received_at + normal_sla_hours` (default **`120 hours` / 5 calendar days**, editable by Admin).
-    - **Hazardous (`is_hazardous = true`):** `received_at + hazardous_sla_hours` (default **`72 hours` / 3 calendar days**, editable by Admin).
+  - **Calendar-Day Dual-Tier SLA Starts on Confirm for Unsettled Items:**
+    - **Normal (`is_hazardous = false`):** `confirmed_at + normal_sla_hours` (default **`120 hours` / 5 calendar days**, editable by Admin).
+    - **Hazardous (`is_hazardous = true`):** `confirmed_at + hazardous_sla_hours` (default **`72 hours` / 3 calendar days**, editable by Admin).
   - Technician becomes the sole end-to-end owner (`Owned Open` = `INSPECTING` + `UNDER_REPAIR` + `AWAITING_BATCH`).
 - **What Happens Next (System Outputs):**
-  - `HND-xxx` updates to `CONFIRMED`, `confirmed_at` saved, all items transition `HANDOVER_SUBMITTED → INSPECTING` with `sla_due_at` set, `HANDOVER_CONFIRMED` logged, and items appear in **Unified Workbench**.
+  - Record `confirmed_at` and log `HANDOVER_CONFIRMED`. Collector receipts transition from `HANDOVER_SUBMITTED` to `INSPECTING`. Admin receipts restore bench access at the preserved stage with fresh clocks for inspection or repair. Settled items go to **Ready to Pack** without further SLA or point evaluation.
 
 ---
 
@@ -703,7 +703,7 @@ ANONYMOUS GUEST:
    - Tab 2: **Recycling Batches** (`Pending Admin` & `Confirmed` batches — `Confirm Recycle` ONLY)
    - Tab 3: **Audit Logs & `COL-15` Rejections** (Immutable audit trail + dedicated Non-E-Waste Rejections viewer with photo proof)
 5. **Rewards & Ledger** (Digital Voucher/Pass Catalog CRUD + read-only Points & Staff Payout Oversight)
-6. **Environmental Impact & Reports** (Category, Size Tier, Hazardous count, `kg` Reused [with Repaired sub-breakdown] vs. Recycled, 5-material recovery totals, CSV/PDF export)
+6. **Environmental Impact & Reports** (Category, Size Tier, Hazardous count, `kg` Reused [with Repaired sub-breakdown] vs. Recycled, 5-material recovery totals, PDF-Only export)
 7. **System Settings & Rates** (Editable User weight rates, Tech Ops rates, Tech SLA hours, Collector rates & grace days, Authorized Recyclers list, Guide SOP)
 8. **Notifications & Admin Guide**
 
@@ -735,7 +735,7 @@ ANONYMOUS GUEST:
     1. `≥ 1` other `ACTIVE` Technician exists.
     2. Own `Owned Open` items (`INSPECTING`, `UNDER_REPAIR`, `AWAITING_BATCH`) == `0` *(clear via 3-Tier Reassignment)*.
     3. Own `PENDING_ADMIN` batches == `0` *(Admin confirms them directly to clear)*.
-    4. Own `HANDOVER_SUBMITTED` (`AWAITING`) items == `0` *(clear via Tier 1 Reassignment)*.
+    4. Assigned `AWAITING` handovers of either origin == `0` *(redirect whole handovers)*.
   - **Collector Deactivation Guards (All 4 Must Pass):**
     1. `0` Active Shift (`OPEN` / `PAUSED`).
     2. `0` Upcoming Claimed Shifts (across all weeks).
@@ -787,19 +787,21 @@ ANONYMOUS GUEST:
 
 ## Phase 3: Live Operations Monitoring, 3-Tier Technician Reassignment & Audit / Rejection Oversight
 
-### 3.1 3-Tier Direct Reassignment of Technician Items *(Operations & Audits → Tech Workload)*
+### 3.1 3-Tier Reassignment via Receive Handover *(Operations & Audits → Tech Workload)*
 - **Purpose:** Allows Admin to rebalance Technician workload or clear a Technician's queue prior to deactivation without losing progress or breaking SLA fairness.
 - **How It Works (Step-by-Step):**
-  1. Admin opens **Operations & Audits → Tech Workload** and selects one or more items owned by a Technician (or selects an `AWAITING` handover).
+  1. **Tech Workload** defaults to **All Technicians** and **All**. Filter by All, Awaiting Handover, Inspecting, Under Repair or Awaiting Batch. The unfiltered badge counts one row per awaiting handover plus one per owned open item. Each **Awaiting Tech** row shows its ID, item summary, source, assigned technician and **Pending > 24h** after 24 hours. **Reassign Handover** acts on the entire row. Only individual owned, unlocked items can be selected together. Never mix handovers and items in one submission.
   2. Admin clicks **`Reassign`**, picks a receiving **`ACTIVE` Technician**, enters a mandatory reason, and confirms.
 - **Requirements & Inputs:** Target `ACTIVE` Technician (`!= current owner`) and mandatory reason text.
 - **Rules, Limits & Edge Cases (Exact 3 Tiers):**
   1. **Tier 1 — `HANDOVER_SUBMITTED` (`AWAITING`):** Reassigns `owner_tech_id` on the unconfirmed handover/items to another `ACTIVE` Technician → moves directly into the target Technician's **`Receive Handover`** queue (SLA has not started yet).
-  2. **Tier 2 — `INSPECTING` / `UNDER_REPAIR` (SLA Unsettled):** Directly transfers `owner_tech_id` to the target Technician's **Unified Workbench**, **preserving current status, bench weight, data wipe status, and repair track progress without rollback**, **resetting `sla_due_at = NOW() + normal_sla_hours` (Normal) or `+ hazardous_sla_hours` (Hazardous)**, and sending an In-App notification.
-  3. **Tier 3 — Unlocked `AWAITING_BATCH` (`batch_id IS NULL`, SLA Already Settled):** Directly transfers `owner_tech_id` to the target Technician's **`Ready to Pack`** list for batching; **never resets or re-evaluates SLA** and never awards duplicate points.
+  2. **Tier 2 — Inspecting / Under Repair.** Pause the SLA by clearing its deadline. Preserve Campus User status, original handover, both weights, Data Wipe status, active and completed repair tracks. Only **Confirm Receipt** starts a fresh configured Standard (120h default) or Hazardous (72h default) SLA from confirmation.
+  3. **Tier 3 — Unlocked Awaiting Batch.** Preserve `AWAITING_BATCH`, material breakdown, settlement and all balances. Packing requires receipt. Never restart SLA or repeat Technician Ops, Campus Eco or Reward Points.
   4. **Locked Items (`batch_id IS NOT NULL`):** Cannot be reassigned once locked in a `PENDING_ADMIN` or `CONFIRMED` recycling batch.
 - **What Happens Next (System Outputs):**
-  - `owner_tech_id` (and `sla_due_at` for Tier 2 only) updated, `ITEM_REASSIGNED` logged to `audit_logs`, and receiving Technician receives an In-App alert.
+  - A bulk transfer creates one awaiting Admin handover per previous holder across shifts and stages. Clear active ownership immediately. Count pending items once toward the recipient's least-loaded assignment and deactivation guard. Neither technician may work or pack them before receipt. Log `ITEM_REASSIGNED` and notify the recipient in **Receive Handover**.
+  - Admin may redirect either origin as a whole to another active technician. Keep original source and submission time. Only the submitting Collector can cancel a Collector handover. Reject Collector cancellation of Admin transfers with 403.
+  - Show **On Time**, **Due Soon** (at most 24 hours left) or **Overdue** only on active inspection or repair clocks. Both batch states show **SLA Settled**. Unlocked items show amber **Awaiting Batch**. Locked items show **Pending Confirmation** with a lock and a link to the corresponding Recycling Batches review. Both remain `AWAITING_BATCH` until confirmed recycled.
 
 ### 3.2 Inspect Immutable Audit Logs & `COL-15` Rejections *(Operations & Audits → Audit Logs)*
 - **Purpose:** Provides full end-to-end accountability across all roles, including counter rejections, weight edits, stake resets, and batch confirmations.
@@ -875,12 +877,12 @@ ANONYMOUS GUEST:
 ### 5.3 Environmental Impact & Reports *(Environmental Impact & Reports & Export)*
 - **Purpose:** Gives university management accurate, exportable sustainability reports on campus e-waste recovery.
 - **How It Works (Step-by-Step):**
-  1. Admin selects a reporting period (Monthly, Yearly, or Custom Date Range) to view charts, KPIs, and breakdowns, and exports CSV or printable PDF summaries.
+  1. Admin selects a reporting period (Monthly, Yearly, or Custom Date Range) to view charts, KPIs, and breakdowns, and exports printable PDF summaries only.
 - **Requirements & Inputs:** Period filter (`Monthly` / `Yearly` / `Custom Range`).
 - **Rules, Limits & Edge Cases:**
   - **Canonical Outcomes Only:** Reports group processed e-waste strictly into **`REUSED`** *(displaying **`Direct Reuse`** and **`Repaired`** as sub-breakdowns inside `REUSED`)* and **`RECYCLED`** *(including the **5 recyclable materials**: `Metals`, `Plastics`, `PCB`, `Batteries`, `Other`)*. No `Not Accepted` disposition outcome and **zero monetary revenue metrics**.
   - **Required Report Dimensions:** Total items & actual `kg` **Reused vs. Recycled**, breakdown by **9 Categories**, **3 Size Tiers**, **Hazardous item count**, **5 Recyclable Material totals (`kg`)**, and consistent CO₂ conversion factor (`1.39 kg CO₂/kg`) across all dashboards and exports.
-- **What Happens Next (System Outputs):** Generates on-screen charts and downloadable CSV / printable PDF reports.
+- **What Happens Next (System Outputs):** Generates on-screen charts and downloadable, printable PDF reports (PDF-Only).
 
 ---
 
@@ -900,7 +902,7 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | **Declared Booking Item** | `DEC-xxx` | `DEC-101` | Campus User (at Pre-Booking) | `1`–`5` declared items per Priority booking. |
 | **Accepted E-Waste Item** | `APC-XXXXXX` | `APC-000151` | Collector (`COL-16`) | Printed on plain-text physical tag label; used across all 4 roles. |
 | **Non-E-Waste Rejection** | `REJ-xxxx` | `REJ-0001` | Collector (`COL-15`) | Logs Reason + Notes + 1 photo; `0` strikes, `0` points. |
-| **Shift Handover** | `HND-xxx` | `HND-203` | Collector (Shift-End Handover) | Bundles all shift items (2 boxes) to 1 auto-assigned Technician. |
+| **Handover** | `HND-xxx` | `HND-203` | Collector or Admin | One Collector shift (2 boxes) or one group of items from the same previous Technician in an Admin reassignment. |
 | **Authorized Recycler** | `REC-xxx` | `REC-001` | Admin (System Settings) | Soft-deleted (`is_active = false`) to preserve history. |
 | **Recycling Batch** | `RB-xxx` | `RB-005` | Technician (Create Batch) | Irreversible upon submission; locks included `APC-XXXXXX` items. |
 | **Electronic Recycle Receipt** | `RCP-RB-xxx` | `RCP-RB-005` | System (on Batch Submit) | Private to Admin & Technician; separate from `handoverPhoto`. |
@@ -1007,18 +1009,18 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | :--- | :--- | :--- |
 | `RECEIVED` | `Received` | Accepted at booth by Collector; editable pre-handover (`weight = NULL`). |
 | `HANDOVER_SUBMITTED` | `Handed Over` | Included in an `AWAITING` handover (`HND-xxx`); visible as active status to Campus User. |
-| `INSPECTING` | `Inspecting` | Received by Technician; SLA running; awaiting weighing (`Pending Weighing`) & triage. |
-| `UNDER_REPAIR` | `Under Repair` | Active on Technician's `SOFTWARE` or `HARDWARE` repair track (max once each). |
+| `INSPECTING` | `Inspecting` | Inspection and triage. SLA pauses during Admin transfer. Show Pending Weighing only for null weight. |
+| `UNDER_REPAIR` | `Under Repair` | Technician's `SOFTWARE` or `HARDWARE` repair track (max once each). Progress is preserved while the transfer pauses the SLA. |
 | `REUSED` | `Reused` | **Terminal State.** Direct Reuse or Repaired to Reuse; points settled. |
-| `AWAITING_BATCH` | `Awaiting Batch` | Sorted into 5 materials (weights locked); points settled; waiting to be packed into a batch. |
+| `AWAITING_BATCH` | `Awaiting Batch` | Sorted and settled. Admin shows Awaiting Batch when unlocked and Pending Confirmation when batched. |
 | `RECYCLED` | `Recycled` | **Terminal State.** Admin confirmed the recycling batch (`RB-xxx`); workflow complete. |
 | *(Separate `REJ-xxxx`)* | `Rejected` | Non-e-waste logged via `COL-15` and handed back (`0` points, `0` strikes). |
 
 ### 8. Handover Status (`HND-xxx`)
 | Status | Plain-English Meaning |
 | :--- | :--- |
-| `AWAITING` | Submitted by Collector; waiting in auto-assigned Technician's `Receive Handover` queue (Collector can still cancel). |
-| `CONFIRMED` | Confirmed by Technician via Review Drawer (`Mark all checked` + `Confirm Receipt`); items enter `INSPECTING`. |
+| `AWAITING` | Collector submission or Admin transfer awaiting assigned Technician receipt. Only Collector submissions allow pre-confirm cancellation. |
+| `CONFIRMED` | Confirmed by Technician via Review Drawer (`Mark all checked` + `Confirm Receipt`); Collector items enter `INSPECTING`. Admin transfers retain their stage. |
 | `CANCELLED` | Cancelled by Collector before Technician confirmed; items unlock back to editable `RECEIVED`. |
 
 ### 9. Recycling Batch (`RB-xxx`) & E-Receipt (`RCP-RB-xxx`) Status
@@ -1044,6 +1046,6 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 5. **No Salvage Parts, No DOE Filings, No Physical Merch Pickup, No Personal Profile QR:** Do not build database tables, forms, or APIs for any of these out-of-scope features.
 6. **Same-Form Phone Photo Sync syncs ONLY `pending_photos`:** Never build `/collector/camera`, QR pairing modals, or live form-text syncing; desktop shows static `Phone Sync Ready (Same Account)`, and laptop submission clears `pending_photos`.
 7. **Normal Queue 5-item cap counts BOTH Accepted E-Waste and `COL-15` Rejections:** On the 5th processed item, disable `Add Another`, print plain-text `APC-XXXXXX` tags for all accepted items, and complete the visit (unless Empty-Queue Direct Walk-In override is active).
-8. **Handovers have ZERO disputes and use Row-Lock Mutual Exclusion:** Always wrap Collector `Cancel Handover` and Technician `Confirm Receipt` in a database row-level lock so they can never race.
+8. **Handovers have ZERO disputes and use Row-Lock Mutual Exclusion:** Always wrap Admin reassignment, Collector `Cancel Handover` and Technician `Confirm Receipt` in a database row-level lock so they can never race.
 9. **Admin Recycling Batch Review is `Confirm Recycle` ONLY:** Enforce `admin.id != batch.tech_id`; never add batch Reject/Return/Unlock buttons or monetary sale fields; never expose Authorized Recycler names, `handoverPhoto`, or `RCP-RB-xxx` to Campus Users.
 10. **Live Queue events NEVER enter `notifications`:** Stream `CALLED`/`SKIPPED`/`EVICTED` live from `queue_tickets` via Supabase Realtime (with polling fallback); DO save `Strike Issued` alerts permanently in `notifications`, and always trigger **Email #4 + In-App** on urgent/auto booth closures.

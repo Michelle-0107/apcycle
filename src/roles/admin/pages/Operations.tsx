@@ -2,6 +2,8 @@ import { publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
+  ArrowLeft,
   ArrowRightLeft,
   CheckSquare,
   Download,
@@ -12,12 +14,24 @@ import {
 } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
-import { myt, units } from '@/lib/format'
+import {
+  DATA_WIPE_LABELS,
+  formatMYTShort,
+  getLiveSlaMeta,
+  SlaText,
+  SortedWeights,
+  StageBadge,
+  sumMaterialWeights,
+} from '@/shared/components/BatchArtifacts'
+import { day, kg, myt } from '@/lib/format'
 import type { Account, Audit, RecyclingBatch } from '@/types'
 import { AdminBadge, AvatarCircle, EventPill, RoleLabel } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { MATERIAL_META, mytDateParts } from '../components/adminMetrics'
-import { LightboxModal } from '@/shared/components/uiHelpers'
+import { CopyIdButton } from '@/shared/components/CopyIdButton'
+import { OverlaySheet } from '@/shared/components/OverlaySheet'
+import { Pill } from '@/shared/components/Pill'
+import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
 import type { AdminNavPayload } from './DashboardPage'
 
 type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
@@ -67,6 +81,7 @@ export function Operations({
 
   const [batchDrawer, setBatchDrawer] = useState<RecyclingBatch | null>(null)
   const [verifiedCheck, setVerifiedCheck] = useState(false)
+  const [batchFilter, setBatchFilter] = useState<'ALL' | 'PENDING_ADMIN' | 'CONFIRMED'>('ALL')
 
   const [auditSearch, setAuditSearch] = useState('')
   const [auditActorRole, setAuditActorRole] = useState('ALL')
@@ -75,6 +90,9 @@ export function Operations({
   const [auditDate, setAuditDate] = useState('')
   const [auditDrawer, setAuditDrawer] = useState<Audit | null>(null)
   const [rejectionPhoto, setRejectionPhoto] = useState<{ title: string; subtitle: string; url: string } | null>(null)
+  const [itemDrawerId, setItemDrawerId] = useState<string | null>(null)
+  const [handoverDrawerId, setHandoverDrawerId] = useState<string | null>(null)
+  const [itemReturnHandoverId, setItemReturnHandoverId] = useState<string | null>(null)
   const consumedNavRef = useRef<string>('')
 
   useEffect(() => {
@@ -99,7 +117,7 @@ export function Operations({
   const openTechItems = useMemo(
     () =>
       data.items.filter((i) =>
-        ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
+        i.ownerTechId !== null && ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
       ),
     [data.items],
   )
@@ -112,15 +130,81 @@ export function Operations({
   const accName = (id: string | null) =>
     id === 'SYSTEM' ? 'System' : accById(id)?.name ?? '—'
 
-  const filteredItems = openTechItems.filter((i) => {
-    if (holderFilter !== 'ALL' && i.ownerTechId !== holderFilter) return false
-    if (stageFilter === 'Inspecting' && i.status !== 'INSPECTING') return false
-    if (stageFilter === 'Under Repair' && i.status !== 'UNDER_REPAIR') return false
-    if (stageFilter === 'Awaiting Batch' && i.status !== 'AWAITING_BATCH') return false
-    const q = itemSearch.trim().toLowerCase()
-    if (q && !`${i.id} ${i.model} ${i.category}`.toLowerCase().includes(q)) return false
-    return true
-  })
+  const unlockedTechItems = useMemo(
+    () => openTechItems.filter((i) => !i.batchId),
+    [openTechItems],
+  )
+  const pendingBatches = useMemo(
+    () =>
+      data.batches
+        .filter((b) => b.status === 'PENDING_ADMIN')
+        .slice()
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    [data.batches],
+  )
+  const pendingBatchRows = useMemo(() => {
+    const grouped = new Map<string, typeof openTechItems>()
+    for (const item of openTechItems) {
+      if (item.status === 'AWAITING_BATCH' && item.batchId) {
+        const list = grouped.get(item.batchId)
+        if (list) list.push(item)
+        else grouped.set(item.batchId, [item])
+      }
+    }
+    return pendingBatches.map((batch) => {
+      const liveMembers = (grouped.get(batch.id) ?? []).slice().sort((a, b) => a.id.localeCompare(b.id))
+      const memberSnapshots = (batch.itemSnapshots ?? []).slice().sort((a, b) => a.id.localeCompare(b.id))
+      const members = liveMembers.length ? liveMembers : memberSnapshots
+      const memberIds = members.length
+        ? members.map((m) => m.id)
+        : batch.items.slice().sort((a, b) => a.localeCompare(b))
+      const categories = [...new Set(members.map((m) => m.category))]
+      const models = members.map((m) => m.model)
+      const hasHazardous = members.some((m) => m.isHazardous)
+      const categorySummary =
+        categories.length > 2
+          ? `${categories.slice(0, 2).join(', ')} +${categories.length - 2}`
+          : categories.join(', ')
+      const idsSummary =
+        memberIds.length > 3
+          ? `${memberIds.slice(0, 3).join(', ')} +${memberIds.length - 3} more`
+          : memberIds.join(', ')
+      return {
+        batch,
+        holderTechId: batch.techId,
+        count: memberIds.length,
+        categories,
+        categorySummary,
+        memberIds,
+        idsSummary,
+        models,
+        hasHazardous,
+      }
+    })
+  }, [openTechItems, pendingBatches])
+
+  const itemDrawer = itemDrawerId ? data.items.find((x) => x.id === itemDrawerId) ?? null : null
+  const handoverDrawer = handoverDrawerId ? data.handovers.find((x) => x.id === handoverDrawerId) ?? null : null
+
+  const openBatchReview = (b: RecyclingBatch) => {
+    setTab('Recycling Batches')
+    setBatchDrawer(b)
+    setVerifiedCheck(false)
+  }
+
+  const itemQuery = itemSearch.trim().toLowerCase()
+  const filteredItems = unlockedTechItems
+    .filter((i) => {
+      if (stageFilter === 'Awaiting Handover') return false
+      if (holderFilter !== 'ALL' && i.ownerTechId !== holderFilter) return false
+      if (stageFilter === 'Inspecting' && i.status !== 'INSPECTING') return false
+      if (stageFilter === 'Under Repair' && i.status !== 'UNDER_REPAIR') return false
+      if (stageFilter === 'Awaiting Batch' && i.status !== 'AWAITING_BATCH') return false
+      if (itemQuery && !`${i.id} ${i.model} ${i.category} ${accName(i.ownerTechId)}`.toLowerCase().includes(itemQuery)) return false
+      return true
+    })
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id))
 
   const toggleItem = (id: string) => {
     setSelectedIds((prev) =>
@@ -147,7 +231,46 @@ export function Operations({
     setReassignOpen(true)
   }
 
-  const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
+  const awaitingHandovers = data.handovers
+    .filter((h) => h.status === 'AWAITING')
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id))
+
+  const workloadCount = awaitingHandovers.length + pendingBatchRows.length + unlockedTechItems.length
+  const filteredHandovers = awaitingHandovers.flatMap((h) => {
+    if (stageFilter !== 'All' && stageFilter !== 'Awaiting Handover') return []
+    if (holderFilter !== 'ALL' && h.assignedTechId !== holderFilter) return []
+    const rows = data.items.filter((i) => h.items.includes(i.id))
+    const source = h.origin === 'ADMIN_REASSIGN'
+      ? 'Admin Reassigned · ' + (h.sourceAccountCode ?? 'Technician')
+      : 'Collector Handover · ' + (h.collectorAccountCode ?? accName(h.collectorId))
+    const search = [h.id, source, accName(h.assignedTechId), ...rows.flatMap((i) => [i.id, i.model, i.category])].join(' ')
+    if (itemQuery && !search.toLowerCase().includes(itemQuery)) return []
+    const effects = new Set(rows.map((i) => i.status === 'HANDOVER_SUBMITTED'
+      ? 'SLA Not Started' : i.slaEvaluated ? 'SLA Settled' : 'SLA Paused'))
+    return [{
+      h,
+      summary: [...new Set(rows.map((i) => i.category))].join(', '),
+      effects: [...effects].join(' · '),
+      hasHazardous: rows.some((i) => i.isHazardous),
+    }]
+  })
+  const filteredBatchRows = pendingBatchRows.filter((row) => {
+    if (stageFilter !== 'All' && stageFilter !== 'Awaiting Batch') return false
+    if (holderFilter !== 'ALL' && row.holderTechId !== holderFilter) return false
+    if (itemQuery) {
+      const search = [
+        row.batch.id,
+        accName(row.holderTechId),
+        ...row.memberIds,
+        ...row.models,
+        ...row.categories,
+      ].join(' ')
+      if (!search.toLowerCase().includes(itemQuery)) return false
+    }
+    return true
+  })
+  const visibleCount = filteredHandovers.length + filteredBatchRows.length + filteredItems.length
 
   const openHandoverReassign = (handoverId: string, currentTechId: string) => {
     const candidates = activeTechs.filter((t) => t.id !== currentTechId)
@@ -182,7 +305,7 @@ export function Operations({
     reassignIds.some((id) => data.items.find((x) => x.id === id)?.status === 'AWAITING_BATCH')
   const reassignLockedSelected =
     reassignTargetType === 'ITEM' &&
-    reassignIds.some((id) => Boolean(data.items.find((x) => x.id === id)?.batchId))
+    reassignIds.some((id) => !openTechItems.some((x) => x.id === id && !x.batchId))
 
   const batchItems = (b: RecyclingBatch) => b.itemSnapshots ?? []
 
@@ -247,7 +370,7 @@ export function Operations({
   }
 
   const tabs: { name: OpsTab; badge: string | number }[] = [
-    { name: 'Tech Workload', badge: openTechItems.length + awaitingHandovers.length },
+    { name: 'Tech Workload', badge: workloadCount },
     {
       name: 'Recycling Batches',
       badge: pendingBatchesCount > 0 ? `${pendingBatchesCount} pending` : data.batches.length,
@@ -298,57 +421,6 @@ export function Operations({
       {/* TAB 1: TECH WORKLOAD */}
       {tab === 'Tech Workload' && (
         <div className="space-y-4">
-          {/* Tier 1: Awaiting Handovers (Whole-Handover Reassignment) */}
-          {awaitingHandovers.length > 0 && (
-            <section className="bg-white border border-amber-200 rounded-[14px] overflow-hidden">
-              <div className="px-5 py-3.5 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-[14.5px] font-bold text-[#0F172A]">
-                    Tier 1 · Awaiting Handovers ({awaitingHandovers.length})
-                  </h2>
-                  <p className="text-[12px] text-amber-900">
-                    Whole-handover reassignment before Technician confirmation (SLA has not started).
-                  </p>
-                </div>
-              </div>
-              <div className="divide-y divide-[#E2E8F0]">
-                {awaitingHandovers.map((h) => (
-                  <div
-                    key={h.id}
-                    className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[13.5px]"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="font-bold text-[#1D4ED8] tabular-nums">{h.id}</strong>
-                        <AdminBadge value="HANDOVER_SUBMITTED" />
-                        <span className="text-[12.5px] text-slate-600 tabular-nums">
-                          {h.items.length} item{h.items.length === 1 ? '' : 's'}
-                        </span>
-                      </div>
-                      <div className="text-[12px] text-[#64748B]">
-                        From {accName(h.collectorId)} → Assigned to{' '}
-                        <strong className="text-[#0F172A]">{accName(h.assignedTechId)}</strong> ·{' '}
-                        {myt(h.submittedAt)}
-                      </div>
-                    </div>
-                    {activeTechs.length > 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
-                        className="h-9 px-3.5 rounded-[8px] bg-[#DBEAFE] text-[#1D4ED8] text-[12.5px] font-semibold inline-flex items-center gap-1.5"
-                      >
-                        <ArrowRightLeft className="w-3.5 h-3.5" />
-                        Reassign Handover
-                      </button>
-                    ) : (
-                      <span className="text-[12px] text-[#64748B]">Single tech</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
           <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
           <div className="p-4 sm:px-5 sm:py-4 space-y-3 border-b border-[#E2E8F0]">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -359,16 +431,18 @@ export function Operations({
                   onChange={(e) => setHolderFilter(e.target.value)}
                   className="h-9 rounded-[8px] border border-[#E2E8F0] bg-white px-3 text-[13px] font-semibold text-[#0F172A] tabular-nums"
                 >
-                  <option value="ALL">All Technicians · {openTechItems.length} Open</option>
+                  <option value="ALL">All Technicians · {workloadCount}</option>
                   {allTechs.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name} ·{' '}
-                      {openTechItems.filter((i) => i.ownerTechId === t.id).length} Open Items
+                      {awaitingHandovers.filter((h) => h.assignedTechId === t.id).length +
+                        pendingBatchRows.filter((r) => r.holderTechId === t.id).length +
+                        unlockedTechItems.filter((i) => i.ownerTechId === t.id).length}
                     </option>
                   ))}
                 </select>
                 <span className="text-[#64748B] tabular-nums">
-                  · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong>
+                  {visibleCount} of {workloadCount} rows · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong>
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -396,7 +470,7 @@ export function Operations({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                {['All', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((st) => (
+                {['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((st) => (
                   <button
                     key={st}
                     type="button"
@@ -411,128 +485,224 @@ export function Operations({
                   </button>
                 ))}
               </div>
-              <div className="relative w-full sm:w-[228px] shrink-0">
+              <div className="relative w-full sm:w-72 sm:min-w-[260px] shrink-0">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
                 <input
                   type="text"
                   value={itemSearch}
                   onChange={(e) => setItemSearch(e.target.value)}
-                  placeholder="Search item ID or model..."
+                  placeholder="Search ID, model, or tech..."
                   className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] outline-none"
                 />
               </div>
             </div>
           </div>
 
-          {filteredItems.length === 0 ? (
+          {visibleCount === 0 ? (
             <div className="p-10 text-center text-[14px] text-[#64748B]">
-              No open workbench items match this filter.
+              No workload rows match this filter.
             </div>
           ) : (
-            <div className="divide-y divide-[#E2E8F0]">
-              {filteredItems.map((item) => {
-                const locked = Boolean(item.batchId)
-                const checked = !locked && selectedIds.includes(item.id)
-                const overdue =
-                  !item.slaEvaluated && ['INSPECTING', 'UNDER_REPAIR'].includes(item.status) &&
-                  item.slaDueAt !== null && Date.parse(item.slaDueAt) < now
-                return (
-                  <div
-                    key={item.id}
-                    className={`px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3 text-[13.5px] transition ${
-                      locked
-                        ? 'bg-slate-50/70'
-                        : checked
-                          ? 'bg-blue-50/40'
-                          : 'hover:bg-[#F8FAFC]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => toggleItem(item.id)}
-                      className={`shrink-0 ${
-                        locked
-                          ? 'text-slate-400 cursor-not-allowed'
-                          : checked
-                            ? 'text-[#1D4ED8]'
-                            : 'text-[#94A3B8] hover:text-[#0F172A]'
-                      }`}
-                      aria-label={`Select ${item.id}`}
-                    >
-                      {locked ? (
-                        <Lock className="w-4 h-4" />
-                      ) : checked ? (
-                        <CheckSquare className="w-4 h-4" />
-                      ) : (
-                        <Square className="w-4 h-4" />
-                      )}
-                    </button>
-                    <span className="w-[100px] font-semibold text-[#1D4ED8] tabular-nums shrink-0">
-                      {item.id}
-                    </span>
-                    <div className="flex-1 min-w-[160px] font-semibold text-[#0F172A] truncate">
-                      {item.model}
-                    </div>
-                    <div className="shrink-0">
-                      <AdminBadge value={item.status} />
-                    </div>
-                    <div className="w-[120px] text-[12.5px] font-medium shrink-0">
-                      {item.isHazardous ? (
-                        <span className="text-[#B91C1C] font-semibold">Hazardous</span>
-                      ) : (
-                        <span className="text-[#64748B]">{item.category}</span>
-                      )}
-                    </div>
+            <div className="overflow-x-auto">
+              <div className="min-w-[1040px]">
+                <div className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+                  <div aria-hidden="true" />
+                  <div>ID</div>
+                  <div>Item / Record</div>
+                  <div>Status</div>
+                  <div>Holder</div>
+                  <div>SLA</div>
+                  <div className="text-right">Action</div>
+                </div>
+                <div className="divide-y divide-[#E2E8F0]">
+                  {filteredHandovers.map(({ h, summary, effects, hasHazardous }) => (
                     <div
-                      className={`w-[110px] text-[12.5px] font-medium tabular-nums shrink-0 ${
-                        overdue ? 'text-[#B91C1C] font-bold' : 'text-[#475569]'
-                      }`}
+                      key={h.id}
+                      className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] hover:bg-[#F8FAFC] transition"
                     >
-                      {locked ? (
+                      <div className="flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
+                        <ArrowRightLeft className="w-4 h-4" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setHandoverDrawerId(h.id)}
+                        className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                      >
+                        {h.id}
+                      </button>
+                      <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                        <span className="truncate">
+                          {h.items.length} item{h.items.length === 1 ? '' : 's'} · {summary}
+                        </span>
+                        {hasHazardous && (
+                          <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                            Hazardous
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FEF3C7] text-[#92400E] text-[12px] font-semibold whitespace-nowrap">
+                          Awaiting Tech
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-medium text-[#334155] truncate">
+                        {accName(h.assignedTechId)}
+                      </div>
+                      <div className="min-w-0 text-[12px] leading-snug">
+                        <div className="font-medium text-[#475569] truncate" title={effects}>
+                          {effects}
+                        </div>
+                        {now - Date.parse(h.submittedAt) > day && (
+                          <div className="text-[#92400E] font-semibold mt-0.5 whitespace-nowrap">
+                            Pending &gt; 24h
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={!activeTechs.some((t) => t.id !== h.assignedTechId)}
+                          className="text-[13px] font-semibold text-[#1D4ED8] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
+                          onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
+                        >
+                          Reassign Handover
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredBatchRows.map((row) => (
+                    <div
+                      key={row.batch.id}
+                      className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] bg-[#F8FAFC] hover:bg-[#F1F5F9]/70 transition"
+                    >
+                      <div className="flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
+                        <Lock className="w-4 h-4" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openBatchReview(row.batch)}
+                        className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                      >
+                        {row.batch.id}
+                      </button>
+                      <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                        <span className="truncate">
+                          {row.count} item{row.count === 1 ? '' : 's'}
+                          {row.categorySummary ? ` · ${row.categorySummary}` : ''}
+                        </span>
+                        {row.hasHazardous && (
+                          <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                            Hazardous
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#EEF2FF] text-[#3730A3] text-[12px] font-semibold whitespace-nowrap">
+                          Pending Confirmation
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-medium text-[#334155] truncate">
+                        {accName(row.holderTechId)}
+                      </div>
+                      <div className="min-w-0 text-[12.5px] font-medium text-[#64748B] tabular-nums">
+                        <div className="whitespace-nowrap">SLA Settled</div>
+                      </div>
+                      <div className="text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openBatchReview(row.batch)}
+                          className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                        >
+                          Review Batch ›
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredItems.map((item) => {
+                    const checked = selectedIds.includes(item.id)
+                    const sla = getLiveSlaMeta(item, now)
+                    return (
+                      <div
+                        key={item.id}
+                        className={`grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] transition ${
+                          checked ? 'bg-[#EFF6FF]' : 'hover:bg-[#F8FAFC]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleItem(item.id)}
+                            className={`inline-flex items-center justify-center ${
+                              checked
+                                ? 'text-[#1D4ED8]'
+                                : 'text-[#94A3B8] hover:text-[#0F172A]'
+                            }`}
+                            aria-label={`Select ${item.id}`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="w-4 h-4" />
+                            ) : (
+                              <Square className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
-                            const b = data.batches.find((x) => x.id === item.batchId)
-                            if (b) {
-                              setTab('Recycling Batches')
-                              setBatchDrawer(b)
-                              setVerifiedCheck(false)
-                            }
+                            setItemReturnHandoverId(null)
+                            setItemDrawerId(item.id)
                           }}
-                          className="text-[#1D4ED8] hover:underline font-semibold"
+                          className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                         >
-                          {item.batchId}
+                          {item.id}
                         </button>
-                      ) : overdue ? (
-                        'SLA Overdue'
-                      ) : (
-                        <>
-                          {accName(item.ownerTechId)}
-                          {item.slaEvaluated && item.slaOutcome && (
-                            <div>{item.slaOutcome === 'ON_TIME' ? 'On Time' : 'Overdue'}</div>
+                        <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                          <span className="truncate">{item.model}</span>
+                          {item.isHazardous && (
+                            <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                              Hazardous
+                            </span>
                           )}
-                        </>
-                      )}
-                    </div>
-                    <div className="w-[90px] text-right shrink-0">
-                      {locked ? (
-                        <span className="text-[12px] font-medium text-[#94A3B8]">Locked</span>
-                      ) : activeTechs.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => openReassign([item.id])}
-                          className="text-[13px] font-semibold text-[#1D4ED8] hover:underline"
-                        >
-                          Reassign ›
-                        </button>
-                      ) : (
-                        <span className="text-[12px] text-[#64748B]">Single tech</span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
+                        </div>
+                        <div className="min-w-0 flex flex-col items-start gap-1">
+                          {item.status === 'AWAITING_BATCH' ? (
+                            <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FFF7ED] text-[#C2410C] text-[12px] font-semibold whitespace-nowrap">
+                              Awaiting Batch
+                            </span>
+                          ) : (
+                            <AdminBadge value={item.status} />
+                          )}
+                        </div>
+                        <div className="text-[13px] font-medium text-[#334155] truncate">
+                          {accName(item.ownerTechId)}
+                        </div>
+                        <div className="min-w-0">
+                          {item.status === 'AWAITING_BATCH' ? (
+                            <span className="text-[12.5px] font-medium text-[#64748B] whitespace-nowrap">
+                              SLA Settled
+                            </span>
+                          ) : (
+                            <SlaText sla={sla} />
+                          )}
+                        </div>
+                        <div className="text-right whitespace-nowrap">
+                          {activeTechs.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => openReassign([item.id])}
+                              className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                            >
+                              Reassign ›
+                            </button>
+                          ) : (
+                            <span className="text-[12px] text-[#64748B]">Single tech</span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </section>
@@ -540,84 +710,107 @@ export function Operations({
       )}
 
       {/* TAB 2: RECYCLING BATCHES (v3: sole Confirm Recycle, 5 materials, E-Receipt) */}
-      {tab === 'Recycling Batches' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
-              <div className="text-[12px] font-medium text-[#64748B]">Pending Review</div>
-              <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-0.5">
-                {pendingBatchesCount}
+      {tab === 'Recycling Batches' && (() => {
+        const filteredBatches = data.batches.filter((b) =>
+          batchFilter === 'ALL' ? true : b.status === batchFilter,
+        )
+        const batchTabs: { key: 'ALL' | 'PENDING_ADMIN' | 'CONFIRMED'; label: string; count: number }[] = [
+          { key: 'ALL', label: 'All', count: data.batches.length },
+          { key: 'PENDING_ADMIN', label: 'Pending Review', count: pendingBatchesCount },
+          { key: 'CONFIRMED', label: 'Confirmed', count: confirmedBatchesCount },
+        ]
+        return (
+          <div className="space-y-4">
+            <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center gap-1.5">
+                {batchTabs.map((bt) => {
+                  const active = batchFilter === bt.key
+                  return (
+                    <button
+                      key={bt.key}
+                      type="button"
+                      onClick={() => setBatchFilter(bt.key)}
+                      className={`px-3 py-1.5 rounded-[8px] text-[12.5px] font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
+                        active
+                          ? 'bg-[#DBEAFE] text-[#1D4ED8]'
+                          : 'bg-[#F1F5F9] text-[#334155] hover:bg-slate-200'
+                      }`}
+                    >
+                      <span>{bt.label}</span>
+                      <span
+                        className={`text-[11.5px] font-bold ${
+                          active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
+                        }`}
+                      >
+                        ({bt.count})
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
-            </div>
-            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
-              <div className="text-[12px] font-medium text-[#64748B]">Confirmed</div>
-              <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-0.5">
-                {confirmedBatchesCount}
-              </div>
-            </div>
-            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
-              <div className="text-[12px] font-medium text-[#64748B]">Total Batch Weight</div>
-              <div className="text-[24px] font-bold text-[#0F172A] tabular-nums mt-0.5">
-                {(data.batches.reduce((s, b) => s + units(batchWeight(b)), 0) / 100).toFixed(2)} kg
-              </div>
-            </div>
-          </div>
-
-          <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
-                    <th className="py-3 px-6">Batch ID</th>
-                    <th className="py-3 px-4">Recycler</th>
-                    <th className="py-3 px-4">Items</th>
-                    <th className="py-3 px-4">Auto Weight</th>
-                    <th className="py-3 px-4">E-Receipt</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-6 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
-                  {data.batches.map((b) => (
-                    <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
-                      <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
-                      <td className="py-4 px-4 text-[#334155]">
-                        {batchRecyclerName(b)}
-                      </td>
-                      <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
-                      <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
-                        {batchWeight(b).toFixed(2)} kg
-                      </td>
-                      <td className="py-4 px-4 font-medium text-[#1D4ED8] tabular-nums">
-                        {b.receipt.id}
-                      </td>
-                      <td className="py-4 px-4">
-                        <AdminBadge value={b.status} />
-                      </td>
-                      <td className="py-4 px-6 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBatchDrawer(b)
-                            setVerifiedCheck(false)
-                          }}
-                          className={`h-9 px-3.5 rounded-[8px] text-[13px] font-semibold ${
-                            b.status === 'PENDING_ADMIN'
-                              ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
-                              : 'border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A]'
-                          }`}
-                        >
-                          {b.status === 'PENDING_ADMIN' ? 'Review Batch' : 'View Details'}
-                        </button>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
+                      <th className="py-3 px-6">Batch ID</th>
+                      <th className="py-3 px-4">Recycler</th>
+                      <th className="py-3 px-4">Items</th>
+                      <th className="py-3 px-4">Auto Weight</th>
+                      <th className="py-3 px-4">E-Receipt</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-6 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      )}
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+                    {filteredBatches.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 px-6 text-center text-[13.5px] text-[#64748B]">
+                          No recycling batches match this filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredBatches.map((b) => (
+                        <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
+                          <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
+                          <td className="py-4 px-4 text-[#334155]">
+                            {batchRecyclerName(b)}
+                          </td>
+                          <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
+                          <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
+                            {batchWeight(b).toFixed(2)} kg
+                          </td>
+                          <td className="py-4 px-4 font-medium text-[#1D4ED8] tabular-nums">
+                            {b.receipt.id}
+                          </td>
+                          <td className="py-4 px-4">
+                            <AdminBadge value={b.status} />
+                          </td>
+                          <td className="py-4 px-6 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBatchDrawer(b)
+                                setVerifiedCheck(false)
+                              }}
+                              className={`h-9 px-3.5 rounded-[8px] text-[13px] font-semibold ${
+                                b.status === 'PENDING_ADMIN'
+                                  ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
+                                  : 'border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A]'
+                              }`}
+                            >
+                              {b.status === 'PENDING_ADMIN' ? 'Review Batch' : 'View Details'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        )
+      })()}
 
       {/* TAB 3: AUDIT LOGS + COL-15 REJECTIONS VIEWER */}
       {tab === 'Audit Logs' && (
@@ -811,7 +1004,7 @@ export function Operations({
         onClose={() => setReassignOpen(false)}
         title={
           reassignTargetType === 'HANDOVER'
-            ? 'Tier 1 · Reassign Handover'
+            ? 'Reassign Handover'
             : 'Reassign Technician Custody'
         }
         subtitle={
@@ -861,17 +1054,17 @@ export function Operations({
         <div className="space-y-4">
           {reassignTargetType === 'HANDOVER' && (
             <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-950">
-              Tier 1 whole-handover reassignment transfers the full awaiting handover before receipt. SLA has not started.
+              The entire handover moves to the new technician’s Receive Handover queue. SLA clocks stay paused or unstarted until receipt. Settled items stay settled.
             </div>
           )}
           {reassignHasTier2 && (
             <div className="rounded-[10px] border border-blue-200 bg-blue-50 p-3 text-[12.5px] text-blue-950">
-              Tier 2 (Inspecting / Under Repair): existing progress is preserved and SLA is recalculated for the new owner.
+              Tier 2 (Inspecting / Under Repair): progress is preserved. The SLA pauses until the technician confirms receipt, then a fresh full SLA starts.
             </div>
           )}
           {reassignHasTier3 && (
             <div className="rounded-[10px] border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-700">
-              Tier 3 (Unlocked Awaiting Batch): SLA and points are NOT recalculated.
+              Tier 3 (Unlocked Awaiting Batch): available to pack after receipt. SLA and points stay settled.
             </div>
           )}
           <div>
@@ -1189,6 +1382,384 @@ export function Operations({
           </div>
         )}
       </AdminDrawer>
+      {itemDrawer && (() => {
+        const sla = getLiveSlaMeta(itemDrawer, now)
+        const itemHandover = itemDrawer.handoverId
+          ? data.handovers.find((h) => h.id === itemDrawer.handoverId)
+          : data.handovers.find((h) => h.items.includes(itemDrawer.id))
+        const handoverId = itemHandover?.id ?? itemDrawer.handoverId
+        const donorAccount = itemDrawer.donorUserId ? accById(itemDrawer.donorUserId) : undefined
+        const donorName = itemDrawer.donorUserId === null
+          ? 'Anonymous Guest (0 pts)'
+          : donorAccount?.name ?? itemDrawer.donorName ?? 'Campus User'
+        const donorCode = itemDrawer.donorUserId ? donorAccount?.accountCode : undefined
+        const techAccount = accById(itemDrawer.ownerTechId)
+        const custodyName = techAccount?.name ?? '—'
+        const custodyCode = techAccount?.accountCode
+        const wipeText = itemDrawer.isHazardous
+          ? 'Not required'
+          : DATA_WIPE_LABELS[itemDrawer.dataWipeStatus] ?? itemDrawer.dataWipeStatus
+        const activeRepairTrack = itemDrawer.activeRepairTrack ?? undefined
+        const canReassign =
+          !itemDrawer.batchId &&
+          itemDrawer.status !== 'HANDOVER_SUBMITTED' &&
+          activeTechs.length > 1
+        const closeItemDrawer = () => {
+          setItemDrawerId(null)
+          setItemReturnHandoverId(null)
+        }
+        const detailRows: [string, React.ReactNode][] = [
+          ['Category', itemDrawer.category],
+          ['Size Tier', itemDrawer.sizeTier],
+          ['Storage Box', itemDrawer.isHazardous ? 'Fireproof Box (Hazardous)' : 'Normal Box'],
+          [
+            'Bench Weight',
+            itemDrawer.actualWeightKg !== null ? kg(itemDrawer.actualWeightKg) : 'Pending Weighing',
+          ],
+          [
+            'SLA Due (MYT)',
+            <span
+              className={
+                sla.tone === 'red'
+                  ? 'text-[#B91C1C]'
+                  : sla.tone === 'amber'
+                    ? 'text-[#92400E]'
+                    : ''
+              }
+            >
+              {itemDrawer.slaDueAt ? formatMYTShort(itemDrawer.slaDueAt) : '—'}
+            </span>,
+          ],
+          [
+            'Data Wipe',
+            <span className={wipeText === 'Pending' ? 'text-[#92400E]' : ''}>{wipeText}</span>,
+          ],
+          ['Received (MYT)', itemHandover?.confirmedAt ? formatMYTShort(itemHandover.confirmedAt) : '—'],
+          [
+            'Handover ID',
+            handoverId ? (
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                {handoverId}
+                <CopyIdButton value={handoverId} label="Handover ID" />
+              </span>
+            ) : (
+              '—'
+            ),
+          ],
+          [
+            'Donor',
+            <div>
+              <div>{donorName}</div>
+              {donorCode && (
+                <div className="text-[11.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap">
+                  {donorCode}
+                </div>
+              )}
+            </div>,
+          ],
+          [
+            'Custody',
+            <div>
+              <div>{custodyName}</div>
+              {custodyCode && (
+                <div className="text-[11.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap">
+                  {custodyCode}
+                </div>
+              )}
+            </div>,
+          ],
+        ]
+        return (
+          <OverlaySheet
+            title="Item Details"
+            subtitle="Read-only custody snapshot"
+            headerLeftAction={
+              itemReturnHandoverId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const backId = itemReturnHandoverId
+                    setItemDrawerId(null)
+                    setItemReturnHandoverId(null)
+                    setHandoverDrawerId(backId)
+                  }}
+                  className="h-8 px-2.5 rounded-[7px] border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] text-[12px] font-semibold text-[#1D4ED8] inline-flex items-center gap-1 whitespace-nowrap shrink-0 mt-0.5"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to {itemReturnHandoverId}
+                </button>
+              ) : undefined
+            }
+            close={closeItemDrawer}
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeItemDrawer}
+                  className="h-9 px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A]"
+                >
+                  Close
+                </button>
+                {canReassign && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = itemDrawer.id
+                      closeItemDrawer()
+                      openReassign([id])
+                    }}
+                    className="h-9 px-4 rounded-[8px] bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[13px] font-semibold text-[#1D4ED8] inline-flex items-center gap-1.5"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    Reassign Item
+                  </button>
+                )}
+              </div>
+            }
+          >
+            {itemDrawer.photo ? (
+              <ItemPhoto
+                imageUrl={itemDrawer.photo}
+                alt={itemDrawer.model}
+                size="lg"
+                wide
+                onClick={() =>
+                  setRejectionPhoto({
+                    title: `${itemDrawer.id} · ${itemDrawer.model}`,
+                    subtitle: itemDrawer.category,
+                    url: itemDrawer.photo,
+                  })
+                }
+              />
+            ) : (
+              <div className="p-2.5 flex items-center gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg text-[#64748B] text-[12px]">
+                <ItemThumbnail item={itemDrawer} />
+                No item photo uploaded
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 text-[13.5px] font-bold text-[#334155] tabular-nums">
+                  {itemDrawer.id}
+                  <CopyIdButton value={itemDrawer.id} label="Item ID" />
+                </div>
+                <div className="ml-auto">
+                  {itemDrawer.status === 'HANDOVER_SUBMITTED' ? (
+                    <span className="text-[12px] font-medium text-[#64748B]">SLA Not Started</span>
+                  ) : itemDrawer.status === 'AWAITING_BATCH' ? (
+                    <span className="text-[12px] font-medium text-[#64748B]">SLA Settled</span>
+                  ) : (
+                    <SlaText sla={sla} />
+                  )}
+                </div>
+              </div>
+
+              <h3 className="text-[19px] font-extrabold text-[#0F172A] tracking-tight break-words">
+                {itemDrawer.model}
+              </h3>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <StageBadge status={itemDrawer.status} />
+                {itemDrawer.status === 'UNDER_REPAIR' && activeRepairTrack && (
+                  <Pill tone="blue">
+                    {activeRepairTrack === 'SOFTWARE' ? 'Software Track' : 'Hardware Track'}
+                  </Pill>
+                )}
+                {itemDrawer.isHazardous && (
+                  <Pill tone="red" icon={AlertTriangle}>
+                    Hazardous
+                  </Pill>
+                )}
+              </div>
+            </div>
+
+            <dl className="border-t border-[#E2E8F0] pt-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
+              {detailRows.map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-[12px] font-medium text-[#64748B]">{label}</dt>
+                  <dd className="mt-0.5 text-[13px] font-semibold text-[#0F172A] break-words tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            {itemDrawer.status === 'AWAITING_BATCH' && itemDrawer.materials && (
+              <div className="border-t border-[#E2E8F0] pt-4 space-y-2.5">
+                <div className="text-[12px] font-semibold text-[#475569]">
+                  5-Material Breakdown (Read-only)
+                </div>
+                <SortedWeights
+                  weights={itemDrawer.materials}
+                  total={sumMaterialWeights(itemDrawer.materials)}
+                  totalLabel="Total"
+                />
+                {itemDrawer.materials.otherNote && (
+                  <p className="text-[12px] text-[#64748B]">
+                    Other note: <span className="font-medium text-[#334155]">{itemDrawer.materials.otherNote}</span>
+                  </p>
+                )}
+              </div>
+            )}
+          </OverlaySheet>
+        )
+      })()}
+
+      {handoverDrawer && (() => {
+        const isReassign = handoverDrawer.origin === 'ADMIN_REASSIGN'
+        const collectorAccount = accById(handoverDrawer.collectorId)
+        const assignedAccount = accById(handoverDrawer.assignedTechId)
+        const sourceName = isReassign
+          ? handoverDrawer.sourceDisplayName ?? 'Technician'
+          : collectorAccount?.name ?? 'Collector'
+        const sourceCode = isReassign
+          ? handoverDrawer.sourceAccountCode
+          : handoverDrawer.collectorAccountCode ?? collectorAccount?.accountCode
+        const assignedName = assignedAccount?.name ?? '—'
+        const assignedCode = handoverDrawer.assignedTechAccountCode ?? assignedAccount?.accountCode
+        const waitMs = Math.max(0, now - Date.parse(handoverDrawer.submittedAt))
+        const waitHours = Math.floor(waitMs / 3600000)
+        const waitDays = Math.floor(waitHours / 24)
+        const waitAge = waitDays >= 1 ? `${waitDays}d ${waitHours % 24}h` : waitHours >= 1 ? `${waitHours}h` : '<1h'
+        const memberItems = data.items
+          .filter((i) => handoverDrawer.items.includes(i.id))
+          .slice()
+          .sort((a, b) => a.id.localeCompare(b.id))
+        const canReassign = activeTechs.some((t) => t.id !== handoverDrawer.assignedTechId)
+        return (
+          <OverlaySheet
+            title={handoverDrawer.id}
+            idCopyValue={handoverDrawer.id}
+            idCopyLabel="Handover ID"
+            headerBadge={
+              <span className="inline-flex items-center rounded-[6px] px-2 py-0.5 bg-[#FEF3C7] text-[#92400E] text-[11.5px] font-semibold whitespace-nowrap">
+                Awaiting Tech
+              </span>
+            }
+            subtitle="Read-only handover summary"
+            close={() => setHandoverDrawerId(null)}
+            footer={
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHandoverDrawerId(null)}
+                  className="h-9 px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A]"
+                >
+                  Close
+                </button>
+                {canReassign && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = handoverDrawer.id
+                      const techId = handoverDrawer.assignedTechId
+                      setHandoverDrawerId(null)
+                      openHandoverReassign(id, techId)
+                    }}
+                    className="h-9 px-4 rounded-[8px] bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[13px] font-semibold text-[#1D4ED8] inline-flex items-center gap-1.5"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    Reassign Handover
+                  </button>
+                )}
+              </div>
+            }
+          >
+            <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center rounded-[6px] px-2 py-0.5 bg-white border border-[#E2E8F0] text-[12px] font-semibold text-[#334155]">
+                  {isReassign ? 'Admin Reassigned' : 'Collector Handover'}
+                </span>
+                <span
+                  className={`text-[12px] font-semibold tabular-nums ${
+                    waitMs > day ? 'text-[#92400E]' : 'text-[#64748B]'
+                  }`}
+                >
+                  Waiting {waitAge}{waitMs > day ? ' · Pending > 24h' : ''}
+                </span>
+              </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 text-[12.5px]">
+                <div className="min-w-0">
+                  <dt className="text-[#64748B] font-medium">Source</dt>
+                  <dd className="mt-0.5">
+                    <div className="text-[#0F172A] font-semibold break-words">{sourceName}</div>
+                    {sourceCode && (
+                      <div className="text-[11.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap">
+                        {sourceCode}
+                      </div>
+                    )}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[#64748B] font-medium">Assigned Tech</dt>
+                  <dd className="mt-0.5">
+                    <div className="text-[#0F172A] font-semibold break-words">{assignedName}</div>
+                    {assignedCode && (
+                      <div className="text-[11.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap">
+                        {assignedCode}
+                      </div>
+                    )}
+                  </dd>
+                </div>
+                <div className="min-w-0 sm:col-span-2">
+                  <dt className="text-[#64748B] font-medium">Submitted (MYT)</dt>
+                  <dd className="text-[#0F172A] font-semibold tabular-nums mt-0.5">
+                    {formatMYTShort(handoverDrawer.submittedAt)}
+                  </dd>
+                </div>
+              </dl>
+              {isReassign && handoverDrawer.reassignmentReason && (
+                <div className="pt-2 border-t border-[#E2E8F0] text-[12.5px]">
+                  <div className="text-[#64748B] font-medium">Reassignment Reason</div>
+                  <p className="text-[#0F172A] mt-0.5">{handoverDrawer.reassignmentReason}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-[12px] font-semibold text-[#475569]">
+                Member Items ({memberItems.length})
+              </div>
+              <div className="divide-y divide-[#E2E8F0] rounded-[10px] border border-[#E2E8F0] overflow-hidden">
+                {memberItems.map((it) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => {
+                      setItemReturnHandoverId(handoverDrawer.id)
+                      setHandoverDrawerId(null)
+                      setItemDrawerId(it.id)
+                    }}
+                    className="w-full text-left p-3 bg-white hover:bg-[#F8FAFC] transition flex items-start gap-2.5 text-[12.5px]"
+                  >
+                    <ItemThumbnail item={it} size="sm" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap">
+                          {it.id}
+                        </span>
+                        <span className="text-[12px] font-semibold text-[#334155] tabular-nums whitespace-nowrap">
+                          {it.actualWeightKg !== null ? kg(it.actualWeightKg) : 'Pending Weighing'}
+                        </span>
+                      </div>
+                      <div className="font-semibold text-[#0F172A] truncate">{it.model}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[#64748B]">{it.category}</span>
+                        <StageBadge status={it.status} />
+                        {it.isHazardous && (
+                          <span className="text-[#B91C1C] font-semibold">Hazardous</span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </OverlaySheet>
+        )
+      })()}
+
       {rejectionPhoto && (
         <LightboxModal
           media={{

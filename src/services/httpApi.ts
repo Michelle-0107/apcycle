@@ -150,8 +150,13 @@ function validItem(i: Row) {
 function validHandover(h: Row) {
   return (
     str(h.id) &&
-    str(h.slotId) &&
-    str(h.collectorId) &&
+    (h.origin === 'ADMIN_REASSIGN'
+      ? h.slotId === '' && h.collectorId === '' && str(h.sourceAccountCode) &&
+        isAccountCode(h.sourceAccountCode) && str(h.sourceDisplayName) && str(h.reassignmentReason) &&
+        ((h.status === 'AWAITING' && h.confirmedAt === null) ||
+          (h.status === 'CONFIRMED' && instant(h.confirmedAt)))
+      : (h.origin === undefined || h.origin === 'COLLECTOR') && str(h.slotId) && str(h.collectorId) &&
+        h.sourceAccountCode === undefined && h.sourceDisplayName === undefined && h.reassignmentReason === undefined) &&
     str(h.assignedTechId) &&
     (h.collectorAccountCode === undefined || (str(h.collectorAccountCode) && isAccountCode(h.collectorAccountCode))) &&
     (h.assignedTechAccountCode === undefined || (str(h.assignedTechAccountCode) && isAccountCode(h.assignedTechAccountCode))) &&
@@ -215,6 +220,28 @@ function validDashboard(d: Row) {
     !d.bookings.every(validBooking)
   )
     return false
+  // Reject inconsistent transfer snapshots before ownership-based bench selectors run.
+  const pending = new Set<string>()
+  for (const h of d.handovers) {
+    if (h.origin !== 'ADMIN_REASSIGN' || h.status !== 'AWAITING') continue
+    if (!Array.isArray(h.items) || !h.items.length) return false
+    for (const key of h.items) {
+      if (!str(key) || pending.has(key)) return false
+      pending.add(key)
+    }
+  }
+  for (const item of d.items) {
+    if (!str(item.id) || !pending.has(item.id)) continue
+    if (item.ownerTechId !== null || item.batchId !== null) return false
+    if (item.status === 'AWAITING_BATCH') {
+      if (item.slaEvaluated !== true) return false
+    } else if (
+      (item.status !== 'INSPECTING' && item.status !== 'UNDER_REPAIR') ||
+      item.slaEvaluated !== false || item.slaDueAt !== null
+    ) return false
+    pending.delete(item.id)
+  }
+  if (pending.size) return false
   if (d.me.role === 'CAMPUS_USER')
     return (
       d.me.status !== 'BANNED' && instant(d.serverTime) && validBoard(d.queueBoard) && row(d.report)

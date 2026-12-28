@@ -220,6 +220,10 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  origin?: 'COLLECTOR' | 'ADMIN_REASSIGN'
+  sourceAccountCode?: string
+  sourceDisplayName?: string
+  reassignmentReason?: string
   collectorAccountCode?: string
   assignedTechAccountCode?: string
   slotId: string

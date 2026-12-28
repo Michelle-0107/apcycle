@@ -499,7 +499,7 @@ export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
   const handovers = raw.handovers.filter(
     (h) =>
       admin ||
-      (collector ? h.collectorId === id : h.assignedTechId === id && h.status !== 'CANCELLED'),
+      (collector ? h.origin !== 'ADMIN_REASSIGN' && h.collectorId === id : h.assignedTechId === id && h.status !== 'CANCELLED'),
   )
   const items = raw.items.filter(
     (i) =>
@@ -510,7 +510,9 @@ export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
           ? handovers.some(
               (h) => h.id === i.handoverId && h.status === 'AWAITING' && h.items.includes(i.id),
             )
-          : i.ownerTechId === id),
+          : i.ownerTechId === id || (i.ownerTechId === null && handovers.some(
+              (h) => h.origin === 'ADMIN_REASSIGN' && h.status === 'AWAITING' && h.items.includes(i.id),
+            ))),
   )
   const owned = new Set(items.map((i) => i.id))
   return {

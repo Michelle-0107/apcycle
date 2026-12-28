@@ -901,6 +901,19 @@ function service(db: Database, now: number) {
     return find(tickets, i.ticketId).slotId
   }
   function awaitingItems(h: Handover) {
+    if (h.origin === 'ADMIN_REASSIGN') {
+      const rows = items.filter((i) => h.items.includes(i.id))
+      check(
+        h.status === 'AWAITING' && !h.confirmedAt &&
+        sameIds(h.items, rows.map((i) => i.id)) &&
+        rows.every((i) =>
+          i.ownerTechId === null && i.batchId === null && openItem(i) &&
+          (editable(i) ? !i.slaEvaluated && i.slaDueAt === null : i.slaEvaluated) &&
+          !handovers.some((other) => other !== h && other.status === 'AWAITING' && other.items.includes(i.id)),
+        ),
+      )
+      return rows
+    }
     const rows = items.filter((i) => i.handoverId === h.id)
     check(
       h.status === 'AWAITING' &&
@@ -1108,7 +1121,10 @@ function service(db: Database, now: number) {
                       h.assignedTechId === actor &&
                       h.items.includes(i.id),
                   )
-                : i.ownerTechId === actor)),
+                : i.ownerTechId === actor || (i.ownerTechId === null && handovers.some(
+                    (h) => h.origin === 'ADMIN_REASSIGN' && h.status === 'AWAITING' &&
+                      h.assignedTechId === actor && h.items.includes(i.id),
+                  )))),
         )
         let verified: Item[] = []
         if (admin || campus) {
@@ -1161,7 +1177,7 @@ function service(db: Database, now: number) {
             .filter(
               (h) =>
                 admin ||
-                (col && h.collectorId === actor) ||
+                (col && h.origin !== 'ADMIN_REASSIGN' && h.collectorId === actor) ||
                 (tech && h.assignedTechId === actor && h.status !== 'CANCELLED'),
             )
             .map((h) => ({
@@ -1596,6 +1612,7 @@ function service(db: Database, now: number) {
         check(a, 'No active technician.')
         const h = {
           id: id('HND'),
+          origin: 'COLLECTOR' as const,
           slotId,
           collectorId: actor,
           assignedTechId: a.id,
@@ -1616,6 +1633,7 @@ function service(db: Database, now: number) {
       },
       cancelHandover({ id }) {
         const h = find(handovers, id)
+        check(h.origin !== 'ADMIN_REASSIGN', 'Only Collector handovers can be cancelled.', 403)
         check(h.collectorId === actor && h.status === 'AWAITING')
         const rows = awaitingItems(h)
         h.status = 'CANCELLED'
@@ -1639,12 +1657,14 @@ function service(db: Database, now: number) {
         h.status = 'CONFIRMED'
         h.confirmedAt = at
         for (const i of rows) {
-          i.status = 'INSPECTING'
           i.ownerTechId = actor
-          i.slaDueAt = due(i)
-          i.initialWeightKg = i.actualWeightKg = null
+          if (h.origin !== 'ADMIN_REASSIGN') {
+            i.status = 'INSPECTING'
+            i.initialWeightKg = i.actualWeightKg = null
+          }
+          if (editable(i)) i.slaDueAt = due(i)
         }
-        notify(h.collectorId, 'HANDOVER_CONFIRMED', id, 'Handover confirmed · ' + id)
+        if (h.origin !== 'ADMIN_REASSIGN') notify(h.collectorId, 'HANDOVER_CONFIRMED', id, 'Handover confirmed · ' + id)
         log('HANDOVER_CONFIRMED', id)
       },
       weigh({ id, kg }) {
@@ -1971,7 +1991,7 @@ function service(db: Database, now: number) {
                 'Submit received items.',
               )
               check(
-                !handovers.some((h) => h.collectorId === id && h.status === 'AWAITING'),
+                !handovers.some((h) => h.origin !== 'ADMIN_REASSIGN' && h.collectorId === id && h.status === 'AWAITING'),
                 'Resolve awaiting handovers.',
               )
             }
@@ -2048,50 +2068,53 @@ function service(db: Database, now: number) {
             reason?.trim() &&
             ['ITEM', 'HANDOVER'].includes(targetType),
         )
-        find(techs(), techId)
-        // Validate every row before transferring custody.
-        const transfers = ids.map((id) => {
+        const target = find(techs(), techId)
+        const note = reason.trim()
+        const groups = new Map<string, Item[]>()
+        const redirects: Handover[] = []
+        for (const key of ids) {
           if (targetType === 'HANDOVER') {
-            const h = find(handovers, id)
-            check(
-              h.status === 'AWAITING' &&
-                h.assignedTechId !== techId &&
-                h.items.length &&
-                new Set(h.items).size === h.items.length &&
-                items.filter((i) => i.handoverId === id).length === h.items.length,
-            )
-            const rows = h.items.map((key) => find(items, key))
-            check(
-              rows.every(
-                (i) =>
-                  i.handoverId === id &&
-                  i.status === 'HANDOVER_SUBMITTED' &&
-                  (!i.ownerTechId || i.ownerTechId === h.assignedTechId) &&
-                  !i.slaDueAt &&
-                  !i.slaEvaluated &&
-                  !i.batchId,
-              ),
-            )
-            return { id, h, rows }
+            const h = find(handovers, key)
+            check(h.assignedTechId !== techId)
+            awaitingItems(h)
+            redirects.push(h)
+            continue
           }
-          const i = find(items, id)
+          const i = find(items, key)
           check(
-            i.ownerTechId &&
-              i.ownerTechId !== techId &&
-              openItem(i) &&
-              !i.batchId &&
-              (editable(i) ? !i.slaEvaluated : i.slaEvaluated),
+            i.ownerTechId && i.ownerTechId !== techId && openItem(i) && i.batchId === null &&
+            (editable(i) ? !i.slaEvaluated : i.slaEvaluated) &&
+            !handovers.some((h) => h.status === 'AWAITING' && h.items.includes(key)),
           )
-          return { id, rows: [i] }
-        })
-        for (const { id, h, rows } of transfers) {
-          if (h) h.assignedTechId = techId
-          for (const i of rows) {
-            i.ownerTechId = techId
-            if (editable(i)) i.slaDueAt = due(i)
+          const group = groups.get(i.ownerTechId) ?? []
+          group.push(i)
+          groups.set(i.ownerTechId, group)
+        }
+        const detail = target.accountCode + ' · ' + note
+        for (const h of redirects) {
+          h.assignedTechId = techId
+          if (h.origin === 'ADMIN_REASSIGN') h.reassignmentReason = note
+          else for (const key of h.items) find(items, key).ownerTechId = techId
+          log('ITEM_REASSIGNED', h.id, detail)
+          notify(techId, 'HANDOVER_AWAITING', h.id, 'Handover reassigned · ' + h.id)
+        }
+        for (const [previous, rows] of groups) {
+          const source = find(accounts, previous)
+          const h: Handover = {
+            id: id('HND'), origin: 'ADMIN_REASSIGN', status: 'AWAITING',
+            // Mixed shifts retain their original provenance on each item.
+            collectorId: '', slotId: '', assignedTechId: techId,
+            sourceAccountCode: source.accountCode, sourceDisplayName: source.name,
+            reassignmentReason: note, submittedAt: at, confirmedAt: null,
+            items: rows.map((i) => i.id),
           }
-          log('ITEM_REASSIGNED', id, techId + ' · ' + reason)
-          notify(techId, 'CUSTODY_ASSIGNED', id, 'Assigned · ' + id)
+          handovers.push(h)
+          for (const i of rows) {
+            i.ownerTechId = null
+            if (editable(i)) i.slaDueAt = null
+            log('ITEM_REASSIGNED', i.id, h.id + ' · ' + detail)
+          }
+          notify(techId, 'HANDOVER_AWAITING', h.id, 'Admin reassigned · ' + h.id)
         }
       },
       confirm({ id, expectedRevision, reviewedIds, reviewConfirmed }) {

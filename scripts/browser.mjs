@@ -236,15 +236,24 @@ try {
       .getByRole('button', { name: /Operations & Audits/ })
       .click()
     const transfer = async (target) => {
-      await adminClick('Select ' + item.id)
-      await adminClick(/^Reassign Selected/)
+      if (target === 'T02') {
+        await adminClick('Select ' + item.id)
+        await adminClick(/^Reassign Selected/)
+      } else {
+        await adminClick('Awaiting Handover')
+        await adminClick('Reassign Handover')
+      }
       const drawer = admin.getByRole('dialog')
       await drawer.getByRole('combobox').selectOption(target)
       await drawer.getByPlaceholder(/Explain why/).fill('QA custody transfer')
       await adminClick('Confirm Reassignment')
       await drawer.waitFor({ state: 'hidden' })
       await admin.waitForFunction(
-        ({ key, target }) => JSON.parse(localStorage.getItem(key)).items[0].ownerTechId === target,
+        ({ key, target }) => {
+          const db = JSON.parse(localStorage.getItem(key))
+          return db.items[0].ownerTechId === null && db.items[0].slaDueAt === null &&
+            db.handovers.some(h => h.status === 'AWAITING' && h.origin === 'ADMIN_REASSIGN' && h.assignedTechId === target)
+        },
         { key: REAL_DB_KEY, target },
       )
     }
@@ -258,6 +267,13 @@ try {
     assert.ok(!(await page.getByRole('dialog').innerText()).includes(item.model))
     await page.keyboard.press('Escape')
     await transfer('T01')
+    await click(/^Awaiting/)
+    await page.getByRole('row').filter({ hasText: 'Admin Reassigned' }).click()
+    await page.getByText(/QA custody transfer/).waitFor()
+    await page.getByText(/Fresh 120h Standard SLA/).waitFor()
+    await page.getByText('Mark all checked', { exact: false }).click()
+    await click(/^Confirm Receipt/)
+    await admin.waitForFunction(key => JSON.parse(localStorage.getItem(key)).items[0].ownerTechId === 'T01', REAL_DB_KEY)
     await admin.close()
     console.log('P0 verified live detail withdrawal and safe historical receipt')
     await nav('Unified Workbench')
@@ -318,6 +334,16 @@ try {
     )
     await login('Admin')
     await nav('Operations & Audits')
+    const lockedRow = page.getByText(batch.id, { exact: true }).first().locator('..')
+    await lockedRow.getByText('1 item').waitFor()
+    await lockedRow.getByText('Pending Confirmation', { exact: true }).waitFor()
+    await lockedRow.getByText('SLA Settled', { exact: true }).waitFor()
+    assert.equal(await button('Select ' + item.id).count(), 0)
+    await lockedRow.getByRole('button', { name: 'Review Batch ›', exact: true }).click()
+    const batchDialog = page.getByRole('dialog')
+    await batchDialog.waitFor()
+    await batchDialog.getByText(item.id).waitFor()
+    await page.keyboard.press('Escape')
     await page.getByRole('tab', { name: /Recycling Batches/ }).click()
     await page.getByText(batch.id, { exact: true }).first().waitFor()
     await click('Review Batch')
@@ -492,7 +518,7 @@ try {
     }
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
-    const checks = [campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
+    const checks = [mixedTransferReceipt, campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile, sameDayBooking, historicalSchedule)
     checks.push(technicianActivation, technicianActivationStorage)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
@@ -768,6 +794,106 @@ async function openTab(ctx, config, seed, user, time) {
   return tab
 }
 
+async function mixedTransferReceipt(ctx, _, config) {
+  const now = Date.parse('2026-12-26T12:00:00+08:00')
+  const db = config.seed(now)
+  db.accounts.find(a => a.id === 'T02').status = 'ACTIVE'
+  const ids = ['APC-000113', 'APC-000118', 'APC-000119']
+  const admin = await openTab(ctx, config, db, 'A01', now)
+  await menu(admin, 'Operations & Audits')
+  const holder = admin.locator('main select').first()
+  assert.equal(await holder.inputValue(), 'ALL')
+  const count = db.handovers.filter(h => h.status === 'AWAITING').length +
+    db.batches.filter(b => b.status === 'PENDING_ADMIN').length +
+    db.items.filter(i => ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status) && !i.batchId).length
+  await admin.getByRole('tab', { name: new RegExp('^Tech Workload\\s*' + count + '$') }).waitFor()
+  await admin.getByText(new RegExp(count + ' of ' + count + ' rows')).waitFor()
+  assert.equal(await admin.getByText(/Tier 1 · Awaiting Handovers/).count(), 0)
+  const batchRow = admin.getByText('RB-005', { exact: true }).first().locator('..')
+  await batchRow.getByText(/2 items/).waitFor()
+  await batchRow.getByText('Pending Confirmation', { exact: true }).waitFor()
+  await batchRow.getByText('SLA Settled', { exact: true }).waitFor()
+  assert.equal(await admin.getByRole('button', { name: 'Select APC-000111' }).count(), 0)
+  assert.equal(await admin.getByRole('button', { name: 'Select APC-000112' }).count(), 0)
+  await action(admin, 'Awaiting Batch')
+  await admin.getByText('RB-005', { exact: true }).waitFor()
+  const workloadSearch = admin.getByPlaceholder('Search ID, model, or tech...')
+  await workloadSearch.fill('APC-000111')
+  await admin.getByText('RB-005', { exact: true }).waitFor()
+  await admin.getByText('1 of ' + count + ' rows').waitFor()
+  await workloadSearch.fill('')
+  await action(admin, 'All')
+  await batchRow.getByRole('button', { name: 'Review Batch ›', exact: true }).click()
+  const rbDrawer = admin.getByRole('dialog')
+  await rbDrawer.waitFor()
+  const rbText = await rbDrawer.innerText()
+  assert.ok(rbText.includes('RB-005') && rbText.includes('APC-000111') && rbText.includes('APC-000112'))
+  await admin.keyboard.press('Escape')
+  await rbDrawer.waitFor({ state: 'hidden' })
+  assert.equal(await admin.getByText('Total Batch Weight').count(), 0)
+  await admin.getByRole('button', { name: /^Pending Review \(\d+\)$/ }).click()
+  await admin.getByRole('row').filter({ hasText: 'RB-005' }).waitFor()
+  await admin.getByRole('button', { name: /^Confirmed \(\d+\)$/ }).click()
+  assert.equal(await admin.getByRole('row').filter({ hasText: 'RB-005' }).count(), 0)
+  await admin.getByRole('button', { name: /^All \(\d+\)$/ }).click()
+  await admin.getByRole('tab', { name: /^Tech Workload/ }).click()
+  for (const id of ids) await action(admin, 'Select ' + id)
+  await admin.getByRole('button', { name: /^Reassign Selected/ }).click()
+  const drawer = admin.getByRole('dialog')
+  await drawer.getByRole('combobox').selectOption('T02')
+  await drawer.getByPlaceholder(/Explain why/).fill('Mixed shift coverage')
+  await action(admin, 'Confirm Reassignment')
+  await drawer.waitFor({ state: 'hidden' })
+  const snapshot = () => admin.evaluate(key => JSON.parse(localStorage.getItem(key)), config.key)
+  const pending = await snapshot()
+  const transfers = pending.handovers.filter(h => h.origin === 'ADMIN_REASSIGN')
+  assert.equal(transfers.length, 1)
+  const h = transfers[0]
+  assert.deepEqual([...h.items].sort(), ids)
+  await holder.selectOption('T02')
+  await action(admin, 'Awaiting Handover')
+  await admin.getByText(h.id, { exact: true }).waitFor()
+  assert.equal(await admin.getByRole('button', { name: /^Select APC-/ }).count(), 0)
+  const later = now + 25 * 3600000
+  const tech = await openTab(ctx, config, db, 'T02', later)
+  await menu(tech, 'Unified Workbench')
+  for (const id of ids) assert.ok(!(await tech.locator('main').innerText()).includes(id))
+  await menu(tech, 'Recycling Batches')
+  const pack = tech.getByRole('checkbox', { name: 'Select ' + ids[0], exact: true })
+  assert.equal(await pack.count(), 0)
+  await menu(tech, 'Receive Handover')
+  const row = tech.getByRole('row').filter({ hasText: h.id })
+  await row.getByText('Pending > 24h').waitFor()
+  const summary = await row.innerText()
+  for (const label of ['Standard · 120h', 'Hazardous · 72h', 'SLA Settled', 'Admin Reassigned', h.sourceAccountCode])
+    assert.ok(summary.includes(label), summary)
+  assert.doesNotMatch(summary, privateIdentity)
+  await tech.setViewportSize({ width: 390, height: 844 })
+  await tech.getByText('Admin Reassigned').filter({ visible: true }).first().waitFor()
+  await tech.setViewportSize({ width: 1366, height: 850 })
+  await row.click()
+  const review = tech.getByRole('dialog')
+  const detail = await review.innerText()
+  for (const label of ['Mixed shift coverage', 'Under Repair · Hardware', '1.35 kg', 'Data Wipe',
+    'Fresh 120h Standard SLA', 'Fresh 72h Hazardous SLA', 'SLA Already Settled', 'Awaiting Batch · Ready to Pack'])
+    assert.ok(detail.includes(label), detail)
+  await review.getByText(/Mark all checked/).click()
+  await review.getByRole('button', { name: /^Confirm Receipt/ }).click()
+  await review.waitFor({ state: 'hidden' })
+  await menu(tech, 'Recycling Batches')
+  await pack.waitFor()
+  const after = await snapshot()
+  assert.deepEqual(after.opsLedger, pending.opsLedger)
+  assert.deepEqual(after.accounts, pending.accounts)
+  const receipt = after.handovers.find(row => row.id === h.id)
+  for (const id of ids) {
+    const before = pending.items.find(i => i.id === id)
+    const due = before.slaEvaluated ? before.slaDueAt :
+      new Date(Date.parse(receipt.confirmedAt) + (before.isHazardous ? 72 : 120) * 3600000).toISOString()
+    assert.deepEqual(after.items.find(i => i.id === id), { ...before, ownerTechId: 'T02', slaDueAt: due })
+  }
+}
+
 async function sameDayBooking(ctx, _, config) {
   const before = Date.parse('2026-12-29T23:58:59+08:00')
   const db = config.seed(before)
@@ -1039,7 +1165,8 @@ async function timeDisplays(ctx, _, config) {
   await admin.getByText('Expired', { exact: true }).waitFor()
   await menu(admin, 'Operations & Audits')
   const row = admin.getByText('APC-000113', { exact: true }).first().locator('..')
-  assert.match(await row.innerText(), /On Time/)
+  assert.match(await row.innerText(), /SLA Settled/)
+  assert.doesNotMatch(await row.innerText(), /On Time/)
   assert.doesNotMatch(await row.innerText(), /Overdue/)
   await menu(admin, 'Schedule Oversight')
   await selectAdminWeek(admin, 'Next Week')

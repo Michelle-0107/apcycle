@@ -15,7 +15,24 @@ import {
 } from '@/shared/components/uiHelpers'
 import { formatMYTShort } from '@/shared/components/BatchArtifacts'
 
+import { day } from '@/lib/format'
+import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
+
+function originLabel(h: Handover) {
+  return h.origin === 'ADMIN_REASSIGN' ? 'Admin Reassigned' : 'Collector Handover'
+}
+
+function transferStage(it: Item) {
+  if (it.status === 'AWAITING_BATCH') return 'Awaiting Batch · Ready to Pack'
+  if (it.status === 'UNDER_REPAIR') {
+    const track = it.activeRepairTrack
+    return 'Under Repair' + (track ? ' · ' + track[0] + track.slice(1).toLowerCase() : '')
+  }
+  return 'Inspecting'
+}
+
 export function ReceiveHandover() {
+  const now = useAuthoritativeNow()
   const { data, run, pending } = useStaffWorkspace()
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'AWAITING' | 'CONFIRMED'>('AWAITING')
@@ -29,35 +46,47 @@ export function ReceiveHandover() {
           h,
           items,
           originalCount: h.itemCount ?? h.items.length ?? items.length,
-          collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorAccountCode ?? 'Collector',
+          collector: h.origin === 'ADMIN_REASSIGN'
+            ? [h.sourceDisplayName, h.sourceAccountCode].filter(Boolean).join(' · ') || 'Technician'
+            : h.collectorAccountCode ?? 'Collector',
         }
       }),
-    [data.handovers, data.items, data.accounts],
+    [data.handovers, data.items],
   )
 
   const tabRows = allMapped.filter((x) => x.h.status === tab)
   const q = search.trim().toLowerCase()
   const filtered = tabRows.filter(({ h, items, collector }) => {
     if (!q) return true
-    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
+    const hay = `${h.id} ${originLabel(h)} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
   const totalItemCount = tabRows.reduce((s, r) => s + r.originalCount, 0)
   const hasFilters = q !== ''
   const reviewRow = allMapped.find((r) => r.h.id === reviewId)
 
+  const renderSource = (h: Handover, source: string) => (
+    <div className="space-y-1">
+      <Pill tone={h.origin === 'ADMIN_REASSIGN' ? 'amber' : 'slate'}>{originLabel(h)}</Pill>
+      <div>{source}</div>
+      {h.status === 'AWAITING' && now - Date.parse(h.submittedAt) > day && (
+        <div className="text-xs font-semibold text-amber-800">Pending &gt; 24h</div>
+      )}
+    </div>
+  )
   const renderSafety = (items: Item[]) => {
-    const hazardCount = items.filter((it) => it.isHazardous).length
-    return hazardCount ? (
-      <Pill tone="red">
-        Hazardous{hazardCount < items.length ? ` (${hazardCount}/${items.length})` : ''} ·{' '}
-        {data.settings.hazardHours}h
-      </Pill>
-    ) : (
-      <span className="text-slate-500 whitespace-nowrap tabular-nums">
-        Standard · {data.settings.normalHours}h
-      </span>
-    )
+    const groups = new Map<string, number>()
+    for (const it of items) {
+      const safety = it.isHazardous ? 'Hazardous' : 'Standard'
+      const hours = it.isHazardous ? data.settings.hazardHours : data.settings.normalHours
+      const label = safety + ' · ' + (it.slaEvaluated ? 'SLA Settled' : hours + 'h')
+      groups.set(label, (groups.get(label) ?? 0) + 1)
+    }
+    return <div className="space-y-1">{[...groups].map(([label, count]) => (
+      <div key={label} className={label.startsWith('Hazardous') ? 'font-semibold text-red-700' : 'text-slate-600'}>
+        {label} × {count}
+      </div>
+    ))}</div>
   }
 
   return (
@@ -99,7 +128,7 @@ export function ReceiveHandover() {
             <SearchBox
               value={search}
               onChange={setSearch}
-              placeholder="Search handover ID, item ID, model, or collector"
+              placeholder="Search handover ID, item ID, model, or source"
               className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px]"
             />
             <div className="ml-auto flex flex-wrap items-center justify-end gap-3 text-[12px]">
@@ -167,7 +196,7 @@ export function ReceiveHandover() {
                   </div>
                   <div className="border-t border-slate-100 pt-2 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="font-medium text-slate-800">{collector}</div>
+                      <div className="font-medium text-slate-800">{renderSource(h, collector)}</div>
                       <div className="text-slate-500 text-[12px] tabular-nums">
                         {formatMYTShort(h.submittedAt)} MYT
                       </div>
@@ -183,7 +212,7 @@ export function ReceiveHandover() {
               <table className="w-full min-w-[660px] text-left text-[13.5px]">
                 <thead className="bg-slate-50 text-[12px] uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
                   <tr>
-                    {['Handover ID', 'Items', 'Collector', 'SLA / Safety', 'Submitted (MYT)', ''].map(
+                    {['Handover ID', 'Items', 'Source / From', 'SLA / Safety', 'Submitted (MYT)', ''].map(
                       (label) => (
                         <th key={label} className="px-4 py-3 font-semibold">
                           {label}
@@ -231,7 +260,7 @@ export function ReceiveHandover() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-slate-700">{collector}</td>
+                      <td className="px-4 py-4 text-slate-700">{renderSource(h, collector)}</td>
                       <td className="px-4 py-4">{renderSafety(items)}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-slate-600 tabular-nums text-[12.5px]">
                         {formatMYTShort(h.submittedAt)}
@@ -271,7 +300,7 @@ export function ReceiveHandover() {
           onConfirm={async (reviewedIds) => {
             const ok = await run(
               () => api.tech.receive({ id: reviewRow.h.id, reviewedIds }),
-              `Handover ${reviewRow.h.id} confirmed — SLA started`,
+              `Handover ${reviewRow.h.id} confirmed`,
             )
             if (ok) setReviewId('')
           }}
@@ -313,7 +342,7 @@ function HandoverReviewDrawer({
       title={h.id}
       idCopyValue={h.id}
       idCopyLabel="Handover ID"
-      subtitle={`Collector: ${collector} · Submitted ${formatMYTShort(h.submittedAt)} MYT`}
+      subtitle={`${originLabel(h)} · ${collector} · Submitted ${formatMYTShort(h.submittedAt)} MYT`}
       headerBadge={
         <Pill tone={isAwaiting ? 'amber' : 'emerald'}>
           {isAwaiting ? 'Awaiting Receipt' : 'Confirmed'}
@@ -364,11 +393,18 @@ function HandoverReviewDrawer({
         )
       }
     >
+      {h.origin === 'ADMIN_REASSIGN' && (
+        <div className="rounded-lg bg-slate-50 p-3 text-sm break-words">
+          <div><strong>Previous holder</strong> · {collector}</div>
+          <div><strong>Reassignment reason</strong> · {h.reassignmentReason}</div>
+        </div>
+      )}
       {isAwaiting ? (
         <>
           <p className="text-[13px] text-slate-600 leading-relaxed">
-            Check each item before confirming. Receipt starts each SLA and transfers custody to you.
-            No weight is passed from the Collector.
+            {h.origin === 'ADMIN_REASSIGN'
+              ? 'Check each item. Receipt starts a fresh SLA for inspection and repair. Settled items go to Ready to Pack.'
+              : 'Check each item before confirming. Receipt starts each SLA and transfers custody to you. No weight is passed from the Collector.'}
           </p>
           <label className="flex gap-3 items-center cursor-pointer text-[13.5px] font-bold py-1 text-[#0F172A]">
             <input
@@ -394,7 +430,7 @@ function HandoverReviewDrawer({
           <strong className="tabular-nums">{originalCount}</strong> item{originalCount === 1 ? '' : 's'}.{' '}
           {items.length < originalCount
             ? `${originalCount - items.length} item${originalCount - items.length === 1 ? ' was' : 's were'} later reassigned to another technician.`
-            : 'Custody transferred to Workbench.'}
+            : 'Receipt confirmed.'}
         </div>
       )}
 
@@ -410,7 +446,7 @@ function HandoverReviewDrawer({
           return (
             <label
               key={it.id}
-              className={`flex items-center gap-3 p-3 rounded-lg border text-[12px] text-slate-600 transition-colors ${
+              className={`flex flex-wrap items-center gap-3 p-3 rounded-lg border text-[12px] text-slate-600 transition-colors ${
                 isAwaiting ? 'cursor-pointer' : ''
               } ${isChecked ? 'bg-blue-50/70 border-blue-200' : 'border-slate-200 bg-white'}`}
             >
@@ -430,17 +466,25 @@ function HandoverReviewDrawer({
                 />
               )}
               <ItemPhoto size="sm" imageUrl={it.photo} alt={it.model} />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-[140px] flex-1">
                 <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
                 <span className="tabular-nums">
                   {it.id} · {it.category} · {it.sizeTier} ·{' '}
-                  {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')} · Pending Weighing
+                  {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')} · {it.actualWeightKg === null ? 'Pending Weighing' : it.actualWeightKg.toFixed(2) + ' kg'}
+                </span>
+                <span className="block">
+                  {h.origin === 'ADMIN_REASSIGN' && isAwaiting && (
+                    <>{transferStage(it)} · Data Wipe · {it.dataWipeStatus.replaceAll('_', ' ')}</>
+                  )}
                 </span>
               </span>
               <span className="flex flex-col shrink-0 items-end gap-1">
                 {it.isHazardous && <Pill tone="red">Hazardous</Pill>}
                 <span className="tabular-nums">
-                  {it.isHazardous ? hazardHours : normalHours}h SLA
+                  {it.slaEvaluated ? 'SLA Already Settled' : (
+                    <>{isAwaiting && h.origin === 'ADMIN_REASSIGN' && 'Fresh '}
+                      {it.isHazardous ? hazardHours : normalHours}h {it.isHazardous ? 'Hazardous' : 'Standard'} SLA</>
+                  )}
                 </span>
               </span>
             </label>
@@ -451,8 +495,7 @@ function HandoverReviewDrawer({
 
       {isAwaiting && (
         <p className="text-[12px] text-slate-500">
-          Physical mismatch or missing item? Do not confirm — ask the Collector to cancel or
-          contact Admin to reassign.
+          Physical mismatch or missing item? Do not confirm. {h.origin !== 'ADMIN_REASSIGN' && 'Ask the Collector to cancel or '}Contact Admin to reassign.
         </p>
       )}
     </OverlaySheet>

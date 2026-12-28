@@ -122,7 +122,10 @@ export function Accounts({
           i.ownerTechId === id &&
           ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status),
       ).length
-      return `${n} Open ${n === 1 ? 'Item' : 'Items'}`
+      const pending = data.handovers
+        .filter((h) => h.status === 'AWAITING' && h.assignedTechId === id)
+        .reduce((total, h) => total + h.items.length, 0)
+      return `${n + pending} Open ${n + pending === 1 ? 'Item' : 'Items'}${pending ? ' · ' + pending + ' awaiting receipt' : ''}`
     }
     if (role === 'COLLECTOR') {
       const n = data.slots.filter(
