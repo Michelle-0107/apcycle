@@ -8,6 +8,11 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 
 | Service method | HTTP | Route | Access | Request DTO | Response DTO | Errors |
 |---|---|---|---|---|---|---|
+| `clock.status` | GET | `/api/v3/clock/status` | Authorized staging session only | — | `ClockStatus` | 403, 404, 502 |
+| `clock.set` | POST | `/api/v3/clock/set` | Authorized staging session only | `{ now: ISO; }` | `ClockStatus` | 403, 404, 409, 422, 502 |
+| `clock.shift` | POST | `/api/v3/clock/shift` | Authorized staging session only | `{ deltaMs: number; }` | `ClockStatus` | 403, 404, 409, 422, 502 |
+| `clock.jump` | POST | `/api/v3/clock/jump` | Authorized staging session only | `{ target: 'SHIFT_OPEN' \| 'SUN_LOCK'; }` | `ClockStatus` | 403, 404, 409, 422, 502 |
+| `clock.reset` | POST | `/api/v3/clock/reset` | Authorized staging session only | — | `ClockStatus` | 403, 404, 409, 422, 502 |
 | `auth.resendVerification` | POST | `/api/v3/auth/resendVerification` | Public | `{ email: string; }` | `Challenge` | 403, 409, 422 |
 | `auth.verifyEmail` | POST | `/api/v3/auth/verifyEmail` | Public | `{ email: string; token: string; }` | `Account` | 403, 409, 422 |
 | `auth.recover` | POST | `/api/v3/auth/recover` | Public | `{ email: string; }` | `Challenge` | 403, 409, 422 |
@@ -143,6 +148,14 @@ Send all five numeric material weights explicitly. Weights and payouts accept at
 
 Active admins can list immutable PDF snapshots newest first. Create accepts only a canonical period and inclusive YYYY-MM-DD MYT dates. Reject invalid dates, reversed ranges and noncanonical periods with 422. Reject stale All-Time bounds with 409 and invalid confirmed snapshots with 502. Resolve the requester from the session, generate EXP-YYYY-XXX using the MYT year and store the verified report, trend and batch count atomically. Completed means a snapshot was saved. Reprinting reads the saved record without creating another.
 
+## Virtual clock
+
+Enable only on authorized staging servers. Enforce permissions independently of the frontend flag. Return 403 for denied access or 404 if unavailable. Return an offset-bearing now, offsetMs (virtual minus server wall time), isVirtual, allowRewind=false and canReseed=false. Real time has zero offset.
+
+Serialize changes atomically against current server time. Reject nonpositive or nonfinite shifts and past set targets with 422, and stale changes with 409. Jump strictly forward to the next shift opening or Sunday 00:00 Asia/Kuala_Lumpur. Reject reset if server wall time is behind virtual time. Never delete, reseed, rewrite or roll back existing business records, ledgers or audit history on clock changes.
+
+Use the same advancing time for deadlines and serverTime on dashboard, booth and guest ticket responses. Publish realtime invalidations after changes.
+
 ## DTO definitions
 
 ```ts
@@ -181,6 +194,13 @@ export interface Evidence {
 export interface Challenge {
   email: string
   demoToken?: string
+}
+export interface ClockStatus {
+  now: ISO
+  isVirtual: boolean
+  offsetMs: number
+  allowRewind: boolean
+  canReseed: boolean
 }
 export type ApiErrorCode =
   | 'ACCOUNT_BANNED'

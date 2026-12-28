@@ -2,6 +2,7 @@ import type { ExportRecord } from '@/roles/admin/components/reportUtils'
 import type { ApcycleApi, QueueSubscription, RealtimeScope } from './contract'
 import { createSseSubscription, httpApi } from './httpApi'
 
+export const mockClockTools = undefined
 export const runtimeMode: 'mock' | 'api' = 'api'
 export const runtimeApi: ApcycleApi = httpApi
 

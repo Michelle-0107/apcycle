@@ -12,7 +12,11 @@ const server = await createServer({
   optimizeDeps: {
     include: ['react', 'react-dom/client', 'lucide-react', 'jsqr', 'qrcode.react', 'recharts'],
   },
-  server: { host: '127.0.0.1', port: 5189, hmr: false },
+  server: {
+    host: '127.0.0.1', port: 5189, hmr: false,
+    // Compile the lazy Admin entry before the first cross-role navigation.
+    warmup: { clientFiles: ['./src/roles/admin/AdminApp.tsx'] },
+  },
 })
 const privateIdentity = /\b(?:[ACT]0\d|(?:TP|SF)\d{6})\b|APU (?:Student \/ Staff )?ID/i
 const action = (tab, name) => tab.getByRole('button', { name, exact: true }).first().click()
@@ -31,6 +35,7 @@ const painted = (tab) =>
       ),
   )
 const serviceModule = '/src/services/index.ts'
+const forwardHint = 'Virtual Clock advances time forward only. Saved database records are preserved.'
 // Exercise real image decoding with two distinct, SRS-sized captures.
 async function uploadCapture(tab, label) {
   const url = await tab.evaluate(async label => {
@@ -521,7 +526,7 @@ try {
     const checks = [mixedTransferReceipt, campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(queueCooldowns, adminProfile, sameDayBooking, historicalSchedule)
     checks.push(technicianActivation, technicianActivationStorage)
-    checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
+    checks.push(localClockPolicy, clockPanel, apiClockPanel, demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
     for (const check of checks) {
       const isolated = await browser.newContext({
@@ -1230,7 +1235,7 @@ async function scheduleReseed(ctx, _, config) {
   await menu(tab, 'Schedule Oversight')
   await action(tab, 'Demo Mode data and UI state controls')
   await tab.getByRole('switch').click()
-  await action(tab, /Optional Time Controls/)
+  await action(tab, 'Virtual Clock')
   await tab.getByLabel('Jump to date and time (MYT)').fill('2026-12-25T00:23')
   await tab.evaluate(() => {
     window.addEventListener('apcycle-demo', () => {
@@ -1238,7 +1243,7 @@ async function scheduleReseed(ctx, _, config) {
     }, { once: true })
   })
   await action(tab, 'Apply & Re-seed at Date')
-  await action(tab, 'Close demo panel')
+  await action(tab, 'Close virtual clock')
   const slots = await tab.evaluate(async () => {
     const { api } = await import('/src/services/index.ts')
     return (await api.shared.dashboard()).slots
@@ -1324,7 +1329,7 @@ async function reseedAndClaim(ctx, _, config) {
   })
   await action(tab, panel)
   await tab.getByRole('switch').click()
-  await action(tab, /Optional Time Controls/)
+  await action(tab, 'Virtual Clock')
   await picker.fill('2026-12-19T16:44')
   await action(tab, 'Apply Time')
   assert.ok((await read()).attendance.some((r) => Date.parse(r.at) > sat))
@@ -1332,6 +1337,7 @@ async function reseedAndClaim(ctx, _, config) {
   assert.equal(await tab.evaluate(() => Date.now()), sat)
   checkSeedChronology(await read(), sat)
   assert.equal((await read()).slots.slice(-6)[2].status, 'CLAIMED')
+  await action(tab, panel)
   await action(tab, /Pre-Lock Claim & Drop/)
   await action(tab, 'Close demo panel')
   await tab.getByText(/Weekly roster locked/).waitFor()
@@ -1348,7 +1354,7 @@ async function reseedAndClaim(ctx, _, config) {
   await tab.getByPlaceholder('Explain why you need to drop this duty slot...').fill('Forward step test')
   await action(tab, 'Submit Drop Request')
   await tab.getByRole('alertdialog').waitFor({ state: 'detached' })
-  await action(tab, panel)
+  await action(tab, 'Virtual Clock')
   await action(tab, '+15m')
   await tab.reload()
   await tab.locator('aside nav').waitFor()
@@ -1365,12 +1371,195 @@ async function reseedAndClaim(ctx, _, config) {
   assert.deepEqual((await read()).slots, config.seed(pin).slots)
 }
 
+async function localClockPolicy(ctx, { start }, config) {
+  const { emptySeed } = await server.ssrLoadModule('/src/data/mockDb.ts')
+  const db = emptySeed(start)
+  const tab = await openTab(ctx, config, db, 'C01', start)
+  const other = await openTab(ctx, config, db, 'C01', start)
+  const panel = tab.getByRole('region', { name: 'Virtual Clock controls' })
+  const picker = panel.getByLabel('Jump to date and time (MYT)')
+  const button = name => panel.getByRole('button', { name, exact: true })
+  const toggle = async () => {
+    await action(other, 'Demo Mode data and UI state controls')
+    await other.getByRole('switch').click()
+    await action(other, 'Close demo panel')
+  }
+  async function checkPolicy(demo) {
+    await (demo ? button('-7d') : panel.getByText(forwardHint)).waitFor()
+    assert.equal(await panel.getByText(forwardHint).count(), Number(!demo))
+    for (const label of ['-7d', '-1d', '-1h', '-15m', 'Apply & Re-seed at Date'])
+      assert.equal(await button(label).count(), Number(demo))
+    for (const label of ['+1m', '+15m', '+1h', '+1d', 'Shift Open', 'Sun Lock'])
+      assert.ok(await button(label).isEnabled())
+    const status = await tab.evaluate(async () => (await import('/src/services/index.ts')).api.clock.status())
+    assert.equal(status.allowRewind, demo)
+    assert.equal(status.canReseed, demo)
+    await picker.fill('2020-01-01T00:00')
+    assert.equal(await button('Apply Time').isEnabled(), demo)
+  }
+  await action(tab, 'Virtual Clock')
+  await checkPolicy(false)
+  await action(tab, '+1m')
+  await panel.getByText(/Virtual time is ahead/).waitFor()
+  assert.ok(await button('Return to Real Time').isDisabled())
+  assert.deepEqual(await tab.evaluate(async () => {
+    const { clock } = (await import('/src/services/index.ts')).api
+    const result = []
+    for (const command of [
+      () => clock.shift({ deltaMs: -1 }),
+      () => clock.set({ now: '2020-01-01T00:00:00Z' }),
+      () => clock.reset(),
+    ]) result.push(await command().then(() => 200, e => e.status))
+    return result
+  }), [422, 422, 422])
+  assert.equal(await tab.evaluate(() => Date.now()), start + 60000)
+
+  // Keep the clock open in this tab across both toggles, including ON without a clock write.
+  await toggle()
+  await checkPolicy(true)
+  assert.ok(await button('Return to Real Time').isEnabled())
+  await action(tab, '-15m')
+  assert.equal(await tab.evaluate(() => Date.now()), start - 14 * 60000)
+  await toggle()
+  await checkPolicy(false)
+  await panel.getByText('MYT Clock', { exact: true }).waitFor()
+  assert.equal(await tab.evaluate(() => Date.now()), start)
+  assert.ok(await button('Return to Real Time').isDisabled())
+}
+
+async function clockPanel(ctx, { start }, config) {
+  const tab = await openTab(ctx, config, config.seed(start), 'C01', start)
+  const demo = 'Demo Mode data and UI state controls'
+  const panel = tab.getByRole('region', { name: 'Virtual Clock controls' })
+  await action(tab, demo)
+  await tab.getByRole('switch').click()
+  const preset = tab.getByRole('button', { name: /Stake Locked/ })
+  await preset.click()
+  await action(tab, 'Virtual Clock')
+  await panel.waitFor()
+  const initial = await tab.evaluate(() => Date.now())
+  let expected = initial
+  for (const [label, minutes] of [['-1h', -60], ['-15m', -15], ['+1m', 1], ['+1h', 60]]) {
+    await action(tab, label)
+    expected += minutes * 60000
+    assert.equal(await tab.evaluate(() => Date.now()), expected)
+  }
+  await action(tab, 'Shift Open')
+  assert.ok(await tab.evaluate(() => Date.now()) > expected)
+  await action(tab, 'Sun Lock')
+  const sunday = new Date(await tab.evaluate(() => Date.now()) + 8 * 3600000)
+  assert.equal(sunday.getUTCDay(), 0)
+  assert.equal(sunday.getUTCHours(), 0)
+  await tab.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  await action(tab, demo)
+  assert.match(await preset.getAttribute('class'), /bg-\[#EFF6FF\]/)
+  await tab.setViewportSize({ width: 360, height: 640 })
+  await action(tab, 'Virtual Clock')
+  await painted(tab)
+  const box = await panel.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 360 && box.y + box.height <= 640)
+  await action(tab, 'Apply & Re-seed at Date')
+  await action(tab, demo)
+  assert.doesNotMatch(await preset.getAttribute('class'), /bg-\[#EFF6FF\]/)
+  assert.equal(await panel.count(), 0)
+  await tab.getByRole('switch').click()
+  assert.equal(await tab.evaluate(() => Date.now()), start)
+}
+
+async function apiClockPanel(ctx, { start }, config) {
+  const source = await openTab(ctx, config, config.seed(start), 'A01', start)
+  const dashboard = await source.evaluate(async () =>
+    (await import('/src/services/index.ts')).api.shared.dashboard())
+  await source.close()
+  const previous = { ...process.env }
+  for (const enabled of [false, true]) {
+    let app
+    try {
+      process.env.VITE_DATA_MODE = 'api'
+      process.env.VITE_ENABLE_VIRTUAL_CLOCK = String(enabled)
+      app = await createServer({
+        cacheDir: 'node_modules/.vite-browser-api',
+        optimizeDeps: { include: server.config.optimizeDeps.include },
+        server: { host: '127.0.0.1', port: 5193, hmr: false },
+      })
+      await app.listen()
+      const tab = await ctx.newPage()
+      await tab.addInitScript(({ dashboard, start }) => {
+        const original = window.fetch.bind(window)
+        window.clockCalls = []
+        window.dashboardReads = 0
+        window.EventSource = class {
+          constructor() { queueMicrotask(() => this.onopen?.()) }
+          addEventListener() {}
+          removeEventListener() {}
+          close() {}
+        }
+        let now = start
+        window.fetch = async (path, options) => {
+          if (path === '/api/v3/auth/session') return Response.json(dashboard.me)
+          if (path === '/api/v3/shared/dashboard') {
+            window.dashboardReads++
+            return Response.json({ ...dashboard, serverTime: new Date(now).toISOString() })
+          }
+          if (typeof path === 'string' && path.startsWith('/api/v3/clock/')) {
+            window.clockCalls.push(path)
+            if (window.clockCalls.length <= 2)
+              return Response.json({ message: 'Clock unavailable' },
+                { status: window.clockCalls.length === 1 ? 403 : 404 })
+            if (window.clockCalls.length === 3) throw new Error('Clock disconnected')
+            if (path.endsWith('/shift')) now += JSON.parse(options.body).deltaMs
+            return Response.json({ now: new Date(now).toISOString(), isVirtual: true,
+              offsetMs: 60000, allowRewind: false, canReseed: false })
+          }
+          return original(path, options)
+        }
+      }, { dashboard, start })
+      await tab.goto(app.resolvedUrls.local[0])
+      await tab.locator('aside nav').waitFor()
+      assert.equal(await tab.getByRole('button', { name: /Demo Mode/ }).count(), 0)
+      assert.equal(await tab.getByRole('button', { name: 'Virtual Clock' }).count(), Number(enabled))
+      assert.deepEqual(await tab.evaluate(() => window.clockCalls), [])
+      if (enabled) {
+        const panel = tab.getByRole('region', { name: 'Virtual Clock controls' })
+        for (const message of ['Clock unavailable', 'Clock unavailable', 'Clock disconnected']) {
+          await action(tab, 'Virtual Clock')
+          await panel.getByText(message).waitFor()
+          await tab.keyboard.press('Escape')
+          await panel.waitFor({ state: 'detached' })
+          assert.equal(await tab.getByText(message).count(), 0)
+          await menu(tab, 'Schedule Oversight')
+        }
+        await action(tab, 'Virtual Clock')
+        await panel.getByText('Shift Open').waitFor()
+        await panel.getByText(forwardHint).waitFor()
+        for (const label of ['-7d', '-1d', '-1h', '-15m', 'Apply & Re-seed at Date'])
+          assert.equal(await panel.getByRole('button', { name: label, exact: true }).count(), 0)
+        assert.ok(await panel.getByText('Return to Real Time').isDisabled())
+        await panel.getByLabel('Jump to date and time (MYT)').fill('2020-01-01T00:00')
+        assert.ok(await panel.getByText('Apply Time').isDisabled())
+        const reads = await tab.evaluate(() => window.dashboardReads)
+        await action(tab, '+1m')
+        await tab.waitForFunction(n => window.dashboardReads > n, reads)
+        assert.equal(await tab.evaluate(() => window.clockCalls.at(-1)), '/api/v3/clock/shift')
+      }
+      await tab.close()
+    } finally {
+      for (const key of ['VITE_DATA_MODE', 'VITE_ENABLE_VIRTUAL_CLOCK']) {
+        if (previous[key] === undefined) delete process.env[key]
+        else process.env[key] = previous[key]
+      }
+      await app?.close()
+    }
+  }
+}
+
 async function demoTime(ctx, { visitDb, start }, config) {
   const tab = await openTab(ctx, config, visitDb, 'A01', start)
   const panel = 'Demo Mode data and UI state controls'
   await action(tab, panel)
   await tab.getByRole('switch').click()
-  await action(tab, /Optional Time Controls/)
+  await action(tab, 'Virtual Clock')
   const other = await openTab(ctx, config, visitDb, 'A01', start)
   for (const page of [tab, other]) {
     await page.evaluate(async () => {
@@ -1404,8 +1593,7 @@ async function demoTime(ctx, { visitDb, start }, config) {
   await picker.fill('2026-12-22T00:01')
   await action(tab, 'Apply Time')
   await tab.reload()
-  await action(tab, panel)
-  await action(tab, /Optional Time Controls/)
+  await action(tab, 'Virtual Clock')
   assert.equal(await tab.evaluate(() => Date.now()), Date.parse('2026-12-21T16:01:00Z'))
   await action(tab, 'Return to Real Time')
   assert.equal(await tab.evaluate(() => Date.now()), start)

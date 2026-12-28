@@ -59,7 +59,22 @@ export interface Challenge {
   email: string
   demoToken?: string
 }
+export interface ClockStatus {
+  now: ISO
+  isVirtual: boolean
+  offsetMs: number
+  allowRewind: boolean
+  canReseed: boolean
+}
+
 export interface ApcycleApi {
+  clock: {
+    status(): Promise<ClockStatus>
+    set(input: { now: ISO }): Promise<ClockStatus>
+    shift(input: { deltaMs: number }): Promise<ClockStatus>
+    jump(input: { target: 'SHIFT_OPEN' | 'SUN_LOCK' }): Promise<ClockStatus>
+    reset(): Promise<ClockStatus>
+  }
   auth: {
     resendVerification(input: { email: string }): Promise<Challenge>
     verifyEmail(input: { email: string; token: string }): Promise<Account>

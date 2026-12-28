@@ -1,10 +1,15 @@
 import { loadDb } from '@/data/mockDb'
-import { installDemoClock } from '@/lib/demoClock'
+import { formatDemoMytInput, installDemoClock, parseDemoMytInput, subscribeDemoClock } from '@/lib/demoClock'
 import type { ExportRecord } from '@/roles/admin/components/reportUtils'
 import { RPT_DEMO_EXPORTS } from '@/roles/admin/components/reportDemoFixtures'
 import type { ApcycleApi, QueueSubscription, RealtimeScope } from './contract'
-import { mockApi } from './mockApi'
+import { reseedDemoAt } from '@/data/demoScenarios'
+import { mockApi, mockJump } from './mockApi'
 import { createMockSubscription } from './realtimeBus'
+
+export const mockClockTools = {
+  formatDemoMytInput, parseDemoMytInput, subscribeDemoClock, mockJump, reseedDemoAt,
+}
 
 export const runtimeMode: 'mock' | 'api' = 'mock'
 export const runtimeApi: ApcycleApi = mockApi

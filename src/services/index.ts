@@ -7,7 +7,7 @@ import {
   runtimeMode,
 } from './runtime'
 
-export { DemoControl, demoAccounts, demoPasskeyHint, isDemoMode } from './runtime'
+export { mockClockTools, DemoControl, demoAccounts, demoPasskeyHint, isDemoMode } from './runtime'
 export { watchQueue, initRuntime, createScopeSubscription as subscribeScope, getDemoSeedExports }
 export type {
   QueueSubscription,

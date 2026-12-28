@@ -18,6 +18,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { isQueueNotification, myt } from '@/lib/format'
 import { StaffUserMenu } from './StaffUserMenu'
+import { VirtualClockControl } from './VirtualClockControl'
 import { DemoControl, demoAccounts } from '@/services'
 import { LiveQueueBanner } from './LiveQueueBanner'
 import { APCycleLogo } from './uiHelpers'
@@ -445,8 +446,8 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar (56px) */}
-        <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30 print:hidden">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 max-[460px]:px-2 sm:px-7 flex items-center justify-between gap-3 max-[460px]:gap-1 sticky top-0 z-30 print:hidden">
+          <div className="flex items-center gap-2.5 max-[460px]:gap-1 min-w-0 flex-1">
             {(collector || campus || admin) && !restricted && (
               <button
                 type="button"
@@ -462,7 +463,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => go(nav[0][0])}
-              className="lg:hidden flex items-center gap-2 min-w-0 text-left"
+              className="lg:hidden flex items-center gap-2 min-w-0 text-left max-[460px]:gap-0"
             >
               <APCycleLogo size={28} />
               <span className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[#0F172A] truncate">
@@ -499,8 +500,10 @@ export function AppShell({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <DemoControl />
+          <div className="flex items-center gap-2 max-[460px]:gap-1 sm:gap-3 shrink-0">
+            {import.meta.env.VITE_DATA_MODE !== 'api' && <DemoControl />}
+            {import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true' &&
+              (!restricted || import.meta.env.VITE_DATA_MODE !== 'api') && <VirtualClockControl />}
             {!restricted && (
               <div className="relative">
                 <button
@@ -546,7 +549,7 @@ export function AppShell({
                 me={me}
                 signOut={signOut}
                 switchUser={switchUser}
-                demoAccounts={restricted || campus ? [] : demoAccounts()}
+                demoAccounts={import.meta.env.VITE_DATA_MODE !== 'api' && !restricted && !campus ? demoAccounts() : undefined}
                 go={go}
               />
             </div>

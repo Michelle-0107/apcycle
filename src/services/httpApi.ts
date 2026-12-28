@@ -1,8 +1,9 @@
 import { isAccountCode, validEmail } from '@/lib/accountIdentity'
-import { syncServerTime } from '@/lib/authoritativeClock'
+import { authoritativeNow, syncServerTime } from '@/lib/authoritativeClock'
 import {
   ApiError,
   type ApcycleApi,
+  type ClockStatus,
   type GuestQueueTicket,
   type QueueSubscription,
   type QueueTicket,
@@ -331,7 +332,7 @@ export function validateNotificationRead(input: unknown) {
     throw new ApiError(422, 'Invalid notification ID.')
 }
 
-async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
+async function request<T>(path: string, body?: unknown, method = 'POST', validate?: (value: unknown) => boolean): Promise<T> {
   if (path === 'shared/read') validateNotificationRead(body)
   const fields = body as Record<string, unknown> | undefined
   if (path === 'auth/login') {
@@ -423,7 +424,7 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
       typeof value?.remainingAttempts === 'number' ? value.remainingAttempts : undefined,
     )
   }
-  if (parseFailed || !validateResponse(path, value, fields?.action === 'RESEND_INVITE')) {
+  if (parseFailed || !(validate ? validate(value) : validateResponse(path, value, fields?.action === 'RESEND_INVITE'))) {
     throw new ApiError(502, 'Invalid response from server.')
   }
   if (value && typeof value === 'object') {
@@ -497,7 +498,62 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
   return value as unknown as T
 }
 
+function clockInstant(value: unknown): value is string {
+  if (!instant(value)) return false
+  const date = value.slice(0, 10)
+  return new Date(date).toISOString().startsWith(date) && Number(value.slice(11, 13)) < 24
+}
+
+let lastClock: ClockStatus | undefined
+let clockBusy = false
+
+async function clockRequest(path: string, body?: unknown, method = 'POST'): Promise<ClockStatus> {
+  if (clockBusy) throw new ApiError(409, 'Clock request in progress.')
+  const before = authoritativeNow()
+  const input = row(body) ? body : {}
+  if (path === 'clock/set' && (!clockInstant(input.now) || Date.parse(input.now) < before))
+    throw new ApiError(422, 'Choose a future time.')
+  if (path === 'clock/shift' && (typeof input.deltaMs !== 'number' ||
+      !Number.isFinite(input.deltaMs) || input.deltaMs <= 0))
+    throw new ApiError(422, 'Time must advance.')
+  if (path === 'clock/jump' && input.target !== 'SHIFT_OPEN' && input.target !== 'SUN_LOCK')
+    throw new ApiError(422, 'Invalid clock target.')
+  if (path === 'clock/reset' && (!lastClock || lastClock.offsetMs > 0))
+    throw new ApiError(422, 'Cannot safely return to real time.')
+  clockBusy = true
+  lastClock = undefined
+  try {
+    const result = await request<ClockStatus>(path, body, method, (v) =>
+      row(v) && clockInstant(v.now) && typeof v.isVirtual === 'boolean' &&
+      typeof v.offsetMs === 'number' && Number.isFinite(v.offsetMs) &&
+      (v.isVirtual || v.offsetMs === 0) && v.allowRewind === false && v.canReseed === false &&
+      (path === 'clock/status' || Date.parse(v.now) >= before) &&
+      (path !== 'clock/jump' || Date.parse(v.now) > before) &&
+      (path !== 'clock/reset' || !v.isVirtual))
+    lastClock = { ...result }
+    syncServerTime(result.now)
+    return result
+  } finally {
+    clockBusy = false
+  }
+}
+
+const clockRoutes: ApcycleApi['clock'] = {
+  status: () => clockRequest('clock/status', undefined, 'GET'),
+  set: (input) => clockRequest('clock/set', input),
+  shift: (input) => clockRequest('clock/shift', input),
+  jump: (input) => clockRequest('clock/jump', input),
+  reset: () => clockRequest('clock/reset'),
+}
+
+async function unavailable(): Promise<never> {
+  throw new ApiError(403, 'Unavailable.')
+}
+
 export const httpApi: ApcycleApi = {
+  clock: import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true'
+    ? clockRoutes
+    : { status: unavailable, set: unavailable, shift: unavailable, jump: unavailable, reset: unavailable },
   auth: {
     resendVerification: (input) => request('auth/resendVerification', input),
     verifyEmail: (input) => request('auth/verifyEmail', input),

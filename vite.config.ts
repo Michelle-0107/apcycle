@@ -14,7 +14,14 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, 'VITE_')
   const dataMode = resolveDataMode(process.env.VITE_DATA_MODE ?? env.VITE_DATA_MODE)
 
+  const clockFlag = process.env.VITE_ENABLE_VIRTUAL_CLOCK ?? env.VITE_ENABLE_VIRTUAL_CLOCK
+  const clockEnabled = dataMode === 'mock' || clockFlag === 'true'
+
   return {
+    define: {
+      'import.meta.env.VITE_DATA_MODE': JSON.stringify(dataMode),
+      'import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK': JSON.stringify(String(clockEnabled)),
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: [

@@ -158,7 +158,8 @@ try {
       if (options.method === 'GET') assert.equal(options.body, undefined)
       return new Response(null, { status: 204 })
     }
-    for (const [g, methods] of Object.entries(api))
+    const { clock: clockApi, ...existing } = api
+    for (const [g, methods] of Object.entries(existing))
       for (const [m, fn] of Object.entries(methods)) {
         if (g === 'auth' && m === 'demo') await assert.rejects(fn(), { status: 403 })
         else {
@@ -358,7 +359,8 @@ try {
     for (const [time, count] of [[lock - 1, 0], [lock, 1], [end - 1, 1], [end, 0]])
       assert.equal((await adminSnapshot('TEMPORARILY_CLOSED', time)).actionableClosures.length, count)
     assert.equal(localStorage.length, 0)
-    console.log(calls + ' HTTP methods dispatched without mock access')
+    assert.equal(calls, 63)
+    console.log(calls + ' existing HTTP methods dispatched without mock access')
     globalThis.fetch = async () => Response.json({ key: '../bad', url: 'javascript:bad' })
     await assert.rejects(api.shared.uploadEvidence(file), { status: 502 })
     await assert.rejects(api.shared.uploadEvidence(new Blob(['bad'])), { status: 422 })
@@ -382,12 +384,73 @@ try {
     assert.deepEqual(await api.admin.account({ action: 'RESEND_INVITE' }), {
       email: 'admin@example.org',
     })
+    // Exercise both build configurations even when the production flag is unset.
+    const enabled = server.config.define['import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK'] === '"true"'
+    const alternate = await createServer({
+      define: { 'import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK': JSON.stringify(String(!enabled)) },
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+      optimizeDeps: { noDiscovery: true },
+    })
+    try {
+      const other = (await alternate.ssrLoadModule('/src/services/index.ts')).api.clock
+      const disabled = enabled ? other : clockApi
+      const client = enabled ? clockApi : other
+      const { authoritativeNow, syncServerTime } = await (enabled ? server : alternate)
+        .ssrLoadModule('/src/lib/authoritativeClock.ts')
+      const requests = []
+      let time = Date.parse('2026-12-26T12:00:00+08:00')
+      const iso = () => new Date(time).toISOString()
+      const status = () => ({ now: iso(), offsetMs: 0, isVirtual: false, allowRewind: false, canReseed: false })
+      syncServerTime(iso())
+      globalThis.fetch = async (path, options) => {
+        requests.push([path, options.method, options.credentials, options.body])
+        return Response.json(status())
+      }
+      for (const fn of Object.values(disabled)) await assert.rejects(fn(), { status: 403 })
+      assert.equal(requests.length, 0)
+      for (const [name, body] of [
+        ['status'], ['shift', { deltaMs: 60000 }], ['set', { now: '2026-12-26T12:02:00+08:00' }],
+        ['jump', { target: 'SHIFT_OPEN' }], ['jump', { target: 'SUN_LOCK' }], ['reset'],
+      ]) {
+        time += 60000
+        assert.deepEqual(await client[name](body), status())
+        assert.deepEqual(requests.at(-1), ['/api/v3/clock/' + name,
+          name === 'status' ? 'GET' : 'POST', 'include', JSON.stringify(body)])
+        assert.ok(authoritativeNow() >= time && authoritativeNow() < time + 5000)
+      }
+      for (const deltaMs of [0, -1, NaN, Infinity, -Infinity])
+        await assert.rejects(client.shift({ deltaMs }), { status: 422 })
+      for (const now of ['bad', '2026-12-26T12:00:00+08:00', '2026-12-26T04:00:00Z',
+        '2027-02-31T00:00:00Z', '2027-01-01T12:00'])
+        await assert.rejects(client.set({ now }), { status: 422 })
+      await assert.rejects(client.jump({ target: 'PAST' }), { status: 422 })
+      assert.equal(requests.length, 6)
+      globalThis.fetch = async () => Response.json({ ...status(), isVirtual: true, offsetMs: 60000 })
+      await client.status()
+      globalThis.fetch = async () => assert.fail('Unsafe reset dispatched')
+      await assert.rejects(client.reset(), { status: 422 })
+      for (const patch of [{ now: 'bad' }, { offsetMs: null }, { isVirtual: 0 },
+        { allowRewind: true }, { canReseed: true }, { canReseed: undefined }]) {
+        globalThis.fetch = async () => Response.json({ ...status(), ...patch })
+        await assert.rejects(client.status(), { status: 502 })
+      }
+      for (const code of [204, 403, 404, 409, 422]) {
+        globalThis.fetch = async () => new Response(null, { status: code })
+        await assert.rejects(client.status(), { status: code === 204 ? 502 : code })
+      }
+      assert.equal(Date.now, before)
+      assert.equal(localStorage.length, 0)
+      console.log('PASS 5 clock routes, disabled stub, response checks and forward-only guards')
+    } finally {
+      await alternate.close()
+    }
   } else {
     const {
       emptySeed,
       account,
       batchRevision,
       seed,
+      saveDemoDb,
       activeDbKey,
       dbKey,
       demoPhoto: photo,
@@ -3168,6 +3231,62 @@ try {
       assert.equal(Date.now(), clock)
       assert.equal(await g.ticket(), null)
       assert.equal(read().tickets[0].cooldownUntil, undefined)
+    })
+    await test('Demo OFF clock rejects rewinds without changing records or clock state', async () => {
+      setup('C01')
+      const service = api.clock
+      const saved = read()
+      assert.deepEqual(await service.status(), {
+        now: iso(start), offsetMs: 0, isVirtual: false, allowRewind: false, canReseed: false,
+      })
+      assert.equal((await service.set({ now: iso(start) })).now, iso(start))
+      assert.equal((await service.reset()).isVirtual, false)
+      const shifted = await service.shift({ deltaMs: 60000 })
+      assert.equal(shifted.offsetMs, 60000)
+      assert.equal(shifted.now, iso(start + 60000))
+      const before = [...localStorage]
+      for (const deltaMs of [0, -1, -hour, NaN, Infinity, -Infinity])
+        await fail(service.shift({ deltaMs }), 422)
+      for (const now of ['bad', '2027-02-31T09:00:00+08:00', '2027-01-01T24:00Z',
+        '2027-01-01T12:00', '2026-12-21T09:00:59+08:00', iso(start)])
+        await fail(service.set({ now }), 422)
+      await fail(service.reset(), 422)
+      assert.deepEqual(await service.status(), shifted)
+      assert.deepEqual([...localStorage], before)
+
+      // The first slot is open. Both the dashboard and direct adapter must skip it.
+      assert.equal((await service.jump({ target: 'SHIFT_OPEN' })).now, second.start)
+      const sunday = mon + 6 * day
+      assert.equal((await service.jump({ target: 'SUN_LOCK' })).now, iso(sunday))
+      assert.equal((await service.jump({ target: 'SUN_LOCK' })).now, iso(sunday + 7 * day))
+      assert.equal((await service.set({ now: iso(sunday + 8 * day) })).now, iso(sunday + 8 * day))
+      await fail(service.reset(), 422)
+      assert.deepEqual(read(), saved)
+    })
+    await test('Standalone mock clock preserves records and supports both directions', async () => {
+      setup('C01')
+      saveDemoDb(read())
+      const demo = await server.ssrLoadModule('/src/lib/demoClock.ts')
+      const saved = read()
+      const service = api.clock
+      await service.reset()
+      assert.deepEqual(await service.status(), {
+        now: iso(clock), offsetMs: 0, isVirtual: false, allowRewind: true, canReseed: true,
+      })
+      let time = clock
+      for (const deltaMs of [-7 * day, -day, -hour, -900000, 60000, 900000, hour, day]) {
+        time += deltaMs
+        assert.equal((await service.shift({ deltaMs })).now, iso(time))
+      }
+      for (const ms of [clock - day, clock + day])
+        assert.equal((await service.set({ now: iso(ms) })).now, iso(ms))
+      const starts = saved.slots.filter(s => ['CLAIMED', 'CONFIRMED', 'OPEN'].includes(s.status)).map(s => s.start)
+      const open = demo.getNextShiftOpenMs(starts)
+      assert.equal((await service.jump({ target: 'SHIFT_OPEN' })).now, iso(open))
+      const lock = demo.getUpcomingSundayLockMs()
+      assert.equal((await service.jump({ target: 'SUN_LOCK' })).now, iso(lock))
+      assert.equal((await service.reset()).now, iso(clock))
+      assert.deepEqual(read(), saved)
     })
     console.log(count + ' regression scenarios passed')
   }

@@ -10,6 +10,7 @@ import {
   ledgerDimension,
   account,
   activeDbKey,
+  isDemoMode,
   dbKey,
   loadDb,
   roster,
@@ -54,7 +55,11 @@ import {
   type UserRole,
   type DataWipeStatus,
 } from '@/types'
-import { ApiError, type ApcycleApi } from './contract'
+import {
+  advanceDemoClock, getDemoClockState, getNextShiftOpenMs, getUpcomingSundayLockMs,
+  getVirtualNow, setDemoEnabled, setDemoTime,
+} from '@/lib/demoClock'
+import { ApiError, type ApcycleApi, type ClockStatus } from './contract'
 type Sync<T> = {
   [K in keyof T]: T[K] extends (...args: infer P) => Promise<infer R>
     ? (...args: P) => R | Promise<R>
@@ -977,7 +982,7 @@ function service(db: Database, now: number) {
     )
     return rows
   }
-  const handlers: Sync<ApcycleApi> = {
+  const handlers: Sync<Omit<ApcycleApi, 'clock'>> = {
     auth: {
       session: () => (me && allowed(me) ? projectAccount(me) : null),
       recover({ email }) {
@@ -2234,11 +2239,77 @@ function service(db: Database, now: number) {
   }
   return { handlers, tick, guard }
 }
+// Clock reads and writes must bypass the business transaction's tick and persist.
+function clockStatus(): ClockStatus {
+  const state = getDemoClockState()
+  const demo = isDemoMode()
+  return {
+    now: iso(getVirtualNow()),
+    isVirtual: state.enabled,
+    offsetMs: state.enabled ? state.baseMs - state.startedAt : 0,
+    allowRewind: demo,
+    canReseed: demo,
+  }
+}
+
+export async function mockJump({ target }: Parameters<ApcycleApi['clock']['jump']>[0], starts?: string[]) {
+  const demo = isDemoMode()
+  const now = getVirtualNow()
+  let next: number
+  if (target === 'SUN_LOCK') next = getUpcomingSundayLockMs()
+  else if (target === 'SHIFT_OPEN') {
+    const eligible = starts ?? loadDb(now).slots
+      .filter((s) => ['CLAIMED', 'CONFIRMED', 'OPEN'].includes(s.status))
+      .map((s) => s.start)
+    // Only Demo Data can jump back to the start of a shift already in progress.
+    next = getNextShiftOpenMs(demo ? eligible : eligible.filter((start) => Date.parse(start) > now))
+  } else throw new ApiError(422, 'Invalid clock target.')
+  if (!demo && next <= getVirtualNow()) throw new ApiError(422, 'Choose a future time.')
+  setDemoTime(next)
+  return clockStatus()
+}
+
+// Match the HTTP clock's offset-bearing ISO input, including calendar validity.
+function validClockTarget(value: unknown): value is string {
+  if (typeof value !== 'string' ||
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(value) ||
+      !Number.isFinite(Date.parse(value))) return false
+  const date = value.slice(0, 10)
+  return new Date(date).toISOString().startsWith(date) && Number(value.slice(11, 13)) < 24
+}
+
+const mockClock: ApcycleApi['clock'] = {
+  status: async () => clockStatus(),
+  shift: async (input) => {
+    const deltaMs = input?.deltaMs
+    if (!isDemoMode() && (!Number.isFinite(deltaMs) || deltaMs <= 0))
+      throw new ApiError(422, 'Time must advance.')
+    advanceDemoClock(deltaMs)
+    return clockStatus()
+  },
+  set: async (input) => {
+    const now = input?.now
+    if (!isDemoMode() && (!validClockTarget(now) || Date.parse(now) < getVirtualNow()))
+      throw new ApiError(422, 'Choose a future time.')
+    setDemoTime(Date.parse(now))
+    return clockStatus()
+  },
+  jump: mockJump,
+  reset: async () => {
+    const status = clockStatus()
+    if (!status.allowRewind && status.offsetMs > 0)
+      throw new ApiError(422, 'Cannot safely return to real time.')
+    setDemoEnabled(false)
+    return clockStatus()
+  },
+}
+
 // Re-read inside the lock. A failing command never persists a partial mutation.
 function bind(): ApcycleApi {
   let localQueue = Promise.resolve()
   const groups: Record<string, Record<string, unknown>> = {}
   for (const [group, methods] of Object.entries(httpApi)) {
+    if (group === 'clock') continue
     const target = (groups[group] = {} as Record<string, unknown>)
     for (const method of Object.keys(methods))
       target[method] = async (input: unknown) => {
@@ -2271,7 +2342,7 @@ function bind(): ApcycleApi {
           persist()
           ctx.guard(group, method)
           const fn = (
-            ctx.handlers[group as keyof ApcycleApi] as unknown as Record<
+            ctx.handlers[group as keyof typeof ctx.handlers] as unknown as Record<
               string,
               (v: unknown) => unknown
             >
@@ -2310,6 +2381,7 @@ function bind(): ApcycleApi {
         return result
       }
   }
+  groups.clock = { ...mockClock }
   return groups as unknown as ApcycleApi
 }
 export const mockApi = bind()

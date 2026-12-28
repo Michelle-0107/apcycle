@@ -19,7 +19,11 @@ const routes = properties(
     .flatMap((s) => [...s.declarationList.declarations])
     .find((d) => d.name.getText() === 'httpApi')?.initializer,
 )
+const clockRoutes = properties(http.statements.filter(ts.isVariableStatement)
+  .flatMap((s) => [...s.declarationList.declarations])
+  .find((d) => d.name.getText() === 'clockRoutes')?.initializer)
 const guards = {
+  clock: 'Authorized staging session only',
   auth: 'Public',
   guest: 'Guest browser',
   shared: 'Signed in',
@@ -30,6 +34,7 @@ const guards = {
   admin: 'Active admin',
 }
 function errorsFor(group, method) {
+  if (group === 'clock') return method === 'status' ? '403, 404, 502' : '403, 404, 409, 422, 502'
   const command = group + '.' + method
   const codes = {
     'auth.demo': '403',
@@ -104,7 +109,7 @@ for (const group of methods) {
   if (!ts.isPropertySignature(group) || !ts.isTypeLiteralNode(group.type))
     throw Error('Invalid API group')
   const g = group.name.getText()
-  const routeGroup = properties(routes.find((x) => x.name.getText() === g)?.initializer)
+  const routeGroup = g === 'clock' ? clockRoutes : properties(routes.find((x) => x.name.getText() === g)?.initializer)
   for (const fn of group.type.members) {
     if (!ts.isMethodSignature(fn) || !ts.isTypeReferenceNode(fn.type))
       throw Error('Invalid API method')
@@ -116,7 +121,7 @@ for (const group of methods) {
     const body = handler.body
     if (
       !demo &&
-      (body.expression.getText() !== 'request' ||
+      (body.expression.getText() !== (g === 'clock' ? 'clockRequest' : 'request') ||
         !ts.isStringLiteral(body.arguments[0]) ||
         body.arguments[0].text !==
           (name === 'uploadEvidence' ? 'uploads/evidence' : g + '/' + name))
@@ -225,6 +230,14 @@ lines.push(
   '## PDF export history',
   '',
   'Active admins can list immutable PDF snapshots newest first. Create accepts only a canonical period and inclusive YYYY-MM-DD MYT dates. Reject invalid dates, reversed ranges and noncanonical periods with 422. Reject stale All-Time bounds with 409 and invalid confirmed snapshots with 502. Resolve the requester from the session, generate EXP-YYYY-XXX using the MYT year and store the verified report, trend and batch count atomically. Completed means a snapshot was saved. Reprinting reads the saved record without creating another.',
+  '',
+  '## Virtual clock',
+  '',
+  'Enable only on authorized staging servers. Enforce permissions independently of the frontend flag. Return 403 for denied access or 404 if unavailable. Return an offset-bearing now, offsetMs (virtual minus server wall time), isVirtual, allowRewind=false and canReseed=false. Real time has zero offset.',
+  '',
+  'Serialize changes atomically against current server time. Reject nonpositive or nonfinite shifts and past set targets with 422, and stale changes with 409. Jump strictly forward to the next shift opening or Sunday 00:00 Asia/Kuala_Lumpur. Reject reset if server wall time is behind virtual time. Never delete, reseed, rewrite or roll back existing business records, ledgers or audit history on clock changes.',
+  '',
+  'Use the same advancing time for deadlines and serverTime on dashboard, booth and guest ticket responses. Publish realtime invalidations after changes.',
   '',
   '## DTO definitions',
   '',
