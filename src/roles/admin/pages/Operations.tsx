@@ -1,4 +1,4 @@
-import { publicReference } from '@/lib/accountIdentity'
+import { campusUserLabel, publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   Download,
   Lock,
   RotateCcw,
@@ -25,7 +27,7 @@ import {
 } from '@/shared/components/BatchArtifacts'
 import { day, kg, myt } from '@/lib/format'
 import type { Account, Audit, RecyclingBatch } from '@/types'
-import { AdminBadge, AvatarCircle, EventPill, RoleLabel } from '../components/AdminBadges'
+import { AdminBadge } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { MATERIAL_META, mytDateParts } from '../components/adminMetrics'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -813,79 +815,104 @@ export function Operations({
       })()}
 
       {/* TAB 3: AUDIT LOGS + COL-15 REJECTIONS VIEWER */}
-      {tab === 'Audit Logs' && (
+      {tab === 'Audit Logs' && (() => {
+        const hasAuditFilters = Boolean(
+          auditSearch.trim() ||
+            auditActorRole !== 'ALL' ||
+            auditEvent !== 'ALL' ||
+            auditAccount !== 'ALL' ||
+            auditDate,
+        )
+        return (
         <div className="space-y-5">
-        <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-          <div className="p-4 sm:px-6 border-b border-[#E2E8F0] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+        <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
+          <div className="p-4 sm:px-5 sm:py-4 border-b border-[#E2E8F0] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-baseline gap-2.5">
                 <h2 className="text-[16px] font-bold text-[#0F172A]">Audit Logs</h2>
+                <span className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+                  {hasAuditFilters
+                    ? `${filteredAudit.length} of ${data.auditLogs.length}`
+                    : `${data.auditLogs.length} record${data.auditLogs.length === 1 ? '' : 's'}`}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={exportCsv}
-                className="h-8 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5"
+                className="h-9 px-3.5 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5 text-[#475569]" />
                 Export CSV
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+              <div className="relative flex-1 min-w-[260px] max-[640px]:min-w-full">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
                 <input
                   type="text"
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
-                  placeholder="Search Log ID (LOG-xxxx), Record ID, or Name"
-                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] text-[13px] text-[#0F172A] outline-none"
+                  placeholder="Search log ID, record ID, or activity..."
+                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] outline-none focus:border-[#93C5FD]"
                 />
               </div>
-              <select
-                value={auditActorRole}
-                onChange={(e) => setAuditActorRole(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
-              >
-                <option value="ALL">Actor: All</option>
-                <option value="ADMIN">Admin</option>
-                <option value="TECHNICIAN">Technician</option>
-                <option value="COLLECTOR">Collector</option>
-                <option value="SYSTEM">System</option>
-              </select>
-              <select
-                value={auditEvent}
-                onChange={(e) => setAuditEvent(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
-              >
-                <option value="ALL">Event: All</option>
-                {uniqueEvents.map((ev) => (
-                  <option key={ev} value={ev}>
-                    {ev.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter audit logs by account"
-                value={auditAccount}
-                onChange={(e) => setAuditAccount(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
-              >
-                <option value="ALL">Account: All</option>
-                {data.accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.accountCode})
-                  </option>
-                ))}
-              </select>
+              <div className="relative shrink-0">
+                <select
+                  aria-label="Filter audit logs by actor role"
+                  value={auditActorRole}
+                  onChange={(e) => setAuditActorRole(e.target.value)}
+                  className="h-9 w-[118px] appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
+                >
+                  <option value="ALL">Actor: All</option>
+                  <option value="ADMIN">Admin</option>
+                  <option value="TECHNICIAN">Technician</option>
+                  <option value="COLLECTOR">Collector</option>
+                  <option value="SYSTEM">Automated</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+              <div className="relative shrink-0 max-w-full">
+                <select
+                  aria-label="Filter audit logs by event"
+                  value={auditEvent}
+                  onChange={(e) => setAuditEvent(e.target.value)}
+                  className="h-9 w-[162px] max-w-full appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
+                >
+                  <option value="ALL">Event: All</option>
+                  {uniqueEvents.map((ev) => (
+                    <option key={ev} value={ev}>
+                      {formatAuditEventLabel(ev)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+              <div className="relative shrink-0 max-w-full">
+                <select
+                  aria-label="Filter audit logs by account"
+                  value={auditAccount}
+                  onChange={(e) => setAuditAccount(e.target.value)}
+                  className="h-9 w-[172px] max-w-full appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
+                >
+                  <option value="ALL">Account: All</option>
+                  {data.accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.accountCode})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
               <input
                 type="date"
                 aria-label="Filter audit logs by date"
                 value={auditDate}
                 onChange={(e) => setAuditDate(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] text-[#0F172A]"
+                className="h-9 w-[140px] px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] shrink-0"
               />
               <button
                 type="button"
+                disabled={!hasAuditFilters}
                 onClick={() => {
                   setAuditSearch('')
                   setAuditActorRole('ALL')
@@ -893,7 +920,7 @@ export function Operations({
                   setAuditAccount('ALL')
                   setAuditDate('')
                 }}
-                className="h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1"
+                className="h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-45 disabled:text-[#64748B] disabled:cursor-not-allowed disabled:hover:bg-white"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset
@@ -901,20 +928,35 @@ export function Operations({
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[820px] text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-bold text-[#64748B] uppercase">
-                  <th className="py-3 px-6">Time (MYT)</th>
-                  <th className="py-3 px-4">Actor</th>
-                  <th className="py-3 px-4">Event</th>
-                  <th className="py-3 px-4">Activity</th>
-                  <th className="py-3 px-6 text-right">Record ID</th>
+                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase tracking-[0.04em]">
+                  <th className="py-2.5 pl-5 pr-4 whitespace-nowrap w-[124px]">Time (MYT)</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap w-[168px]">Actor</th>
+                  <th className="py-2.5 px-4 whitespace-nowrap w-[184px]">Event</th>
+                  <th className="py-2.5 px-4">Activity</th>
+                  <th className="py-2.5 pl-4 pr-5 text-right whitespace-nowrap w-[176px]">Record ID</th>
                 </tr>
               </thead>
-              <tbody className="text-[13.5px]">
-                {groupedAudit.map((g) => (
-                  <GroupRows key={g.label} label={g.label} rows={g.rows} accById={accById} accName={accName} onSelect={setAuditDrawer} />
-                ))}
+              <tbody className="text-[13px]">
+                {groupedAudit.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 px-5 text-center text-[14px] text-[#64748B]">
+                      No audit logs match these filters.
+                    </td>
+                  </tr>
+                ) : (
+                  groupedAudit.map((g) => (
+                    <GroupRows
+                      key={g.label}
+                      label={g.label}
+                      rows={g.rows}
+                      accById={accById}
+                      accName={accName}
+                      onSelect={setAuditDrawer}
+                    />
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -996,7 +1038,8 @@ export function Operations({
           )}
         </section>
         </div>
-      )}
+        )
+      })()}
 
       {/* Reassign Custody Drawer */}
       <AdminDrawer
@@ -1317,71 +1360,129 @@ export function Operations({
       </AdminDrawer>
 
       {/* Audit Detail Drawer */}
-      <AdminDrawer
-        open={auditDrawer !== null}
-        onClose={() => setAuditDrawer(null)}
-        title="Audit Log Detail"
-        subtitle={auditDrawer?.ref}
-        footer={
-          <button
-            type="button"
-            onClick={() => setAuditDrawer(null)}
-            className="h-[42px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-semibold text-[#0F172A]"
+      {auditDrawer && (() => {
+        const actorObj = accById(auditDrawer.actor)
+        const actorCode = auditDrawer.actor === 'SYSTEM' ? undefined : actorObj?.accountCode
+        const beneficiaryObj = auditDrawer.beneficiary ? accById(auditDrawer.beneficiary) : undefined
+        const beneficiaryName = auditDrawer.beneficiary
+          ? auditDrawer.beneficiary === 'SYSTEM'
+            ? 'System'
+            : beneficiaryObj?.name ?? publicReference(auditDrawer.beneficiary, data.accounts)
+          : null
+        const beneficiaryCode = beneficiaryObj?.accountCode
+        const meaningfulDetail = getMeaningfulAuditDetail(auditDrawer, data.accounts)
+        const summaryLine = formatAuditActivity(auditDrawer, accById, accName)
+        return (
+          <OverlaySheet
+            title="Audit Log Detail"
+            subtitle={auditDrawer.id}
+            headerBadge={
+              <span className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 bg-[#F1F5F9] text-[#64748B] text-[11px] font-semibold whitespace-nowrap">
+                <Lock className="w-3 h-3" />
+                Immutable
+              </span>
+            }
+            close={() => setAuditDrawer(null)}
+            footer={
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setAuditDrawer(null)}
+                  className="h-9 px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A]"
+                >
+                  Close
+                </button>
+              </div>
+            }
           >
-            Close
-          </button>
-        }
-      >
-        {auditDrawer && (
-          <div className="space-y-4">
-            <div className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <EventPill action={auditDrawer.action} />
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
-                  <Lock className="w-3 h-3" />
-                  Immutable
+            <div className="space-y-3 pb-4 border-b border-[#E2E8F0]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <AuditEventPill action={auditDrawer.action} />
+                <span className="text-[12.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap">
+                  {mytFull(auditDrawer.at)} MYT
                 </span>
               </div>
-              <div className="text-[13.5px] font-bold text-[#0F172A] tabular-nums">
-                {mytFull(auditDrawer.at)} MYT
-              </div>
-              <div className="text-[11.5px] text-[#64748B] font-mono tabular-nums">
-                ISO: {auditDrawer.at}
-              </div>
-              <div className="text-[12.5px] text-[#64748B] tabular-nums">
-                Log ID: <strong className="text-[#0F172A]">{auditDrawer.id}</strong> · Record ID:{' '}
-                <strong className="text-[#1D4ED8]">{auditDrawer.ref}</strong>
-              </div>
+              {summaryLine && summaryLine !== meaningfulDetail && (
+                <p className="text-[13.5px] font-medium text-[#0F172A] leading-snug">
+                  {summaryLine}
+                </p>
+              )}
             </div>
-            <div className="rounded-[10px] border border-[#E2E8F0] p-4 space-y-2 text-[13px]">
-              <div className="flex justify-between gap-2">
-                <span className="text-[#64748B]">Actor</span>
-                <span className="font-semibold text-[#0F172A]">{accName(auditDrawer.actor)}</span>
+
+            <dl className="divide-y divide-[#E2E8F0] text-[13px]">
+              <div className="flex items-start justify-between gap-4 py-3 first:pt-0">
+                <dt className="text-[#64748B] font-medium shrink-0">Log ID</dt>
+                <dd className="inline-flex items-center gap-1 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                  <span>{auditDrawer.id}</span>
+                  <CopyIdButton value={auditDrawer.id} label="Log ID" />
+                </dd>
               </div>
-              {auditDrawer.beneficiary && (
-                <div className="flex justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Beneficiary</span>
-                  <span className="font-semibold text-[#0F172A]">
-                    {accName(auditDrawer.beneficiary)}
-                  </span>
+              <div className="flex items-start justify-between gap-4 py-3">
+                <dt className="text-[#64748B] font-medium shrink-0">Record ID</dt>
+                <dd className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] tabular-nums whitespace-nowrap">
+                  <span>{auditDrawer.ref}</span>
+                  <CopyIdButton value={auditDrawer.ref} label="Record ID" />
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4 py-3">
+                <dt className="text-[#64748B] font-medium shrink-0">Actor</dt>
+                <dd className="text-right min-w-0">
+                  <div className="font-semibold text-[#0F172A]">
+                    {accName(auditDrawer.actor)}
+                  </div>
+                  <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5 flex flex-wrap items-center justify-end gap-x-1 gap-y-0.5">
+                    <span>{formatAuditRole(auditDrawer.actor, actorObj)}</span>
+                    {actorCode && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums whitespace-nowrap">{actorCode}</span>
+                      </>
+                    )}
+                  </div>
+                </dd>
+              </div>
+              {beneficiaryName && (
+                <div className="flex items-start justify-between gap-4 py-3">
+                  <dt className="text-[#64748B] font-medium shrink-0">Beneficiary</dt>
+                  <dd className="text-right min-w-0">
+                    <div className="font-semibold text-[#0F172A]">{beneficiaryName}</div>
+                    {beneficiaryCode && (
+                      <div className="text-[11.5px] font-medium text-[#64748B] tabular-nums whitespace-nowrap mt-0.5">
+                        {beneficiaryCode}
+                      </div>
+                    )}
+                  </dd>
                 </div>
               )}
               {auditDrawer.delta !== undefined && (
-                <div className="flex justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
-                  <span className="text-[#64748B]">Points Delta</span>
-                  <span className="font-bold text-[#0F172A] tabular-nums">
+                <div className="flex items-start justify-between gap-4 py-3">
+                  <dt className="text-[#64748B] font-medium shrink-0">Points Delta</dt>
+                  <dd
+                    className={`font-semibold tabular-nums whitespace-nowrap ${
+                      auditDrawer.delta > 0
+                        ? 'text-[#15803D]'
+                        : auditDrawer.delta < 0
+                          ? 'text-[#B91C1C]'
+                          : 'text-[#334155]'
+                    }`}
+                  >
                     {auditDrawer.delta > 0 ? '+' : ''}
                     {auditDrawer.delta} pts
-                  </span>
+                  </dd>
                 </div>
               )}
-            </div>
-            <div className="rounded-[10px] border border-[#E2E8F0] p-4 text-[13px] text-[#334155] leading-relaxed">
-              {auditDrawer.detail || 'No additional description recorded.'}
-            </div>
-          </div>
-        )}
-      </AdminDrawer>
+              {meaningfulDetail && (
+                <div className="flex items-start justify-between gap-4 py-3 last:pb-0">
+                  <dt className="text-[#64748B] font-medium shrink-0">Details</dt>
+                  <dd className="text-right text-[#334155] leading-relaxed break-words max-w-[300px]">
+                    {meaningfulDetail}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </OverlaySheet>
+        )
+      })()}
       {itemDrawer && (() => {
         const sla = getLiveSlaMeta(itemDrawer, now)
         const itemHandover = itemDrawer.handoverId
@@ -1780,6 +1881,331 @@ export function Operations({
   )
 }
 
+const AUDIT_EVENT_LABELS: Record<string, string> = {
+  OPS_POINTS_AWARDED: 'Ops Points Awarded',
+  OPS_POINTS_REDEEMED: 'Ops Points Redeemed',
+  ECO_POINTS_AWARDED: 'Eco Points Awarded',
+  REWARD_POINTS_REDEEMED: 'Reward Redeemed',
+  REWARD_CREATED: 'Reward Created',
+  REWARD_UPDATED: 'Reward Updated',
+  REWARD_DEACTIVATED: 'Reward Deactivated',
+  STAKE_RESET: 'Stake Reset',
+  STAKE_TOP_UP: 'Stake Top-Up',
+  SLOT_CLAIMED: 'Slot Claimed',
+  SLOT_REASSIGNED: 'Slot Reassigned',
+  DROP_REQUESTED: 'Drop Requested',
+  DROP_APPROVED: 'Drop Approved',
+  DROP_REJECTED: 'Drop Rejected',
+  BOOTH_AUTO_CLOSED: 'Booth Auto-Closed',
+  BOOTH_EMERGENCY_CLOSED: 'Booth Closed',
+  WEEKLY_MISS: 'Weekly Miss',
+  NO_SHOW: 'No-Show',
+  NO_SHOW_PENALTY: 'No-Show Penalty',
+  HANDOVER_SUBMITTED: 'Handover Submitted',
+  HANDOVER_CONFIRMED: 'Handover Confirmed',
+  HANDOVER_CANCELLED: 'Handover Cancelled',
+  WEIGHT_EDITED: 'Weight Edited',
+  REPAIR_STARTED: 'Repair Started',
+  COMPLIANCE_UPDATED: 'Compliance Updated',
+  SLA_EVALUATED: 'SLA Evaluated',
+  ITEM_REASSIGNED: 'Item Reassigned',
+  BATCH_SUBMITTED: 'Batch Submitted',
+  BATCH_CONFIRMED: 'Batch Confirmed',
+  DIRECT_REUSE: 'Direct Reuse',
+  REPAIRED_TO_REUSE: 'Repaired to Reuse',
+  RECYCLED: 'Recycled',
+  INTAKE_EDITED: 'Intake Edited',
+  'COL-15': 'Item Rejected',
+  'COL-16': 'Walk-In Logged',
+  MISSING: 'Item Missing',
+  PROFILE_UPDATED: 'Profile Updated',
+  ADMIN_PROFILE_UPDATED: 'Profile Updated',
+  ACCOUNT_INVITED: 'Account Invited',
+  ACCOUNT_RESEND_INVITE: 'Invite Resent',
+  ACCOUNT_DEACTIVATED: 'Account Deactivated',
+  ACCOUNT_REACTIVATED: 'Account Reactivated',
+  ACCOUNT_UNSUSPENDED: 'Account Unsuspended',
+  ACCOUNT_SUSPENDED: 'Account Suspended',
+  ACCOUNT_BANNED: 'Account Banned',
+  SETTINGS_UPDATED: 'Settings Updated',
+}
+
+const AUDIT_ENUM_PHRASES: Record<string, string> = {
+  SHIFT_REWARD: 'Shift reward',
+  TECH_DISPOSITION: 'Tech disposition',
+  PAYOUT: 'Payout',
+  STAKE_TOP_UP: 'Stake top-up',
+  STAKE_RESET: 'Stake reset',
+  NO_SHOW_PENALTY: 'No-show penalty',
+  WEEKLY_MISS: 'Weekly miss',
+  DIRECT_REUSE: 'Direct reuse',
+  REPAIRED_TO_REUSE: 'Repaired to reuse',
+  RECYCLED: 'Recycled',
+  OVERDUE: 'Overdue',
+  SOFTWARE: 'Software track',
+  HARDWARE: 'Hardware track',
+  WIPED: 'Data wiped',
+  NOT_REQUIRED: 'Not required',
+  PENDING: 'Pending',
+}
+
+const UPPER_SNAKE_RE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/
+const PUNCT_ONLY_RE = /^[\s.,;:!?–—-]+$/
+const ACCOUNT_CODE_RE = /^ACC-\d{4}-\d{6}$/
+const ACRONYMS = new Set(['SLA', 'ISO', 'ID', 'COL', 'MYT', 'PCB', 'RM', 'QR'])
+
+function formatAuditEventLabel(action: string): string {
+  const mapped = AUDIT_EVENT_LABELS[action]
+  if (mapped) return mapped
+  return action
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => {
+      const upper = word.toUpperCase()
+      if (ACRONYMS.has(upper)) return upper
+      return word[0].toUpperCase() + word.slice(1)
+    })
+    .join(' ')
+}
+
+function humanizeAuditToken(token: string): string {
+  const trimmed = token.trim()
+  if (AUDIT_ENUM_PHRASES[trimmed]) return AUDIT_ENUM_PHRASES[trimmed]
+  if (UPPER_SNAKE_RE.test(trimmed)) {
+    const words = trimmed
+      .toLowerCase()
+      .split('_')
+      .filter(Boolean)
+      .map((w) => (ACRONYMS.has(w.toUpperCase()) ? w.toUpperCase() : w))
+    if (!words.length) return ''
+    const first = words[0]
+    words[0] = ACRONYMS.has(first) ? first : first[0].toUpperCase() + first.slice(1)
+    return words.join(' ')
+  }
+  return trimmed
+}
+
+function formatAuditRole(actorId: string, account?: Account): string {
+  if (actorId === 'SYSTEM') return 'Automated'
+  if (!account) return 'Account'
+  if (account.role === 'TECHNICIAN') return 'Technician'
+  if (account.role === 'COLLECTOR') return 'Collector'
+  if (account.role === 'ADMIN') return 'Admin'
+  return campusUserLabel(account.email)
+}
+
+function cleanAuditDetail(detail: string, ref: string): string {
+  const trimmed = (detail ?? '').trim()
+  if (!trimmed || PUNCT_ONLY_RE.test(trimmed) || trimmed === ref) return ''
+  const parts = trimmed
+    .split(' · ')
+    .map((p) => p.trim())
+    .filter((p) => p && !PUNCT_ONLY_RE.test(p) && p !== ref)
+    .map((p) => (UPPER_SNAKE_RE.test(p) ? humanizeAuditToken(p) : p))
+  return parts.join(' · ')
+}
+
+function getMeaningfulAuditDetail(row: Audit, accounts: Account[]): string | null {
+  const cleaned = cleanAuditDetail(row.detail, row.ref)
+  if (!cleaned) return null
+  if (accounts.some((a) => a.id === cleaned)) return null
+  return cleaned
+}
+
+function formatAuditActivity(
+  row: Audit,
+  accById: (id: string | null) => Account | undefined,
+  accName: (id: string | null) => string,
+): string {
+  const cleanDetail = cleanAuditDetail(row.detail, row.ref)
+  const beneficiaryName = row.beneficiary ? accName(row.beneficiary) : ''
+  const deltaText =
+    row.delta !== undefined ? `${row.delta > 0 ? '+' : ''}${row.delta} pts` : ''
+  const detailIsAccountCode = ACCOUNT_CODE_RE.test(cleanDetail)
+  const detailNote = detailIsAccountCode ? '' : cleanDetail
+
+  if (row.action === 'OPS_POINTS_AWARDED') {
+    const parts = [
+      deltaText && beneficiaryName
+        ? `Awarded ${deltaText} to ${beneficiaryName}`
+        : deltaText
+          ? `Awarded ${deltaText}`
+          : beneficiaryName
+            ? `Ops points awarded to ${beneficiaryName}`
+            : 'Ops points awarded',
+      detailNote,
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
+  if (row.action === 'OPS_POINTS_REDEEMED') {
+    const amount = row.delta !== undefined ? `${Math.abs(row.delta)} pts` : ''
+    const parts = [
+      amount && beneficiaryName
+        ? `Redeemed ${amount} for ${beneficiaryName}`
+        : amount
+          ? `Redeemed ${amount}`
+          : 'Ops points redeemed',
+      detailNote,
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
+  if (row.action === 'ECO_POINTS_AWARDED') {
+    const parts = [
+      deltaText && beneficiaryName
+        ? `Awarded ${deltaText} to ${beneficiaryName}`
+        : deltaText
+          ? `Awarded ${deltaText}`
+          : 'Eco-Points awarded',
+      detailNote,
+    ].filter(Boolean)
+    return parts.join(' · ')
+  }
+  if (row.action === 'REWARD_POINTS_REDEEMED') {
+    const amount = row.delta !== undefined ? `${Math.abs(row.delta)} pts` : ''
+    return [amount ? `Redeemed ${amount}` : 'Reward redeemed', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'STAKE_RESET') {
+    return ['Deposit stake reset to 75 pts', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'STAKE_TOP_UP') {
+    return [
+      deltaText ? `Deposit stake topped up ${deltaText}` : 'Deposit stake topped up',
+      beneficiaryName,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  if (row.action === 'NO_SHOW') {
+    const target = beneficiaryName || (detailIsAccountCode ? cleanDetail : '')
+    return ['No-show penalty', deltaText, target].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'WEEKLY_MISS') {
+    const target = beneficiaryName || (detailIsAccountCode ? cleanDetail : '')
+    return ['Weekly shift target missed', deltaText, target].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'BOOTH_AUTO_CLOSED') {
+    const matched = detailIsAccountCode ? undefined : accById(row.detail)
+    const target = matched?.name ?? (detailNote || (detailIsAccountCode ? cleanDetail : ''))
+    return ['Booth auto-closed after no-show', target].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'BOOTH_EMERGENCY_CLOSED') {
+    return ['Emergency booth closure', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'SLOT_CLAIMED') {
+    return ['Shift claimed', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'SLOT_REASSIGNED') {
+    return ['Shift reassigned', cleanDetail].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'DROP_REQUESTED') {
+    return cleanDetail || 'Drop request submitted'
+  }
+  if (row.action === 'DROP_APPROVED') {
+    return ['Drop request approved', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'DROP_REJECTED') {
+    return ['Drop request rejected', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'BATCH_SUBMITTED') {
+    return cleanDetail
+      ? /^RCP-/.test(cleanDetail)
+        ? `Recycling batch submitted · ${cleanDetail}`
+        : cleanDetail
+      : 'Recycling batch submitted for admin confirmation'
+  }
+  if (row.action === 'BATCH_CONFIRMED') {
+    return cleanDetail
+      ? /^RCP-/.test(cleanDetail)
+        ? `Recycling batch confirmed · ${cleanDetail}`
+        : cleanDetail
+      : 'Recycling batch confirmed as recycled'
+  }
+  if (row.action === 'HANDOVER_SUBMITTED') {
+    return cleanDetail || 'Handover submitted for technician receipt'
+  }
+  if (row.action === 'HANDOVER_CONFIRMED') {
+    return cleanDetail || 'Handover receipt confirmed'
+  }
+  if (row.action === 'HANDOVER_CANCELLED') {
+    return ['Handover cancelled', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'WEIGHT_EDITED') {
+    return detailNote ? `Weight updated: ${detailNote}` : 'Item weight updated'
+  }
+  if (row.action === 'REPAIR_STARTED') {
+    return detailNote ? `Repair started · ${detailNote}` : 'Repair started'
+  }
+  if (row.action === 'COMPLIANCE_UPDATED') {
+    return detailNote ? `Compliance updated · ${detailNote}` : 'Data compliance updated'
+  }
+  if (row.action === 'SLA_EVALUATED') {
+    return detailNote ? `SLA evaluated · ${detailNote}` : 'SLA evaluated'
+  }
+  if (row.action === 'ITEM_REASSIGNED') {
+    return ['Custody reassigned', cleanDetail].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'DIRECT_REUSE') {
+    return detailNote ? `Marked for direct reuse · ${detailNote}` : 'Marked for direct reuse'
+  }
+  if (row.action === 'REPAIRED_TO_REUSE') {
+    return detailNote ? `Repaired for reuse · ${detailNote}` : 'Repaired for reuse'
+  }
+  if (row.action === 'RECYCLED') {
+    return detailNote ? `Completed recycling · ${detailNote}` : 'Completed recycling'
+  }
+  if (row.action === 'COL-15') {
+    return detailNote ? `Non-e-waste rejected · ${detailNote}` : 'Non-e-waste item rejected'
+  }
+  if (row.action === 'COL-16') {
+    return ['Walk-in collection logged', detailNote].filter(Boolean).join(' · ')
+  }
+  if (row.action === 'SETTINGS_UPDATED') {
+    return cleanDetail || 'System settings updated'
+  }
+  if (row.action === 'PROFILE_UPDATED' || row.action === 'ADMIN_PROFILE_UPDATED') {
+    return cleanDetail || 'Profile updated'
+  }
+  if (row.action === 'ACCOUNT_INVITED') {
+    return cleanDetail ? `Staff invitation sent to ${cleanDetail}` : 'Staff invitation sent'
+  }
+  if (row.action === 'ACCOUNT_RESEND_INVITE') {
+    return cleanDetail ? `Invitation resent to ${cleanDetail}` : 'Staff invitation resent'
+  }
+  if (cleanDetail) return cleanDetail
+  return formatAuditEventLabel(row.action)
+}
+
+function AuditEventPill({ action }: { action: string }) {
+  const isError =
+    /NO_SHOW|SUSPENDED|BANNED|MISS|DELETE|EXPIRE|DEACTIVATED|AUTO_CLOSED|EMERGENCY_CLOSED|REJECTED|MISSING|COL-15/.test(
+      action,
+    )
+  const isWarn = /DROP_REQUESTED|WEIGHT_EDITED|HANDOVER_SUBMITTED|HANDOVER_CANCELLED|REASSIGNED|OVERDUE/.test(
+    action,
+  )
+  const isGood =
+    /CONFIRMED|AWARDED|REACTIVATED|UNSUSPENDED|APPROVED|REUSE|RECYCLED/.test(action)
+  const isNeutral = /STAKE_RESET|STAKE_TOP_UP|PROFILE_UPDATED|SETTINGS_UPDATED/.test(action)
+  const cls = isError
+    ? 'bg-[#FEE2E2] text-[#B91C1C]'
+    : isWarn
+      ? 'bg-[#FEF3C7] text-[#92400E]'
+      : isGood
+        ? 'bg-[#DCFCE7] text-[#15803D]'
+        : isNeutral
+          ? 'bg-[#F1F5F9] text-[#334155]'
+          : 'bg-[#EFF6FF] text-[#1D4ED8]'
+  return (
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold whitespace-nowrap ${cls}`}
+    >
+      {formatAuditEventLabel(action)}
+    </span>
+  )
+}
+
 function GroupRows({
   label,
   rows,
@@ -1795,42 +2221,47 @@ function GroupRows({
 }) {
   return (
     <>
-      <tr className="bg-slate-50 border-y border-[#E2E8F0]">
-        <td colSpan={5} className="py-2 px-6 text-[12px] font-bold text-[#64748B]">
+      <tr className="bg-[#F8FAFC] border-y border-[#E2E8F0]">
+        <td colSpan={5} className="py-2 px-5 text-[11.5px] font-semibold text-[#64748B]">
           {label}
         </td>
       </tr>
       {rows.map((r, i) => {
         const actorObj = accById(r.actor)
-        const role = r.actor === 'SYSTEM' ? 'SYSTEM' : actorObj?.role ?? 'SYSTEM'
+        const activity = formatAuditActivity(r, accById, accName)
         return (
           <tr
             key={r.id || r.at + r.ref + i}
+            tabIndex={0}
             onClick={() => onSelect(r)}
-            className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-blue-50/40 cursor-pointer"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(r)
+              }
+            }}
+            className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:bg-[#EFF6FF] cursor-pointer transition-colors"
           >
-            <td className="py-3.5 px-6 tabular-nums whitespace-nowrap text-[#334155]">
-              <div>{myt(r.at).slice(-5)}</div>
-              <div className="text-[11px] font-semibold text-[#64748B]">{r.id}</div>
+            <td className="py-3 pl-5 pr-4 tabular-nums whitespace-nowrap align-middle">
+              <div className="text-[13px] font-medium text-[#0F172A]">{myt(r.at).slice(-5)}</div>
+              <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">{r.id}</div>
             </td>
-            <td className="py-3.5 px-4">
-              <div className="flex items-center gap-2.5">
-                <AvatarCircle name={accName(r.actor)} role={role} />
-                <div>
-                  <div className="font-semibold text-[#0F172A]">{accName(r.actor)}</div>
-                  <div className="text-[11.5px] text-[#64748B]">
-                    {r.actor === 'SYSTEM' ? 'Automated' : actorObj ? RoleLabel(actorObj.role, actorObj.email) : 'Account'}
-                  </div>
-                </div>
+            <td className="py-3 px-4 whitespace-nowrap align-middle">
+              <div className="text-[13px] font-semibold text-[#0F172A]">{accName(r.actor)}</div>
+              <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
+                {formatAuditRole(r.actor, actorObj)}
               </div>
             </td>
-            <td className="py-3.5 px-4 whitespace-nowrap">
-              <EventPill action={r.action} />
+            <td className="py-3 px-4 whitespace-nowrap align-middle">
+              <AuditEventPill action={r.action} />
             </td>
-            <td className="py-3.5 px-4 text-[#334155]">{r.detail || r.ref}</td>
-            <td className="py-3.5 px-6 text-right whitespace-nowrap">
-              <span className="px-2.5 py-0.5 rounded-[6px] bg-[#DBEAFE] text-[#1D4ED8] text-[12px] font-bold tabular-nums">
-                {r.ref}
+            <td className="py-3 px-4 text-[13px] text-[#334155] leading-snug align-middle max-w-[420px]">
+              <div className="line-clamp-2">{activity}</div>
+            </td>
+            <td className="py-3 pl-4 pr-5 text-right whitespace-nowrap align-middle">
+              <span className="inline-flex items-center justify-end gap-1 text-[13px] font-semibold text-[#1D4ED8] tabular-nums">
+                <span>{r.ref}</span>
+                <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" aria-hidden="true" />
               </span>
             </td>
           </tr>
