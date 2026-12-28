@@ -12,7 +12,7 @@ import {
 import { api } from '@/services'
 import { ApiError } from '@/services/contract'
 import { useWorkspace } from '@/state/AppContext'
-import { beforeBookingCutoff, day, hour, myt } from '@/lib/format'
+import { beforeBookingCutoff, day, hour, midnight, myt } from '@/lib/format'
 import { categories, type Category, type Device, type SizeTier } from '@/types'
 import { SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
 import { Pill } from '@/shared/components/Pill'
@@ -215,14 +215,14 @@ export function BookSlot({go}: {go: (page: string) => void}) {
               const free = x.availablePlaces ?? 0
               const tempClosed = x.status === 'TEMPORARILY_CLOSED'
               const bookable = canBook(x)
-              const selected = x.id === slotId
-              const statusLabel = tempClosed
-                ? 'Temporarily Closed'
-                : now < Date.parse(x.week) - day
-                  ? 'Awaiting roster lock'
-                  : x.status !== 'CLAIMED' || !beforeBookingCutoff(now, x.start)
-                    ? 'Booking closed'
-                    : free === 0 ? 'Full' : bookable ? 'Bookable' : 'Ineligible'
+              const selected = bookable && x.id === slotId
+              const today = midnight(Date.parse(x.start)) === midnight(now)
+              const awaitingLock = now < Date.parse(x.week) - day
+              const closed = tempClosed || (!awaitingLock && (x.status !== 'CLAIMED' || !beforeBookingCutoff(now, x.start)))
+              const statusLabel = tempClosed && !today ? 'Temporarily Closed'
+                : closed ? 'Booking closed'
+                : awaitingLock ? 'Awaiting roster lock'
+                : free === 0 ? 'Full' : bookable ? 'Bookable' : 'Ineligible'
               return (
                 <button
                   key={x.id}
@@ -237,7 +237,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <strong className="text-[#0F172A]">{dateLabel(x.start)}</strong>
-                    <Pill tone={bookable ? 'emerald' : free === 0 ? 'red' : 'slate'}>
+                    <Pill tone={bookable ? 'emerald' : !closed && free === 0 ? 'red' : 'slate'}>
                       {statusLabel}
                     </Pill>
                   </span>
@@ -246,12 +246,18 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                   </strong>
                   <span className="h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <span
-                      className={`block h-full rounded-full ${free > 0 ? 'bg-emerald-500' : 'bg-red-500'}`}
+                      className={`block h-full rounded-full ${closed ? 'bg-slate-300' : free > 0 ? 'bg-emerald-500' : 'bg-red-500'}`}
                       style={{ width: `${(free || 5) * 20}%` }}
                     />
                   </span>
                   <span className="flex items-center justify-between text-slate-500 tabular-nums">
-                    <span>{free}/5 spots left</span>
+                    <span>
+                      {today
+                        ? tempClosed
+                          ? 'Temporarily Closed · Walk in and scan the Booth QR at an open booth.'
+                          : 'Walk-ins only today · Scan the Booth QR when open.'
+                        : closed ? 'Unavailable for booking' : `${free}/5 spots left`}
+                    </span>
                     <span className={selected ? 'font-bold text-[#1D4ED8]' : ''}>
                       {bookable ? (selected ? 'Selected ✓' : 'Select') : <LockKeyhole className="w-3.5 h-3.5" />}
                     </span>

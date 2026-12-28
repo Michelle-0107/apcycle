@@ -591,6 +591,28 @@ try {
       assert.equal((await get()).me.strikeCount, 1)
       await fail(book())
     })
+    await test('Both Wednesday sessions close at 23:59 MYT on Tuesday', async () => {
+      for (const hour of ['09', '15']) {
+        const before = Date.parse('2026-12-29T23:58:59.999+08:00')
+        setup(user, before)
+        const db = emptySeed(before)
+        const target = db.slots.find(s => Date.parse(s.start) === Date.parse(`2026-12-30T${hour}:00:00+08:00`))
+        const friday = db.slots[4]
+        for (const s of [target, friday]) Object.assign(s, { status: 'CLAIMED', collectorId: 'C01' })
+        save(db)
+        const reserve = (s) => u.book({ slotId: s.id, items: [device], ownershipConfirmed: true })
+        assert.equal((await reserve(target)).slotId, target.id)
+        save(db)
+        const closed = { status: 409, message: 'Booking window closed.' }
+        clock = before + 1
+        await assert.rejects(reserve(target), closed)
+        clock = Date.parse('2026-12-30T00:49:00+08:00')
+        await assert.rejects(reserve(target), closed)
+        const { id } = await reserve(friday)
+        await assert.rejects(u.reschedule({ id, slotId: target.id }), closed)
+        assert.equal(read().bookings.find(b => b.id === id).slotId, friday.id)
+      }
+    })
     async function priority(withThird = false) {
       const db = setup(user, mon - 2 * hour)
       if (withThird) {

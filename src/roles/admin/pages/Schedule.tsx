@@ -1,7 +1,7 @@
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, ChevronDown, Lock, Search, Unlock } from 'lucide-react'
+import { Calendar, ChevronDown, ClipboardCheck, Eye, FileText, Lock, Search, Settings2, Unlock, UserPlus } from 'lucide-react'
 import { api } from '@/services'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
@@ -11,6 +11,15 @@ import { AdminDrawer } from '../components/AdminDrawer'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { formatSlotWindow } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
+
+const inspectionStyle = 'border-0 bg-transparent text-slate-500 hover:text-blue-700'
+const actions = {
+  'Review Drop': [ClipboardCheck, 'border-0 bg-blue-600 text-white hover:bg-blue-700'],
+  Reassign: [UserPlus, 'border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'],
+  Manage: [Settings2, 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'],
+  View: [Eye, inspectionStyle],
+  'View Log': [FileText, inspectionStyle],
+} as const
 
 function weekLabel(week: string, current: number) {
   const start = Date.parse(week)
@@ -42,11 +51,18 @@ export function Schedule({
   go?: (page: string, payload?: AdminNavPayload) => void
 }) {
   const { data, run, pending } = useStaffWorkspace()
-  const weeks = useMemo(
-    () => Array.from(new Set(data.slots.map((s) => Date.parse(s.week)))).sort((a, b) => a - b).map(iso),
-    [data.slots],
-  )
+  const now = useAuthoritativeNow()
+  const current = monday(now)
+  const earliest = current - 7 * day
   const [selectedWeek, setSelectedWeek] = useState<string>()
+  const weeks = useMemo(() => {
+    const starts = new Set(data.slots.map(s => Date.parse(s.week)))
+    const linked = data.slots.find(s => s.id === initialSlotId)
+    const linkedWeek = linked && Date.parse(linked.week)
+    return Array.from(starts)
+      .filter(start => start >= earliest || (start === linkedWeek && iso(start) === selectedWeek))
+      .sort((a, b) => a - b).map(iso)
+  }, [data.slots, earliest, initialSlotId, selectedWeek])
   const [filter, setFilter] = useState<'all' | 'pending' | 'claimed' | 'unclaimed' | 'closed'>('all')
   const [search, setSearch] = useState('')
   const [selection, setDrawer] = useState<DrawerState>(null)
@@ -54,7 +70,6 @@ export function Schedule({
   const [replacementId, setReplacementId] = useState('')
   const [reason, setReason] = useState('')
   const [closing, setCloseConfirmSlot] = useState<Slot | null>(null)
-  const now = useAuthoritativeNow()
   const consumedSlotRef = useRef<string>('')
 
   const collectors = useMemo(
@@ -100,12 +115,10 @@ export function Schedule({
     const target = data.slots.find((s) => s.id === initialSlotId)
     if (!target) return
     consumedSlotRef.current = initialSlotId
-    const idx = weeks.indexOf(iso(Date.parse(target.week)))
-    if (idx >= 0) setSelectedWeek(weeks[idx])
+    setSelectedWeek(iso(Date.parse(target.week)))
     openSlotDrawer(target)
-  }, [initialSlotId, data.slots, weeks, openSlotDrawer])
+  }, [initialSlotId, data.slots, openSlotDrawer])
 
-  const current = monday(now)
   const activeWeek = selectedWeek && weeks.includes(selectedWeek)
     ? selectedWeek
     : weeks.find(w => Date.parse(w) >= current) ?? weeks.at(-1)
@@ -275,6 +288,11 @@ export function Schedule({
                 const hasSlotAction = locked
                   ? ['CLAIMED', 'CONFIRMED', 'TEMPORARILY_CLOSED'].includes(s.status)
                   : s.status === 'UNCLAIMED'
+                const label = s.status === 'PENDING_DROP' && !locked ? 'Review Drop'
+                  : !hasSlotAction ? null
+                  : s.status === 'TEMPORARILY_CLOSED' ? (canReassignSlotWindow(s) ? 'Reassign' : 'View Log')
+                  : s.status === 'UNCLAIMED' ? 'View' : 'Manage'
+                const [Icon, style] = label ? actions[label] : []
                 return (
                   <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
                     <td className="py-4 pl-6 pr-4">
@@ -310,26 +328,17 @@ export function Schedule({
                       <AdminBadge value={s.status} />
                     </td>
                     <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
-                      {s.status === 'PENDING_DROP' && !locked ? (
+                      {Icon ? (
                         <button
                           type="button"
                           onClick={() => openSlotDrawer(s)}
-                          className="min-w-[82px] h-[36px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold"
+                          className={`inline-flex h-[36px] items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold transition-colors ${style}`}
                         >
-                          Review Drop
+                          <Icon aria-hidden="true" className="size-4" />
+                          {label}
                         </button>
-                      ) : !hasSlotAction ? (
-                        <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => openSlotDrawer(s)}
-                          className="min-w-[82px] h-[36px] px-4 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A] text-[13px] font-semibold"
-                        >
-                          {s.status === 'TEMPORARILY_CLOSED'
-                            ? canReassignSlotWindow(s) ? 'Reassign' : 'View Log'
-                            : s.status === 'UNCLAIMED' ? 'View' : 'Manage'}
-                        </button>
+                        <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
                       )}
                     </td>
                   </tr>

@@ -477,7 +477,7 @@ try {
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
     const checks = [notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
-    checks.push(adminProfile)
+    checks.push(adminProfile, sameDayBooking, historicalSchedule)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
     for (const check of checks) {
@@ -558,6 +558,61 @@ async function openTab(ctx, config, seed, user, time) {
   await tab.goto(config.url)
   if (user) await tab.locator('aside nav').waitFor()
   return tab
+}
+
+async function sameDayBooking(ctx, _, config) {
+  const before = Date.parse('2026-12-29T23:58:59+08:00')
+  const db = config.seed(before)
+  const afternoon = db.slots.find(s => Date.parse(s.start) === Date.parse('2026-12-30T15:00:00+08:00'))
+  // Staff both sessions so the cutoff alone prevents booking.
+  Object.assign(afternoon, { status: 'CLAIMED', collectorId: 'C02' })
+  const tab = await openTab(ctx, config, db, 'TP068419', before)
+  const open = () => tab.locator('aside nav').getByRole('button', { name: /^Book Slot/ }).click()
+  await open()
+  const cards = tab.getByRole('button').filter({ hasText: 'Wed 30 Dec' })
+  const sessions = ['09:00–11:00', '15:00–17:00'].map(time => cards.filter({ hasText: time }))
+  for (const card of sessions) {
+    await card.getByText('Bookable', { exact: true }).waitFor()
+    assert.ok(await card.isEnabled())
+  }
+  await tab.clock.setFixedTime(new Date('2026-12-30T00:49:00+08:00'))
+  await tab.reload()
+  await open()
+  for (const card of sessions) {
+    await card.getByText('Booking closed', { exact: true }).waitFor()
+    assert.ok(await card.isDisabled())
+    assert.match(await card.innerText(), /Walk-ins only.*Booth QR/)
+  }
+  const temporary = tab.getByRole('button').filter({ hasText: 'Temporarily Closed' }).first()
+  await temporary.waitFor()
+  for (const card of [...sessions, temporary]) {
+    assert.equal(await card.locator('.bg-slate-300').count(), 1)
+    assert.equal(await card.locator('.bg-emerald-500').count(), 0)
+    assert.doesNotMatch(await card.innerText(), /spots left/)
+  }
+  await tab.getByRole('button').filter({ hasText: /Fri 1 Jan.*Bookable/ }).first().waitFor()
+}
+
+async function historicalSchedule(ctx, _, config) {
+  const now = Date.parse('2026-12-25T00:23:00+08:00')
+  const db = config.seed(now)
+  const old = db.slots.find(s => s.status === 'TEMPORARILY_CLOSED' &&
+    Date.parse(s.week) < Date.parse('2026-12-14T00:00:00+08:00'))
+  db.notifications.unshift({
+    id: 'N-OLD', userId: 'A01', title: 'Historical slot', message: 'Review closure',
+    read: false, at: new Date(now).toISOString(), category: 'SCHEDULE_COMPLIANCE',
+    kind: 'DROP_REQUESTED', targetUrl: '/admin/schedule/' + old.id,
+  })
+  const tab = await openTab(ctx, config, db, 'A01', now)
+  await tab.getByLabel('Notifications', { exact: true }).click()
+  await tab.getByRole('button').filter({ hasText: 'Historical slot' }).click()
+  const drawer = tab.getByRole('dialog')
+  await drawer.getByText('Slot Closure Log').waitFor()
+  const week = tab.getByLabel('Select week')
+  assert.equal(await week.inputValue(), old.week)
+  await action(drawer, 'Close')
+  await selectAdminWeek(tab, 'This Week')
+  assert.equal(await week.locator(`option[value="${old.week}"]`).count(), 0)
 }
 
 async function notificationReads(ctx, _, config) {
@@ -858,7 +913,13 @@ async function scheduleReseed(ctx, _, config) {
   await row('SLT-7836').getByText('Claimed', { exact: true }).waitFor()
   await tab.getByText('Roster Locked', { exact: true }).waitFor()
   const week = tab.getByLabel('Select week')
-  assert.equal(await week.locator('option').count(), new Set(slots.map(s => Date.parse(s.week))).size)
+  const earliest = Date.parse('2026-12-14T00:00:00+08:00')
+  const starts = [...new Set(slots.map(s => Date.parse(s.week)))]
+  assert.ok(starts.some(start => start < earliest), 'Dashboard must retain historical weeks')
+  const expected = starts.filter(start => start >= earliest).sort((a, b) => a - b)
+  const actual = await week.locator('option').evaluateAll(options => options.map(o => Date.parse(o.value)))
+  assert.deepEqual(actual, expected)
+  assert.ok(actual.every(start => start >= earliest))
   assert.match(await week.locator('option:checked').textContent(), /This Week · 21 Dec–27 Dec/)
   assert.equal(await tab.getByRole('button', { name: /^(Next|Previous) week$/ }).count(), 0)
   const toolbar = week.locator('xpath=ancestor::section[1]')
