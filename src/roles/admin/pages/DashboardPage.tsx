@@ -80,7 +80,7 @@ export function DashboardPage({
   const divertedKg = divertedUnits / 100
   const co2SavedKg = (divertedUnits * 139) / 10000
   const accName = (id: string | null) =>
-    data.accounts.find((a) => a.id === id)?.name ?? (id || 'Unassigned')
+    data.accounts.find((a) => a.id === id)?.name ?? 'Unassigned'
 
   // Strictly v3 live alerts from state (zero DOE / Handover Discrepancy / Weight Variance)
   const alerts: AlertRow[] = []
@@ -150,7 +150,7 @@ export function DashboardPage({
       id: `stake-${c.id}`,
       tab: 'Urgent',
       type: 'Collector Stake Locked',
-      record: `${c.name} (${c.id}) · ${c.depositStakePts} / 75 pts`,
+      record: `${c.name} (${c.accountCode}) · ${c.depositStakePts} / 75 pts`,
       owner: 'Deposit < 25 pts · Claiming blocked',
       severity: 'Urgent',
       sevCls: 'bg-[#FEE2E2] text-[#DC2626]',
@@ -167,7 +167,7 @@ export function DashboardPage({
       id: `sus-${u.id}`,
       tab: 'Review',
       type: 'Suspended User Account',
-      record: `${u.name} (${u.id}) · ${u.strikeCount ?? 0}/5 strikes`,
+      record: `${u.name} (${u.accountCode}) · ${u.strikeCount ?? 0}/5 strikes`,
       owner: 'Eco-Points frozen · Review status',
       severity: 'Review',
       sevCls: 'bg-[#FEF3C7] text-[#B45309]',

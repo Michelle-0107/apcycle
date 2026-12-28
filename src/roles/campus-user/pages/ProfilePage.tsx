@@ -1,3 +1,4 @@
+import { campusUserLabel } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useState } from 'react'
@@ -225,7 +226,7 @@ export function ProfilePage({
           </label>
           <label className="block">
             <span className="block text-[12px] font-semibold text-[#334155] mb-1">
-              Account Code
+              Account Code (for booth lookup)
             </span>
             <input
               disabled
@@ -235,11 +236,11 @@ export function ProfilePage({
           </label>
           <label className="block">
             <span className="block text-[12px] font-semibold text-[#334155] mb-1">
-              APU Student / Staff ID
+              Campus user type
             </span>
             <input
               disabled
-              value={me.campusId ?? me.id}
+              value={campusUserLabel(me.email)}
               className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-[13.5px] text-slate-600 tabular-nums"
             />
           </label>

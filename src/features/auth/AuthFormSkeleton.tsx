@@ -181,10 +181,11 @@ function AuthFormBody({
         </div>
         <SkeletonAuthHeading titleWidth="w-64" subtitleLines={1} mobileSubtitleLines={1} className="mt-[18px]" />
         <div className="grid grid-cols-2 gap-[15px] max-[767px]:flex max-[767px]:flex-col max-[900px]:gap-[14px]">
-          <SkeletonField labelWidth="w-16" withHint />
-          <SkeletonField labelWidth="w-20" />
           <div className="col-span-full">
-            <SkeletonField labelWidth="w-24" />
+            <SkeletonField labelWidth="w-20" />
+          </div>
+          <div className="col-span-full">
+            <SkeletonField labelWidth="w-24" withHint />
           </div>
           <div className="col-span-full">
             <SkeletonField labelWidth="w-20" />

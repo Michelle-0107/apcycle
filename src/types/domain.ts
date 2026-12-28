@@ -21,6 +21,7 @@ export type Account = CampusAccount | StaffAccount
 interface AccountDetails {
   id: string
   accountCode: string
+  /** @deprecated Compatibility only. Use accountCode for public identification. */
   campusId?: string
   name: string
   email: string
@@ -193,6 +194,7 @@ export type EntrySource =
   | 'DIRECT_WALK_IN'
   | 'MISSED_BOOKING_OPT_IN'
 export interface Ticket {
+  visitorAccountCode?: string
   ticketCode: string
   id: string
   slotId: string
@@ -218,6 +220,8 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  collectorAccountCode?: string
+  assignedTechAccountCode?: string
   slotId: string
   id: string
   collectorId: string

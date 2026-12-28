@@ -1,3 +1,4 @@
+import { publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -12,7 +13,7 @@ import {
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { myt, units } from '@/lib/format'
-import type { Audit, RecyclingBatch } from '@/types'
+import type { Account, Audit, RecyclingBatch } from '@/types'
 import { AdminBadge, AvatarCircle, EventPill, RoleLabel } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
 import { MATERIAL_META, mytDateParts } from '../components/adminMetrics'
@@ -109,7 +110,7 @@ export function Operations({
 
   const accById = (id: string | null) => data.accounts.find((a) => a.id === id)
   const accName = (id: string | null) =>
-    id === 'SYSTEM' ? 'System' : accById(id)?.name ?? id ?? '—'
+    id === 'SYSTEM' ? 'System' : accById(id)?.name ?? '—'
 
   const filteredItems = openTechItems.filter((i) => {
     if (holderFilter !== 'ALL' && i.ownerTechId !== holderFilter) return false
@@ -193,6 +194,7 @@ export function Operations({
   const uniqueEvents = Array.from(new Set(data.auditLogs.map((l) => l.action))).sort()
 
   const filteredAudit = data.auditLogs
+    .map(l => ({ ...l, ref: publicReference(l.ref, data.accounts), detail: publicReference(l.detail, data.accounts) }))
     .filter((l) => {
       if (auditEvent !== 'ALL' && l.action !== auditEvent) return false
       if (auditAccount !== 'ALL' && l.actor !== auditAccount && l.beneficiary !== auditAccount) {
@@ -678,7 +680,7 @@ export function Operations({
                 <option value="ALL">Account: All</option>
                 {data.accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name} ({a.id})
+                    {a.name} ({a.accountCode})
                   </option>
                 ))}
               </select>
@@ -902,7 +904,7 @@ export function Operations({
               ) : (
                 reassignCandidates.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name} ({t.id})
+                    {t.name} ({t.accountCode})
                   </option>
                 ))
               )}
@@ -1216,7 +1218,7 @@ function GroupRows({
 }: {
   label: string
   rows: Audit[]
-  accById: (id: string | null) => { role: string } | undefined
+  accById: (id: string | null) => Account | undefined
   accName: (id: string | null) => string
   onSelect: (r: Audit) => void
 }) {
@@ -1246,7 +1248,7 @@ function GroupRows({
                 <div>
                   <div className="font-semibold text-[#0F172A]">{accName(r.actor)}</div>
                   <div className="text-[11.5px] text-[#64748B]">
-                    {r.actor === 'SYSTEM' ? 'Automated' : RoleLabel(role as 'ADMIN')}
+                    {r.actor === 'SYSTEM' ? 'Automated' : actorObj ? RoleLabel(actorObj.role, actorObj.email) : 'Account'}
                   </div>
                 </div>
               </div>

@@ -13,7 +13,7 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 | `auth.recover` | POST | `/api/v3/auth/recover` | Public | `{ email: string; }` | `Challenge` | 403, 409, 422 |
 | `auth.resetPassword` | POST | `/api/v3/auth/resetPassword` | Public | `{ email: string; token: string; password: string; }` | `void` | 403, 409, 422 |
 | `auth.login` | POST | `/api/v3/auth/login` | Public | `{ identity: string; password: string; remember?: boolean; }` | `Account` | 403 ACCOUNT_BANNED or invalid credentials |
-| `auth.register` | POST | `/api/v3/auth/register` | Public | `{ id: string; name: string; email: string; password: string; }` | `Challenge` | 403, 409, 422 |
+| `auth.register` | POST | `/api/v3/auth/register` | Public | `{ id?: string; name: string; email: string; password: string; }` | `Challenge` | 403, 409, 422 |
 | `auth.activate` | POST | `/api/v3/auth/activate` | Public | `{ email: string; token: string; password: string; }` | `Account` | 403, 409, 422 |
 | `auth.logout` | POST | `/api/v3/auth/logout` | Public | — | `void` | 403 |
 | `auth.session` | GET | `/api/v3/auth/session` | Public | — | `Account \| null` | 403 |
@@ -78,6 +78,12 @@ Error JSON contains message and optionally code, lockedUntil (ISO) and remaining
 shared.read accepts an optional JSON body. No body or {} marks all notifications for the active session recipient as read. With { id }, update only that recipient’s matching notification. Already-read, unknown and other recipients’ IDs succeed without changes. Reject malformed bodies, unexpected fields and blank or non-string IDs with 422. Never fall back to marking all on invalid input.
 
 admin.updateProfile accepts only id, name and expectedName. Active admins may change their own name or any ACTIVE or SUSPENDED account name. Reject unexpected fields, control characters and names outside 1–100 Unicode code points after trimming (422). Reject ineligible targets (409). If the name already matches, succeed without logging. Otherwise compare expectedName exactly with the stored name (409 on conflict), update only name and record ADMIN_PROFILE_UPDATED with the session actor, target ID and old and new names atomically.
+
+Only CAMPUS_USER self-registration requires an official APU email. Trim and lowercase emails, validate syntax and match the exact domain. Display Student for @mail.apu.edu.my and Staff for @apu.edu.my. Both retain CAMPUS_USER permissions. All three invited roles (ADMIN, COLLECTOR, TECHNICIAN) accept any valid personal or work email. Check format and uniqueness across accounts and pending registrations before counting any Admin passkey attempt. Require the passkey only for ADMIN invitations. Bind 24-hour activation to the stored invitation email, token and role.
+
+auth.register accepts name, email and password. Ignore legacy id input. Generate an internal UUID and allocate a unique ACC-YYYY-XXXXXX accountCode at verification or staff invitation using the MYT year and a six-digit sequence. Keep internal IDs for joins and mutations only. Omit deprecated campusId. Sign-in requires registered email and password only, including personal email for activated staff. For auth.login, normalize identity with trim().toLowerCase(), validate email syntax before lookup and match only account.email. Reject invalid identifiers with 403. ACC-YYYY-XXXXXX remains the canonical display code and a collector.direct lookup identifier, never a sign-in credential. Never use internal IDs or institutional IDs for public display, login or lookup.
+
+collector.direct accepts an active verified Campus User’s accountCode or official email when the queue is empty. Only the empty string selects a guest. Resolve to the internal donor key. Supply visitorAccountCode to authorized collectors for registered tickets and collectorAccountCode and assignedTechAccountCode for authorized handovers. Keep these optional fields out of guest data and keep operational identities out of campus data. Do not widen account-directory access.
 
 Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.
 
@@ -211,6 +217,7 @@ export type Account = CampusAccount | StaffAccount
 interface AccountDetails {
   id: string
   accountCode: string
+  /** @deprecated Compatibility only. Use accountCode for public identification. */
   campusId?: string
   name: string
   email: string
@@ -383,6 +390,7 @@ export type EntrySource =
   | 'DIRECT_WALK_IN'
   | 'MISSED_BOOKING_OPT_IN'
 export interface Ticket {
+  visitorAccountCode?: string
   ticketCode: string
   id: string
   slotId: string
@@ -408,6 +416,8 @@ export interface Ticket {
   cooldownUntil?: ISO
 }
 export interface Handover {
+  collectorAccountCode?: string
+  assignedTechAccountCode?: string
   slotId: string
   id: string
   collectorId: string

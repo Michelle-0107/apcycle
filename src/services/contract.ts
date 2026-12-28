@@ -65,9 +65,10 @@ export interface ApcycleApi {
     verifyEmail(input: { email: string; token: string }): Promise<Account>
     recover(input: { email: string }): Promise<Challenge>
     resetPassword(input: { email: string; token: string; password: string }): Promise<void>
+    /** Email and password only. Normalize identity with trim().toLowerCase() before email lookup. */
     login(input: { identity: string; password: string; remember?: boolean }): Promise<Account>
     register(input: {
-      id: string
+      id?: string
       name: string
       email: string
       password: string

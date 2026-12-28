@@ -12,10 +12,10 @@ import { CenteredModal } from '@/shared/components/CenteredModal'
 
 type FooterTopic = 'Privacy' | 'Help'
 const FOOTER_INFO: Record<FooterTopic, string> = {
-  Privacy: mockMode
+  Privacy: import.meta.env.VITE_DATA_MODE !== 'api' && mockMode
     ? 'Demo mode uses local browser storage and sample accounts. Verification tokens and data stay inside this browser.'
-    : 'APCycle collects only your APU ID, name, and email to manage drop-off bookings, item tracking, and Eco-Points.',
-  Help: 'Sign in with your APU email or ID. Need help with an unverified or locked account? Speak with the collector on duty at Atrium Booth A (Level 3 Atrium).',
+    : 'APCycle collects only your account code, name, and email to manage drop-off bookings, item tracking, and Eco-Points.',
+  Help: 'Sign in with your registered email address and password. Need help with an unverified or locked account? Speak with the collector on duty at Atrium Booth A (Level 3 Atrium).',
 }
 
 // Default to the approved Retro Blue theme; ?loginTheme=v2 or v3 previews the alternatives.
@@ -115,13 +115,15 @@ export function AuthLayout({ children, view, onHome }: { children: ReactNode; vi
             <li className="journey-end"><span className={`journey-node ${END_NODE_CLASSES[theme]} !border-[var(--auth-line)]`}><Recycle size={18} /></span><span><strong>Second life</strong><small>Reused, repaired or responsibly recycled</small></span></li>
           </ol>
         </div>
-        <div className="auth-impact gap-6 flex-wrap max-[900px]:grid max-[900px]:grid-cols-3 max-[900px]:gap-[6px] max-[900px]:mt-0 [&_strong]:text-[var(--auth-title)] [&_strong]:text-[26px] max-[900px]:[&_strong]:text-[20px] max-[350px]:[&_strong]:text-[17px] [&_small]:text-[var(--auth-copy)] [&_small]:text-[14px] max-[900px]:[&_small]:text-[11px]">
-          <span><strong>2,480+</strong><small>Items recovered</small></span>
-          <i className="hidden" />
-          <span><strong>8.2 tonnes</strong><small>E-waste diverted</small></span>
-          <i className="hidden" />
-          <span><strong>94%</strong><small>Recovery rate</small></span>
-        </div>
+        {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && (
+          <div className="auth-impact gap-6 flex-wrap max-[900px]:grid max-[900px]:grid-cols-3 max-[900px]:gap-[6px] max-[900px]:mt-0 [&_strong]:text-[var(--auth-title)] [&_strong]:text-[26px] max-[900px]:[&_strong]:text-[20px] max-[350px]:[&_strong]:text-[17px] [&_small]:text-[var(--auth-copy)] [&_small]:text-[14px] max-[900px]:[&_small]:text-[11px]">
+            <span><strong>2,480+</strong><small>Items recovered</small></span>
+            <i className="hidden" />
+            <span><strong>8.2 tonnes</strong><small>E-waste diverted</small></span>
+            <i className="hidden" />
+            <span><strong>94%</strong><small>Recovery rate</small></span>
+          </div>
+        )}
       </aside>
       <section className={`auth-content min-h-screen ${theme === 'v2' ? 'bg-[#F8F9FA]' : 'bg-[#fff]'} py-10 px-[clamp(24px,5vw,100px)] pb-6 max-[900px]:min-h-0 max-[900px]:py-6 max-[900px]:px-6 max-[900px]:pb-5 max-[900px]:items-center max-[350px]:px-4 ${view !== 'login' ? 'max-[900px]:min-h-[100dvh]' : ''} max-[767px]:min-h-[100dvh] max-[767px]:justify-start max-[767px]:pt-4 max-[767px]:px-6 max-[767px]:pb-6 [&_h2]:text-[var(--auth-form-text)] [&_.auth-heading_h2]:text-[32px] max-[900px]:[&_.auth-heading_h2]:text-[28px] max-[900px]:[&_.auth-heading]:mb-[18px] [&_.auth-heading_p]:text-[var(--auth-form-muted)] max-[900px]:[&_.auth-form]:gap-[14px] [&_.auth-switch]:text-[var(--auth-form-muted)] max-[900px]:[&_.auth-switch]:mt-5 [&_.role-grid]:max-[900px]:grid-cols-2 [&_.role-grid]:max-[900px]:gap-2`}>
         <div className={`auth-mobile-logo hidden ${view !== 'login' ? 'max-[900px]:flex max-[900px]:mb-[30px]' : ''} max-[767px]:flex max-[767px]:items-center max-[767px]:justify-between max-[767px]:w-full max-[767px]:max-w-[498px] max-[767px]:m-0 max-[767px]:mb-9 max-[767px]:gap-[10px] max-[767px]:[&_.logo]:text-[20px] max-[767px]:[&_.link-button]:text-[13px]`}><Logo /><button type="button" className="link-button" onClick={onHome}>Back to home</button></div>

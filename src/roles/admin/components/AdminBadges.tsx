@@ -1,3 +1,4 @@
+import { campusUserLabel } from '@/lib/accountIdentity'
 import { AlertTriangle, CheckCircle2, Clock, Lock } from 'lucide-react'
 import type { Account } from '@/types'
 
@@ -82,11 +83,11 @@ export function AdminBadge({
   )
 }
 
-export function RoleLabel(role: Account['role']) {
+export function RoleLabel(role: Account['role'], email: string) {
   if (role === 'TECHNICIAN') return 'Unified Technician'
   if (role === 'COLLECTOR') return 'Collector'
   if (role === 'ADMIN') return 'Admin'
-  return 'Campus User'
+  return campusUserLabel(email)
 }
 
 export function StandingBadge({

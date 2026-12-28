@@ -1,3 +1,4 @@
+import { campusEmail } from '@/lib/accountIdentity'
 import { api, mockMode } from '@/services'
 import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
@@ -62,6 +63,10 @@ export function Register({
     setConfirmError('')
     if (!terms) return
     const f = new FormData(e.currentTarget as HTMLFormElement)
+    if (!campusEmail(String(f.get('email')))) {
+      fail('Use an @mail.apu.edu.my or @apu.edu.my email address.')
+      return
+    }
     if (f.get('password') !== f.get('confirm')) {
       setConfirmError('Passwords do not match.')
       return
@@ -70,7 +75,6 @@ export function Register({
     try {
       set(
         await api.auth.register({
-          id: String(f.get('id')),
           name: String(f.get('name')),
           email: String(f.get('email')),
           password: String(f.get('password')),
@@ -92,19 +96,15 @@ export function Register({
         <p>Join APU’s e-waste recycling community.</p>
       </div>
       <form onSubmit={submit} className="auth-form form-grid">
-        <Field
-          label="APU ID"
-          placeholder="e.g. TP089491"
-          name="id"
-          required
-          hint="Your student or staff identification number"
-        />
-        <Field label="Full name" required name="name" placeholder="As shown on your APU ID" />
+        <div className="col-span-full">
+          <Field label="Full name" required name="name" placeholder="Enter your full name" />
+        </div>
         <div className="col-span-full">
           <Field
             label="APU email"
             type="email"
             placeholder="Enter APU email"
+            hint="Students use @mail.apu.edu.my. Campus staff use @apu.edu.my."
             name="email"
             required
             error={error}
@@ -221,9 +221,9 @@ export function Register({
           <p className="m-0 text-[13.5px] leading-relaxed text-[#334155]">
             {policyTopic === 'terms'
               ? 'Items handed in and accepted at Atrium Booth A are non-returnable. Priority booking cancellations after cutoff or repeated queue skips may issue automated account strikes under the rolling 6-month policy.'
-              : mockMode
+              : import.meta.env.VITE_DATA_MODE !== 'api' && mockMode
                 ? 'Demo mode stores account records and verification challenges locally in this browser. No external email or personal data is transmitted.'
-                : 'APCycle stores only your APU ID, name, email, drop-off history, and voucher records needed to operate the campus e-waste program.'}
+                : 'APCycle stores only your account code, name, email, drop-off history, and voucher records needed to operate the campus e-waste program.'}
           </p>
         </CenteredModal>
       )}

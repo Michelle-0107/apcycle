@@ -16,7 +16,7 @@ export function BoothGuide() {
     `Normal vs. Fireproof Box: Place swollen or leaking batteries in the Fireproof Box (${s.hazardHours}h Tech SLA) and all other electronics in the Normal Box (${s.normalHours}h Tech SLA).`,
     "Final hazard flag: You may correct an item's hazard flag before shift handover with an audit reason. Once handed over, the flag is final for Technicians.",
     'Auto-assignment: After completing the 2-hour shift (auto-closes at slot end), place both boxes in the Technician Room cabinets and submit the shift in Collected Items. The least-loaded active Technician receives it automatically.',
-    'Tie-breaking rule: Fewest awaiting + owned open items first, then longest since last confirmation (never confirmed first), then lowest staff ID.',
+    'Tie-breaking rule: Fewest awaiting + owned open items first, then longest since last confirmation (never confirmed first), then lowest internal staff key.',
     'Cancel handover window: You can only cancel a submitted handover before the assigned Technician completes checklist receipt.',
   ],
   [

@@ -223,7 +223,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {mockMode && (
+        {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && (
           <section className="min-h-[124px] bg-[#343D4D] rounded-[12px] text-center py-6 px-4 text-[#fff] max-[768px]:min-h-[100px] max-[768px]:py-5 max-[768px]:px-2" aria-label="Sample demonstration impact">
             <div className="grid grid-cols-3 items-center gap-[6px] max-[768px]:gap-[3px]">
               {stats.map(([value, label]) => (

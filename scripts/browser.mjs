@@ -14,6 +14,7 @@ const server = await createServer({
   },
   server: { host: '127.0.0.1', port: 5189, hmr: false },
 })
+const privateIdentity = /\b(?:[ACT]0\d|(?:TP|SF)\d{6})\b|APU (?:Student \/ Staff )?ID/i
 const action = (tab, name) => tab.getByRole('button', { name, exact: true }).first().click()
 const menu = (tab, name) => tab.locator('aside').getByTitle(name, { exact: true }).click()
 async function selectAdminWeek(tab, label) {
@@ -447,15 +448,16 @@ try {
     const sendInvite = inviteDialog.getByRole('button', { name: 'Send Invite' })
     const passkeyField = page.getByPlaceholder('Enter admin passkey')
     for (const role of ['COLLECTOR', 'TECHNICIAN', 'ADMIN']) {
-      const email = 'invite.' + role.toLowerCase() + '@apu.edu.my'
+      const email = 'invite.' + role.toLowerCase() + '@gmail.com'
       await click('Invite Staff')
       await inviteDialog.getByRole('combobox').selectOption(role)
-      const emailField = inviteDialog.getByPlaceholder('amir.hakim@apu.edu.my')
+      const emailField = inviteDialog.getByPlaceholder('amir.hakim@gmail.com')
+      if (role === 'TECHNICIAN') await page.setViewportSize({ width: 390, height: 844 })
       await emailField.fill(email)
       assert.ok(await sendInvite.isDisabled())
       await inviteDialog.getByPlaceholder('e.g. Amir Hakim').fill('Invite Test')
       if (role === 'ADMIN') {
-        for (const invalid of ['bad@example.org', 'Invite.Collector@apu.edu.my']) {
+        for (const invalid of ['bad@@example.org', 'Invite.Collector@gmail.com']) {
           await emailField.fill(invalid)
           assert.ok(await sendInvite.isDisabled())
           assert.equal(await passkeyField.count(), 0)
@@ -472,11 +474,25 @@ try {
       }
       await sendInvite.click()
       await page.getByText('Mock Staff Invite Created · ' + email).waitFor()
+      const link = (await page.getByRole('status').filter({ hasText: email }).innerText()).match(/Link: (https?:\/\/\S+)/)[1]
+      const staff = await context.newPage()
+      await staff.clock.setFixedTime(new Date(await page.evaluate(() => Date.now())))
+      await staff.goto(link)
+      await staff.getByLabel('New password').fill('activated123')
+      await action(staff, 'Activate account')
+      await staff.locator('aside nav').waitFor()
+      const invited = await staff.evaluate(({ key, email }) =>
+        JSON.parse(localStorage.getItem(key)).accounts.find(a => a.email === email), { key: REAL_DB_KEY, email })
+      assert.equal(invited.role, role)
+      assert.equal(invited.status, 'ACTIVE')
+      assert.match(invited.accountCode, /^ACC-\d{4}-\d{6}$/)
+      await staff.close()
+      if (role === 'TECHNICIAN') await page.setViewportSize(desktop)
       assert.equal(await passkeyField.count(), 0)
     }
     const fixtures = { visitDb, pendingDb, finalDb, serving, booking, slot, batch, start, item }
     // Keep independent scenarios running when another assertion fails.
-    const checks = [notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
+    const checks = [campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile, sameDayBooking, historicalSchedule)
     checks.push(technicianActivation, technicianActivationStorage)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
@@ -497,6 +513,7 @@ try {
         })
         console.log('PASS', check.name)
       } catch (e) {
+        console.error(check.name, e.message)
         errors.push(check.name + ': ' + String(e.stack ?? e).slice(0, 850))
         for (const tab of isolated.pages())
           console.error(
@@ -542,6 +559,106 @@ try {
   await server.close()
 }
 
+async function campusRegistration(ctx, { start }, config) {
+  const accounts = []
+  for (const [email, label] of [['test.student@mail.apu.edu.my', 'Student'], ['test.staff@apu.edu.my', 'Staff']]) {
+    const tab = await ctx.newPage()
+    await tab.clock.setFixedTime(new Date(start))
+    if (label === 'Staff') await tab.setViewportSize({ width: 390, height: 844 })
+    await tab.goto(config.url + '?view=register')
+    await tab.locator('[name=name]').fill('Test ' + label)
+    assert.equal(await tab.locator('input[name=id], input[placeholder*="TP"]').count(), 0)
+    assert.doesNotMatch(await tab.locator('body').innerText(), privateIdentity)
+    await tab.locator('[name=email]').fill('test@gmail.com')
+    for (const field of ['password', 'confirm']) await tab.locator('[name=' + field + ']').fill('TestPassword123!')
+    await tab.getByRole('checkbox').check()
+    await action(tab, 'Create account')
+    await tab.getByText('Use an @mail.apu.edu.my or @apu.edu.my email address.').waitFor()
+    await tab.locator('[name=email]').fill(email)
+    await action(tab, 'Create account')
+    await action(tab, 'Use code')
+    await action(tab, 'Verify Email')
+    const code = await tab.getByText(/^ACC-\d{4}-\d{6}$/).first().innerText()
+    accounts.push({ code, label })
+    await action(tab, 'Continue to APCycle')
+    await tab.getByRole('button', { name: 'Account menu' }).getByText(label, { exact: true }).waitFor({ state: 'attached' })
+    await action(tab, 'Account menu')
+    await tab.getByText(code + ' · ' + label, { exact: true }).waitFor()
+    await tab.getByRole('menuitem', { name: 'Profile & Account Code' }).click()
+    await tab.getByText('Personal Information').waitFor()
+    assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.equal(await tab.locator('input[disabled]').evaluateAll((els, code) => els.filter(e => e.value === code).length, code), 1)
+    assert.doesNotMatch(await tab.locator('body').innerText(), privateIdentity)
+    assert.doesNotMatch((await tab.locator('input').evaluateAll(els => els.map(e => e.value))).join(' '), privateIdentity)
+    const login = await ctx.newPage()
+    await login.clock.setFixedTime(new Date(start))
+    await login.goto(config.url + '?view=login')
+    if (label === 'Staff') await login.setViewportSize({ width: 390, height: 844 })
+    const field = login.locator('[name=identity]')
+    await login.locator('form').getByText('Email', { exact: true }).waitFor()
+    assert.equal(await field.getAttribute('type'), 'email')
+    assert.equal(await field.getAttribute('autocomplete'), 'email')
+    assert.equal(await field.getAttribute('placeholder'), 'Enter your email address')
+    assert.doesNotMatch(await login.locator('form').innerText(), /account code/i)
+    await action(login, 'Help')
+    await login.getByText('Sign in with your registered email address and password.', { exact: false }).waitFor()
+    await action(login, 'Got it')
+    await login.getByRole('checkbox', { name: 'Remember me' }).uncheck()
+    await login.locator('[name=password]').fill('TestPassword123!')
+    const id = await tab.evaluate(({ key, email }) =>
+      JSON.parse(localStorage.getItem(key)).accounts.find(a => a.email === email).id, { key: config.key, email })
+    const invalid = login.getByText('Please enter a valid email address.', { exact: true })
+    for (const value of [code, code.toLowerCase(), 'TP068419', 'SF123456', 'A01', 'C01', 'T01', id, 'bad@', 'a..b@example.com', '']) {
+      await field.fill(value)
+      await invalid.waitFor({ state: 'hidden' })
+      await action(login.locator('form'), 'Sign in')
+      await invalid.waitFor()
+      assert.equal(await login.locator('aside nav').count(), 0)
+    }
+    await field.fill(email.toUpperCase())
+    await action(login.locator('form'), 'Sign in')
+    await login.locator('aside nav').waitFor({ state: 'attached' })
+    if (label === 'Staff') await login.setViewportSize({ width: 1366, height: 850 })
+    await login.locator('aside nav').waitFor()
+    await action(login, 'Account menu')
+    await login.getByText(code + ' · ' + label, { exact: true }).waitFor()
+    await login.close()
+    await tab.close()
+  }
+  const admin = await openTab(ctx, config, config.seed(start), 'A01', start)
+  await menu(admin, 'Accounts & Moderation')
+  for (const { code, label } of accounts) {
+    const row = admin.getByRole('row').filter({ hasText: code })
+    await row.getByText(label, { exact: true }).waitFor()
+    assert.doesNotMatch(await admin.locator('main').innerText(), privateIdentity)
+    await row.click()
+    await admin.getByText(code, { exact: true }).first().waitFor()
+    assert.doesNotMatch(await admin.locator('main').innerText(), privateIdentity)
+    await action(admin, 'Back to Accounts & Moderation')
+  }
+}
+
+async function directLookup(ctx, { visitDb, start }, config) {
+  visitDb.tickets = []
+  visitDb.bookings = []
+  const donor = visitDb.accounts.find(a => a.role === 'CAMPUS_USER')
+  for (const identity of [donor.accountCode, donor.email]) {
+    const tab = await openTab(ctx, config, visitDb, 'C01', start)
+    await menu(tab, 'Live Booth & Queue')
+    if (identity === donor.email) await tab.setViewportSize({ width: 390, height: 844 })
+    await action(tab, 'Start Direct Walk-In')
+    const lookup = tab.getByPlaceholder('ACC-2026-000001 or APU email')
+    await lookup.fill('TP068419')
+    assert.ok(await tab.getByRole('button', { name: 'Start Collection' }).isDisabled())
+    await lookup.fill(identity)
+    await action(tab, 'Start Collection')
+    await tab.locator('main').getByText(donor.accountCode, { exact: false }).first().waitFor()
+    assert.doesNotMatch(await tab.locator('main').innerText(), privateIdentity)
+    await tab.evaluate(key => localStorage.removeItem(key), config.key)
+    await tab.close()
+  }
+}
+
 async function technicianActivationStorage(ctx, fixtures, config) {
   await ctx.addInitScript(() => { window.BroadcastChannel = undefined })
   await technicianActivation(ctx, fixtures, config, true)
@@ -550,6 +667,8 @@ async function technicianActivationStorage(ctx, fixtures, config) {
 async function technicianActivation(ctx, _, config, storageOnly = false) {
   const now = Date.parse('2026-12-26T12:00:00+08:00')
   const db = config.seed(now)
+  const technician = db.accounts.find(a => a.id === 'T02')
+  if (!storageOnly) technician.email = 'nurul.aina+staff@gmail.com'
   // Prevent watchQueue's deadline poll from masking a missed cross-tab invalidation.
   await ctx.addInitScript(() => {
     const interval = window.setInterval.bind(window)
@@ -566,8 +685,8 @@ async function technicianActivation(ctx, _, config, storageOnly = false) {
   await tab('Invited 1').waitFor()
   await tab('Active ' + activeCount).waitFor()
   await action(admin, 'Account menu')
-  await admin.getByRole('menuitem', { name: /T01/ }).waitFor()
-  const entry = admin.getByRole('menuitem', { name: /Nurul Aina.*T02/ })
+  await admin.getByRole('menuitem', { name: /Lim Wei Jie.*ACC-2026-000004/ }).waitFor()
+  const entry = admin.getByRole('menuitem', { name: /Nurul Aina.*ACC-2026-000005/ })
   assert.equal(await entry.count(), 0)
   await admin.keyboard.press('Escape')
 
@@ -618,6 +737,16 @@ async function technicianActivation(ctx, _, config, storageOnly = false) {
   await tech.reload()
   await workbench.waitFor()
   assert.equal(await identity(tech), 'Nurul Aina')
+
+  const login = await ctx.newPage()
+  await login.clock.setFixedTime(new Date(now))
+  await login.goto(config.url + '?view=login')
+  await login.locator('[name=identity]').fill(technician.email)
+  await login.locator('[name=password]').fill('activated123')
+  await action(login.locator('form'), 'Sign in')
+  await login.locator('aside').getByTitle('Unified Workbench', { exact: true }).waitFor()
+  assert.equal(await identity(login), 'Nurul Aina')
+  await login.close()
 }
 
 // Each isolated context starts from a real visit captured above. Session storage
@@ -831,7 +960,7 @@ async function liveAlerts(ctx, _, config) {
   await admin.close()
   await submit()
   await action(collector, 'Account menu')
-  await collector.getByRole('menuitem', { name: /A01/ }).click()
+  await collector.getByRole('menuitem', { name: new RegExp(db.accounts.find(a => a.id === 'A01').accountCode) }).click()
   await pending(collector)
   await resolve(collector, target.id, 'Approve & Release')
   assert.deepEqual(await counts(collector), base)
@@ -1497,7 +1626,8 @@ async function reportExport(ctx, { finalDb, start }, config) {
   assert.equal(entries.length, finalDb.auditLogs.length)
   for (const [i, log] of finalDb.auditLogs.entries()) {
     assert.ok(entries[i].startsWith('"' + String(log.id ?? '') + '",'), 'Audit CSV missing Log ID at row ' + (i + 2))
-    const suffix = [log.action, log.ref, log.detail]
+    const display = value => value.split(' · ').map(part => finalDb.accounts.find(a => a.id === part)?.accountCode ?? part).join(' · ')
+    const suffix = [log.action, display(log.ref), display(log.detail)]
       .map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"')
       .join(',')
     assert.ok(entries[i].endsWith(',' + suffix), 'Audit CSV mismatch at row ' + (i + 2))

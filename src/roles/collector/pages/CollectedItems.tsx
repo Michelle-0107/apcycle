@@ -32,7 +32,7 @@ export function CollectedItems() {
   const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[]; expectedRevision: number } | null>(null)
   const [cancelHandoverId, setCancelHandoverId] = useState<string | null>(null)
 
-  const donorOf = (i: Item) => i.donorName ?? i.donorUserId ?? 'Anonymous Guest'
+  const donorOf = (i: Item) => i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')
   const slotOf = (i: Item) => data.tickets.find((t) => t.id === i.ticketId)?.slotId ?? 'UNASSIGNED'
 
   const q = search.trim().toLowerCase()
@@ -89,7 +89,7 @@ export function CollectedItems() {
             <span>
               Handover <strong className="tabular-nums">{h.id}</strong> ({h.items.length} item
               {h.items.length === 1 ? '' : 's'}) is awaiting confirmation by{' '}
-              <strong>{h.assignedTechId}</strong>. You may cancel before receipt.
+              <strong>{h.assignedTechAccountCode ?? 'assigned technician'}</strong>. You may cancel before receipt.
             </span>
           </div>
           <button
@@ -450,7 +450,7 @@ function HandoverModal({
                         <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
                         <div className="text-[#64748B] tabular-nums">
                           {it.id} · {it.category} · {it.sizeTier} ·{' '}
-                          {it.donorName ?? it.donorUserId ?? 'Anonymous Guest'}
+                          {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')}
                         </div>
                       </div>
                     </div>
@@ -595,7 +595,7 @@ function ItemDetailModal({
             <div>
               <dt className="text-[11.5px] text-slate-500">Donor</dt>
               <dd className="font-bold text-[#0F172A]">
-                {item.donorName ?? item.donorUserId ?? 'Anonymous Guest'}
+                {item.donorName ?? (item.donorUserId ? 'Campus User' : 'Anonymous Guest')}
               </dd>
             </div>
           </dl>

@@ -435,7 +435,7 @@ export function ItemDetailPage({
       'Donor',
       item.donorUserId === null
         ? 'Anonymous Guest (0 pts)'
-        : (item.donorName ?? item.donorUserId),
+        : (item.donorName ?? 'Campus User'),
     ],
   ]
 
@@ -549,7 +549,7 @@ export function ItemDetailPage({
               <strong className="flex gap-2 items-center mb-1">
                 <Clock className="w-4 h-4" /> SLA Overdue
               </strong>
-              Completing this item now awards <strong>0 Tech Ops Points</strong>. Student
+              Completing this item now awards <strong>0 Tech Ops Points</strong>. Campus User
               Eco-Points remain unaffected.
             </div>
           )}

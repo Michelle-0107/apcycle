@@ -578,7 +578,7 @@ export function AppShell({
                     : 'text-[20px] sm:text-[22px] font-extrabold leading-[30px]'
                 }`}
               >
-                {title === 'Profile' ? 'Profile & Campus ID' : title}
+                {title === 'Profile' ? 'Profile & Account Code' : title}
               </h1>
 
               {title === 'Dashboard' && campus ? (

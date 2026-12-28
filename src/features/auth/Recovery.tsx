@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import type { Challenge } from '@/services/contract'
 import { Bell, ChevronLeft, ShieldCheck } from 'lucide-react'
 import type { AuthView } from '@/types'
@@ -40,7 +40,7 @@ export function Recovery({
   async function send(rawEmail: string) {
     const targetEmail = rawEmail.trim()
     if (!targetEmail) {
-      fail('Enter your APU email address first.')
+      fail('Enter your account email address first.')
       onNavigate('forgot')
       return
     }
@@ -79,9 +79,9 @@ export function Recovery({
             'Your password has been reset successfully. You can now sign in with your new password.'
           ) : (
             <>
-              If {resolvedEmail ? <strong>{resolvedEmail}</strong> : 'your APU email'} is
+              If {resolvedEmail ? <strong>{resolvedEmail}</strong> : 'your account email'} is
               registered, a reset code will arrive shortly. It expires in 15 minutes.{' '}
-              {challenge?.demoToken && <strong>Mock code · {challenge.demoToken}</strong>}
+              {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && challenge?.demoToken && <strong>Mock code · {challenge.demoToken}</strong>}
             </>
           )}
         </p>
@@ -117,7 +117,7 @@ export function Recovery({
         <p>
           {isReset
             ? 'Choose a strong password you haven’t used before.'
-            : 'No worries. Enter your APU email and we’ll send you reset instructions.'}
+            : 'No worries. Enter your account email and we’ll send you reset instructions.'}
         </p>
       </div>
       <form
@@ -130,7 +130,7 @@ export function Recovery({
           const targetToken = String(f.get('token') ?? token).trim()
           const password = String(f.get('password') ?? '')
           const confirm = String(f.get('confirm') ?? '')
-          if (!targetEmail) return fail('Enter your APU email address.')
+          if (!targetEmail) return fail('Enter your account email address.')
           if (!targetToken) return fail('Enter your reset code.')
           if (password !== confirm) return fail('Passwords do not match.')
           busy(true)
@@ -152,9 +152,9 @@ export function Recovery({
         {isReset ? (
           <>
             <Field
-              label="APU email"
+              label="Account email"
               type="email"
-              placeholder="Enter APU email"
+              placeholder="Enter account email"
               name="email"
               value={challenge?.email ?? email}
               readOnly={Boolean(challenge?.email)}
@@ -186,9 +186,9 @@ export function Recovery({
           </>
         ) : (
           <Field
-            label="APU email"
+            label="Account email"
             type="email"
-            placeholder="Enter APU email"
+            placeholder="Enter account email"
             name="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

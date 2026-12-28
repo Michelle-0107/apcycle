@@ -1,3 +1,4 @@
+import { publicReference } from '@/lib/accountIdentity'
 import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
@@ -238,15 +239,11 @@ export function AccountDetailPage({
             </h1>
             <StandingBadge account={account} isProtectedTech={isProtectedTech} />
             <span className="px-2.5 py-0.5 rounded-[6px] bg-[#F1F5F9] text-[#475569] text-[12px] font-semibold">
-              {RoleLabel(account.role)}
+              {RoleLabel(account.role, account.email)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#475569] tabular-nums">
             <span className="font-semibold text-[#0F172A]">{account.accountCode}</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-[#334155]">
-              {account.campusId ? `${account.campusId} (ID: ${account.id})` : account.id}
-            </span>
             <span className="text-slate-300">•</span>
             <span>{account.email}</span>
             <span className="text-slate-300">•</span>
@@ -283,7 +280,7 @@ export function AccountDetailPage({
               onClick={() =>
                 run(async () => {
                   const res = await api.admin.account({ id: account.id, action: 'RESEND_INVITE' })
-                  if (mockMode && res && res.demoToken) {
+                  if (import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && res && res.demoToken) {
                     setResentInvite({
                       token: res.demoToken,
                       url: `${window.location.origin}/?view=activate&email=${encodeURIComponent(account.email)}&token=${encodeURIComponent(res.demoToken)}`,
@@ -375,7 +372,7 @@ export function AccountDetailPage({
       </section>
 
       {/* Main 2-column content */}
-      {mockMode && resentInvite && (
+      {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && resentInvite && (
         <div
           role="status"
           className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-950 flex flex-wrap items-center justify-between gap-3"
@@ -1110,7 +1107,7 @@ export function AccountDetailPage({
         open={auditOpen}
         onClose={() => setAuditOpen(false)}
         title="Account Audit History"
-        subtitle={`${account.name} · ${account.id}`}
+        subtitle={`${account.name} · ${account.accountCode}`}
         footer={
           <button
             type="button"
@@ -1133,13 +1130,13 @@ export function AccountDetailPage({
                 <div key={log.at + log.ref + i} className="relative space-y-1">
                   <span className="absolute -left-[24px] top-1 w-3 h-3 rounded-full bg-[#475569] ring-4 ring-white" />
                   <div className="text-[12px] text-[#64748B] tabular-nums">
-                    {myt(log.at)} · {log.actor}
+                    {myt(log.at)} · {log.actor === 'SYSTEM' ? 'System' : data.accounts.find(a => a.id === log.actor)?.accountCode ?? 'Account'}
                   </div>
                   <div className="text-[14px] font-bold text-[#0F172A]">
                     {log.action.replace(/_/g, ' ')}
                   </div>
                   <p className="text-[13px] text-[#475569] leading-relaxed">
-                    {log.detail || log.ref}
+                    {publicReference(log.detail || log.ref, data.accounts)}
                   </p>
                 </div>
               ))}

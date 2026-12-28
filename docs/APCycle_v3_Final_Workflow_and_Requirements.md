@@ -33,6 +33,8 @@ Staff accounts (`Admin`, `Collector`, `Technician`) are **strictly isolated** fr
 | **Technician** | Admin-invited staff account (self-activates via 24-hour invite email) | Receive handovers, weigh items, wipe data, repair or sort into 5 materials, submit irreversible recycling batches | No (Staff-only) | No |
 | **Admin** | Admin-invited / provisioned staff account | Invite/manage staff, oversee roster & emergency closures, reassign Tech items, confirm recycling batches, manage settings, vouchers & reports | No (Staff-only) | No |
 
+**Locked email policy.** Only CAMPUS_USER self-registration requires an official APU email. Trim and lowercase emails, validate syntax and match the exact domain. Display Student for @mail.apu.edu.my and Staff for @apu.edu.my. Both retain CAMPUS_USER permissions. All three invited roles (ADMIN, COLLECTOR, TECHNICIAN) accept any valid personal or work email. Check format and uniqueness across accounts and pending registrations before counting any Admin passkey attempt. Require the passkey only for ADMIN invitations. Bind 24-hour activation to the stored invitation email, token and role.
+
 **Deactivated Staff Rule:** When a Collector or Technician account is set to `DEACTIVATED`, they can still log in **strictly to the `Ops Points & Payouts` page** to withdraw any remaining earned balance (and view read-only payout history once their balance reaches `0`). All other pages and operational actions are blocked. Admin can reactivate a `DEACTIVATED` staff member back to `ACTIVE` at any time.
 
 ---
@@ -140,7 +142,7 @@ Staff accounts (`Admin`, `Collector`, `Technician`) are **strictly isolated** fr
 6. **Rewards** (Browse digital vouchers & passes, redeem with Reward Points, view active/expired voucher QR codes)
 7. **Leaderboard** (`This Month` & `All Time` Eco-Points rankings & podium)
 8. **Collection Guide** (Accepted e-waste categories, Fireproof Box safety notes, prohibited non-e-waste list)
-9. **Profile & Campus ID / Account Status** (APU ID lookup info, Edit Full Name, Strike tracker & suspension status)
+9. **Profile & Account Code / Account Status** (Account Code lookup, Edit Full Name, Strike tracker & suspension status)
 
 ### Phase Flow Diagram
 
@@ -156,19 +158,19 @@ ANONYMOUS GUEST:
 
 ---
 
-## Phase 1: Registration, Login, Profile & Campus ID
+## Phase 1: Registration, Login, Profile & Account Code
 
 ### 1.1 Campus User Self-Registration & Authentication *(Auth Screens & Profile)*
-- **Purpose:** Lets APU students and staff create their own Campus User account, verify their APU email, reset forgotten passwords, and view their Campus ID for booth check-in.
+- **Purpose:** Lets APU students and staff create their own Campus User account, verify their APU email, reset forgotten passwords, and view their Account Code for booth check-in.
 - **How It Works (Step-by-Step):**
-  1. User opens the Sign-Up page and enters their Full Name, official APU email address, APU ID (Student `TPxxxxxx` or Staff ID), and Password.
+  1. User opens the Sign-Up page and enters their Full Name, official APU email address, and Password.
   2. System sends **Auth Email #1 (Sign-Up Verification)** with an activation link valid for **24 hours**.
   3. User clicks the link within 24 hours to activate their account (`ACTIVE`) and log in. If expired, user requests a new verification email.
   4. If the user forgets their password, they request **Auth Email #2 (Password Reset)** from the Login screen.
-  5. Inside **Profile & Campus ID**, the user can view their APU ID (used by Collectors during Empty-Queue Direct Walk-In — **no Personal Profile QR is used**) and update their Full Name (disabled while `SUSPENDED`).
+  5. Inside **Profile & Account Code**, the user can view their Account Code (used by Collectors during Empty-Queue Direct Walk-In — **no Personal Profile QR is used**) and update their Full Name (disabled while `SUSPENDED`).
 - **Requirements & Inputs:**
-  - Required at sign-up: Full Name, valid APU email, APU Student/Staff ID, Password.
-  - Profile view shows APU ID and Account ID (`ACC-YYYY-XXXXXX`).
+  - Required at sign-up: Full Name, valid APU email, Password.
+  - Profile shows the Account Code (`ACC-YYYY-XXXXXX`) and the email-derived Student or Staff label. Sign-in requires a registered email address and password only. Campus Users use their official APU email and activated Staff may use their invited personal email. Account Codes are for display and Collector Empty-Queue Direct Walk-In lookup. Account Codes, institutional IDs, mock IDs and internal UUIDs cannot be used to sign in. The system generates the internal UUID and assigns the Account Code upon verification.
 - **Rules, Limits & Edge Cases:**
   - Verification links automatically **expire after 24 hours**.
   - Users with status `BANNED` are **completely blocked from logging in** (shown a permanent ban notice).
@@ -228,7 +230,7 @@ ANONYMOUS GUEST:
 - **How It Works (Step-by-Step):**
   1. **Priority User (`B001`–`B005`):** Automatically sees their Priority ticket active on **Live Queue** once the booth opens (no need to scan the Walk-In QR).
   2. **Registered Walk-In or Anonymous Guest (`Qxxx`):** Scans the dynamic **Booth Check-In QR** (or types the **4-character Short Code** displayed at the booth) to join the **Normal Queue**.
-  3. **Empty-Queue Direct Walk-In:** If `0` tickets are waiting in the queue, the visitor can walk straight up to the counter; Collector looks up the Campus User's **APU ID** (Student or Staff ID) or starts a **Guest Drop-Off** directly.
+  3. **Empty-Queue Direct Walk-In:** If `0` tickets are waiting in the queue, the visitor can walk straight up to the counter; Collector looks up the Campus User's **Account Code or APU email** or starts a **Guest Drop-Off** directly.
   4. While waiting, the visitor watches `Now Calling` and `Up Next` update in real time. When called, both the Live Queue screen and a global top banner/toast alert them immediately to proceed to the counter.
 - **Requirements & Inputs:**
   - Walk-in check-in requires the live **4-character Booth Check-In Code** (or QR scan) while the booth is `OPEN` and before the 2-hour check-in cutoff.
@@ -416,10 +418,10 @@ ANONYMOUS GUEST:
   1. Collector sees **`Now Calling`** at top and **`Up Next`** below (Priority `B001`–`B005` showing declared item counts, followed by Normal Queue `Qxxx`).
   2. Collector clicks **`Call Next`** → starts counter collection (`Start Collection`), or if visitor doesn't show up after 60 seconds, clicks **`Skip`**.
   3. Collector can click **`Show Booth Code`** (displays full-screen Booth Check-In QR + 45s rotating 4-char code) or **`Pause Booth` / `Resume Booth`** (pauses the 60s skip timer cleanly).
-  4. **Empty-Queue Direct Walk-In:** When `0` tickets are waiting in `Up Next`, Collector clicks **`Start Walk-In Collection`** → enters the Campus User's **APU ID** (accepts both Student `TPxxxxxx` and Staff IDs) OR selects **`Guest Drop-Off`**.
+  4. **Empty-Queue Direct Walk-In:** When `0` tickets are waiting in `Up Next`, Collector clicks **`Start Walk-In Collection`** → enters the Campus User's **Account Code or APU email** OR selects **`Guest Drop-Off`**.
   5. **2-Hour Automatic Shift End (No Manual `Close Booth` Button):** There is no manual close button. At the **2-hour mark** (`11:00 MYT` or `17:00 MYT`), the system automatically **blocks new users from joining the queue** (check-ins closed), allows the Collector to **finish serving all visitors already in the queue**, and automatically closes & completes the shift once the last visitor in queue finishes.
 - **Requirements & Inputs:**
-  - Empty-Queue Direct Walk-In: valid APU Student (`TPxxxxxx`) or Staff ID, or `Guest Drop-Off` selection (no Personal Profile QR).
+  - Empty-Queue Direct Walk-In: Account Code or official APU email for a verified, active Campus User, or `Guest Drop-Off` selection (no Personal Profile QR).
 - **Rules, Limits & Edge Cases:**
   - **60-Second Skip Lock:** `Skip` stays disabled for 60 seconds after calling a ticket (paused time does not count).
   - **No `Undo` Button** and **zero `Cooldown` rows** displayed inside `Up Next`.
@@ -720,12 +722,12 @@ ANONYMOUS GUEST:
 ### 1.1 Invite, Deactivate & Reactivate Staff Accounts *(Accounts & Moderation)*
 - **Purpose:** Controls staff access cleanly while ensuring no items, shifts, or batches are ever left orphaned when a staff member leaves.
 - **How It Works (Step-by-Step):**
-  1. **Invite Staff:** Admin clicks **`+ Invite Account`**, selects a staff role (**`Collector`**, **`Technician`**, or **`Admin`** — Campus Users are never created here), enters Name & APU Email, and sends **Auth Email #3 (Staff Account Invite)**.
+  1. **Invite Staff:** Admin clicks **`+ Invite Account`**, selects a staff role (**`Collector`**, **`Technician`**, or **`Admin`** — Campus Users are never created here), enters Name and any valid personal or work email, and sends **Auth Email #3 (Staff Account Invite)**.
   2. Staff member opens the invite email within **24 hours** and sets their password to self-activate (`INVITED → ACTIVE`). Admin **cannot** activate on their behalf, and there is **no manual Revoke Invite button** (unactivated links auto-expire after **24 hours**; Admin can click `Resend Invite`).
   3. **Deactivate Staff:** Admin opens an `ACTIVE` staff member's profile and clicks **`Deactivate`** (protected by the Admin Passkey Gate). The system checks all deactivation guards before allowing deactivation.
   4. **Reactivate Staff:** Admin opens a `DEACTIVATED` staff profile and clicks **`Reactivate`** (`DEACTIVATED → ACTIVE`, logged as `ACCOUNT_REACTIVATED`).
 - **Requirements & Inputs:**
-  - Invite: Staff Role (`Collector` / `Technician` / `Admin`), Name, APU Email.
+  - Invite: Staff Role (`Collector` / `Technician` / `Admin`), Name, valid email from any domain. Validate format and uniqueness before passkey verification. Admin invitations require the Passkey Gate even with personal email.
   - Deactivate: Admin Passkey + mandatory reason.
 - **Rules, Limits & Edge Cases:**
   - New **Collectors** automatically start with **`75 pts` virtual `deposit_stake_pts`** (un-redeemable, separate from `ops_points_balance`). All staff accounts have `strike_count IS NULL`.
@@ -890,8 +892,7 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 
 | Entity | Canonical ID Format | Example | Created By | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Account (All Roles)** | `ACC-YYYY-XXXXXX` | `ACC-2026-040118` | System (on Sign-Up / Invite) | Primary human-readable account code alongside DB UUID (`user_id`). |
-| **APU Campus ID** | `TPxxxxxx` / Staff ID | `TP068419` | Campus User (at Sign-Up) | Used for Empty-Queue Direct Walk-In lookup (accepts Student & Staff IDs). |
+| **Account (All Roles)** | `ACC-YYYY-XXXXXX` | `ACC-2026-040118` | System (on Sign-Up / Invite) | Sole public account ID. Keep the database UUID internal. |
 | **Booth Slot** | `SLT-XXXX` | `SLT-5201` | System (weekly 6-slot generator) | Mon/Wed/Fri, `09:00–11:00` & `15:00–17:00 MYT`. |
 | **Priority Booking** | `BKG-YYYY-XXX` | `BKG-2026-001` | Campus User | Max 1 active booking per user; max 5 per slot. |
 | **Priority Queue Ticket** | `B001`–`B005` | `B001` | System (on Booking) | Strictly sequential `B001` through `B005` per slot. |

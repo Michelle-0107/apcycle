@@ -1,3 +1,4 @@
+import { isAccountCode, validEmail } from '@/lib/accountIdentity'
 import { syncServerTime } from '@/lib/authoritativeClock'
 import {
   ApiError,
@@ -45,7 +46,7 @@ function validAccount(a: unknown) {
     str(a.id) &&
     str(a.name) &&
     str(a.email) &&
-    str(a.accountCode) &&
+    str(a.accountCode) && isAccountCode(a.accountCode) &&
     instant(a.createdAt) &&
     typeof a.verified === 'boolean' &&
     (a.role === 'CAMPUS_USER'
@@ -122,6 +123,7 @@ function validTicket(t: Row) {
     str(t.id) &&
     str(t.slotId) &&
     str(t.ticketCode) &&
+    (t.visitorAccountCode === undefined || (str(t.visitorAccountCode) && isAccountCode(t.visitorAccountCode))) &&
     str(t.number) &&
     ['WAITING', 'CALLED', 'SERVING', 'SKIPPED', 'COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(
       String(t.status),
@@ -151,6 +153,8 @@ function validHandover(h: Row) {
     str(h.slotId) &&
     str(h.collectorId) &&
     str(h.assignedTechId) &&
+    (h.collectorAccountCode === undefined || (str(h.collectorAccountCode) && isAccountCode(h.collectorAccountCode))) &&
+    (h.assignedTechAccountCode === undefined || (str(h.assignedTechAccountCode) && isAccountCode(h.assignedTechAccountCode))) &&
     Array.isArray(h.items) &&
     h.items.every(str) &&
     instant(h.submittedAt) &&
@@ -303,6 +307,11 @@ export function validateNotificationRead(input: unknown) {
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
   if (path === 'shared/read') validateNotificationRead(body)
   const fields = body as Record<string, unknown> | undefined
+  if (path === 'auth/login') {
+    const identity = typeof fields?.identity === 'string' ? fields.identity.trim().toLowerCase() : ''
+    if (!validEmail(identity)) throw new ApiError(403, 'Invalid credentials.')
+    body = { ...fields, identity }
+  }
   if (path === 'collector/reject' && !rejectionReasons.includes(fields?.reason as RejectionReason))
     throw new ApiError(422, 'Choose a listed rejection reason.')
   if (path === 'tech/close' && typeof fields?.recycle !== 'boolean')
@@ -468,7 +477,7 @@ export const httpApi: ApcycleApi = {
     recover: (input) => request('auth/recover', input),
     resetPassword: (input) => request('auth/resetPassword', input),
     login: (input) => request('auth/login', input),
-    register: (input) => request('auth/register', input),
+    register: ({ name, email, password }) => request('auth/register', { name, email, password }),
     activate: (input) => request('auth/activate', input),
     logout: () => request('auth/logout'),
     session: () => request('auth/session', undefined, 'GET'),

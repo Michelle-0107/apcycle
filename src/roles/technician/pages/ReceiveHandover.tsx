@@ -29,7 +29,7 @@ export function ReceiveHandover() {
           h,
           items,
           originalCount: h.itemCount ?? h.items.length ?? items.length,
-          collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorId,
+          collector: data.accounts.find((a) => a.id === h.collectorId)?.name ?? h.collectorAccountCode ?? 'Collector',
         }
       }),
     [data.handovers, data.items, data.accounts],
@@ -39,7 +39,7 @@ export function ReceiveHandover() {
   const q = search.trim().toLowerCase()
   const filtered = tabRows.filter(({ h, items, collector }) => {
     if (!q) return true
-    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? i.donorUserId ?? 'Anonymous Guest'}`).join(' ')}`.toLowerCase()
+    const hay = `${h.id} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
   const totalItemCount = tabRows.reduce((s, r) => s + r.originalCount, 0)
@@ -434,7 +434,7 @@ function HandoverReviewDrawer({
                 <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
                 <span className="tabular-nums">
                   {it.id} · {it.category} · {it.sizeTier} ·{' '}
-                  {it.donorName ?? it.donorUserId ?? 'Anonymous Guest'} · Pending Weighing
+                  {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')} · Pending Weighing
                 </span>
               </span>
               <span className="flex flex-col shrink-0 items-end gap-1">

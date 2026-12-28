@@ -1,3 +1,4 @@
+import { validEmail } from '@/lib/accountIdentity'
 import { api, mockMode } from '@/services'
 import { ApiError } from '@/services/contract'
 import type { Account } from '@/types'
@@ -28,15 +29,16 @@ export function Login({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const data = new FormData(e.currentTarget as HTMLFormElement)
-    if (!String(data.get('identity')).trim()) {
-      setError('Please enter your APU ID or email address.')
+    const identity = String(data.get('identity') ?? '').trim().toLowerCase()
+    if (!validEmail(identity)) {
+      setError('Please enter a valid email address.')
       return
     }
     setLoading(true)
     try {
       const account = await api.auth.login({
         remember,
-        identity: String(data.get('identity')),
+        identity,
         password: String(data.get('password')),
       })
       if (account.status === 'BANNED') {
@@ -83,9 +85,13 @@ export function Login({
       )}
       <form onSubmit={submit} className="auth-form">
         <Field
-          label="Email or APU ID"
+          label="Email"
           name="identity"
-          placeholder="e.g. APU email"
+          type="email"
+          autoComplete="email"
+          placeholder="Enter your email address"
+          required
+          onInvalid={() => setError('Please enter a valid email address.')}
           error={error}
           onChange={() => {
             setError('')

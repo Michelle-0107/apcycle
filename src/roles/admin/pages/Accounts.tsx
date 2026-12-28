@@ -1,3 +1,4 @@
+import { validEmail } from '@/lib/accountIdentity'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react'
 import { api, mockMode } from '@/services'
@@ -42,10 +43,10 @@ export function Accounts({
   const email = inviteEmail.trim()
   const normalizedEmail = email.toLowerCase()
   const inviteError =
-    inviteRole !== 'ADMIN' || !email
+    !email
       ? ''
-      : !/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@apu\.edu\.my$/.test(normalizedEmail)
-        ? 'Enter a valid @apu.edu.my email address.'
+      : !validEmail(normalizedEmail)
+        ? 'Enter a valid email address.'
         : data.accounts.some((account) => account.email.toLowerCase() === normalizedEmail)
           ? 'An account already uses this email address.'
           : ''
@@ -55,7 +56,7 @@ export function Accounts({
     const ok = await run(async () => {
       try {
         const res = await api.admin.invite(input)
-        if (mockMode && res.demoToken) {
+        if (import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && res.demoToken) {
           const url = `${window.location.origin}/?view=activate&email=${encodeURIComponent(res.email)}&token=${encodeURIComponent(res.demoToken)}`
           setLastInvite({ email: res.email, token: res.demoToken, url })
         }
@@ -107,7 +108,7 @@ export function Accounts({
     if (statusTab !== 'ALL' && a.status !== statusTab) return false
     if (roleFilter !== 'ALL' && a.role !== roleFilter) return false
     if (q) {
-      const hay = `${a.name} ${a.email} ${a.id} ${a.accountCode} ${a.campusId ?? ''} ${RoleLabel(a.role)}`.toLowerCase()
+      const hay = `${a.name} ${a.email} ${a.accountCode} ${RoleLabel(a.role, a.email)}`.toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
@@ -150,7 +151,7 @@ export function Accounts({
         </button>
       </div>
 
-      {mockMode && lastInvite && (
+      {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && lastInvite && (
         <div
           role="status"
           className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-950 flex flex-wrap items-center justify-between gap-3"
@@ -219,7 +220,7 @@ export function Accounts({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, ACC code, or ID..."
+            placeholder="Search name, email, or account code..."
             className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
           />
         </div>
@@ -252,7 +253,7 @@ export function Accounts({
               <thead>
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
                   <th className="py-3.5 pl-6 pr-4">User</th>
-                  <th className="py-3.5 px-4">Role &amp; Account ID</th>
+                  <th className="py-3.5 px-4">Role &amp; Account Code</th>
                   <th className="py-3.5 px-4">Standing</th>
                   <th className="py-3.5 px-4">Strikes</th>
                   <th className="py-3.5 px-4">Workload</th>
@@ -275,10 +276,9 @@ export function Accounts({
                         <div className="text-[12.5px] text-[#64748B] mt-0.5">{u.email}</div>
                       </td>
                       <td className="py-4 px-4">
-                        <div className="font-medium text-[#0F172A]">{RoleLabel(u.role)}</div>
+                        <div className="font-medium text-[#0F172A]">{RoleLabel(u.role, u.email)}</div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
                           <span className="font-semibold text-[#334155]">{u.accountCode}</span>
-                          {u.campusId ? ` · ${u.campusId}` : ` · ${u.id}`}
                         </div>
                       </td>
                       <td className="py-4 px-4">
@@ -393,20 +393,20 @@ export function Accounts({
             />
           </div>
           <div>
-            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">APU Email</label>
+            <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5" htmlFor="invite-email">Email address</label>
             <input
               type="email"
+              id="invite-email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               aria-invalid={!!inviteError}
-              placeholder="amir.hakim@apu.edu.my"
+              placeholder="amir.hakim@gmail.com"
               className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] text-[#0F172A]"
             />
             {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
           </div>
           <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
-            Staff accounts activate themselves via the invitation token link (no admin password
-            creation). Collectors begin with 75 / 75 Deposit Stake points.
+            Personal and work emails are accepted for all staff roles. Invitees set their own password using the activation link. Collectors begin with 75 / 75 Deposit Stake points.
           </div>
         </div>
       </AdminDrawer>

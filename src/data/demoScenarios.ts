@@ -235,7 +235,7 @@ export function getRoleScenarios(role: UserRole): DemoScenario[] {
     },
     {
       id: 'user-empty',
-      label: 'Empty / New Student',
+      label: 'Empty / New Campus User',
       desc: '0 items, 0 strikes, 0 Eco-Points, 0 notifications, 0 vouchers',
       apply: () => {
         setDemoEnabled(false)

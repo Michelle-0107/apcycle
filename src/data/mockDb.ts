@@ -126,7 +126,7 @@ export function emptySeed(now: number): Database {
     ['TP068420', 'Kevin Nair', 'CAMPUS_USER'],
   ]
   const accounts = users.map(([id, name, role], index) => ({
-    ...account(id, name, role, `${id.toLowerCase()}@apu.edu.my`, now, index + 1),
+    ...account(id, name, role, `${name.toLowerCase().replaceAll(' ', '.')}@${role === 'CAMPUS_USER' ? 'mail.' : ''}apu.edu.my`, now, index + 1),
     status: 'ACTIVE' as const,
     verified: true,
     depositStakePts: role === 'COLLECTOR' ? 75 : null,
@@ -198,7 +198,6 @@ export function account(
   return {
     id,
     accountCode: 'ACC-' + iso(now + 8 * hour).slice(0, 4) + '-' + String(sequence).padStart(6, '0'),
-    campusId: role === 'CAMPUS_USER' ? id : undefined,
     name,
     ...(role === 'CAMPUS_USER'
       ? { role, status: 'ACTIVE' as const, strikeCount: 0 }
@@ -293,7 +292,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         'TP068419',
         'Aisyah Rahman',
         'CAMPUS_USER',
-        'tp068419@mail.apu.edu.my',
+        'aisyah.rahman@mail.apu.edu.my',
         now - 95 * day,
         7,
       ),
@@ -305,7 +304,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         'TP068420',
         'Kevin Nair',
         'CAMPUS_USER',
-        'tp068420@mail.apu.edu.my',
+        'kevin.nair@mail.apu.edu.my',
         now - 82 * day,
         8,
       ),
@@ -317,7 +316,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         'TP068421',
         'Daniel Wong',
         'CAMPUS_USER',
-        'tp068421@mail.apu.edu.my',
+        'daniel.wong@mail.apu.edu.my',
         now - 105 * day,
         9,
       ),
@@ -329,7 +328,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         'TP068422',
         'Jason Lim',
         'CAMPUS_USER',
-        'tp068422@mail.apu.edu.my',
+        'jason.lim@mail.apu.edu.my',
         now - 150 * day,
         10,
       ),

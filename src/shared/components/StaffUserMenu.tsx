@@ -1,10 +1,10 @@
+import { campusUserLabel } from '@/lib/accountIdentity'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChevronDown, LogOut, ShieldCheck, User } from 'lucide-react'
 import type { Account } from '@/types'
 import { mockMode } from '@/services'
 
-const ROLE_LABELS: Record<Account['role'], string> = {
-  CAMPUS_USER: 'Student',
+const ROLE_LABELS: Record<Exclude<Account['role'], 'CAMPUS_USER'>, string> = {
   ADMIN: 'Admin',
   TECHNICIAN: 'Technician',
   COLLECTOR: 'Collector',
@@ -19,10 +19,11 @@ export function StaffUserMenu({
 }: {
   go: (name: string) => void
   me: Account
-  demoAccounts?: Pick<Account, 'name' | 'id'>[]
+  demoAccounts?: Pick<Account, 'name' | 'id' | 'accountCode'>[]
   signOut: () => void
   switchUser: (id: string) => void
 }) {
+  const roleLabel = me.role === 'CAMPUS_USER' ? campusUserLabel(me.email) : ROLE_LABELS[me.role]
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -69,7 +70,7 @@ export function StaffUserMenu({
       >
         <span className="hidden lg:grid text-right leading-[15px]">
           <strong className="text-[12.5px] font-semibold text-[#0F172A]">{me.name}</strong>
-          <span className="text-[11px] font-medium text-[#64748B]">{ROLE_LABELS[me.role]}</span>
+          <span className="text-[11px] font-medium text-[#64748B]">{roleLabel}</span>
         </span>
         <span className="grid size-8 place-items-center rounded-full bg-[#DBEAFE] text-[12px] font-bold text-[#1D4ED8] shrink-0">
           {initials}
@@ -94,7 +95,7 @@ export function StaffUserMenu({
               </span>
             </div>
             <div className="text-[11.5px] text-[#64748B] tabular-nums mt-0.5 truncate">
-              {me.id} · {ROLE_LABELS[me.role]}
+              {me.accountCode} · {roleLabel}
             </div>
           </div>
 
@@ -111,7 +112,7 @@ export function StaffUserMenu({
                   className="w-full h-9 px-2.5 rounded-lg flex items-center gap-2 text-[13px] font-medium text-[#334155] hover:bg-slate-50 text-left transition-colors"
                 >
                   <User className="w-4 h-4 text-slate-400" />
-                  Profile & Campus ID
+                  Profile & Account Code
                 </button>
                 <button
                   type="button"
@@ -146,7 +147,7 @@ export function StaffUserMenu({
                 <div className="px-2.5 pt-1 pb-0.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
                   Switch demo account
                 </div>
-                {demoAccounts.map(({ id, name }) => (
+                {demoAccounts.map(({ id, name, accountCode }) => (
                   <button
                     key={id}
                     type="button"
@@ -162,7 +163,7 @@ export function StaffUserMenu({
                     }`}
                   >
                     <span className="truncate">{name}</span>
-                    <span className="text-[11px] text-slate-400 tabular-nums shrink-0 ml-2">{id}</span>
+                    <span className="text-[11px] text-slate-400 tabular-nums shrink-0 ml-2">{accountCode}</span>
                   </button>
                 ))}
                 <div className="my-1 border-t border-slate-100" />

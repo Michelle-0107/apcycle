@@ -102,6 +102,7 @@ try {
       'collector/getPendingPhoto', 'collector/uploadPendingPhoto', 'collector/accept', 'collector/handover',
       'tech/batch', 'staff/payout', 'admin/listReportExports', 'admin/createReportExport', 'admin/invite',
     ])
+    const loginInput = { identity: '  Test@Example.com ', password: 'Password123!', remember: true }
     let calls = 0
     let expected = ''
     const { demoPhoto } = await server.ssrLoadModule('/src/data/mockDb.ts')
@@ -141,6 +142,9 @@ try {
         path,
         '/api/v3/' + expected + (expected === 'collector/getPendingPhoto' ? '?formId=x' : ''),
       )
+      if (expected === 'auth/login')
+        assert.deepEqual(JSON.parse(options.body), { ...loginInput, identity: 'test@example.com' })
+      if (expected === 'auth/register') assert.deepEqual(JSON.parse(options.body), { name: 'Test', email: 'test@apu.edu.my', password: 'password123' })
       if (options.method === 'GET') assert.equal(options.body, undefined)
       return new Response(null, { status: 204 })
     }
@@ -150,7 +154,7 @@ try {
         else {
           expected = g + '/' + m
           const response = fn(
-            m === 'uploadEvidence'
+            m === 'login' ? loginInput : m === 'register' ? { id: 'ignored', name: 'Test', email: 'test@apu.edu.my', password: 'password123' } : m === 'uploadEvidence'
               ? file
               : expected === 'shared/read'
                 ? undefined
@@ -173,6 +177,11 @@ try {
           }
         }
       }
+    const beforeInvalidLogin = calls
+    for (const identity of ['', 'bad@', 'a..b@example.com', 'ACC-2026-000001', 'acc-2026-000001',
+      'TP068419', 'SF123456', 'A01', 'C01', 'T01', '42d07958-7b2f-43c5-bf85-33ac09b832fe'])
+      await assert.rejects(api.auth.login({ ...loginInput, identity }), { status: 403, message: 'Invalid credentials.' })
+    assert.equal(calls, beforeInvalidLogin)
     const readBodies = []
     globalThis.fetch = async (path, options) => {
       assert.equal(path, '/api/v3/shared/read')
@@ -244,6 +253,9 @@ try {
     const reply = (value) => { globalThis.fetch = async () => Response.json(value) }
     for (const value of [null, [], {}, { ...dashboard, slots: null }, { ...dashboard, serverTime: 'bad' },
       { ...dashboard, me: account('TP068419'), serverTime: undefined },
+      { ...dashboard, me: { ...dashboard.me, accountCode: 'C01' } },
+      { ...dashboard, tickets: [{ ...db.tickets[0], visitorAccountCode: 'TP068419' }] },
+      { ...dashboard, handovers: [{ ...db.handovers[0], assignedTechAccountCode: 'T01' }] },
       { ...dashboard, me: { ...dashboard.me, role: 'UNKNOWN' } }]) {
       reply(value)
       await assert.rejects(api.shared.dashboard(), { status: 502 })
@@ -254,7 +266,7 @@ try {
     for (const method of [api.guest.ticket, api.guest.booth, api.auth.login, api.admin.listReportExports,
       api.campus.join, api.staff.payout]) {
       reply({})
-      await assert.rejects(method({}), { status: 502 })
+      await assert.rejects(method(method === api.auth.login ? loginInput : {}), { status: 502 })
     }
     reply(dashboard)
     const projected = await api.shared.dashboard()
@@ -311,7 +323,7 @@ try {
     }
     globalThis.fetch = async () =>
       Response.json({ message: 'Blocked', code: 'ACCOUNT_BANNED' }, { status: 403 })
-    await assert.rejects(api.auth.login({}), { status: 403, code: 'ACCOUNT_BANNED' })
+    await assert.rejects(api.auth.login(loginInput), { status: 403, code: 'ACCOUNT_BANNED' })
     globalThis.fetch = async () =>
       Response.json({ email: 'admin@example.org', demoToken: 'secret' })
     assert.deepEqual(await api.admin.account({ action: 'RESEND_INVITE' }), {
@@ -807,7 +819,8 @@ try {
       await u.join({ code: fresh })
     })
     const direct = async (visitor = user, override = false) => {
-      await c.direct({ visitor, override })
+      const code = visitor && read().accounts.find(x => x.id === visitor).accountCode
+      await c.direct({ visitor: code, override })
       return { id: read().tickets.at(-1).id }
     }
     await test('5 combined submissions, rejection privacy and direct override', async () => {
@@ -1102,7 +1115,7 @@ try {
         clock += 300000
       }
       clock += 365 * day
-      await assert.rejects(auth.login({ identity: user, password: 'password123' }), {
+      await assert.rejects(auth.login({ identity: read().accounts.find(x => x.id === user).email, password: 'password123' }), {
         code: 'ACCOUNT_BANNED',
       })
     })
@@ -1218,15 +1231,100 @@ try {
       clock++
       await a.account(cmd)
     })
+    await test('Campus identity, generated codes, exact email domains and public login', async () => {
+      setup()
+      const { campusUserLabel } = await server.ssrLoadModule('/src/lib/accountIdentity.ts')
+      const password = 'password123'
+      const register = email => auth.register({ name: 'Campus Test', email, password })
+      for (const email of ['a@gmail.com', 'a@apu.edu.my.example.com', 'a@other.apu.edu.my', 'a..b@apu.edu.my'])
+        await fail(register(email), 422)
+      const codes = new Set()
+      for (const [email, label] of [['a@mail.apu.edu.my', 'Student'], ['b@apu.edu.my', 'Staff']]) {
+        const ch = await register(' ' + email.toUpperCase() + ' ')
+        await fail(register(email))
+        const account = await auth.verifyEmail({ email, token: ch.demoToken })
+        assert.equal(account.role, 'CAMPUS_USER')
+        assert.equal(campusUserLabel(account.email), label)
+        assert.equal(account.campusId, undefined)
+        assert.match(account.accountCode, /^ACC-2026-\d{6}$/)
+        assert.notEqual(account.id, account.accountCode)
+        codes.add(account.accountCode)
+        await fail(register(email))
+        for (const identity of [email, ' ' + email.toUpperCase() + ' ']) {
+          await auth.logout()
+          assert.equal((await auth.login({ identity, password })).id, account.id)
+        }
+        await auth.logout()
+        await fail(auth.login({ identity: email, password: 'wrongpassword' }), 403)
+        for (const identity of [account.accountCode, account.accountCode.toLowerCase(), account.id,
+          user, 'TP068419', 'SF123456', 'A01', 'C01', 'T01', '', 'bad@', 'a..b@example.com', 'unknown@example.com'])
+          await fail(auth.login({ identity, password }), 403)
+      }
+      assert.equal(codes.size, 2)
+      const legacy = await auth.register({ id: 'A01', name: 'Legacy', email: 'legacy@apu.edu.my', password })
+      assert.notEqual((await auth.verifyEmail({ email: legacy.email, token: legacy.demoToken })).id, 'A01')
+    })
+    await test('Personal email invitations activate for every staff role', async () => {
+      setup('A01')
+      for (const role of ['ADMIN', 'TECHNICIAN', 'COLLECTOR']) {
+        actor('A01')
+        const email = role.toLowerCase() + '+staff@gmail.com'
+        const invite = { role, name: 'Invited', email, ...(role === 'ADMIN' ? { passkey: 'APCycle-Demo-2026' } : {}) }
+        await fail(a.invite({ ...invite, email: 'invalid@' }), 422)
+        const ch = await a.invite(invite)
+        await fail(a.invite({ ...invite, email: email.toUpperCase() }))
+        const input = { email, token: ch.demoToken, password: 'activated123' }
+        await fail(auth.activate({ ...input, token: 'bad' }), 403)
+        const account = await auth.activate(input)
+        assert.equal(account.role, role)
+        assert.equal(account.status, 'ACTIVE')
+        assert.match(account.accountCode, /^ACC-2026-\d{6}$/)
+        await fail(auth.activate(input))
+        await auth.logout()
+        for (const identity of [account.accountCode, account.accountCode.toLowerCase(), account.id])
+          await fail(auth.login({ identity, password: input.password }), 403)
+        assert.equal((await auth.login({ identity: email, password: input.password })).id, account.id)
+      }
+    })
+    await test('Direct walk-in resolves public identities and rejects private or ineligible ones', async () => {
+      for (const domain of ['mail.apu.edu.my', 'apu.edu.my']) {
+        for (const byCode of [true, false]) {
+          const db = setup()
+          const donor = db.accounts.find(x => x.id === user)
+          donor.email = 'donor@' + domain
+          save(db)
+          const walk = visitor => c.direct({ visitor, override: false })
+          for (const value of [user, 'SF123456', 'C01', ' ', db.accounts[0].accountCode, 'a@gmail.com'])
+            await fail(walk(value))
+          for (const status of ['SUSPENDED', 'BANNED', 'ACTIVE']) {
+            donor.status = status
+            donor.verified = status !== 'ACTIVE'
+            save(db)
+            await fail(walk(donor.accountCode))
+          }
+          donor.verified = true
+          save(db)
+          await walk(byCode ? donor.accountCode.toLowerCase() : donor.email.toUpperCase())
+          const dashboard = await get()
+          assert.equal(dashboard.tickets[0].visitorAccountCode, donor.accountCode)
+          assert.equal(dashboard.tickets[0].donorUserId, user)
+          assert.deepEqual(dashboard.accounts, [])
+        }
+      }
+    })
     await test('Admin invite validates before counting failures and shares the actor lock', async () => {
       const db = setup('A01')
-      const inv = { name: 'New Admin', email: 'new.admin@apu.edu.my', role: 'ADMIN' }
+      const inv = { name: 'New Admin', email: 'new.admin@gmail.com', role: 'ADMIN' }
       const wrong = { ...inv, passkey: 'wrong' }
       const correct = { ...inv, passkey: 'APCycle-Demo-2026' }
       await fail(a.invite(inv), 422)
       await fail(a.invite({ ...wrong, name: ' ' }), 422)
-      await fail(a.invite({ ...wrong, email: 'bad@example.org' }), 422)
+      await fail(a.invite({ ...wrong, email: 'bad@@example.org' }), 422)
       await fail(a.invite({ ...wrong, email: db.accounts.find(x => x.id === 'A01').email }), 409)
+      const pendingEmail = 'pending@apu.edu.my'
+      await auth.register({ name: 'Pending', email: pendingEmail, password: 'password123' })
+      await fail(a.invite({ ...wrong, email: pendingEmail.toUpperCase() }), 409)
+      assert.equal(read().passkeyAttempts.A01, undefined)
       for (let remainingAttempts = 4; remainingAttempts > 0; remainingAttempts--) {
         await assert.rejects(a.invite(wrong), {
           status: 403, code: 'PASSKEY_INVALID', remainingAttempts,
@@ -1240,7 +1338,7 @@ try {
       assert.equal(read().passkeyAttempts.A01.lockedUntil, Date.parse(lockedUntil))
       assert.equal(read().accounts.length, db.accounts.length)
       for (const role of ['COLLECTOR', 'TECHNICIAN']) {
-        const email = role.toLowerCase() + '.new@apu.edu.my'
+        const email = role.toLowerCase() + '.new@gmail.com'
         assert.equal((await a.invite({ name: 'New Staff', email, role })).email, email)
       }
       clock = Date.parse(lockedUntil)
@@ -1300,7 +1398,7 @@ try {
         assert.equal(technician(after).status, 'ACTIVE')
         assert.equal(after.accounts.filter((x) => x.status === 'INVITED').length, 0)
         const signup = await auth.register({
-          id: 'TP000001', name: 'Test', email: 'test@mail.apu.edu.my', password: 'password123',
+          name: 'Test', email: 'test@mail.apu.edu.my', password: 'password123',
         })
         events = 0
         await auth.verifyEmail({ email: signup.email, token: signup.demoToken })
@@ -1312,7 +1410,6 @@ try {
     await test('Verification separate from invited staff + Admin resend', async () => {
       setup('A01')
       const ch = await auth.register({
-        id: 'TP000001',
         name: 'Test',
         email: 'test@mail.apu.edu.my',
         password: 'password123',
@@ -1321,7 +1418,7 @@ try {
       await auth.verifyEmail({ email: ch.email, token: ch.demoToken })
       actor('A01')
       const inv = { name: 'Test', role: 'ADMIN', email: 'admin@apu.edu.my', passkey: 'APCycle-Demo-2026' }
-      await fail(a.invite({ ...inv, email: 'x@example.org' }), 422)
+      await fail(a.invite({ ...inv, email: 'x..y@example.org' }), 422)
       const first = await a.invite(inv)
       const admin = read().accounts.at(-1)
       assert.equal(admin.strikeCount, null)
@@ -1409,7 +1506,7 @@ try {
         .apply()
       assert.deepEqual(read(), JSON.parse(JSON.stringify(base)))
       for (const identity of ['C01', 'T03', 'A01', 'T01'])
-        await auth.login({ identity, password: 'password123' })
+        await auth.login({ identity: base.accounts.find(x => x.id === identity).email, password: 'password123' })
       assert.deepEqual(read().opsLedger, base.opsLedger)
       const id = 'APC-000119'
       const before = read().items.find((i) => i.id === id)

@@ -115,7 +115,7 @@ export function RewardsLedger({
     )
       return false
     const q = search.trim().toLowerCase()
-    const hay = `${l.ref} ${l.action} ${l.detail} ${l.beneficiary ?? ''} ${accById(l.beneficiary)?.name ?? ''}`.toLowerCase()
+    const hay = `${l.ref} ${l.action} ${l.detail} ${accById(l.beneficiary)?.accountCode ?? ''} ${accById(l.beneficiary)?.name ?? ''}`.toLowerCase()
     if (q && !hay.includes(q)) return false
     return true
   })
@@ -123,7 +123,7 @@ export function RewardsLedger({
   const filteredPayouts = data.payouts.filter((p) => {
     const q = search.trim().toLowerCase()
     if (!q) return true
-    return `${p.id} ${p.userId} ${accById(p.userId)?.name ?? ''}`.toLowerCase().includes(q)
+    return `${p.id} ${accById(p.userId)?.accountCode ?? ''} ${accById(p.userId)?.name ?? ''}`.toLowerCase().includes(q)
   })
 
   return (
@@ -330,7 +330,7 @@ export function RewardsLedger({
                     <tr key={p.id} className="hover:bg-[#F8FAFC]">
                       <td className="px-5 py-3.5 font-mono font-bold text-[#0F172A]">{p.id}</td>
                       <td className="px-4 py-3.5 text-[#334155]">
-                        {accById(p.userId)?.name ?? p.userId}
+                        {accById(p.userId)?.name ?? 'Staff'}
                       </td>
                       <td className="px-4 py-3.5 text-[#475569] tabular-nums">{myt(p.at)}</td>
                       <td className="px-4 py-3.5 text-right font-bold text-[#0F172A] tabular-nums">
@@ -378,7 +378,7 @@ export function RewardsLedger({
               {userFilter && (
                 <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[12px] font-semibold text-[#1D4ED8]">
                   <span>
-                    {filteredUserAccount?.name ?? userFilter} ({userFilter})
+                    {filteredUserAccount?.name ?? 'Account'} ({filteredUserAccount?.accountCode ?? '—'})
                   </span>
                   <button
                     type="button"
@@ -421,7 +421,7 @@ export function RewardsLedger({
                       <div className="space-y-2">
                         <div>
                           {userFilter
-                            ? `No point ledger entries recorded for ${filteredUserAccount?.name ?? userFilter} (${userFilter}) yet.`
+                            ? `No point ledger entries recorded for ${filteredUserAccount?.name ?? 'Account'} (${filteredUserAccount?.accountCode ?? '—'}) yet.`
                             : 'No point ledger entries match this filter.'}
                         </div>
                         {(userFilter || search.trim()) && (
@@ -451,7 +451,7 @@ export function RewardsLedger({
                       {myt(l.at)}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-[#0F172A]">
-                      {accById(l.beneficiary)?.name ?? l.beneficiary ?? '—'}
+                      {accById(l.beneficiary)?.name ?? '—'}
                     </td>
                     <td className="px-4 py-3.5">
                       <EventPill action={l.action} />
@@ -618,7 +618,7 @@ export function RewardsLedger({
             <div className="px-4 py-3 flex justify-between">
               <dt className="text-[#64748B]">Beneficiary</dt>
               <dd className="font-semibold text-[#0F172A]">
-                {accById(ledgerDrawer.beneficiary)?.name ?? ledgerDrawer.beneficiary ?? '—'}
+                {accById(ledgerDrawer.beneficiary)?.name ?? '—'}
               </dd>
             </div>
             <div className="px-4 py-3 flex justify-between">

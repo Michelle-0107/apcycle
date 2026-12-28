@@ -1,3 +1,4 @@
+import { campusEmail, isAccountCode, validEmail } from '@/lib/accountIdentity'
 import { projectAccount, projectGuestTicket, sanitizeDashboardDto } from './projection'
 import { publishMockInvalidation } from './realtimeBus'
 import { httpApi, validateNotificationRead } from './httpApi'
@@ -154,7 +155,7 @@ function service(db: Database, now: number) {
           : n,
       counters[prefix] ?? 0,
     )
-    check(Number.isSafeInteger(latest + 1), 'Account number range exhausted.')
+    check(Number.isSafeInteger(latest + 1) && latest < 999999, 'Account number range exhausted.')
     return (counters[prefix] = latest + 1)
   }
   function id(prefix: string, width = 3) {
@@ -616,7 +617,7 @@ function service(db: Database, now: number) {
 
   const pending = Object.values(db.registrations)
   const identityTaken = (id: string, email: string) =>
-    [...accounts, ...pending].some((a) => a.id === id || a.email === email)
+    [...accounts, ...pending].some((a) => a.id === id || a.email.toLowerCase() === email)
   const live = () => slots.find((x) => x.status === 'OPEN')
   function booth(): BoothStatus {
     const slot = slots.find((s) => s.status === 'OPEN' || s.status === 'PAUSED')
@@ -978,11 +979,9 @@ function service(db: Database, now: number) {
         delete db.resets[a.id]
       },
       async login({ identity, password, remember }) {
-        const a = accounts.find((a) =>
-          [a.id, a.accountCode, a.email].some(
-            (v) => v.toLowerCase() === identity.trim().toLowerCase(),
-          ),
-        )
+        const email = typeof identity === 'string' ? identity.trim().toLowerCase() : ''
+        check(validEmail(email), 'Invalid credentials.', 403)
+        const a = accounts.find((account) => account.email.trim().toLowerCase() === email)
         const saved = a && db.credentials[a.id]
         check(
           a &&
@@ -1007,16 +1006,13 @@ function service(db: Database, now: number) {
         )
         return login(find(accounts, id))
       },
-      async register({ id, name, email, password }) {
-        id = id.trim().toUpperCase()
+      async register({ name, email, password }) {
         email = email.trim().toLowerCase()
         valid(
-          (id.startsWith('TP') ? /^TP\d{6}$/.test(id) : /^[A-Z]+\d+$/.test(id)) &&
-            name.trim() &&
-            /^[^@\s]+@(?:mail\.)?apu\.edu\.my$/.test(email) &&
-            password.length >= 8,
-          'Use an APU ID, APU email and at least eight password characters.',
+          name.trim() && campusEmail(email) && password.length >= 8,
+          'Use your full name, an official APU email and at least eight password characters.',
         )
+        const id = crypto.randomUUID()
         check(!identityTaken(id, email), 'Account exists.')
         const registration = {
           id,
@@ -1157,7 +1153,9 @@ function service(db: Database, now: number) {
               admin ||
               (col && find(slots, t.slotId).collectorId === actor) ||
               (campus && t.visitor === actor),
-          ),
+          ).map((t) => col && t.donorUserId ? {
+            ...t, visitorAccountCode: accounts.find((a) => a.id === t.donorUserId)?.accountCode,
+          } : t),
           items: ownItems,
           handovers: handovers
             .filter(
@@ -1166,6 +1164,11 @@ function service(db: Database, now: number) {
                 (col && h.collectorId === actor) ||
                 (tech && h.assignedTechId === actor && h.status !== 'CANCELLED'),
             )
+            .map((h) => ({
+              ...h,
+              collectorAccountCode: accounts.find((a) => a.id === h.collectorId)?.accountCode,
+              assignedTechAccountCode: accounts.find((a) => a.id === h.assignedTechId)?.accountCode,
+            }))
             .map((h) =>
               tech && h.status === 'CONFIRMED'
                 ? {
@@ -1472,7 +1475,10 @@ function service(db: Database, now: number) {
         valid(typeof visitor === 'string' && typeof override === 'boolean')
         check(live()?.collectorId === actor && !tickets.some(active), 'The queue must be empty.')
         if (visitor) {
-          const a = accounts.find((a) => a.campusId === visitor.trim().toUpperCase())
+          const a = accounts.find((a) =>
+            isAccountCode(visitor) ? a.accountCode === visitor.trim().toUpperCase()
+              : campusEmail(visitor) && a.email.toLowerCase() === visitor.trim().toLowerCase(),
+          )
           check(
             a && a.role === 'CAMPUS_USER' && a.status === 'ACTIVE' && a.verified,
             'Verified active campus account required.',
@@ -1872,11 +1878,11 @@ function service(db: Database, now: number) {
         email = email.trim().toLowerCase()
         valid(
           name.trim() &&
-            /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@apu\.edu\.my$/.test(email) &&
+            validEmail(email) &&
             ['COLLECTOR', 'TECHNICIAN', 'ADMIN'].includes(role),
         )
         const key = id(role[0])
-        check(!identityTaken(key, email), 'Email or ID already in use.')
+        check(!identityTaken(key, email), 'Email already in use.')
         if (input.role === 'ADMIN') verifyAdminPasskey(input.passkey)
         const a = account(key, name, role, email, now, accountSequence())
         accounts.push(a)

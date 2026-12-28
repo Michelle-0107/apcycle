@@ -158,7 +158,6 @@ export function projectAccount(account: Account): Account {
   const {
     id,
     accountCode,
-    campusId,
     name,
     email,
     createdAt,
@@ -173,7 +172,6 @@ export function projectAccount(account: Account): Account {
   const profile = {
     id,
     accountCode,
-    campusId,
     name,
     email,
     createdAt,
@@ -236,6 +234,7 @@ export function projectTicket({
   ticketCode,
   slotId,
   visitor,
+  visitorAccountCode,
   number,
   bookingId,
   status,
@@ -253,6 +252,7 @@ export function projectTicket({
     ticketCode,
     slotId,
     visitor,
+    ...(visitorType !== 'GUEST' && visitorAccountCode ? { visitorAccountCode } : {}),
     number,
     bookingId,
     status,

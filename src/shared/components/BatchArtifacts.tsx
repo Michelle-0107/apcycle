@@ -1,3 +1,4 @@
+import { publicReference } from '@/lib/accountIdentity'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
@@ -415,7 +416,7 @@ export function ActivityTimeline({
 }) {
   const actorName = (actor: string) => {
     const found = accounts?.find((a) => a.id === actor)
-    return found ? `${found.name} (${actor})` : actor
+    return found ? `${found.name} (${found.accountCode})` : actor === 'SYSTEM' ? 'System' : 'Staff'
   }
   return (
     <div className="bg-white rounded-lg [overflow-wrap:anywhere]">
@@ -435,7 +436,7 @@ export function ActivityTimeline({
                   {log.action.replaceAll('_', ' ').toLowerCase()}
                 </div>
                 <p className="text-[12px] text-[#475569] leading-relaxed break-words">
-                  {log.detail}
+                  {publicReference(log.detail, accounts ?? [])}
                 </p>
                 {log.delta !== undefined && log.delta !== 0 && (
                   <span

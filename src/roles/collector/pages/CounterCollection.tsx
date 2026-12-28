@@ -400,7 +400,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             </strong>
             <Pill tone={booking ? 'blue' : 'slate'}>{booking ? 'Priority' : 'Normal'}</Pill>
             <span className="text-[13px] text-slate-600 grow tabular-nums">
-              {ticket.visitorType === 'GUEST' ? 'Anonymous Guest' : ticket.visitor} ·{' '}
+              {ticket.visitorType === 'GUEST' ? 'Anonymous Guest' : ticket.visitorAccountCode ?? 'Campus User'} ·{' '}
               {combinedCount} / {ticket.override ? '∞' : '5'} items logged ({accepted.length} accepted, {rejected.length} rejected)
             </span>
             {booking && (

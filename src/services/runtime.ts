@@ -29,5 +29,5 @@ export function demoAccounts() {
     .accounts.filter(
       (a) => a.status !== 'INVITED' && ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id),
     )
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name, accountCode }) => ({ id, name, accountCode }))
 }

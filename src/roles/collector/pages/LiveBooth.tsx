@@ -1,3 +1,4 @@
+import { campusEmail, isAccountCode } from '@/lib/accountIdentity'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -138,7 +139,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                 {slotPaused ? `Paused (${fmtHMS(leftMs)} left)` : `${fmtHMS(leftMs)} left`} ·{' '}
                 2-hour auto-cutoff
                 {otherActiveSlot &&
-                  ` · Operated by ${otherActiveSlot.collectorName ?? otherActiveSlot.collectorId ?? 'another collector'}`}
+                  ` · Operated by ${otherActiveSlot.collectorName ?? 'another collector'}`}
               </p>
             )
           })()}
@@ -201,7 +202,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   is currently{' '}
                   <strong>{otherActiveSlot.status === 'PAUSED' ? 'paused' : 'live'}</strong> under{' '}
                   <strong className="text-[#0F172A]">
-                    {otherActiveSlot.collectorName ?? otherActiveSlot.collectorId ?? 'another collector'}
+                    {otherActiveSlot.collectorName ?? 'another collector'}
                   </strong>
                   . Live queue controls (Pause, Resume, Call, Skip, and Direct Walk-In) are enabled
                   only for the assigned collector.
@@ -269,7 +270,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#475569]">
                     <span className="font-semibold text-[#0F172A] tabular-nums">
-                      {current.visitorType === 'GUEST' ? 'Anonymous Guest' : current.visitor}
+                      {current.visitorType === 'GUEST' ? 'Anonymous Guest' : current.visitorAccountCode ?? 'Campus User'}
                     </span>
                     <span className="text-slate-300">·</span>
                     <span>{summaryOf(current.bookingId)}</span>
@@ -361,7 +362,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                     No visitors currently waiting
                   </div>
                   <p className="text-[13px] text-[#64748B]">
-                    You can start a Direct Walk-In Collection by entering an APU Student/Staff ID
+                    You can start a Direct Walk-In Collection by entering an account code or APU email
                     or logging a Guest Drop-Off (unlocks 5-item cap override).
                   </p>
                 </div>
@@ -417,7 +418,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                           </Pill>
                         </div>
                         <div className="text-[12.5px] text-slate-600 truncate">
-                          {t.visitorType === 'GUEST' ? 'Guest' : t.visitor} ·{' '}
+                          {t.visitorType === 'GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'} ·{' '}
                           {summaryOf(t.bookingId)}
                         </div>
                       </div>
@@ -455,7 +456,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             </Pill>
                           </td>
                           <td className="px-4 py-3 text-slate-700 tabular-nums">
-                            {t.visitorType === 'GUEST' ? 'Guest' : t.visitor}
+                            {t.visitorType === 'GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'}
                           </td>
                           <td className="px-4 py-3 text-slate-600">{summaryOf(t.bookingId)}</td>
                           <td className="px-4 py-3 text-center font-semibold text-slate-700 tabular-nums">
@@ -544,7 +545,7 @@ function DirectWalkInModal({
   const [id, setId] = useState('')
   const [override, setOverride] = useState(false)
   const guest = mode === 'guest'
-  const cleanId = id.trim().toUpperCase()
+  const cleanId = isAccountCode(id) ? id.trim().toUpperCase() : id.trim().toLowerCase()
 
   return (
     <ConfirmDialog
@@ -554,7 +555,7 @@ function DirectWalkInModal({
       tone="primary"
       cancelLabel="Cancel"
       confirmLabel="Start Collection"
-      confirmDisabled={pending || (!guest && !cleanId)}
+      confirmDisabled={pending || (!guest && !isAccountCode(cleanId) && !campusEmail(cleanId))}
       onCancel={onClose}
       onConfirm={() => onStart(guest ? '' : cleanId, override)}
     >
@@ -570,7 +571,7 @@ function DirectWalkInModal({
                 : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            APU Student / Staff ID
+            Campus User
           </button>
           <button
             type="button"
@@ -590,11 +591,11 @@ function DirectWalkInModal({
           <div className="space-y-2">
             <label className="block">
               <span className="block text-[12px] font-semibold text-[#334155] mb-1">
-                APU Student / Staff ID (e.g. TP123456)
+                Account Code or APU Email
               </span>
               <input
                 type="text"
-                placeholder="TP123456"
+                placeholder="ACC-2026-000001 or APU email"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"

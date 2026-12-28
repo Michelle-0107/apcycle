@@ -1,7 +1,7 @@
 import { updateUrlParams } from '@/lib/urlState'
 import { useState, useEffect } from 'react'
 import { CheckCircle2, Clock, Mail, RefreshCw, AlertCircle, ChevronLeft } from 'lucide-react'
-import { api } from '@/services'
+import { api, mockMode } from '@/services'
 import type { Challenge } from '@/services/contract'
 import type { Account } from '@/types'
 import { Button } from '@/shared/components/Button'
@@ -150,7 +150,7 @@ export function VerifyEmail({
           name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="student@mail.apu.edu.my"
+          placeholder="Your registered APU email"
           required
         />
         <Button full size="lg" loading={resending} onClick={handleResend}>
@@ -176,7 +176,7 @@ export function VerifyEmail({
         </p>
       </div>
 
-      {challenge?.demoToken && (
+      {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && challenge?.demoToken && (
         <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm text-blue-900">
           <Mail size={16} className="mt-0.5 shrink-0 text-[#1D4ED8]" />
           <div>
@@ -212,7 +212,7 @@ export function VerifyEmail({
           value={email}
           readOnly={Boolean(challenge?.email)}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="student@mail.apu.edu.my"
+          placeholder="Your registered APU email"
           required
         />
         <Field
