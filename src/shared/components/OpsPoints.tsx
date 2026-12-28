@@ -434,7 +434,7 @@ export function OpsPoints() {
                   type="button"
                   onClick={() =>
                     exportCsv([
-                      ['Entry ID', 'Event', 'Record', 'Time (MYT)', 'Delta', 'Balance'],
+                      ['Entry ID', 'Event', 'Record', 'Time (MYT)', 'Points', 'Balance'],
                       ...filteredLedger.map((r) => [
                         r.id,
                         r.eventLabel,
@@ -560,7 +560,7 @@ export function OpsPoints() {
                     <th className="px-5 py-2.5">Event</th>
                     <th className="px-4 py-2.5 w-[176px]">Linked Record</th>
                     <th className="px-4 py-2.5 w-[150px]">Time (MYT)</th>
-                    <th className="px-4 py-2.5 w-[124px] text-right">Delta</th>
+                    <th className="px-4 py-2.5 w-[124px] text-right">Points</th>
                     <th className="px-4 py-2.5 w-[120px] text-right">Balance</th>
                     <th className="px-4 py-2.5 w-[44px]" />
                   </tr>

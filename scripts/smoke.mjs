@@ -1247,6 +1247,68 @@ try {
       assert.equal((await a.invite(correct)).email, inv.email)
       assert.equal(read().passkeyAttempts.A01, undefined)
     })
+    await test('T02 requires activation, persists standing and invalidates Admin dashboards', async () => {
+      const { demoAccounts, subscribeScope } = await server.ssrLoadModule('/src/services/index.ts')
+      const technician = (db) => db.accounts.find((x) => x.id === 'T02')
+      const switchable = () => demoAccounts().some((x) => x.id === 'T02')
+      setup('A01')
+      assert.ok(switchable())
+      assert.equal((await login('T02')).status, 'ACTIVE')
+      actor('A01')
+      save(seed(clock))
+      const before = await get()
+      const invited = technician(before)
+      assert.equal(invited.accountCode, 'ACC-2026-000005')
+      assert.equal(invited.status, 'INVITED')
+      assert.equal(invited.verified, false)
+      assert.equal(before.accounts.filter((x) => x.status === 'INVITED').length, 1)
+      assert.ok(!switchable())
+      await fail(auth.login({ identity: invited.email, password: 'password123' }), 403)
+      await fail(login('T02'), 403)
+      assert.equal((await auth.session()).id, 'A01')
+      actor('T02')
+      assert.equal(await auth.session(), null)
+      await fail(get(), 403)
+      actor('A01')
+      const activate = (token, password = 'activated123') =>
+        auth.activate({ email: invited.email, token, password })
+      await fail(activate(read().tokens.T02.token), 403)
+      const { demoToken } = await a.account({ id: 'T02', action: 'RESEND_INVITE' })
+      await fail(activate(demoToken, 'short'), 422)
+      assert.equal(read().tokens.T02.token, demoToken)
+      assert.equal(technician(read()).status, 'INVITED')
+      assert.equal(technician(read()).verified, false)
+
+      let events = 0
+      const stop = subscribeScope({ topic: 'dashboard' })(() => events++, () => {}, () => {})
+      try {
+        const active = await activate(demoToken)
+        assert.ok(events > 0)
+        assert.equal(active.id, 'T02')
+        assert.equal(active.status, 'ACTIVE')
+        assert.equal(active.verified, true)
+        assert.equal(technician(read()).status, 'ACTIVE')
+        assert.equal(technician(read()).verified, true)
+        assert.equal(read().tokens.T02, undefined)
+        assert.equal((await auth.session()).id, 'T02')
+        assert.ok(switchable())
+        await fail(activate(demoToken), 409)
+        await auth.logout()
+        assert.equal((await auth.login({ identity: invited.email, password: 'activated123' })).id, 'T02')
+        await login('A01')
+        const after = await get()
+        assert.equal(technician(after).status, 'ACTIVE')
+        assert.equal(after.accounts.filter((x) => x.status === 'INVITED').length, 0)
+        const signup = await auth.register({
+          id: 'TP000001', name: 'Test', email: 'test@mail.apu.edu.my', password: 'password123',
+        })
+        events = 0
+        await auth.verifyEmail({ email: signup.email, token: signup.demoToken })
+        assert.ok(events > 0)
+      } finally {
+        stop()
+      }
+    })
     await test('Verification separate from invited staff + Admin resend', async () => {
       setup('A01')
       const ch = await auth.register({

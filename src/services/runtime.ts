@@ -26,6 +26,8 @@ export { isDemoModeEnabled as isDemoMode } from '@/lib/demoClock'
 export const demoPasskeyHint = 'Demo passkey: APCycle-Demo-2026'
 export function demoAccounts() {
   return loadDb(Date.now())
-    .accounts.filter((a) => ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id))
+    .accounts.filter(
+      (a) => a.status !== 'INVITED' && ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id),
+    )
     .map(({ id, name }) => ({ id, name }))
 }

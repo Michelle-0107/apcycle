@@ -478,6 +478,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(adminProfile, sameDayBooking, historicalSchedule)
+    checks.push(technicianActivation, technicianActivationStorage)
     checks.push(demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays)
     await context.close()
     for (const check of checks) {
@@ -539,6 +540,84 @@ try {
 } finally {
   await browser?.close()
   await server.close()
+}
+
+async function technicianActivationStorage(ctx, fixtures, config) {
+  await ctx.addInitScript(() => { window.BroadcastChannel = undefined })
+  await technicianActivation(ctx, fixtures, config, true)
+}
+
+async function technicianActivation(ctx, _, config, storageOnly = false) {
+  const now = Date.parse('2026-12-26T12:00:00+08:00')
+  const db = config.seed(now)
+  // Prevent watchQueue's deadline poll from masking a missed cross-tab invalidation.
+  await ctx.addInitScript(() => {
+    const interval = window.setInterval.bind(window)
+    window.setInterval = (fn, ms, ...args) => ms === 2500 ? 0 : interval(fn, ms, ...args)
+  })
+  const admin = await openTab(ctx, config, db, 'A01', now)
+  assert.equal(await admin.evaluate(() => typeof BroadcastChannel), storageOnly ? 'undefined' : 'function')
+  await menu(admin, 'Accounts & Moderation')
+  const row = admin.getByRole('row').filter({ hasText: 'ACC-2026-000005' })
+  const tab = (name) => admin.getByRole('tab', { name, exact: true })
+  const activeCount = db.accounts.filter((a) => a.status === 'ACTIVE').length
+  await row.getByText('Nurul Aina').waitFor()
+  await row.getByText('Invited', { exact: true }).waitFor()
+  await tab('Invited 1').waitFor()
+  await tab('Active ' + activeCount).waitFor()
+  await action(admin, 'Account menu')
+  await admin.getByRole('menuitem', { name: /T01/ }).waitFor()
+  const entry = admin.getByRole('menuitem', { name: /Nurul Aina.*T02/ })
+  assert.equal(await entry.count(), 0)
+  await admin.keyboard.press('Escape')
+
+  const tech = await ctx.newPage()
+  await tech.clock.setFixedTime(new Date(now))
+  await tech.goto(config.url)
+  const signIn = tech.getByRole('button', { name: /^Sign in$/i }).first()
+  await signIn.waitFor()
+  const workbench = tech.locator('aside').getByTitle('Unified Workbench', { exact: true })
+  assert.equal(await tech.evaluate(async (path) => {
+    const { api } = await import(path)
+    return api.auth.demo({ id: 'T02' }).then(() => 200, (error) => error.status)
+  }, serviceModule), 403)
+  await tech.evaluate((key) => sessionStorage.setItem(key, 'T02'), config.dbKey)
+  await tech.reload()
+  await signIn.waitFor()
+  assert.equal(await workbench.count(), 0)
+  await tech.evaluate((key) => sessionStorage.removeItem(key), config.dbKey)
+
+  await row.click()
+  await action(admin, 'Resend Invite')
+  const invite = await admin.getByRole('status').filter({ hasText: 'Latest Mock Invite Link' }).innerText()
+  const url = invite.match(/Link: (https?:\/\/\S+)/)[1]
+  await action(admin, 'Back to Accounts & Moderation')
+  await row.getByText('Invited', { exact: true }).waitFor()
+  const original = await admin.evaluateHandle(() => document)
+  await tech.goto(url)
+  await tech.getByLabel('New password').fill('activated123')
+  await action(tech, 'Activate account')
+  await workbench.waitFor()
+  await row.getByText('Active', { exact: true }).waitFor()
+  await tab('Invited 0').waitFor()
+  await tab('Active ' + (activeCount + 1)).waitFor()
+  assert.ok(await admin.evaluate((doc) => document === doc, original))
+  const identity = (page) => page.getByRole('button', { name: 'Account menu' }).locator('strong').innerText()
+  assert.equal(await identity(admin), 'Sarah Tan')
+  assert.equal(await identity(tech), 'Nurul Aina')
+  await tab('Invited 0').click()
+  await admin.getByText('No matching accounts found').waitFor()
+  assert.equal(await row.count(), 0)
+  await tab('Active ' + (activeCount + 1)).click()
+  await row.click()
+  await admin.getByRole('heading', { name: 'Nurul Aina' }).waitFor()
+  await admin.locator('main').getByText('Active', { exact: true }).first().waitFor()
+  assert.equal(await admin.getByRole('button', { name: 'Resend Invite' }).count(), 0)
+  await action(admin, 'Account menu')
+  await entry.waitFor()
+  await tech.reload()
+  await workbench.waitFor()
+  assert.equal(await identity(tech), 'Nurul Aina')
 }
 
 // Each isolated context starts from a real visit captured above. Session storage

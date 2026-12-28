@@ -377,9 +377,6 @@ export function DashboardPage({
 
         {filtered.length === 0 ? (
           <div className="p-6 border-t border-[#E2E8F0] space-y-2">
-            <span className="inline-flex h-[24px] items-center px-[8px] rounded-[6px] bg-[#E6F4EA] text-[#137333] text-[12px] font-semibold">
-              All Clear
-            </span>
             <div className="text-[15px] font-semibold text-[#0F172A]">
               No escalations in this filter
             </div>

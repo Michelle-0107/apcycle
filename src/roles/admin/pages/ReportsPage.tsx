@@ -751,9 +751,6 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
           <h1 className="text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
             Reports &amp; Export
           </h1>
-          <span className="px-2.5 py-1 rounded-[6px] bg-[#EAF1FF] text-[#214DDB] text-[11.5px] font-semibold whitespace-nowrap">
-            PDF-Only · MYT (UTC+8)
-          </span>
         </div>
         <button type="button" disabled={saving}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 h-10 text-sm font-semibold text-[#214DDB] hover:bg-blue-50 disabled:opacity-50"
