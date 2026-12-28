@@ -371,14 +371,32 @@ try {
     for (const privateField of [batch.id, batch.receipt.id, batch.recyclerSnapshot.name])
       assert.ok(!campus.includes(privateField))
     console.log('Main workflow reached confirmed recycling and passed campus privacy checks')
+    const guides = {
+      'Campus User': ['Collection Guide', 'Accepted e-waste categories'],
+      Collector: ['Booth Guide', 'Intake, Rejections & Evidence Photo'],
+      Admin: ['Admin Guide', '1. Account Moderation, Self-Activation & 4-Guard Removal'],
+    }
     for (const role of ['Campus User', 'Collector', 'Technician', 'Admin']) {
+      if (role === 'Collector') {
+        await page.evaluate(key => {
+          const legacy = JSON.parse(localStorage.getItem(key))
+          legacy.settings.guideSop = 'Retired booth instructions'
+          localStorage.setItem(key, JSON.stringify(legacy))
+        }, REAL_DB_KEY)
+      }
       if (role !== 'Campus User') await login(role)
       const buttons = page.locator('aside button[title]')
       const names = await buttons.evaluateAll((els) => els.map((e) => e.getAttribute('title')))
       assert.ok(names.length > 1)
+      const guide = guides[role]
+      if (guide) assert.ok(names.includes(guide[0]))
       for (const name of names) {
         await page.locator('aside').getByTitle(name, { exact: true }).click()
         await page.locator('main').waitFor()
+        if (guide && name === guide[0]) {
+          await page.getByText(guide[1], { exact: true }).first().waitFor()
+          assert.equal(await page.getByText(/Admin Published Booth SOP|Retired booth instructions/).count(), 0)
+        }
         await page.setViewportSize({ width: 375, height: 812 })
         const overflow = await page.locator('main').evaluate(async (el) => {
           await new Promise((resolve) =>
@@ -411,6 +429,16 @@ try {
     const directRate = page.getByRole('spinbutton').first()
     await directRate.waitFor()
     assert.equal(await directRate.inputValue(), '30')
+    assert.equal(await page.getByText('Editable Guide SOP').count(), 0)
+    assert.equal(await page.getByPlaceholder(/booth operating SOP/).count(), 0)
+    const schedule = page.locator('section').filter({ hasText: 'Fixed Booth Schedule (Read-Only)' }).last()
+    await schedule.getByText('Atrium Booth A · Level 3 Atrium').waitFor()
+    assert.equal(await schedule.locator('input, textarea, select, button').count(), 0)
+    for (const size of [{ width: 375, height: 812 }, desktop]) {
+      await page.setViewportSize(size)
+      await painted(page)
+      assert.ok(await schedule.evaluate(el => Math.abs(el.offsetWidth - el.parentElement.clientWidth) <= 1))
+    }
     // Simulate a second authorized admin publishing a rate while this page has no edits.
     const publisher = await context.newPage()
     await publisher.clock.setFixedTime(new Date(start + 2 * 3600000))
@@ -473,6 +501,15 @@ try {
     assert.equal(await directRate.inputValue(),'35')
     assert.ok((await page.getByRole('spinbutton').evaluateAll(nodes => nodes.map(n => n.value))).includes('19'))
     await publisher.close()
+    await click('Publish Rates')
+    const preview = page.getByRole('dialog')
+    await preview.getByText(/Eco · Direct Reuse/).waitFor()
+    assert.equal(await preview.getByText(/Guide SOP/).count(), 0)
+    await click('Confirm & Publish')
+    await preview.waitFor({ state: 'hidden' })
+    await page.reload()
+    await menu(page, 'System Settings & Rates')
+    assert.equal(await directRate.inputValue(), '35')
 
     await nav('Accounts & Moderation')
     const inviteDialog = page.getByRole('dialog')

@@ -48,20 +48,6 @@ export function BoothGuide() {
         </p>
       </div>
 
-      {s.guideSop && s.guideSop.trim() && (
-        <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Admin Published Booth SOP</h2>
-            <span className="rounded-md bg-white border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
-              Live Policy
-            </span>
-          </div>
-          <p className="m-0 whitespace-pre-wrap text-[13px] leading-relaxed text-[#1E3A8A]">
-            {s.guideSop}
-          </p>
-        </section>
-      )}
-
       <div className="grid gap-4 lg:grid-cols-2">
         {sections.map(([heading, ...lines], i) => (
           <section

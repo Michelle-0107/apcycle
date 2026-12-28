@@ -24,7 +24,7 @@ It operates as a single-booth campus system (**Atrium Booth A · Level 3 Atrium*
   - Irreversible recycling batches (`RB-xxx`) with mandatory `handoverPhoto` and auto-generated E-Receipt (`RCP-RB-xxx`, private to Technician & Admin).
 - **Admin:**
   - Staff invitation (Collector, Technician, Admin) with 24-hour self-activation and `Resend Invite` support for all `INVITED` staff roles.
-  - System settings with named Eco rates (`directReuse`, `repairedToReuse`, `recycled` in `pts/kg`), fixed stake-based claim cap, editable `guideSop` (rendered in Collector `Booth Guide`), and soft-deleted Authorized Recyclers.
+  - System settings with named Eco rates (`directReuse`, `repairedToReuse`, `recycled` in `pts/kg`), fixed stake-based claim cap, and soft-deleted Authorized Recyclers.
   - Schedule oversight with emergency backup reassignment on closed slots, 3-tier reassignment (including Tier 1 `HANDOVER_SUBMITTED` whole-handover reassignment), filterable immutable Audit Logs + `COL-15` Rejections photo viewer, and maker-checker `Confirm Recycle` only (no DOE filings or monetary sale metrics).
   - Live Environmental Impact & Reports powered by shared `environmentalReport()` aggregation (`REUSED` [with `Direct Reuse` + `Repaired`] vs `RECYCLED`, `1.39 kg CO₂/kg`, 9 categories, 3 size tiers, hazardous count, 5 materials) with printable PDF exports (PDF-only for environmental reporting; Audit Logs keep CSV export separately).
 - **Staff Payouts:** Self-service `1 pt = RM 1.00` cash withdrawals (`PAY-xxxx`, up to 2 decimal places) available to both active and deactivated Collectors/Technicians.

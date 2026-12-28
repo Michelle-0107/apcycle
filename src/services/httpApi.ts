@@ -347,7 +347,8 @@ async function request<T>(path: string, body?: unknown, method = 'POST', validat
   if (path === 'admin/settings') {
     const settings = fields?.settings as Settings | undefined
     if (
-      !settings ||
+      !row(settings) ||
+      'guideSop' in settings ||
       !Number.isSafeInteger(settings.version) ||
       settings.version < 1 ||
       !Array.isArray(settings.recyclers) ||

@@ -306,7 +306,6 @@ export interface Settings {
   tech: [number, number, number]
   eco: { directReuse: number; repairedToReuse: number; recycled: number }
   collectorGraceDays: number
-  guideSop?: string
   recyclers: AuthorizedRecycler[]
 }
 type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'

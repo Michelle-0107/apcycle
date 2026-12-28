@@ -1358,6 +1358,8 @@ export function loadDb(now: number): Database {
   const raw = localStorage.getItem(key)
   if (raw) {
     const db: Database = JSON.parse(raw)
+    // Discard retired guidance from existing browser databases without resetting settings.
+    if ('guideSop' in db.settings) delete db.settings.guideSop
     db.reportExports ??= []
     if (db.settings.version === undefined) {
       db.settings.version = 1

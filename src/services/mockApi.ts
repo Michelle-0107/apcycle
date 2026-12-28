@@ -2205,6 +2205,7 @@ function service(db: Database, now: number) {
               (n) => Number.isSafeInteger(n) && n >= 1,
             ) &&
             !('cap' in v) &&
+            !('guideSop' in v) &&
             v.first + 2 * v.extra <= 70 &&
             [
               v.collectorGraceDays,

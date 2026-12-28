@@ -51,7 +51,6 @@ function mergeSettings(base: Settings, local: Settings, remote: Settings) {
     merged.eco[key] = choose(base.eco[key], local.eco[key], remote.eco[key])
   for (const i of [0,1,2] as const)
     merged.tech[i] = choose(base.tech[i], local.tech[i], remote.tech[i])
-  merged.guideSop = choose(base.guideSop, local.guideSop, remote.guideSop)
   merged.recyclers = choose(base.recyclers, local.recyclers, remote.recyclers)
   return conflict ? null : merged
 }
@@ -84,9 +83,6 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
     checkNum('Tech · Recycle', pub.tech[2], cur.tech[2], 'pts')
     checkNum('SLA · Normal Hours', pub.normalHours, cur.normalHours, 'h')
     checkNum('SLA · Hazardous Hours', pub.hazardHours, cur.hazardHours, 'h')
-    if ((pub.guideSop ?? '') !== (cur.guideSop ?? '')) {
-      out.push({ label: 'Guide SOP', before: 'Previous text', after: 'Updated text' })
-    }
     if (JSON.stringify(pub.recyclers) !== JSON.stringify(cur.recyclers)) {
       out.push({
         label: 'Authorized Recyclers',
@@ -615,29 +611,16 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
         </div>
       </section>
 
-      {/* CARD 5: EDITABLE GUIDE SOP & FIXED BOOTH SCHEDULE */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card p-5 space-y-2.5">
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">Editable Guide SOP</h2>
-          <textarea
-            rows={4}
-            value={draft.guideSop ?? ''}
-            onChange={(e) => setDraft({ ...draft, guideSop: e.target.value })}
-            placeholder="Campus recycling and booth operating SOP..."
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] text-[#0F172A] focus:bg-white focus:border-[#2563EB] outline-none"
-          />
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card p-5 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <Lock className="w-4 h-4 text-slate-400" />
+          <h2 className="text-[15px] font-semibold text-[#0F172A]">Fixed Booth Schedule (Read-Only)</h2>
         </div>
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-card p-5 space-y-2.5">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-slate-400" />
-            <h2 className="text-[15px] font-semibold text-[#0F172A]">Fixed Booth Schedule (Read-Only)</h2>
-          </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] space-y-1.5">
-            <div className="font-bold text-[#0F172A]">Atrium Booth A · Level 3 Atrium</div>
-            <div className="text-[#475569]">Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT</div>
-            <div className="text-[12px] text-[#64748B]">
-              Single locked campus booth. Collector leave / MC exemptions are not supported.
-            </div>
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] space-y-1.5">
+          <div className="font-bold text-[#0F172A]">Atrium Booth A · Level 3 Atrium</div>
+          <div className="text-[#475569]">Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT</div>
+          <div className="text-[12px] text-[#64748B]">
+            Single locked campus booth. Collector leave / MC exemptions are not supported.
           </div>
         </div>
       </section>

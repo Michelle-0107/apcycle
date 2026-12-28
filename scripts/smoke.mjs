@@ -250,6 +250,10 @@ try {
     )
     globalThis.fetch = async () =>
       Response.json({ code: 'SETTINGS_VERSION_CONFLICT', message: 'Changed' }, { status: 409 })
+    await assert.rejects(
+      api.admin.settings({ settings: { version: 1, recyclers: [], guideSop: 'Obsolete' } }),
+      { status: 422 },
+    )
     await assert.rejects(api.admin.settings({ settings: { version: 1, recyclers: [] } }), {
       status: 409,
       code: 'SETTINGS_VERSION_CONFLICT',
@@ -300,13 +304,15 @@ try {
       reply({})
       await assert.rejects(method(method === api.auth.login ? loginInput : {}), { status: 502 })
     }
-    reply(dashboard)
+    reply({ ...dashboard, settings: { ...dashboard.settings, guideSop: 'Obsolete' } })
     const projected = await api.shared.dashboard()
     assert.equal(projected.serverTime, sample)
     assert.ok(!('unexpected' in projected) && !('credentials' in projected) && !('password' in projected.me))
     assert.deepEqual(projected.accounts, [])
     assert.deepEqual(projected.batches, [])
     assert.deepEqual(projected.settings.recyclers, [])
+    assert.deepEqual(projected.settings, { ...dashboard.settings, recyclers: [] })
+    assert.ok(!('guideSop' in projected.settings))
     assert.ok(projected.items.every((i) => i.collectorId === 'C01'))
     assert.ok(projected.opsLedger.every((l) => l.userId === 'C01'))
     const beforeDrift = authoritativeNow()
@@ -447,6 +453,7 @@ try {
   } else {
     const {
       emptySeed,
+      loadDb,
       account,
       batchRevision,
       seed,
@@ -2974,6 +2981,26 @@ try {
       await a.account({ id: 'A01', action: 'REACTIVATE' })
       assert.equal(read().accounts.find((x) => x.id === 'A01').status, 'ACTIVE')
     })
+    await test('Retired guide field is discarded on load and rejected on publish', async () => {
+      const db = setup('A01')
+      assert.ok(!('guideSop' in db.settings))
+      assert.ok(!('guideSop' in seed(clock).settings))
+      db.settings.version = 7
+      db.settings.normalHours = 17
+      const legacy = { ...db.settings, guideSop: 'Obsolete' }
+      save({ ...db, settings: legacy })
+      assert.deepEqual(loadDb(clock), JSON.parse(JSON.stringify(db)))
+      assert.deepEqual((await get()).settings, db.settings)
+      await fail(a.settings({ settings: legacy }), 422)
+      assert.deepEqual((await get()).settings, db.settings)
+      assert.ok(!read().auditLogs.some(entry => entry.action === 'SETTINGS_UPDATED'))
+      for (const id of ['C01', 'T01']) {
+        actor(id)
+        const { settings } = await get()
+        assert.ok(!('guideSop' in settings))
+        assert.deepEqual(settings.recyclers, id === 'C01' ? [] : db.settings.recyclers)
+      }
+    })
     await test('L02 A09 require registration/contact and reject stale full settings', async () => {
       const { settings } = setup('A01')
       for (const contact of [undefined, '', ' ']) {
@@ -2990,6 +3017,9 @@ try {
         code: 'SETTINGS_VERSION_CONFLICT',
       })
       assert.deepEqual((await get()).settings, { ...next, version: settings.version + 1 })
+      const updates = read().auditLogs.filter(entry => entry.action === 'SETTINGS_UPDATED')
+      assert.equal(updates.length, 1)
+      assert.equal(updates[0].ref, 'system_settings')
     })
     await test('I02 sequences expand at 999 and survive removals without reusing IDs', async () => {
       const db = setup(user, mon - hour)

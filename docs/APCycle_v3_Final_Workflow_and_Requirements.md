@@ -704,7 +704,7 @@ ANONYMOUS GUEST:
    - Tab 3: **Audit Logs & `COL-15` Rejections** (Immutable audit trail + dedicated Non-E-Waste Rejections viewer with photo proof)
 5. **Rewards & Ledger** (Digital Voucher/Pass Catalog CRUD + read-only Points & Staff Payout Oversight)
 6. **Environmental Impact & Reports** (Category, Size Tier, Hazardous count, `kg` Reused [with Repaired sub-breakdown] vs. Recycled, 5-material recovery totals, PDF-Only export)
-7. **System Settings & Rates** (Editable User weight rates, Tech Ops rates, Tech SLA hours, Collector rates & grace days, Authorized Recyclers list, Guide SOP)
+7. **System Settings & Rates** (Editable User weight rates, Tech Ops rates, Tech SLA hours, Collector rates & grace days, Authorized Recyclers list)
 8. **Notifications & Admin Guide**
 
 ### Phase Flow Diagram
@@ -756,7 +756,6 @@ ANONYMOUS GUEST:
   - **Collector Shift Rates & Grace Period:** 1st slot/wk = `+30`, Extra slots/wk = `+20`, `NO_SHOW` stake penalty = `-25`, Weekly empty-slot miss = `-10` (`< 3` duties in prev 4 weeks), New Collector grace period = **`28 days`** (editable).
   - **Authorized 3rd Party Recyclers (`REC-xxx`):** Recycler Name, Registration/Contact info.
   - **Booth Schedule:** Days & hours (`Mon/Wed/Fri · 09:00–11:00 & 15:00–17:00 MYT`) and Venue are **fixed**.
-  - **Booth Guide / Collection Guide SOP:** Editable operational guidance.
 - **Rules, Limits & Edge Cases:**
   - **Soft-Delete Recyclers:** Deleting an Authorized Recycler sets **`is_active = false`** (hides it from new Technician batch dropdowns) rather than hard-deleting it, preserving all historical batches and E-Receipts cleanly.
   - **No Collector Leave Exemptions:** There is no setting or queue for Collector MC/holiday/exam leave exemptions.
