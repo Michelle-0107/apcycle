@@ -28,12 +28,15 @@ Staff accounts (`Admin`, `Collector`, `Technician`) are **strictly isolated** fr
 | Role | How Account Is Created | Main Responsibility | Can Recycle / Earn Eco-Points? | Has Strikes? |
 | :--- | :--- | :--- | :---: | :---: |
 | **Campus User** *(APU Student / Staff)* | Self-registers via Sign-Up page with APU email verification (24-hour link expiry) | Pre-book slots, join live queue, donate e-waste, track items, climb leaderboard, redeem digital vouchers | Yes | Yes (`0–5`) |
-| **Anonymous Guest** | No account or login required | Walk-in drop-off only via Booth QR/code or Empty-Queue Direct Walk-In | No (`0` points, no item tracking) | No (5-min browser cooldown only) |
+| **Anonymous Guest** | No account or login required | Walk-in drop-off only via Booth QR/code or Empty-Queue Direct Walk-In | No (`0` points, no item tracking) | No (5-min cooldown, server-enforced per guest session) |
 | **Collector** | Admin-invited staff account (self-activates via 24-hour invite email) | Claim shifts, open booth, run live queue, intake/reject items, print item tags, hand over boxes to Technician | No (Staff-only) | No (uses Virtual Deposit Stake instead) |
 | **Technician** | Admin-invited staff account (self-activates via 24-hour invite email) | Receive handovers, weigh items, wipe data, repair or sort into 5 materials, submit irreversible recycling batches | No (Staff-only) | No |
 | **Admin** | Admin-invited / provisioned staff account | Invite/manage staff, oversee roster & emergency closures, reassign Tech items, confirm recycling batches, manage settings, vouchers & reports | No (Staff-only) | No |
 
-**Locked email policy.** Only CAMPUS_USER self-registration requires an official APU email. Trim and lowercase emails, validate syntax and match the exact domain. Display Student for @mail.apu.edu.my and Staff for @apu.edu.my. Both retain CAMPUS_USER permissions. All three invited roles (ADMIN, COLLECTOR, TECHNICIAN) accept any valid personal or work email. Check format and uniqueness across accounts and pending registrations before counting any Admin passkey attempt. Require the passkey only for ADMIN invitations. Bind 24-hour activation to the stored invitation email, token and role.
+**Locked Email Policy & Strict Email-Only Sign-In:**
+- Only **`Campus User`** self-registration requires an official APU email: **`@mail.apu.edu.my`** displays **`Student`** and **`@apu.edu.my`** displays **`Staff`** in the UI (both share the exact same `CAMPUS_USER` role and permissions).
+- All 3 invited staff roles (**`Admin`**, **`Collector`**, **`Technician`**) accept **any valid personal or work email** (stored strictly lowercase).
+- **Sign-In (`Email + Password` Only):** Login strictly accepts **registered email + password only** — it rejects `Account Code` (`ACC-YYYY-XXXXXX`), legacy `TP`/`SF` IDs, mock short IDs, and internal UUIDs.
 
 **Deactivated Staff Rule:** When a Collector or Technician account is set to `DEACTIVATED`, they can still log in **strictly to the `Ops Points & Payouts` page** to withdraw any remaining earned balance (and view read-only payout history once their balance reaches `0`). All other pages and operational actions are blocked. Admin can reactivate a `DEACTIVATED` staff member back to `ACTIVE` at any time.
 
@@ -43,7 +46,7 @@ Staff accounts (`Admin`, `Collector`, `Technician`) are **strictly isolated** fr
 
 | Role | Currency / Balance | How It Is Earned | How It Is Deducted / Used | Editable by Admin? |
 | :--- | :--- | :--- | :--- | :---: |
-| **Campus User** | **Eco-Points** *(Lifetime Score)* | Credited once when Technician finalizes an e-waste item, based on weight (`kg`):<br>• **Direct Reuse:** `30 pts/kg`<br>• **Repaired to Reuse:** `26 pts/kg`<br>• **Recycled (Direct or BER):** `15 pts/kg`<br>Formula: `Math.max(1, Math.round(weight_kg × rate))` (whole number, min `1 pt`). | **Never deducted.** Powers Recycler Level Tiers (`Bronze` / `Silver` / `Gold`), Badges, Leaderboard, and Impact Card. | Yes (rates per kg) |
+| **Campus User** | **Eco-Points** *(Lifetime Score)* | Credited once when Technician finalizes an e-waste item, based on weight (`kg`):<br>• **Direct Reuse:** `30 pts/kg`<br>• **Repaired to Reuse:** `26 pts/kg`<br>• **Recycled (Direct or BER):** `15 pts/kg`<br>Formula: `Math.max(1, Math.round(weight_kg × rate))` (whole number, min `1 pt`). | **Never deducted.** Powers Recycler Level Tiers (`Bronze` / `Silver` / `Gold`), Leaderboard, and Impact Card. | Yes (rates per kg) |
 | **Campus User** | **Reward Points** *(Spendable Balance)* | Credited **1:1 at the exact same amount** whenever Eco-Points are earned. | **Deducted on Reward Redemption only** (floor `0`). Never deducted for no-shows or strikes. | Yes (same rates) |
 | **Anonymous Guest** | None | Always earns **`0` Eco-Points** and **`0` Reward Points**. | N/A | No |
 | **Collector** | **Virtual Deposit Stake** (`deposit_stake_pts`) | Starts automatically at **`75 pts`** when account is created (**un-redeemable**). Refills automatically up to `75` from future completed shifts whenever below `75`. | **`-25 pts`** on shift `NO_SHOW` (floor `0`). Controls weekly slot claim limit (`75` = 3 slots, `50` = 2, `25` = 1, `0` = locked until Admin resets to `75`). | Reset to `75` at `0` |
@@ -142,7 +145,7 @@ Staff accounts (`Admin`, `Collector`, `Technician`) are **strictly isolated** fr
 6. **Rewards** (Browse digital vouchers & passes, redeem with Reward Points, view active/expired voucher QR codes)
 7. **Leaderboard** (`This Month` & `All Time` Eco-Points rankings & podium)
 8. **Collection Guide** (Accepted e-waste categories, Fireproof Box safety notes, prohibited non-e-waste list)
-9. **Profile & Account Code / Account Status** (Account Code lookup, Edit Full Name, Strike tracker & suspension status)
+9. **Profile & Account Code** (Account Code / APU email lookup info, Edit Full Name, Strike tracker & suspension status)
 
 ### Phase Flow Diagram
 
@@ -158,19 +161,20 @@ ANONYMOUS GUEST:
 
 ---
 
-## Phase 1: Registration, Login, Profile & Account Code
+## Phase 1: Registration, Login & Profile
 
 ### 1.1 Campus User Self-Registration & Authentication *(Auth Screens & Profile)*
-- **Purpose:** Lets APU students and staff create their own Campus User account, verify their APU email, reset forgotten passwords, and view their Account Code for booth check-in.
+- **Purpose:** Lets APU students and staff create their own Campus User account, verify their APU email, sign in strictly by email + password, reset forgotten passwords, and view their Account Code for booth check-in.
 - **How It Works (Step-by-Step):**
   1. User opens the Sign-Up page and enters their Full Name, official APU email address, and Password.
   2. System sends **Auth Email #1 (Sign-Up Verification)** with an activation link valid for **24 hours**.
-  3. User clicks the link within 24 hours to activate their account (`ACTIVE`) and log in. If expired, user requests a new verification email.
+  3. User clicks the link within 24 hours to activate their account (`ACTIVE`) and logs in using their **registered email + password only** (signing in with `ACC-YYYY-XXXXXX`, legacy `TP`/`SF` IDs, mock short IDs, or internal UUIDs is rejected). If expired, user requests a new verification email.
   4. If the user forgets their password, they request **Auth Email #2 (Password Reset)** from the Login screen.
-  5. Inside **Profile & Account Code**, the user can view their Account Code (used by Collectors during Empty-Queue Direct Walk-In — **no Personal Profile QR is used**) and update their Full Name (disabled while `SUSPENDED`).
+  5. Inside **Profile & Account Code**, the user can view their Account Code (`ACC-YYYY-XXXXXX`) and APU email (used by Collectors during Empty-Queue Direct Walk-In — **no Personal Profile QR is used**) and update their Full Name (disabled while `SUSPENDED`).
 - **Requirements & Inputs:**
-  - Required at sign-up: Full Name, valid APU email, Password.
-  - Profile shows the Account Code (`ACC-YYYY-XXXXXX`) and the email-derived Student or Staff label. Sign-in requires a registered email address and password only. Campus Users use their official APU email and activated Staff may use their invited personal email. Account Codes are for display and Collector Empty-Queue Direct Walk-In lookup. Account Codes, institutional IDs, mock IDs and internal UUIDs cannot be used to sign in. The system generates the internal UUID and assigns the Account Code upon verification.
+  - Required at sign-up: Full Name, valid APU email (`@mail.apu.edu.my` or `@apu.edu.my`), Password.
+  - Required at sign-in: Registered email + Password only.
+  - Profile view shows APU email, dynamic UI label (**`Student`** for `@mail.apu.edu.my`; **`Staff`** for `@apu.edu.my` — both share the identical `CAMPUS_USER` role & permissions), and Account Code (`ACC-YYYY-XXXXXX`; internal UUIDs remain strictly private).
 - **Rules, Limits & Edge Cases:**
   - Verification links automatically **expire after 24 hours**.
   - Users with status `BANNED` are **completely blocked from logging in** (shown a permanent ban notice).
@@ -230,7 +234,7 @@ ANONYMOUS GUEST:
 - **How It Works (Step-by-Step):**
   1. **Priority User (`B001`–`B005`):** Automatically sees their Priority ticket active on **Live Queue** once the booth opens (no need to scan the Walk-In QR).
   2. **Registered Walk-In or Anonymous Guest (`Qxxx`):** Scans the dynamic **Booth Check-In QR** (or types the **4-character Short Code** displayed at the booth) to join the **Normal Queue**.
-  3. **Empty-Queue Direct Walk-In:** If `0` tickets are waiting in the queue, the visitor can walk straight up to the counter; Collector looks up the Campus User's **Account Code or APU email** or starts a **Guest Drop-Off** directly.
+  3. **Empty-Queue Direct Walk-In:** If `0` tickets are waiting in the queue, the visitor can walk straight up to the counter; Collector looks up a **verified, `ACTIVE` Campus User** by **Account Code (`ACC-YYYY-XXXXXX`) or official APU email**, or starts a **`Guest Drop-Off`** directly.
   4. While waiting, the visitor watches `Now Calling` and `Up Next` update in real time. When called, both the Live Queue screen and a global top banner/toast alert them immediately to proceed to the counter.
 - **Requirements & Inputs:**
   - Walk-in check-in requires the live **4-character Booth Check-In Code** (or QR scan) while the booth is `OPEN` and before the 2-hour check-in cutoff.
@@ -241,7 +245,7 @@ ANONYMOUS GUEST:
   - **Exact Skip & Cooldown Rules:**
     - **Priority (`B001`–`B005`):** Up to **3 skips** (no 10-minute grace window). On Skip `1/3` or `2/3`, the ticket rotates behind the first waiting Normal visitor (`N1`) — or behind the contiguous Priority block behind `N1` (ahead of `N2`). On Skip `3/3`, ticket is marked `NO_SHOW`, **`+1 Strike` (`BOOKING_NO_SHOW`)** is issued, and a pop-up offers to opt into the Normal Queue.
     - **Registered Walk-In (`Qxxx`):** Up to **2 skips**. Skip `1/2` moves ticket to back of queue. Skip `2/2` removes the ticket, issues **`+1 Strike` (`NORMAL_QUEUE_NO_SHOW`)**, and triggers a **5-minute account cooldown** (cannot re-join until the timer expires — `Back to Check-In` cannot bypass cooldown).
-    - **Anonymous Guest (`Qxxx`):** Up to **1 skip**. Skip `1/1` removes the ticket, triggers a **5-minute browser cooldown**, and displays a pop-up encouraging APU account registration (`0` strikes).
+    - **Anonymous Guest (`Qxxx`):** Up to **1 skip**. Skip `1/1` removes the ticket, triggers a **5-minute cooldown (server-enforced per guest session)**, and displays a pop-up encouraging APU account registration (`0` strikes).
   - **Leaving Queue:** Leaving an active Priority ticket issues **`+1 Strike` (`LATE_CANCELLATION`)**. Leaving a Normal Queue ticket incurs `0` strikes.
 - **What Happens Next (System Outputs):**
   - Real-time queue state (`WAITING`, `CALLED`, `SKIPPED`, `SERVING`, `COMPLETED`, `NO_SHOW`, `EVICTED`) pushed via **Supabase Realtime** (never inserted into `notifications`).
@@ -302,11 +306,11 @@ ANONYMOUS GUEST:
   - **Strict Privacy Protection:** Authorized 3rd Party Recycler names, Technician handover proof photos, and Electronic Recycle Receipts (`RCP-RB-xxx`) are **never** shown to Campus Users or returned in Campus User APIs. Completed recycling timelines simply display **`"Confirmed recycled"`**.
 - **What Happens Next (System Outputs):** Read-only live status updates reflecting Collector, Technician, and Admin milestones.
 
-### 6.2 Eco-Points, Recycler Tiers, Badges, Leaderboard & Impact Card *(Dashboard & Leaderboard)*
+### 6.2 Eco-Points, Recycler Tiers, Leaderboard & Impact Card *(Dashboard & Leaderboard)*
 - **Purpose:** Motivates ongoing campus e-waste recycling through transparent environmental metrics and friendly campus competition without punishing users for redeeming rewards.
 - **How It Works (Step-by-Step):**
   1. When a Technician finalizes an item (`REUSED` or `AWAITING_BATCH`), the system calculates `Math.max(1, Math.round(actual_weight_kg × rate_per_kg))` and credits the exact same amount to **both** **Eco-Points** and **Reward Points**.
-  2. **Dashboard** displays **Eco-Points** and **Reward Points** distinctly, alongside the user's **Recycler Level Tier** (`Bronze` at `500`, `Silver` at `1,000`, `Gold` at `3,000` lifetime Eco-Points), earned **Badges**, and **Your Recycling Impact** card (total weight recycled/reused, estimated CO₂ saved, trees equivalent, and `Reused` [showing `Repaired` inside] vs. `Recycled` breakdown).
+  2. **Dashboard** displays **Eco-Points** and **Reward Points** distinctly, alongside the user's **Recycler Level Tier** (`Bronze` at `500`, `Silver` at `1,000`, `Gold` at `3,000` lifetime Eco-Points), and **Your Recycling Impact** card (total weight recycled/reused, estimated CO₂ saved, trees equivalent, and `Reused` [showing `Repaired` inside] vs. `Recycled` breakdown).
   3. **Leaderboard** ranks Campus Users by **Eco-Points** across **`This Month`** and **`All Time`** tabs (Top-3 Podium + ranked table + pinned `You` row).
 - **Requirements & Inputs:** Read-only views; tab switcher (`This Month` / `All Time`).
 - **Rules, Limits & Edge Cases:**
@@ -319,7 +323,7 @@ ANONYMOUS GUEST:
 - **How It Works (Step-by-Step):**
   1. User opens **Rewards** and browses active digital vouchers/passes (seeing point cost, remaining stock, and validity period).
   2. User selects a voucher and clicks **`Redeem`**, reviews the confirmation modal (which confirms Reward Points will be deducted while Eco-Points & Tier stay untouched), and confirms.
-  3. Reward Points deduct **instantly**, and the user immediately receives their **Digital Voucher QR & Code** (`VCH-XXXXX` / `RDM-XXXXX`) with its **`expires_at` expiry date**.
+  3. Reward Points deduct **instantly**, and the user immediately receives their **Digital Voucher QR & Code** (`VCH-XXXXX`) with its **`expires_at` expiry date**.
   4. User presents the QR code directly at the participating campus vendor/organization (e.g., cafeteria cashier, bookshop counter, or workshop organizer) before it expires.
 - **Requirements & Inputs:** Selected active reward item with `stock > 0` and sufficient `reward_points_balance`.
 - **Rules, Limits & Edge Cases:**
@@ -327,7 +331,7 @@ ANONYMOUS GUEST:
   - **Voucher Statuses:** Issued immediately as **`ACTIVE`** (valid until `expires_at`), then automatically transitions to **`EXPIRED`** once `expires_at` passes.
   - Blocked while user account is `SUSPENDED` or `BANNED`.
 - **What Happens Next (System Outputs):**
-  - `reward_points_balance` decrements immediately (Eco-Points unchanged), catalog stock decrements by `1`, and voucher record (`VCH-XXXXX` / `RDM-XXXXX`, status `ACTIVE`, with `expires_at`) appears under **My Vouchers**.
+  - `reward_points_balance` decrements immediately (Eco-Points unchanged), catalog stock decrements by `1`, and voucher record (`VCH-XXXXX`, status `ACTIVE`, with `expires_at`) appears under **My Vouchers**.
 
 ---
 
@@ -418,10 +422,10 @@ ANONYMOUS GUEST:
   1. Collector sees **`Now Calling`** at top and **`Up Next`** below (Priority `B001`–`B005` showing declared item counts, followed by Normal Queue `Qxxx`).
   2. Collector clicks **`Call Next`** → starts counter collection (`Start Collection`), or if visitor doesn't show up after 60 seconds, clicks **`Skip`**.
   3. Collector can click **`Show Booth Code`** (displays full-screen Booth Check-In QR + 45s rotating 4-char code) or **`Pause Booth` / `Resume Booth`** (pauses the 60s skip timer cleanly).
-  4. **Empty-Queue Direct Walk-In:** When `0` tickets are waiting in `Up Next`, Collector clicks **`Start Walk-In Collection`** → enters the Campus User's **Account Code or APU email** OR selects **`Guest Drop-Off`**.
+  4. **Empty-Queue Direct Walk-In:** When `0` tickets are waiting in `Up Next`, Collector clicks **`Start Walk-In Collection`** → looks up a **verified, `ACTIVE` Campus User** by **Account Code (`ACC-YYYY-XXXXXX`) or official APU email**, OR selects **`Guest Drop-Off`**.
   5. **2-Hour Automatic Shift End (No Manual `Close Booth` Button):** There is no manual close button. At the **2-hour mark** (`11:00 MYT` or `17:00 MYT`), the system automatically **blocks new users from joining the queue** (check-ins closed), allows the Collector to **finish serving all visitors already in the queue**, and automatically closes & completes the shift once the last visitor in queue finishes.
 - **Requirements & Inputs:**
-  - Empty-Queue Direct Walk-In: Account Code or official APU email for a verified, active Campus User, or `Guest Drop-Off` selection (no Personal Profile QR).
+  - Empty-Queue Direct Walk-In: verified, `ACTIVE` Campus User lookup by valid Account Code (`ACC-YYYY-XXXXXX`) or official APU email, or explicit `Guest Drop-Off` selection (no Personal Profile QR).
 - **Rules, Limits & Edge Cases:**
   - **60-Second Skip Lock:** `Skip` stays disabled for 60 seconds after calling a ticket (paused time does not count).
   - **No `Undo` Button** and **zero `Cooldown` rows** displayed inside `Up Next`.
@@ -430,7 +434,7 @@ ANONYMOUS GUEST:
     - *Example:* `P1, P2, P3, N1, N2, N3` → `P1` done → `P2` skipped → `P3, N1, P2, N2, N3` → `P3` skipped → **`N1, P2, P3, N2, N3`**.
     - Skip `3/3`: Marked `NO_SHOW`, **`+1 Strike` (`BOOKING_NO_SHOW`)**, Normal Queue opt-in pop-up sent to user.
   - **Registered Walk-In (Max 2 Skips):** `1/2` → back of queue; `2/2` → removed + **`+1 Strike` (`NORMAL_QUEUE_NO_SHOW`)** + **5-min account cooldown**.
-  - **Anonymous Guest (Max 1 Skip):** `1/1` → removed + **APU registration pop-up** + **5-min browser cooldown** (`0` strikes).
+  - **Anonymous Guest (Max 1 Skip):** `1/1` → removed + **APU registration pop-up** + **5-min cooldown (server-enforced per guest session)** (`0` strikes).
   - **Empty-Queue Cap Override:** Direct Walk-In (when `0` tickets wait) unlocks the 5-item visit cap override.
 - **What Happens Next (System Outputs):**
   - Real-time ticket updates pushed via Supabase Realtime; strikes saved in `notifications` + audit logs; on shift completion after final visitor past the 2-hour mark, Collector shift points are evaluated & credited (Phase 6).
@@ -482,12 +486,13 @@ ANONYMOUS GUEST:
   2. Inside **Collected Items**, Collector clicks **`Submit Handover (X)`**.
   3. Modal shows the 2-box summary (**Fireproof Box pinned at top**, collapsible/searchable — **no Technician dropdown**).
   4. Collector ticks the physical placement confirmation checkbox and submits.
-  5. **Cancel Handover (Pre-Confirm Only):** Only while their own Collector-originated handover is still `AWAITING` (before the assigned Technician clicks `Confirm Receipt`), Collector can click **`Cancel Handover`** in the awaiting banner to unlock all items back to editable `RECEIVED`.
+  5. **Cancel Handover (Pre-Confirm Only):** While their own Collector-originated handover (`origin = COLLECTOR`) is still `AWAITING` (before the assigned Technician clicks `Confirm Receipt`), Collector can click **`Cancel Handover`** in the awaiting banner to unlock all items back to editable `RECEIVED`.
 - **Requirements & Inputs:** At least `1` `RECEIVED` item + physical placement checkbox ticked.
 - **Rules, Limits & Edge Cases:**
+  - **Collector Cancel Protection:** Collectors may only cancel their own Collector-originated (`origin = COLLECTOR`) `AWAITING` handovers; any attempt to cancel an `ADMIN_REASSIGN` transfer handover is rejected with **`403`**.
   - **Automatic Least-Loaded Assignment:** System atomically assigns the entire handover (`HND-xxx`) to the **`ACTIVE` Technician** with the **fewest open items** (`AWAITING` assigned items + `Owned Open` items). **Tie-breaker:** Technician whose **most recent confirmed handover (`confirmed_at`) is longest ago** (`NULLS FIRST`, then lowest account `id`).
   - **Zero Weight Passed; Clean Metadata:** Handover passes `APC-XXXXXX`, `category`, `size_tier`, `is_hazardous`, photo, and clean `donor_user_id` (`NULL` for Guest) — **zero weight values**.
-  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record so Collector's `Cancel Handover` and Technician's `Confirm Receipt` can never collide. Once confirmed, items become permanently read-only **`Handed Over`** (`HANDOVER_SUBMITTED → INSPECTING`) with **no `Disputed` state**.
+  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record so Collector's `Cancel Handover`, Admin reassignment/redirect, and Technician's `Confirm Receipt` can never collide. Once confirmed, items become permanently read-only **`Handed Over`** (`HANDOVER_SUBMITTED → INSPECTING`) with **no `Disputed` state**.
 - **What Happens Next (System Outputs):**
   - Handover `HND-xxx` created as `AWAITING`, items move to `HANDOVER_SUBMITTED` (`Handed Over`), `HANDOVER_SUBMITTED` logged, and assigned Technician receives an In-App notification.
   - On cancel: `HND-xxx` flips to `CANCELLED`, items return to editable `RECEIVED`, and `HANDOVER_CANCELLED` is logged.
@@ -547,7 +552,7 @@ ANONYMOUS GUEST:
 ### Phase Flow Diagram
 
 ```text
-[Phase 1: Review Handover Drawer & Confirm Receipt (fresh SLA for unsettled items)]
+[Phase 1: Review Handover Drawer & Confirm Receipt (SLA Starts)]
         |
         v
 [Phase 2: Single-Point Weighing, Read-Only Safety/Size & Data Wipe]
@@ -564,21 +569,23 @@ ANONYMOUS GUEST:
 ## Phase 1: Receiving & Confirming Handovers
 
 ### 1.1 Review Handover Drawer & Confirm Receipt *(Receive Handover)*
-- **Purpose:** Lets the assigned Technician verify received physical items cleanly before taking end-to-end ownership and starting the SLA clock for unsettled items.
+- **Purpose:** Lets the assigned Technician verify received physical items cleanly before taking end-to-end ownership and starting the SLA clock.
 - **How It Works (Step-by-Step):**
-  1. **Receive Handover** lists assigned `AWAITING` handovers. **Source / From** distinguishes **Collector Handover** and **Admin Reassigned** with a scoped public account code. Show **Pending > 24h** strictly after 24 hours using authoritative time. Summarize Standard, Hazardous and settled items separately.
-  2. Open **HandoverReviewDrawer** to review each tag, model, category, read-only size tier and hazardous warning. Collector receipts show **Pending Weighing**. Admin transfers include the reason, previous holder, preserved stage and active repair track, actual kg (Pending Weighing only when null), Data Wipe status and each item's fresh configured SLA or **SLA Already Settled**.
+  1. Technician opens **Receive Handover** to see all `AWAITING` handovers (`HND-xxx`) — clearly tagged as **`Collector Handover`** (`origin = COLLECTOR`) vs. **`Admin Reassigned`** (`origin = ADMIN_REASSIGN`, covering Admin 3-Tier transfers), and displaying a **`Pending > 24h`** warning strictly after 24 hours (using authoritative time).
+  2. Technician clicks a handover (`Review >`) to open **`HandoverReviewDrawer`**, displaying every item's `APC-XXXXXX`, category, read-only **`size_tier`**, **`is_hazardous` highlight warning** (Fireproof Box), and weight (shown as **`Pending Weighing`** for Collector handovers, or existing bench weight for Tier 2/3 Admin transfers).
   3. Technician ticks each item checkbox (or clicks **`Mark all checked`**) — **no barcode/QR scanning required** — then clicks **`Confirm Receipt (X item(s))`**.
 - **Requirements & Inputs:** All items in the handover checked (individually or via `Mark all checked`).
 - **Rules, Limits & Edge Cases:**
-  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record and linked items. Verify the current assignee, exact reviewed membership and `AWAITING` state before committing. Reject stale confirmation, redirection or cancellation.
+  - **Row-Lock Mutual Exclusion:** Backend applies a database row-level lock on the handover record to confirm it is still `AWAITING` (protecting against concurrent Collector `Cancel Handover`, Admin reassignment/redirect, and Technician `Confirm Receipt`).
+  - **Admin Redirect Allowed While `AWAITING`:** Until the Technician clicks `Confirm Receipt`, Admin may redirect any unconfirmed `AWAITING` handover (`COLLECTOR` or `ADMIN_REASSIGN`) to another `ACTIVE` Technician at any time.
   - **Zero Handover Disputes:** No `Disputed` status or discrepancy queue.
-  - **Calendar-Day Dual-Tier SLA Starts on Confirm for Unsettled Items:**
+  - **Calendar-Day Dual-Tier SLA Starts / Resets on Confirm:**
     - **Normal (`is_hazardous = false`):** `confirmed_at + normal_sla_hours` (default **`120 hours` / 5 calendar days**, editable by Admin).
     - **Hazardous (`is_hazardous = true`):** `confirmed_at + hazardous_sla_hours` (default **`72 hours` / 3 calendar days**, editable by Admin).
+    - *(For Tier 3 `AWAITING_BATCH` Admin transfers, SLA was already settled and is **never** reset.)*
   - Technician becomes the sole end-to-end owner (`Owned Open` = `INSPECTING` + `UNDER_REPAIR` + `AWAITING_BATCH`).
 - **What Happens Next (System Outputs):**
-  - Record `confirmed_at` and log `HANDOVER_CONFIRMED`. Collector receipts transition from `HANDOVER_SUBMITTED` to `INSPECTING`. Admin receipts restore bench access at the preserved stage with fresh clocks for inspection or repair. Settled items go to **Ready to Pack** without further SLA or point evaluation.
+  - `HND-xxx` updates to `CONFIRMED`, `confirmed_at` saved; Collector handover items transition `HANDOVER_SUBMITTED → INSPECTING` with `sla_due_at` set; Tier 2 Admin transfer items keep their existing `INSPECTING`/`UNDER_REPAIR` progress with `sla_due_at` reset; Tier 3 Admin transfer items enter the Technician's **`Ready to Pack`** list with SLA untouched; `HANDOVER_CONFIRMED` is logged.
 
 ---
 
@@ -703,7 +710,7 @@ ANONYMOUS GUEST:
    - Tab 2: **Recycling Batches** (`Pending Admin` & `Confirmed` batches — `Confirm Recycle` ONLY)
    - Tab 3: **Audit Logs & `COL-15` Rejections** (Immutable audit trail + dedicated Non-E-Waste Rejections viewer with photo proof)
 5. **Rewards & Ledger** (Digital Voucher/Pass Catalog CRUD + read-only Points & Staff Payout Oversight)
-6. **Environmental Impact & Reports** (Category, Size Tier, Hazardous count, `kg` Reused [with Repaired sub-breakdown] vs. Recycled, 5-material recovery totals, PDF-Only export)
+6. **Environmental Impact & Reports** (Category, Size Tier, Hazardous count, `kg` Reused [with Repaired sub-breakdown] vs. Recycled, 5-material recovery totals, strictly **`PDF-Only`** export — never CSV or HTML; Audit Logs CSV remains separate in `Operations & Audits`)
 7. **System Settings & Rates** (Editable User weight rates, Tech Ops rates, Tech SLA hours, Collector rates & grace days, Authorized Recyclers list)
 8. **Notifications & Admin Guide**
 
@@ -722,20 +729,21 @@ ANONYMOUS GUEST:
 ### 1.1 Invite, Deactivate & Reactivate Staff Accounts *(Accounts & Moderation)*
 - **Purpose:** Controls staff access cleanly while ensuring no items, shifts, or batches are ever left orphaned when a staff member leaves.
 - **How It Works (Step-by-Step):**
-  1. **Invite Staff:** Admin clicks **`+ Invite Account`**, selects a staff role (**`Collector`**, **`Technician`**, or **`Admin`** — Campus Users are never created here), enters Name and any valid personal or work email, and sends **Auth Email #3 (Staff Account Invite)**.
+  1. **Invite Staff:** Admin clicks **`+ Invite Account`**, selects a staff role (**`Collector`**, **`Technician`**, or **`Admin`** — Campus Users are never created here), enters Name & personal/work Email, and sends **Auth Email #3 (Staff Account Invite)**. Inviting another **`Admin`** strictly requires the **Admin Passkey Gate** (5 failed attempts → 30-minute lockout); inviting a **`Collector`** or **`Technician`** does **not** require a passkey.
   2. Staff member opens the invite email within **24 hours** and sets their password to self-activate (`INVITED → ACTIVE`). Admin **cannot** activate on their behalf, and there is **no manual Revoke Invite button** (unactivated links auto-expire after **24 hours**; Admin can click `Resend Invite`).
   3. **Deactivate Staff:** Admin opens an `ACTIVE` staff member's profile and clicks **`Deactivate`** (protected by the Admin Passkey Gate). The system checks all deactivation guards before allowing deactivation.
   4. **Reactivate Staff:** Admin opens a `DEACTIVATED` staff profile and clicks **`Reactivate`** (`DEACTIVATED → ACTIVE`, logged as `ACCOUNT_REACTIVATED`).
 - **Requirements & Inputs:**
-  - Invite: Staff Role (`Collector` / `Technician` / `Admin`), Name, valid email from any domain. Validate format and uniqueness before passkey verification. Admin invitations require the Passkey Gate even with personal email.
+  - Invite: Staff Role (`Collector` / `Technician` / `Admin`), Name, valid personal/work Email (+ valid **Admin Passkey** strictly when `role === 'ADMIN'`).
   - Deactivate: Admin Passkey + mandatory reason.
 - **Rules, Limits & Edge Cases:**
+  - **Pre-Passkey Validation Order (Admin Invite):** Email format validation and duplicate-email checks **must fail before** consuming any Admin passkey attempt.
   - New **Collectors** automatically start with **`75 pts` virtual `deposit_stake_pts`** (un-redeemable, separate from `ops_points_balance`). All staff accounts have `strike_count IS NULL`.
   - **Technician Deactivation Guards (All 4 Must Pass):**
     1. `≥ 1` other `ACTIVE` Technician exists.
     2. Own `Owned Open` items (`INSPECTING`, `UNDER_REPAIR`, `AWAITING_BATCH`) == `0` *(clear via 3-Tier Reassignment)*.
     3. Own `PENDING_ADMIN` batches == `0` *(Admin confirms them directly to clear)*.
-    4. Assigned `AWAITING` handovers of either origin == `0` *(redirect whole handovers)*.
+    4. Assigned `AWAITING` handovers == `0` *(covering **both** `COLLECTOR` and `ADMIN_REASSIGN` origins across Tiers 1–3; clear by redirecting/re-assigning to another active Technician or awaiting confirmation)*.
   - **Collector Deactivation Guards (All 4 Must Pass):**
     1. `0` Active Shift (`OPEN` / `PAUSED`).
     2. `0` Upcoming Claimed Shifts (across all weeks).
@@ -756,6 +764,7 @@ ANONYMOUS GUEST:
   - **Collector Shift Rates & Grace Period:** 1st slot/wk = `+30`, Extra slots/wk = `+20`, `NO_SHOW` stake penalty = `-25`, Weekly empty-slot miss = `-10` (`< 3` duties in prev 4 weeks), New Collector grace period = **`28 days`** (editable).
   - **Authorized 3rd Party Recyclers (`REC-xxx`):** Recycler Name, Registration/Contact info.
   - **Booth Schedule:** Days & hours (`Mon/Wed/Fri · 09:00–11:00 & 15:00–17:00 MYT`) and Venue are **fixed**.
+  - **Booth Guide / Collection Guide SOP:** Static & hardcoded operational guidance.
 - **Rules, Limits & Edge Cases:**
   - **Soft-Delete Recyclers:** Deleting an Authorized Recycler sets **`is_active = false`** (hides it from new Technician batch dropdowns) rather than hard-deleting it, preserving all historical batches and E-Receipts cleanly.
   - **No Collector Leave Exemptions:** There is no setting or queue for Collector MC/holiday/exam leave exemptions.
@@ -786,21 +795,24 @@ ANONYMOUS GUEST:
 
 ## Phase 3: Live Operations Monitoring, 3-Tier Technician Reassignment & Audit / Rejection Oversight
 
-### 3.1 3-Tier Reassignment via Receive Handover *(Operations & Audits → Tech Workload)*
+### 3.1 3-Tier Reassignment of Technician Items *(Operations & Audits → Tech Workload)*
 - **Purpose:** Allows Admin to rebalance Technician workload or clear a Technician's queue prior to deactivation without losing progress or breaking SLA fairness.
 - **How It Works (Step-by-Step):**
-  1. **Tech Workload** defaults to **All Technicians** and **All**. Filter by All, Awaiting Handover, Inspecting, Under Repair or Awaiting Batch. The unfiltered badge counts one row per awaiting handover plus one per owned open item. Each **Awaiting Tech** row shows its ID, item summary, source, assigned technician and **Pending > 24h** after 24 hours. **Reassign Handover** acts on the entire row. Only individual owned, unlocked items can be selected together. Never mix handovers and items in one submission.
+  1. Admin opens **Operations & Audits → Tech Workload** and selects either whole `AWAITING` handover(s) **or** one or more individual owned items from a Technician *(mixing whole handovers and individual items in a single reassignment submission is prevented)*.
   2. Admin clicks **`Reassign`**, picks a receiving **`ACTIVE` Technician**, enters a mandatory reason, and confirms.
 - **Requirements & Inputs:** Target `ACTIVE` Technician (`!= current owner`) and mandatory reason text.
-- **Rules, Limits & Edge Cases (Exact 3 Tiers):**
-  1. **Tier 1 — `HANDOVER_SUBMITTED` (`AWAITING`):** Reassigns `owner_tech_id` on the unconfirmed handover/items to another `ACTIVE` Technician → moves directly into the target Technician's **`Receive Handover`** queue (SLA has not started yet).
-  2. **Tier 2 — Inspecting / Under Repair.** Pause the SLA by clearing its deadline. Preserve Campus User status, original handover, both weights, Data Wipe status, active and completed repair tracks. Only **Confirm Receipt** starts a fresh configured Standard (120h default) or Hazardous (72h default) SLA from confirmation.
-  3. **Tier 3 — Unlocked Awaiting Batch.** Preserve `AWAITING_BATCH`, material breakdown, settlement and all balances. Packing requires receipt. Never restart SLA or repeat Technician Ops, Campus Eco or Reward Points.
+- **Rules, Limits & Edge Cases (Exact 3 Tiers — All Routed Through Receiving Technician's `Receive Handover`):**
+  1. **Tier 1 — Unconfirmed `AWAITING` Handovers (`COLLECTOR` or `ADMIN_REASSIGN`):** Admin can redirect any unconfirmed `AWAITING` handover (`HND-xxx`) to another `ACTIVE` Technician's **`Receive Handover`** queue at any time (for Collector handovers, SLA has not started yet and starts on `Confirm Receipt`).
+  2. **Tier 2 — `INSPECTING` / `UNDER_REPAIR` (SLA Unsettled):** Creates an `AWAITING` transfer handover (`origin = ADMIN_REASSIGN`, bundling items from the same previous Technician even across shifts) in the receiving Technician's **`Receive Handover`** queue, clearing `owner_tech_id = NULL` and **pausing `sla_due_at = NULL`** while pending. Upon **`Confirm Receipt`**, `owner_tech_id` transfers to the receiving Technician, **preserving current status, bench weight, data wipe status, and repair track progress without rollback**, and **resetting `sla_due_at = confirmed_at + normal_sla_hours` (Normal) or `+ hazardous_sla_hours` (Hazardous)**.
+  3. **Tier 3 — Unlocked `AWAITING_BATCH` (`batch_id IS NULL`, SLA Already Settled):** Creates an `AWAITING` transfer handover (`origin = ADMIN_REASSIGN`) in the receiving Technician's **`Receive Handover`** queue (`owner_tech_id = NULL` while pending). Upon **`Confirm Receipt`**, items move into the receiving Technician's **`Ready to Pack`** list for batching; **never resets or re-evaluates SLA** and never awards duplicate points (`disposed_by_tech_id` remains the original Technician).
   4. **Locked Items (`batch_id IS NOT NULL`):** Cannot be reassigned once locked in a `PENDING_ADMIN` or `CONFIRMED` recycling batch.
+  5. **`Tech Workload` UI Display & Selection Rules:**
+     - Pending `AWAITING` handovers clearly distinguish **`Collector Handover`** vs. **`Admin Reassigned`** and display **`Pending > 24h`** strictly after 24 hours (using authoritative time).
+     - `AWAITING_BATCH` items display **`SLA Settled`** (instead of an active SLA timer).
+     - Locked `PENDING_ADMIN` items are collapsed into whole-batch **`RB-xxx`** rows labeled **`Pending Confirmation`** with a direct link to the **`Recycling Batches`** tab.
+     - Whole `AWAITING` handovers and individual owned items cannot be mixed in a single reassignment submission.
 - **What Happens Next (System Outputs):**
-  - A bulk transfer creates one awaiting Admin handover per previous holder across shifts and stages. Clear active ownership immediately. Count pending items once toward the recipient's least-loaded assignment and deactivation guard. Neither technician may work or pack them before receipt. Log `ITEM_REASSIGNED` and notify the recipient in **Receive Handover**.
-  - Admin may redirect either origin as a whole to another active technician. Keep original source and submission time. Only the submitting Collector can cancel a Collector handover. Reject Collector cancellation of Admin transfers with 403.
-  - Show **On Time**, **Due Soon** (at most 24 hours left) or **Overdue** only on active inspection or repair clocks. Both batch states show **SLA Settled**. Unlocked items show amber **Awaiting Batch**. Locked items show **Pending Confirmation** with a lock and a link to the corresponding Recycling Batches review. Both remain `AWAITING_BATCH` until confirmed recycled.
+  - Transfer handover (`HND-xxx`, `AWAITING`) appears in the receiving Technician's **`Receive Handover`** queue, `owner_tech_id` clears (and `sla_due_at` pauses for Tier 2) until confirmed, `ITEM_REASSIGNED` is logged to `audit_logs`, and the receiving Technician receives an In-App alert.
 
 ### 3.2 Inspect Immutable Audit Logs & `COL-15` Rejections *(Operations & Audits → Audit Logs)*
 - **Purpose:** Provides full end-to-end accountability across all roles, including counter rejections, weight edits, stake resets, and batch confirmations.
@@ -873,15 +885,16 @@ ANONYMOUS GUEST:
   - Read-only ledger: Admin cannot manually adjust point balances or withdraw staff cash payouts.
 - **What Happens Next (System Outputs):** Active vouchers appear immediately in Campus User's **Rewards** catalog; catalog changes are logged to `audit_logs`.
 
-### 5.3 Environmental Impact & Reports *(Environmental Impact & Reports & Export)*
+### 5.3 Environmental Impact & Reports *(Environmental Impact & Reports & Export — Strictly `PDF-Only`)*
 - **Purpose:** Gives university management accurate, exportable sustainability reports on campus e-waste recovery.
 - **How It Works (Step-by-Step):**
-  1. Admin selects a reporting period (Monthly, Yearly, or Custom Date Range) to view charts, KPIs, and breakdowns, and exports printable PDF summaries only.
-- **Requirements & Inputs:** Period filter (`Monthly` / `Yearly` / `Custom Range`).
+  1. Admin selects a reporting period (**`Monthly`**, **`Yearly`**, **`Custom Range`**, **`All-Time`**, or frontend **`Weekly`** which maps to `Custom` with explicit start/end dates) to view charts, KPIs, and breakdowns, and exports printable **`PDF-Only`** summaries (`Preview A4 PDF` / `Print / Save PDF`).
+- **Requirements & Inputs:** Period filter (`Monthly` / `Yearly` / `Custom Range` / `All-Time`, plus frontend `Weekly` mapped to `Custom` with explicit start/end dates).
 - **Rules, Limits & Edge Cases:**
+  - **Strictly `PDF-Only` Export:** Environmental Impact & Reports supports **PDF exports only** (never CSV or HTML exports; Audit Logs CSV export remains separate inside `Operations & Audits`).
   - **Canonical Outcomes Only:** Reports group processed e-waste strictly into **`REUSED`** *(displaying **`Direct Reuse`** and **`Repaired`** as sub-breakdowns inside `REUSED`)* and **`RECYCLED`** *(including the **5 recyclable materials**: `Metals`, `Plastics`, `PCB`, `Batteries`, `Other`)*. No `Not Accepted` disposition outcome and **zero monetary revenue metrics**.
   - **Required Report Dimensions:** Total items & actual `kg` **Reused vs. Recycled**, breakdown by **9 Categories**, **3 Size Tiers**, **Hazardous item count**, **5 Recyclable Material totals (`kg`)**, and consistent CO₂ conversion factor (`1.39 kg CO₂/kg`) across all dashboards and exports.
-- **What Happens Next (System Outputs):** Generates on-screen charts and downloadable, printable PDF reports (PDF-Only).
+- **What Happens Next (System Outputs):** Generates on-screen charts and downloadable printable **`PDF-Only`** reports (persisted as immutable `ReportExport` snapshot history).
 
 ---
 
@@ -893,7 +906,7 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 
 | Entity | Canonical ID Format | Example | Created By | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Account (All Roles)** | `ACC-YYYY-XXXXXX` | `ACC-2026-040118` | System (on Sign-Up / Invite) | Sole public account ID. Keep the database UUID internal. |
+| **Account (All Roles)** | `ACC-YYYY-XXXXXX` | `ACC-2026-040118` | System (on Sign-Up / Invite) | Primary human-readable account code alongside DB UUID (`user_id`). |
 | **Booth Slot** | `SLT-XXXX` | `SLT-5201` | System (weekly 6-slot generator) | Mon/Wed/Fri, `09:00–11:00` & `15:00–17:00 MYT`. |
 | **Priority Booking** | `BKG-YYYY-XXX` | `BKG-2026-001` | Campus User | Max 1 active booking per user; max 5 per slot. |
 | **Priority Queue Ticket** | `B001`–`B005` | `B001` | System (on Booking) | Strictly sequential `B001` through `B005` per slot. |
@@ -901,14 +914,15 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | **Declared Booking Item** | `DEC-xxx` | `DEC-101` | Campus User (at Pre-Booking) | `1`–`5` declared items per Priority booking. |
 | **Accepted E-Waste Item** | `APC-XXXXXX` | `APC-000151` | Collector (`COL-16`) | Printed on plain-text physical tag label; used across all 4 roles. |
 | **Non-E-Waste Rejection** | `REJ-xxxx` | `REJ-0001` | Collector (`COL-15`) | Logs Reason + Notes + 1 photo; `0` strikes, `0` points. |
-| **Handover** | `HND-xxx` | `HND-203` | Collector or Admin | One Collector shift (2 boxes) or one group of items from the same previous Technician in an Admin reassignment. |
+| **Shift / Transfer Handover** | `HND-xxx` | `HND-203` | Collector or Admin | Bundles Collector shift items (2 boxes) to an auto-assigned Technician (`COLLECTOR`), or Admin 3-Tier reassigned items to a target Technician (`ADMIN_REASSIGN`). |
 | **Authorized Recycler** | `REC-xxx` | `REC-001` | Admin (System Settings) | Soft-deleted (`is_active = false`) to preserve history. |
 | **Recycling Batch** | `RB-xxx` | `RB-005` | Technician (Create Batch) | Irreversible upon submission; locks included `APC-XXXXXX` items. |
 | **Electronic Recycle Receipt** | `RCP-RB-xxx` | `RCP-RB-005` | System (on Batch Submit) | Private to Admin & Technician; separate from `handoverPhoto`. |
 | **Reward Catalog Item** | `RWD-XXXX` | `RWD-0001` | Admin (Rewards Catalog) | Digital vouchers & passes only. |
-| **Issued Digital Voucher** | `VCH-XXXXX` *(or `RDM-XXXXX`)* | `VCH-00482` | System (on User Redemption) | Issued instantly as `ACTIVE` with `expires_at` date; vendor-scanned. |
+| **Issued Digital Voucher** | `VCH-XXXXX` | `VCH-00482` | System (on User Redemption) | Issued instantly as `ACTIVE` with `expires_at` date; vendor-scanned. |
 | **Staff Cash Payout** | `PAY-xxxx` | `PAY-0012` | Collector / Technician | `1 pt = RM 1.00`; immediate status **`PAID`**. |
 | **Audit Log Entry** | `LOG-xxxx` | `LOG-1001` | System | Immutable append-only audit trail. |
+| **Report Export** | `RPT-xxxx` | `RPT-0001` | System (on PDF Export) | Immutable `PDF-Only` Environmental Impact export snapshot (`Monthly` / `Yearly` / `Custom` / `All-Time`). |
 
 ---
 
@@ -1000,7 +1014,7 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | `SERVING` | Actively being processed on Counter Collection screen. |
 | `COMPLETED` | Visit finished cleanly. |
 | `NO_SHOW` | Exhausted skip limit (`3/3` Priority) → `+1 Strike` + Normal Queue opt-in pop-up. |
-| `EVICTED` | Exhausted walk-in skip limit (`2/2` Registered → `+1 Strike` + 5m cooldown; `1/1` Guest → 5m browser cooldown). |
+| `EVICTED` | Exhausted walk-in skip limit (`2/2` Registered → `+1 Strike` + 5m cooldown; `1/1` Guest → 5m server-enforced guest-session cooldown). |
 | `LEFT` | Visitor voluntarily left the queue (`+1 Strike` if Priority; `0` strikes if Normal Queue). |
 
 ### 7. E-Waste Item Status (`APC-XXXXXX`) — Unified Across All 4 Roles
@@ -1008,19 +1022,19 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | :--- | :--- | :--- |
 | `RECEIVED` | `Received` | Accepted at booth by Collector; editable pre-handover (`weight = NULL`). |
 | `HANDOVER_SUBMITTED` | `Handed Over` | Included in an `AWAITING` handover (`HND-xxx`); visible as active status to Campus User. |
-| `INSPECTING` | `Inspecting` | Inspection and triage. SLA pauses during Admin transfer. Show Pending Weighing only for null weight. |
-| `UNDER_REPAIR` | `Under Repair` | Technician's `SOFTWARE` or `HARDWARE` repair track (max once each). Progress is preserved while the transfer pauses the SLA. |
+| `INSPECTING` | `Inspecting` | Received by Technician; SLA running; awaiting weighing (`Pending Weighing`) & triage *(temporarily pauses `sla_due_at` with `owner_tech_id = NULL` during a pending Tier 2 `ADMIN_REASSIGN` handover)*. |
+| `UNDER_REPAIR` | `Under Repair` | Active on Technician's `SOFTWARE` or `HARDWARE` repair track (max once each) *(temporarily pauses `sla_due_at` with `owner_tech_id = NULL` during a pending Tier 2 `ADMIN_REASSIGN` handover)*. |
 | `REUSED` | `Reused` | **Terminal State.** Direct Reuse or Repaired to Reuse; points settled. |
-| `AWAITING_BATCH` | `Awaiting Batch` | Sorted and settled. Admin shows Awaiting Batch when unlocked and Pending Confirmation when batched. |
+| `AWAITING_BATCH` | `Awaiting Batch` | Sorted into 5 materials (weights locked); points settled (**`SLA Settled`** in `Tech Workload`); unlocked items can be transferred via Tier 3 `ADMIN_REASSIGN`, while items locked in a `PENDING_ADMIN` batch collapse into whole-batch `RB-xxx` (**`Pending Confirmation`**) rows. |
 | `RECYCLED` | `Recycled` | **Terminal State.** Admin confirmed the recycling batch (`RB-xxx`); workflow complete. |
 | *(Separate `REJ-xxxx`)* | `Rejected` | Non-e-waste logged via `COL-15` and handed back (`0` points, `0` strikes). |
 
 ### 8. Handover Status (`HND-xxx`)
 | Status | Plain-English Meaning |
 | :--- | :--- |
-| `AWAITING` | Collector submission or Admin transfer awaiting assigned Technician receipt. Only Collector submissions allow pre-confirm cancellation. |
-| `CONFIRMED` | Confirmed by Technician via Review Drawer (`Mark all checked` + `Confirm Receipt`); Collector items enter `INSPECTING`. Admin transfers retain their stage. |
-| `CANCELLED` | Cancelled by Collector before Technician confirmed; items unlock back to editable `RECEIVED`. |
+| `AWAITING` | Submitted by Collector (`origin = COLLECTOR`, cancellable before confirm) or created by Admin 3-Tier Reassignment (`origin = ADMIN_REASSIGN`); waiting in the target Technician's `Receive Handover` queue. |
+| `CONFIRMED` | Confirmed by Technician via Review Drawer (`Mark all checked` + `Confirm Receipt`); Collector items enter `INSPECTING`, while Admin transfer items resume at their existing stage (`INSPECTING`/`UNDER_REPAIR` with fresh SLA, or `AWAITING_BATCH` with SLA untouched). |
+| `CANCELLED` | Cancelled before Technician confirmed; Collector handover items unlock back to editable `RECEIVED`. |
 
 ### 9. Recycling Batch (`RB-xxx`) & E-Receipt (`RCP-RB-xxx`) Status
 | Status | Plain-English Meaning |
@@ -1028,7 +1042,7 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 | `PENDING_ADMIN` | Irreversibly locked by Technician with `handoverPhoto` and `RCP-RB-xxx` (`Pending Admin`); waiting for Admin confirmation. |
 | `CONFIRMED` | Confirmed by Admin (`Confirm Recycle`); E-Receipt stamped `Confirmed`, linked items become `RECYCLED`. |
 
-### 10. Digital Voucher Redemption Status (`VCH-XXXXX` / `RDM-XXXXX`)
+### 10. Digital Voucher Redemption Status (`VCH-XXXXX`)
 | Status | Plain-English Meaning |
 | :--- | :--- |
 | `ACTIVE` | Reward Points deducted immediately; digital voucher QR is valid for use at campus vendor until `expires_at`. |
@@ -1045,6 +1059,6 @@ Every frontend screen, API endpoint, and database record must use these exact ID
 5. **No Salvage Parts, No DOE Filings, No Physical Merch Pickup, No Personal Profile QR:** Do not build database tables, forms, or APIs for any of these out-of-scope features.
 6. **Same-Form Phone Photo Sync syncs ONLY `pending_photos`:** Never build `/collector/camera`, QR pairing modals, or live form-text syncing; desktop shows static `Phone Sync Ready (Same Account)`, and laptop submission clears `pending_photos`.
 7. **Normal Queue 5-item cap counts BOTH Accepted E-Waste and `COL-15` Rejections:** On the 5th processed item, disable `Add Another`, print plain-text `APC-XXXXXX` tags for all accepted items, and complete the visit (unless Empty-Queue Direct Walk-In override is active).
-8. **Handovers have ZERO disputes and use Row-Lock Mutual Exclusion:** Always wrap Admin reassignment, Collector `Cancel Handover` and Technician `Confirm Receipt` in a database row-level lock so they can never race.
+8. **Handovers have ZERO disputes and use Row-Lock Mutual Exclusion:** Always wrap **Admin reassignment/redirect**, **Collector `Cancel Handover`** (`COLLECTOR` origin only; `ADMIN_REASSIGN` returns `403`), and **Technician `Confirm Receipt`** in a database row-level lock so they can never race.
 9. **Admin Recycling Batch Review is `Confirm Recycle` ONLY:** Enforce `admin.id != batch.tech_id`; never add batch Reject/Return/Unlock buttons or monetary sale fields; never expose Authorized Recycler names, `handoverPhoto`, or `RCP-RB-xxx` to Campus Users.
 10. **Live Queue events NEVER enter `notifications`:** Stream `CALLED`/`SKIPPED`/`EVICTED` live from `queue_tickets` via Supabase Realtime (with polling fallback); DO save `Strike Issued` alerts permanently in `notifications`, and always trigger **Email #4 + In-App** on urgent/auto booth closures.

@@ -17,7 +17,7 @@ import {
   projectGuestTicket,
   sanitizeDashboardDto,
 } from './projection'
-import { rejectionReasons, type RejectionReason, type Settings } from '@/types'
+import { categories, keys, rejectionReasons, type RejectionReason, type Settings } from '@/types'
 import { evidenceDataUrl } from '@/lib/image'
 import type { Account, Booking, BoothStatus, Dashboard } from '@/types'
 
@@ -168,15 +168,59 @@ function validHandover(h: Row) {
   )
 }
 
-function validReportExport(r: Row) {
+const reportCount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const metric = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+const percent = (v: unknown) => metric(v) && v <= 100
+const weight = (v: unknown) => metric(v) && Math.round(v * 100) / 100 === v
+const impact = (v: unknown): v is Row => row(v) && reportCount(v.count) && weight(v.kg)
+
+function validExportReport(report: unknown) {
+  if (!row(report)) return false
+  const { REUSED, RECYCLED, categories: byCategory, sizes, materials } = report
   return (
-    str(r.id) &&
-    r.format === 'PDF' &&
-    instant(r.generatedAt) &&
-    row(r.requestedBy) &&
-    row(r.snapshot) &&
-    row(r.snapshot.report) &&
-    records(r.snapshot.trend)
+    reportCount(report.totalItems) && reportCount(report.hazardousCount) &&
+    weight(report.totalKg) && metric(report.co2Kg) &&
+    percent(report.reusedKgPercent) && percent(report.recycledKgPercent) &&
+    impact(REUSED) && impact(REUSED.directReuse) && impact(REUSED.repaired) &&
+    impact(RECYCLED) &&
+    row(byCategory) && categories.every(key => impact(byCategory[key])) &&
+    row(sizes) && impact(sizes.SMALL) && impact(sizes.MEDIUM) && impact(sizes.LARGE) &&
+    row(materials) && keys.every(key => weight(materials[key]))
+  )
+}
+
+function reportDate(value: unknown): value is string {
+  return str(value) && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
+}
+
+function validReportPeriod({ period, dateStart, dateEnd }: Row) {
+  if (!reportDate(dateStart) || !reportDate(dateEnd) || Date.parse(dateStart) > Date.parse(dateEnd))
+    return false
+  if (period === 'Yearly')
+    return dateStart.endsWith('-01-01') && dateEnd === dateStart.slice(0, 4) + '-12-31'
+  if (period === 'Monthly') {
+    const last = new Date(dateStart)
+    last.setUTCMonth(last.getUTCMonth() + 1, 0)
+    return dateStart.endsWith('-01') && dateEnd === last.toISOString().slice(0, 10)
+  }
+  return period === 'Custom' || period === 'All-Time'
+}
+
+function validReportExport(r: Row) {
+  const { requestedBy, snapshot } = r
+  return (
+    str(r.id) && /^EXP-\d{4}-\d{3,}$/.test(r.id) &&
+    validReportPeriod(r) && str(r.periodLabel) &&
+    r.format === 'PDF' && r.status === 'Completed' && clockInstant(r.generatedAt) &&
+    row(requestedBy) && str(requestedBy.id) && str(requestedBy.name) &&
+    row(snapshot) && validExportReport(snapshot.report) &&
+    reportCount(snapshot.confirmedBatchesCount) &&
+    str(snapshot.dateDisplay) && str(snapshot.trendGranularityLabel) &&
+    records(snapshot.trend) && snapshot.trend.every(bucket =>
+      str(bucket.key) && str(bucket.label) && str(bucket.range) &&
+      weight(bucket.kg) && metric(bucket.co2) && reportCount(bucket.items),
+    )
   )
 }
 

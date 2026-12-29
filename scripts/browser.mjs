@@ -710,15 +710,25 @@ async function campusRegistration(ctx, { start }, config) {
   }
 }
 
-async function directLookup(ctx, { visitDb, start }, config) {
+async function directLookup(ctx, { visitDb, slot, start }, config) {
   visitDb.tickets = []
   visitDb.bookings = []
   const donor = visitDb.accounts.find(a => a.role === 'CAMPUS_USER')
-  for (const identity of [donor.accountCode, donor.email]) {
-    const tab = await openTab(ctx, config, visitDb, 'C01', start)
+  async function lookupIdentity(context, identity) {
+    const tab = await openTab(context, config, visitDb, 'C01', start)
     await menu(tab, 'Live Booth & Queue')
     if (identity === donor.email) await tab.setViewportSize({ width: 390, height: 844 })
-    await action(tab, 'Start Direct Walk-In')
+    const state = await tab.evaluate(key => JSON.parse(localStorage.getItem(key)), config.key)
+    const booth = state.slots.find(s => s.id === slot.id)
+    assert.equal(booth?.status, 'OPEN')
+    assert.equal(booth.collectorId, 'C01')
+    assert.deepEqual(state.tickets.filter(t =>
+      t.slotId === slot.id && ['WAITING', 'CALLED', 'SERVING'].includes(t.status)), [])
+    await tab.getByText('Empty Queue', { exact: true }).waitFor()
+    const startWalkIn = tab.getByRole('button', { name: 'Start Direct Walk-In', exact: true })
+    await startWalkIn.waitFor()
+    assert.ok(await startWalkIn.isEnabled())
+    await startWalkIn.click()
     const lookup = tab.getByPlaceholder('ACC-2026-000001 or APU email')
     await lookup.fill('TP068419')
     assert.ok(await tab.getByRole('button', { name: 'Start Collection' }).isDisabled())
@@ -726,8 +736,14 @@ async function directLookup(ctx, { visitDb, start }, config) {
     await action(tab, 'Start Collection')
     await tab.locator('main').getByText(donor.accountCode, { exact: false }).first().waitFor()
     assert.doesNotMatch(await tab.locator('main').innerText(), privateIdentity)
-    await tab.evaluate(key => localStorage.removeItem(key), config.key)
     await tab.close()
+  }
+  await lookupIdentity(ctx, donor.accountCode)
+  const mobile = await config.newTimezoneContext('Asia/Kuala_Lumpur')
+  try {
+    await lookupIdentity(mobile, donor.email)
+  } finally {
+    await mobile.close()
   }
 }
 
