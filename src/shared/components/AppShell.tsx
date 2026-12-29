@@ -540,10 +540,11 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => go(campus ? 'Rewards' : 'Ops Points & Payouts')}
+                title={campus ? 'Spendable Reward Points' : undefined}
                 className="h-9 px-2.5 sm:px-3 rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors tabular-nums"
               >
                 <Coins className="w-3.5 h-3.5 text-blue-700" />
-                <span>{campus ? me.ecoPoints : me.opsPointsBalance} pts</span>
+                <span>{campus ? me.rewardPoints.toLocaleString() : me.opsPointsBalance} pts</span>
               </button>
             )}
 

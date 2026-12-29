@@ -121,7 +121,10 @@ const TIER_STYLES: Record<
   },
 }
 
-export function DashboardPage({ go }: { go: (v: string) => void }) {
+export function DashboardPage({ go, onOpenItem }: {
+  go: (v: string) => void
+  onOpenItem: (id: string) => void
+}) {
   const {
     data: { me, items, bookings, slots, tickets, leaderboard, booth },
   } = useWorkspace()
@@ -603,31 +606,33 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
                 .map((i) => (
                   <div
                     key={i.id}
-                    className="w-full px-5 py-3.5 flex items-center gap-3 hover:bg-slate-50/75 transition-colors"
+                    className="relative flex items-center gap-2 sm:pr-5 hover:bg-slate-50/75"
                   >
                     <button
                       type="button"
-                      onClick={() => go('My Items')}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                      onClick={() => onOpenItem(i.id)}
+                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3 py-3.5 sm:pl-5 sm:pr-0 sm:gap-x-3 min-w-0 flex-1 text-left active:bg-slate-100 after:absolute after:inset-0"
                     >
-                      {i.photo ? (
-                        <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                      ) : (
-                        <ItemThumbnail item={i} size="sm" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
-                          {i.model}
-                        </div>
-                        <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums">
-                          <span>{i.id}</span>
-                          <span>·</span>
-                          <span className="truncate">{i.category}</span>
-                        </div>
+                      <div className="row-span-2">
+                        {i.photo ? (
+                          <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
+                        ) : (
+                          <ItemThumbnail item={i} size="sm" />
+                        )}
+                      </div>
+                      <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                        {i.model}
+                      </div>
+                      <div className="shrink-0 sm:row-span-2">
+                        <Pill value={i.status} />
+                      </div>
+                      <div className="col-span-2 sm:col-span-1 flex min-w-0 items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
+                        <span className="whitespace-nowrap shrink-0">{i.id}</span>
+                        <span className="shrink-0">·</span>
+                        <span className="min-w-0 truncate">{i.category}</span>
                       </div>
                     </button>
-                    <CopyIdButton value={i.id} label="Item ID" />
-                    <Pill value={i.status} />
+                    <CopyIdButton value={i.id} label="Item ID" className="relative max-sm:hidden" />
                   </div>
                 ))}
             </div>

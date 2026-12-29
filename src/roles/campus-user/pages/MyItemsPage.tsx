@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronRight, ZoomIn } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { kg, myt } from '@/lib/format'
@@ -14,12 +14,21 @@ import { formatTrackLabel } from '@/shared/components/formatLabels'
 
 type StageFilter = 'All' | 'At Booth' | 'In Lab' | 'Completed' | 'Rejected'
 
-export function MyItemsPage() {
+export function MyItemsPage({ initialItemId, onItemConsumed }: {
+  initialItemId: string
+  onItemConsumed: () => void
+}) {
   const { data } = useWorkspace()
   const [search, setSearch] = useState('')
   const [stage, setStage] = useState<StageFilter>('All')
   const [selectedId, setSelectedId] = useState('')
   const [lightboxItem, setLightboxItem] = useState<Item | null>(null)
+
+  useEffect(() => {
+    if (!initialItemId) return
+    setSelectedId(data.items.some((item) => item.id === initialItemId) ? initialItemId : '')
+    onItemConsumed()
+  }, [initialItemId, onItemConsumed, data.items])
 
   const q = search.trim().toLowerCase()
   const itemsDesc = data.items.slice().reverse()
@@ -98,14 +107,13 @@ export function MyItemsPage() {
           ) : (
             <>
               {visible.map((i) => {
-                const ecoPts = ecoPtsFor(i)
                 const rewPts = rewardPtsFor(i)
                 return (
                   <button
                     key={i.id}
                     type="button"
                     onClick={() => setSelectedId(i.id)}
-                    className="w-full text-left bg-white rounded-lg border border-slate-200 p-3.5 space-y-2.5"
+                    className="w-full text-left bg-white active:bg-slate-50 rounded-lg border border-slate-200 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center gap-3">
                       {i.photo ? (
@@ -133,10 +141,8 @@ export function MyItemsPage() {
                         )}
                       </div>
                       <span className="font-bold tabular-nums text-right">
-                        {ecoPts > 0 || rewPts > 0 ? (
-                          <span className="text-[#1D4ED8]">
-                            +{ecoPts} Eco · <span className="text-emerald-700">+{rewPts} Reward</span>
-                          </span>
+                        {rewPts > 0 ? (
+                          <span className="text-emerald-700">+{rewPts} Reward pts</span>
                         ) : (
                           <span className="text-slate-500 font-medium">Pending</span>
                         )}
@@ -193,7 +199,7 @@ export function MyItemsPage() {
                       <tr
                         key={i.id}
                         onClick={() => setSelectedId(i.id)}
-                        className="group cursor-pointer hover:bg-blue-50/40 transition-colors"
+                        className="group cursor-pointer hover:bg-slate-50 active:bg-slate-100 transition-colors"
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3 min-w-0 max-w-[240px] xl:max-w-[300px]">
@@ -229,7 +235,7 @@ export function MyItemsPage() {
                           {i.actualWeightKg !== null ? kg(i.actualWeightKg) : 'Pending'}
                         </td>
                         <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums whitespace-nowrap">
-                          {rewPts > 0 ? `+${rewPts} pts` : 'Pending'}
+                          {rewPts > 0 ? `+${rewPts} Reward pts` : 'Pending'}
                         </td>
                         <td className="px-3 py-3 text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
                           {myt(log?.at ?? i.createdAt)}
@@ -326,12 +332,11 @@ export function MyItemsPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Eco-Points / Reward Points</dt>
+              <dt className="text-slate-500">Reward Points</dt>
               <dd className="font-bold mt-0.5 tabular-nums">
-                {ecoPtsFor(selectedItem) > 0 || rewardPtsFor(selectedItem) > 0 ? (
-                  <span className="text-[#1D4ED8]">
-                    +{ecoPtsFor(selectedItem)} Eco ·{' '}
-                    <span className="text-emerald-700">+{rewardPtsFor(selectedItem)} Reward</span>
+                {rewardPtsFor(selectedItem) > 0 ? (
+                  <span className="text-emerald-700">
+                    +{rewardPtsFor(selectedItem)} Reward pts
                   </span>
                 ) : (
                   <span className="text-slate-600">Pending closure</span>
@@ -339,6 +344,9 @@ export function MyItemsPage() {
               </dd>
             </div>
           </dl>
+          <p className="text-xs text-slate-500">
+            Each point earned adds 1 spendable Reward Point and 1 lifetime Eco-Point.
+          </p>
 
           {/* Processing Timeline */}
           <div className="space-y-2.5">

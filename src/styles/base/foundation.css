@@ -62,7 +62,9 @@
 .button { border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .18s cubic-bezier(0.22, 1, 0.36, 1), color .18s cubic-bezier(0.22, 1, 0.36, 1), border-color .18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .18s cubic-bezier(0.22, 1, 0.36, 1), transform .18s cubic-bezier(0.22, 1, 0.36, 1); white-space: nowrap; }
 .button--full { width: 100%; }
 .button--primary { color: #fff; }
-.button--secondary:hover, .button--ghost:hover { background: #F1F5F9; }
+@media (hover: hover) {
+  .button--secondary:hover, .button--ghost:hover { background: #F1F5F9; }
+}
 .button--ghost { background: transparent; }
 .button--danger { color: #fff; }
 .spinner { width: 17px; height: 17px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
@@ -96,7 +98,9 @@
 .input-wrap:has(.input-action) .input { padding-right: 43px; }
 
 .icon-button { width: 40px; height: 40px; border: 0; background: transparent; display: grid; place-items: center; border-radius: var(--r-control); color: var(--muted); }
-.icon-button:hover { background: #f3f4f6; color: var(--text); }
+@media (hover: hover) {
+  .icon-button:hover { background: #f3f4f6; color: var(--text); }
+}
 .input-eye { width: 32px; height: 32px; }
 .form-row { display: flex; justify-content: space-between; align-items: center; }
 .checkbox { display: flex; align-items: flex-start; gap: 9px; color: #475569; font-size: 14px; line-height: 1.5; }
@@ -131,7 +135,9 @@ table { border-collapse: collapse; width: 100%; min-width: 600px; }
 th { text-transform: none; letter-spacing: 0; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bench); height: 40px; }
 th, td { border-top: 1px solid #eef0ef; padding: 0 22px; }
 td { color: #475569; font-size: 14px; height: 60px; }
-tbody tr:hover { background: #F8FAFC; }
+@media (hover: hover) {
+  tbody tr:hover { background: #F8FAFC; }
+}
 @media (max-width: 767px) {
   th, td { padding: 0 14px; }
 }

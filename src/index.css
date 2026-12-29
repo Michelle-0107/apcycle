@@ -11,6 +11,10 @@
    pollute Tailwind-first prototype ports, while @layer utilities always wins.
    Global Preflight remains intentionally disabled to preserve native ul/ol lists. */
 @layer base {
+  :where(button, a, input, select, textarea, summary, [role="button"], [tabindex], .cursor-pointer) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .apcycle-app,
   .apcycle-app *,
   .apcycle-app *::before,

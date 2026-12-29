@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { GuideScreen } from './pages/GuidePage'
 import {LeaderboardPage} from './pages/LeaderboardPage'
 import { useUrlPage } from '@/shared/components/useUrlPage'
@@ -26,8 +27,13 @@ import { DashboardPage } from './pages/DashboardPage'
 export function CampusUserApp() {
   const [page, set] = useUrlPage('Dashboard'),
     { data } = useWorkspace()
+  const [selectedItemId, setSelectedItemId] = useState('')
+  const openItem = (id: string) => {
+    setSelectedItemId(id)
+    set('My Items')
+  }
   const pages: Page[] = [
-    ['Dashboard', Home, <DashboardPage go={set} />, 'Welcome back, ' + data.me.name],
+    ['Dashboard', Home, <DashboardPage go={set} onOpenItem={openItem} />, 'Welcome back, ' + data.me.name],
     [
       'Book Slot',
       CalendarDays,
@@ -35,7 +41,7 @@ export function CampusUserApp() {
       'Atrium Booth A · Monday, Wednesday and Friday · MYT',
     ],
     ['Live Queue', ScanLine, <LiveQueue />],
-    ['My Items', Package, <MyItemsPage />],
+    ['My Items', Package, <MyItemsPage initialItemId={selectedItemId} onItemConsumed={() => setSelectedItemId('')} />],
     ['Rewards', Gift, <RewardsPage />],
     [
       'Leaderboard',

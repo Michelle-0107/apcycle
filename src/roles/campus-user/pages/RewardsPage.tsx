@@ -1,7 +1,7 @@
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { voucherStatus } from '@/lib/timeDisplay'
 import { useState } from 'react'
-import { Award, ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
+import { ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
 import { getTierLabel } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
@@ -59,20 +59,9 @@ export function RewardsPage() {
             Rewards
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-3 bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
-          <span>
-            Reward Points:{' '}
-            <strong className="text-emerald-700">{data.me.rewardPoints.toLocaleString()} pts</strong>
-          </span>
-          <span className="text-slate-200">|</span>
-          <span>
-            Eco-Points:{' '}
-            <strong className="text-[#1D4ED8]">{data.me.ecoPoints.toLocaleString()} pts</strong>
-          </span>
-          <span className="text-slate-200">|</span>
-          <Pill tone="slate" icon={Award}>
-            {tierLabel} Tier
-          </Pill>
+        <div className="inline-flex items-center gap-1.5 whitespace-nowrap bg-white border border-slate-200/90 rounded-lg px-3 sm:px-3.5 py-2 text-[12px] sm:text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
+          <span>Reward Points:</span>
+          <strong className="text-emerald-700">{data.me.rewardPoints.toLocaleString()} pts</strong>
         </div>
       </div>
 
