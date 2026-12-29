@@ -249,4 +249,4 @@ lines.push(
   '```',
   '',
 )
-writeFileSync('docs/api-contract.md', lines.join('\n'))
+writeFileSync('../docs/api-contract.md', lines.join('\n'))

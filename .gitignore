@@ -24,3 +24,18 @@ logs/
 ui-guardrails.md
 _codex_srs_audit.md
 HANDOFF.md
+
+# Frontend temporary verification builds
+dist-api/
+dist-staging/
+
+# Python / FastAPI
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+/backend/.env
+
+# Track environment templates only
+!/frontend/.env.example
+!/backend/.env.example

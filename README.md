@@ -38,7 +38,7 @@ It operates as a single-booth campus system (**Atrium Booth A · Level 3 Atrium*
 ## Project Structure
 
 ```text
-src/
+frontend/src/
 ├── data/          # Seed data (mock mode) and tier thresholds
 ├── features/      # Auth (login, register, verify, activate, recovery) & public landing/guest queue
 ├── lib/           # Formatters, shared cutoff/cap/settlement/report helpers, image compression, demoClock
@@ -50,19 +50,23 @@ src/
 ├── types/         # Canonical v3 domain and navigation types
 ├── App.tsx        # Deep-link parser, public/auth/role router
 └── index.css      # Tailwind layer imports
+backend/app/
+backend/tests/
 docs/
-├── api-contract.md   # Generated REST contract matching src/services/contract.ts
+├── sql/
+├── api-contract.md   # Generated REST contract matching frontend/src/services/contract.ts
 └── data-layer.md     # Frontend data layer and mock/API switching overview
 ```
 
 ## Running Locally
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Build and typecheck:
+Build and typecheck from `frontend/`:
 
 ```bash
 npx tsc --noEmit
@@ -71,5 +75,5 @@ npm run build
 
 ## Data Modes (`mock` vs `api`)
 
-- Default (`VITE_DATA_MODE !== 'api'`): runs against `src/services/mockApi.ts` with `localStorage` persistence and demo-only helpers (such as the simulated camera button and demo account switcher).
-- API mode (`VITE_DATA_MODE=api`): calls the REST endpoints defined in `docs/api-contract.md` via `src/services/httpApi.ts`. Simulated camera controls and demo-only UI are automatically hidden.
+- Default (`VITE_DATA_MODE !== 'api'`): runs against `frontend/src/services/mockApi.ts` with `localStorage` persistence and demo-only helpers (such as the simulated camera button and demo account switcher).
+- API mode (`VITE_DATA_MODE=api`): calls the REST endpoints defined in `docs/api-contract.md` via `frontend/src/services/httpApi.ts`. Simulated camera controls and demo-only UI are automatically hidden.
