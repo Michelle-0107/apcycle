@@ -42,9 +42,13 @@ export function Login({
         password: String(data.get('password')),
       })
       if (account.status === 'BANNED') {
-        await api.auth.logout().catch(() => {})
         setBanned(true)
         setError('')
+        try {
+          await api.auth.logout()
+        } catch {
+          setError('We could not end your session. Please close this browser and try signing out again.')
+        }
         return
       }
       onLogin(account)

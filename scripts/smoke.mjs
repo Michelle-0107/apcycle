@@ -31,6 +31,84 @@ const originalFetch = globalThis.fetch
 const original = Date.now
 let clock = Date.parse('2026-12-20T10:00:00+08:00')
 Date.now = () => clock
+
+async function checkReportExports(admin) {
+  const { ApiError } = await server.ssrLoadModule('/src/services/contract.ts')
+  const { mockApi } = await server.ssrLoadModule('/src/services/mockApi.ts')
+  const { seed, activeDbKey, dbKey } = await server.ssrLoadModule('/src/data/mockDb.ts')
+  const { getReportDataBounds, resolveReportItems } =
+    await server.ssrLoadModule('/src/roles/admin/components/reportUtils.ts')
+  const previous = { clock, fetch, localStorage, sessionStorage }
+  try {
+    // Generate real saved records in isolated storage, then replay their JSON through HTTP.
+    globalThis.localStorage = new MemoryStorage()
+    globalThis.sessionStorage = new MemoryStorage()
+    clock = Date.parse('2026-12-26T12:00:00+08:00')
+    const db = seed(clock)
+    localStorage.setItem(activeDbKey(), JSON.stringify(db))
+    sessionStorage.setItem(dbKey, 'A01')
+    const { minYmd, maxYmd } = getReportDataBounds(resolveReportItems(db.items, db.batches), clock)
+    globalThis.fetch = async () => Response.json([])
+    assert.deepEqual(await admin.listReportExports(), [])
+    for (const [period, dateStart, dateEnd] of [
+      ['Yearly', '2026-01-01', '2026-12-31'],
+      ['Monthly', '2026-12-01', '2026-12-31'],
+      ['Custom', minYmd, maxYmd],
+      ['All-Time', minYmd, maxYmd],
+      ['Monthly', '2024-02-01', '2024-02-29'],
+      ['Yearly', '2024-01-01', '2024-12-31'],
+      ['Custom', '2024-02-29', '2024-02-29'],
+    ]) {
+      const input = { period, dateStart, dateEnd }
+      const saved = await mockApi.admin.createReportExport(input)
+      if (dateStart.startsWith('2024')) assert.equal(saved.snapshot.report.totalItems, 0)
+      globalThis.fetch = async () => Response.json(saved)
+      assert.deepEqual(await admin.createReportExport(input), saved)
+    }
+    const history = await mockApi.admin.listReportExports()
+    globalThis.fetch = async () => Response.json(history)
+    assert.deepEqual(await admin.listReportExports(), history)
+    const valid = history.at(-1)
+    const { period, dateStart, dateEnd } = valid
+    const malformed = [
+      ['id', 'bad'], ['period', 'Weekly'], ['periodLabel', ' '], ['format', 'CSV'],
+      ['status', 'Pending'], ['generatedAt', '2026-02-30T00:00:00Z'],
+      ['requestedBy.id', null], ['requestedBy.name'], ['dateStart', '2026-02-30'],
+      ['dateStart', '2027-01-01'], ['dateEnd', '2026-12-30'], ['period', 'Monthly'],
+      ['snapshot', null], ['snapshot.confirmedBatchesCount', -1], ['snapshot.dateDisplay'],
+      ['snapshot.trendGranularityLabel', ''], ['snapshot.trend', {}], ['snapshot.trend.0', null],
+      ['snapshot.trend.0.key'], ['snapshot.trend.0.label', ''], ['snapshot.trend.0.range', 1],
+      ['snapshot.trend.0.items', 0.5], ['snapshot.trend.0.kg', -1], ['snapshot.trend.0.co2', '0'],
+      ['snapshot.report', {}], ['snapshot.report.RECYCLED'], ['snapshot.report.RECYCLED.kg'],
+      ['snapshot.report.REUSED.count', -1], ['snapshot.report.REUSED.directReuse', null],
+      ['snapshot.report.REUSED.repaired.kg', '1'], ['snapshot.report.categories.Laptop'],
+      ['snapshot.report.sizes.SMALL.count', 1.5], ['snapshot.report.materials.pcbKg'],
+      ['snapshot.report.materials.otherKg', -1], ['snapshot.report.totalKg', 1.234],
+      ['snapshot.report.totalItems', '9'], ['snapshot.report.co2Kg', null],
+      ['snapshot.report.hazardousCount'], ['snapshot.report.reusedKgPercent', 101],
+      ['snapshot.report.recycledKgPercent', -1],
+    ]
+    const invalidResponse = error => error instanceof ApiError && error.status === 502
+    for (const [path, value] of malformed) {
+      const broken = structuredClone(valid)
+      const parts = path.split('.')
+      const field = parts.pop()
+      parts.reduce((obj, key) => obj[key], broken)[field] = value
+      globalThis.fetch = async () => Response.json(broken)
+      await assert.rejects(admin.createReportExport({ period, dateStart, dateEnd }), invalidResponse, path)
+      globalThis.fetch = async () => Response.json([valid, broken])
+      await assert.rejects(admin.listReportExports(), invalidResponse, path)
+    }
+    console.log('PASS report exports:', history.length, 'canonical snapshots,', malformed.length,
+      'malformed cases per endpoint')
+  } finally {
+    clock = previous.clock
+    globalThis.fetch = previous.fetch
+    globalThis.localStorage = previous.localStorage
+    globalThis.sessionStorage = previous.sessionStorage
+  }
+}
+
 try {
   const { api, mockMode } = await server.ssrLoadModule('/src/services/index.ts')
   const { computeDashboardMetrics } = await server.ssrLoadModule('/src/roles/admin/components/adminMetrics.ts')
@@ -390,6 +468,7 @@ try {
     assert.deepEqual(await api.admin.account({ action: 'RESEND_INVITE' }), {
       email: 'admin@example.org',
     })
+    await checkReportExports(api.admin)
     // Exercise both build configurations even when the production flag is unset.
     const enabled = server.config.define['import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK'] === '"true"'
     const alternate = await createServer({

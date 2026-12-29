@@ -161,30 +161,6 @@ export function StandingBadge({
   return <AdminBadge value="ACTIVE" />
 }
 
-export function AvatarCircle({ name, role }: { name: string; role: string }) {
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-  const tone =
-    role === 'ADMIN'
-      ? 'bg-[#DBEAFE] text-[#1D4ED8]'
-      : role === 'TECHNICIAN'
-        ? 'bg-[#ECFDF5] text-[#047857]'
-        : role === 'COLLECTOR'
-          ? 'bg-[#FEF3C7] text-[#B45309]'
-          : 'bg-[#F1F5F9] text-[#334155]'
-  return (
-    <span
-      className={`w-8 h-8 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${tone}`}
-    >
-      {initials || 'SY'}
-    </span>
-  )
-}
-
 export function EventPill({ action }: { action: string }) {
   const isError = /NO_SHOW|SUSPEND|BAN|MISS|DELETE|EXPIRE/.test(action)
   const isWarn = /DROP|WEIGHT|HANDOVER_SUBMITTED|REASSIGN/.test(action)
