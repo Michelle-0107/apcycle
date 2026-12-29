@@ -133,9 +133,12 @@ try {
     await click(/Bookable.*Select/i)
     const models = page.getByRole('textbox', { name: /Brand \/ Model/ })
     await models.first().fill('QA laptop')
-    await page.getByLabel('Category').first().selectOption('Laptop')
+    await page.getByRole('combobox', { name: /Category/ }).first().click(); await page.getByRole('option', { name: 'Laptop', exact: true }).click()
+    await page.getByRole('combobox', { name: /Size Tier/ }).first().click(); await page.getByRole('option', { name: /^Medium/ }).click()
     await click(/^Add Item/)
     await models.nth(1).fill('QA box')
+    await page.getByRole('combobox', { name: /Category/ }).nth(1).click(); await page.getByRole('option', { name: 'Phone / Tablet', exact: true }).click()
+    await page.getByRole('combobox', { name: /Size Tier/ }).nth(1).click(); await page.getByRole('option', { name: /^Small/ }).click()
     await page.getByRole('checkbox').check()
     await click('Review & Confirm Booking')
     await page.evaluate(async path => {

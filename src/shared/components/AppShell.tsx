@@ -198,7 +198,6 @@ export function AppShell({
   const admin = me.role === 'ADMIN'
   const campus = me.role === 'CAMPUS_USER'
   const tech = me.role === 'TECHNICIAN'
-  const collector = me.role === 'COLLECTOR'
   const nowMs = useAuthoritativeNow()
   const activeCampusTicket = campus
     ? data.tickets.find(
@@ -261,6 +260,9 @@ export function AppShell({
     : admin
       ? [sidebarItems[0], sidebarItems[5], sidebarItems[3], sidebarItems[4]].filter(Boolean)
       : sidebarItems.slice(0, 4)
+  const hasBottomMore = !restricted && (campus || admin)
+  const showMobileTopbarMenu =
+    !restricted && !hasBottomMore && sidebarItems.length > mobileTabs.length
 
   const getBadge = (name: string) => {
     const count =
@@ -449,7 +451,7 @@ export function AppShell({
         {/* Topbar (56px) */}
         <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 max-[460px]:px-2 sm:px-7 flex items-center justify-between gap-3 max-[460px]:gap-1 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-2.5 max-[460px]:gap-1 min-w-0 flex-1">
-            {(collector || campus || admin) && !restricted && (
+            {showMobileTopbarMenu && (
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
@@ -645,7 +647,7 @@ export function AppShell({
       >
         {[
           ...mobileTabs,
-          ...(campus || admin ? ([['More', Menu, null] as Page]) : []),
+          ...(hasBottomMore ? ([['More', Menu, null] as Page]) : []),
         ].map(([n, Icon], i) => {
           const isMore = n === 'More'
           const current = isMore

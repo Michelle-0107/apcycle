@@ -2,7 +2,7 @@ import { formatQueueCooldown, queueCooldownMs } from '@/lib/queueCooldown'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
-import { CheckCircle2, QrCode, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, QrCode, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
@@ -136,25 +136,6 @@ export function LiveQueue() {
         <span className="text-[12.5px] text-[#64748B]">Atrium Booth A · Level 3 Atrium</span>
       </div>
 
-      {/* Connection Status Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/90 bg-white px-4 py-3 text-[12.5px] shadow-[0_1px_2px_rgba(15,30,54,0.03)]">
-        <Wifi
-          className={`w-4 h-4 ${
-            openSlot ? 'text-emerald-600' : isPaused ? 'text-amber-600' : 'text-slate-400'
-          }`}
-        />
-        <span className="grow font-medium text-[#334155]">
-          {openSlot
-            ? 'Connected to Atrium Booth A queue stream'
-            : isPaused
-              ? 'Atrium Booth A is temporarily paused — check-in resumes when reopened'
-              : draining
-                ? 'Serving the remaining queue. New check-ins are closed.'
-                : 'Booth is currently closed — check Book Slot for next operating window'}
-        </span>
-        <span className="text-[#64748B] tabular-nums">Rotating booth code</span>
-      </div>
-
       {isPaused && (
         <div
           role="status"
@@ -205,7 +186,7 @@ export function LiveQueue() {
       )}
 
       {/* Now Calling / Up Next Summary */}
-      {activeSlot && (
+      {myTicket && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
@@ -334,43 +315,45 @@ export function LiveQueue() {
       </section>
 
       {/* Privacy-Safe Live Queue Board */}
-      <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
-          <h2 className="text-[14.5px] font-bold text-[#0F172A]">Live Queue Board</h2>
-          <span className="text-[12px] text-[#64748B]">Ticket numbers only · Privacy-safe</span>
-        </div>
-        {anonRows.length === 0 ? (
-          <div className="py-10 text-center text-[13px] text-slate-500">
-            Queue board is currently empty.
+      {myTicket && (
+        <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Live Queue Board</h2>
+            <span className="text-[12px] text-[#64748B]">Ticket numbers only · Privacy-safe</span>
           </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {anonRows.map((row) => (
-              <div
-                key={`${row.status}-${row.code}`}
-                className={`px-5 py-3 flex items-center justify-between gap-3 ${
-                  row.isMe ? 'bg-blue-50/50' : ''
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <strong className="text-[16px] font-extrabold text-[#0F172A] tabular-nums">
-                    {row.code}
-                  </strong>
-                  <Pill tone={row.tier === 'Priority' ? 'blue' : 'slate'}>
-                    {row.tier}
+          {anonRows.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-slate-500">
+              Queue board is currently empty.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {anonRows.map((row) => (
+                <div
+                  key={`${row.status}-${row.code}`}
+                  className={`px-5 py-3 flex items-center justify-between gap-3 ${
+                    row.isMe ? 'bg-blue-50/50' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <strong className="text-[16px] font-extrabold text-[#0F172A] tabular-nums">
+                      {row.code}
+                    </strong>
+                    <Pill tone={row.tier === 'Priority' ? 'blue' : 'slate'}>
+                      {row.tier}
+                    </Pill>
+                    {row.isMe && (
+                      <span className="text-[11.5px] font-bold text-[#1D4ED8]">(You)</span>
+                    )}
+                  </div>
+                  <Pill tone={row.status === 'Now Calling' ? 'emerald' : 'slate'}>
+                    {row.status}
                   </Pill>
-                  {row.isMe && (
-                    <span className="text-[11.5px] font-bold text-[#1D4ED8]">(You)</span>
-                  )}
                 </div>
-                <Pill tone={row.status === 'Now Calling' ? 'emerald' : 'slate'}>
-                  {row.status}
-                </Pill>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <QrScannerModal
         open={scanOpen && Boolean(openSlot) && activeAccount && !inCooldown && !myTicket}
