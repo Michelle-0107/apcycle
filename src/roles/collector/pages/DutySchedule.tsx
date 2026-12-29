@@ -1,6 +1,7 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
-import { Calendar, CheckCircle2, ChevronDown, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
+import { Calendar, CheckCircle2, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { claimLimit, day, hour, monday, myt } from '@/lib/format'
@@ -222,26 +223,23 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         {/* Toolbar */}
         <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                aria-label="Select week"
-                value={nextWeek ? '1' : '0'}
-                onChange={(e) => {
-                  setNextWeek(e.target.value === '1')
-                  setFilter('All')
-                }}
-                className="appearance-none h-9 pl-8 pr-8 rounded-lg border border-slate-200/90 bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
-              >
-                <option value="0">
-                  This Week · {fmtDate(monday(now))}–{fmtDate(monday(now) + 6 * day)}
-                </option>
-                <option value="1">
-                  Next Week · {fmtDate(monday(now) + 7 * day)}–{fmtDate(monday(now) + 13 * day)}
-                </option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <BoundedSelect
+              ariaLabel="Select week"
+              value={nextWeek ? '1' : '0'}
+              onChange={(value) => {
+                if (value === (nextWeek ? '1' : '0')) return
+                setNextWeek(value === '1')
+                setFilter('All')
+              }}
+              options={[
+                { value: '0', label: `This Week · ${fmtDate(monday(now))}–${fmtDate(monday(now) + 6 * day)}` },
+                { value: '1', label: `Next Week · ${fmtDate(monday(now) + 7 * day)}–${fmtDate(monday(now) + 13 * day)}` },
+              ]}
+              leadingIcon={<Calendar className="w-3.5 h-3.5" />}
+              minMenuWidth={250}
+              compact
+              triggerClassName="border-slate-200/90 bg-[#F8FAFC] font-semibold text-[#0F172A]"
+            />
 
             <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
               {tabs.map((t) => {

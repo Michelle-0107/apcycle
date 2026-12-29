@@ -233,15 +233,6 @@
     appearance: textfield;
   }
 
-  .apcycle-app select,
-  .apcycle-app select.appearance-none {
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    background-image: none;
-  }
-  .apcycle-app select::-ms-expand { display: none; }
-
   .apcycle-app :is(main, [aria-modal="true"]) input[type="checkbox"] {
     accent-color: #1D4ED8;
   }

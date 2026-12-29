@@ -21,11 +21,33 @@ const server = await createServer({
 const privateIdentity = /\b(?:[ACT]0\d|(?:TP|SF)\d{6})\b|APU (?:Student \/ Staff )?ID/i
 const action = (tab, name) => tab.getByRole('button', { name, exact: true }).first().click()
 const menu = (tab, name) => tab.locator('aside').getByTitle(name, { exact: true }).click()
+async function openOptions(trigger) {
+  await trigger.click()
+  const list = trigger.page().getByRole('listbox')
+  await list.waitFor()
+  return list.getByRole('option')
+}
+async function chooseOption(trigger, value) {
+  const options = await openOptions(trigger)
+  const choice = value === undefined ? options.first() : options.and(trigger.page().locator(`[value="${value}"]`))
+  await choice.click()
+}
+async function candidateLabels(trigger) {
+  if (await trigger.isDisabled()) {
+    assert.equal(await trigger.getAttribute('value'), '')
+    return []
+  }
+  const options = await openOptions(trigger)
+  const labels = await options.evaluateAll(nodes => nodes.filter(n => n.value).map(n => n.textContent))
+  await trigger.press('Escape')
+  return labels
+}
 async function selectAdminWeek(tab, label) {
   const selector = tab.getByRole('combobox', { name: 'Select week' })
-  const option = selector.locator('option').filter({ hasText: label + ' ·' })
-  await selector.selectOption({ label: await option.textContent() })
-  assert.equal(await selector.inputValue(), await option.getAttribute('value'))
+  const option = (await openOptions(selector)).filter({ hasText: label + ' ·' })
+  const value = await option.getAttribute('value')
+  await option.click()
+  assert.equal(await selector.getAttribute('value'), value)
 }
 const painted = (tab) =>
   tab.evaluate(
@@ -195,7 +217,7 @@ try {
     const item = await state('items', 'RECEIVED')
     await click('Close tag preview')
     await click('Reject')
-    await page.getByLabel(/Rejection Reason/).selectOption('Cardboard / paper box')
+    await chooseOption(page.getByLabel(/Rejection Reason/), 'Cardboard / paper box')
     await page.getByLabel(/Notes/).fill('QA empty box')
     await upload()
     await click('Log Rejection')
@@ -252,7 +274,7 @@ try {
         await adminClick('Reassign Handover')
       }
       const drawer = admin.getByRole('dialog')
-      await drawer.getByRole('combobox').selectOption(target)
+      await chooseOption(drawer.getByRole('combobox'), target)
       await drawer.getByPlaceholder(/Explain why/).fill('QA custody transfer')
       await adminClick('Confirm Reassignment')
       await drawer.waitFor({ state: 'hidden' })
@@ -301,7 +323,7 @@ try {
     await state('items', 'AWAITING_BATCH')
     await nav('Recycling Batches')
     await page.getByRole('checkbox', { name: 'Select ' + item.id, exact: true }).check()
-    await page.getByLabel(/Authorized 3rd Party Recycler/).selectOption({ index: 0 })
+    await chooseOption(page.getByLabel(/Authorized 3rd Party Recycler/))
     await upload()
     await click(/^Review Batch/)
     const lock = modal.getByRole('button', { name: 'Lock Batch & Generate Receipt' })
@@ -423,11 +445,7 @@ try {
     await click('Manage')
     const candidates = page.getByRole('dialog').getByRole('combobox')
     await page.getByRole('dialog').waitFor()
-    const options = await candidates
-      .locator('option:enabled')
-      .evaluateAll((nodes) =>
-        nodes.filter((n) => n.getAttribute('value')).map((n) => n.textContent),
-      )
+    const options = await candidateLabels(candidates)
     if (options.length) errors.push('Ineligible emergency backups: ' + options.join(', '))
     await page.keyboard.press('Escape')
     await page.locator('aside').getByTitle('System Settings & Rates').click()
@@ -523,7 +541,7 @@ try {
     for (const role of ['COLLECTOR', 'TECHNICIAN', 'ADMIN']) {
       const email = 'invite.' + role.toLowerCase() + '@gmail.com'
       await click('Invite Staff')
-      await inviteDialog.getByRole('combobox').selectOption(role)
+      await chooseOption(inviteDialog.getByRole('combobox'), role)
       const emailField = inviteDialog.getByPlaceholder('amir.hakim@gmail.com')
       if (role === 'TECHNICIAN') await page.setViewportSize({ width: 390, height: 844 })
       await emailField.fill(email)
@@ -869,8 +887,8 @@ async function mixedTransferReceipt(ctx, _, config) {
   const ids = ['APC-000113', 'APC-000118', 'APC-000119']
   const admin = await openTab(ctx, config, db, 'A01', now)
   await menu(admin, 'Operations & Audits')
-  const holder = admin.locator('main select').first()
-  assert.equal(await holder.inputValue(), 'ALL')
+  const holder = admin.getByRole('combobox', { name: 'Holder' })
+  assert.equal(await holder.getAttribute('value'), 'ALL')
   const count = db.handovers.filter(h => h.status === 'AWAITING').length +
     db.batches.filter(b => b.status === 'PENDING_ADMIN').length +
     db.items.filter(i => ['INSPECTING', 'UNDER_REPAIR', 'AWAITING_BATCH'].includes(i.status) && !i.batchId).length
@@ -908,7 +926,7 @@ async function mixedTransferReceipt(ctx, _, config) {
   for (const id of ids) await action(admin, 'Select ' + id)
   await admin.getByRole('button', { name: /^Reassign Selected/ }).click()
   const drawer = admin.getByRole('dialog')
-  await drawer.getByRole('combobox').selectOption('T02')
+  await chooseOption(drawer.getByRole('combobox'), 'T02')
   await drawer.getByPlaceholder(/Explain why/).fill('Mixed shift coverage')
   await action(admin, 'Confirm Reassignment')
   await drawer.waitFor({ state: 'hidden' })
@@ -918,7 +936,7 @@ async function mixedTransferReceipt(ctx, _, config) {
   assert.equal(transfers.length, 1)
   const h = transfers[0]
   assert.deepEqual([...h.items].sort(), ids)
-  await holder.selectOption('T02')
+  await chooseOption(holder, 'T02')
   await action(admin, 'Awaiting Handover')
   await admin.getByText(h.id, { exact: true }).waitFor()
   assert.equal(await admin.getByRole('button', { name: /^Select APC-/ }).count(), 0)
@@ -1048,10 +1066,12 @@ async function historicalSchedule(ctx, _, config) {
   const drawer = tab.getByRole('dialog')
   await drawer.getByText('Slot Closure Log').waitFor()
   const week = tab.getByLabel('Select week')
-  assert.equal(await week.inputValue(), old.week)
+  assert.equal(await week.getAttribute('value'), old.week)
   await action(drawer, 'Close')
   await selectAdminWeek(tab, 'This Week')
-  assert.equal(await week.locator(`option[value="${old.week}"]`).count(), 0)
+  const options = await openOptions(week)
+  assert.ok(!(await options.evaluateAll(nodes => nodes.map(n => n.value))).includes(old.week))
+  await tab.keyboard.press('Escape')
 }
 
 async function notificationReads(ctx, _, config) {
@@ -1088,7 +1108,7 @@ async function notificationReads(ctx, _, config) {
     if (user === 'A01') {
       await modal.waitFor()
       assert.ok((await modal.innerText()).includes(drop.id))
-      assert.equal(await tab.getByLabel('Select week').inputValue(), new Date(drop.week).toISOString())
+      assert.equal(await tab.getByLabel('Select week').getAttribute('value'), new Date(drop.week).toISOString())
       await action(modal, 'Close drawer')
     } else await tab.getByRole('heading', { name: 'Book Slot' }).first().waitFor()
     await openList()
@@ -1156,7 +1176,7 @@ async function liveAlerts(ctx, _, config) {
     const drawer = tab.getByRole('dialog')
     await drawer.waitFor()
     assert.ok((await drawer.innerText()).includes(id))
-    assert.equal(await tab.getByLabel('Select week').inputValue(), new Date(target.week).toISOString())
+    assert.equal(await tab.getByLabel('Select week').getAttribute('value'), new Date(target.week).toISOString())
     await drawer.getByRole('radio', { name: new RegExp('^' + decision) }).check()
     if (decision === 'Reject Request') await drawer.locator('textarea').fill('Coverage required')
     await action(drawer, decision)
@@ -1168,7 +1188,7 @@ async function liveAlerts(ctx, _, config) {
   const base = await counts(admin)
   assert.equal(base.Pending, 0)
   const submit = async () => {
-    await collector.getByLabel('Select week').selectOption('1')
+    await chooseOption(collector.getByLabel('Select week'), '1')
     await action(collector, 'Request Drop')
     await collector.getByPlaceholder('Explain why you need to drop this duty slot...').fill('Schedule conflict')
     await action(collector, 'Submit Drop Request')
@@ -1309,7 +1329,7 @@ async function mixedWeekAndRevocation(ctx, _, config) {
   next[1].week = '2026-12-21T00:00:00.000+08:00'
   for (const status of [401, 403]) {
     const tab = await openTab(ctx, config, db, 'C01', now)
-    await tab.getByLabel('Select week').selectOption('1')
+    await chooseOption(tab.getByLabel('Select week'), '1')
     await tab.getByText('Showing 6 of 6 slots').waitFor()
     assert.equal(await tab.getByRole('button', { name: 'Request Drop' }).count(), 2)
     await tab.evaluate(async (status) => {
@@ -1357,10 +1377,11 @@ async function scheduleReseed(ctx, _, config) {
   const starts = [...new Set(slots.map(s => Date.parse(s.week)))]
   assert.ok(starts.some(start => start < earliest), 'Dashboard must retain historical weeks')
   const expected = starts.filter(start => start >= earliest).sort((a, b) => a - b)
-  const actual = await week.locator('option').evaluateAll(options => options.map(o => Date.parse(o.value)))
+  const actual = await (await openOptions(week)).evaluateAll(options => options.map(o => Date.parse(o.value)))
+  await tab.keyboard.press('Escape')
   assert.deepEqual(actual, expected)
   assert.ok(actual.every(start => start >= earliest))
-  assert.match(await week.locator('option:checked').textContent(), /This Week · 21 Dec–27 Dec/)
+  assert.match(await week.textContent(), /This Week · 21 Dec–27 Dec/)
   assert.equal(await tab.getByRole('button', { name: /^(Next|Previous) week$/ }).count(), 0)
   const toolbar = week.locator('xpath=ancestor::section[1]')
   const controls = [week, toolbar.getByRole('tablist'), toolbar.getByPlaceholder('Search slot or collector...')]
@@ -1377,11 +1398,11 @@ async function scheduleReseed(ctx, _, config) {
   await selectAdminWeek(tab, 'Last Week')
   await tab.getByText('Roster Locked', { exact: true }).waitFor()
   await selectAdminWeek(tab, 'Next Week')
-  assert.match(await week.locator('option:checked').textContent(), /28 Dec 2026–3 Jan 2027/)
+  assert.match(await week.textContent(), /28 Dec 2026–3 Jan 2027/)
   await tab.getByText('Open Pre-Lock Window').waitFor()
   const drawer = tab.getByRole('dialog')
   const closeOnly = async () => {
-    assert.equal(await drawer.locator('select, textarea, input').count(), 0)
+    assert.equal(await drawer.locator('select, [role="combobox"], textarea, input').count(), 0)
     assert.deepEqual(await drawer.locator('button:not([aria-label])').allTextContents(), ['Close'])
     await action(drawer, 'Close')
   }
@@ -1401,7 +1422,7 @@ async function scheduleReseed(ctx, _, config) {
   await setTime(cutoff - 1)
   await action(afternoon, 'Reassign')
   await drawer.getByText('Emergency Backup Reassignment').waitFor()
-  await drawer.locator('select').waitFor()
+  await drawer.getByRole('combobox').waitFor()
   await drawer.getByRole('button', { name: 'Reassign Backup' }).waitFor()
   await drawer.getByRole('button', { name: 'Close', exact: true }).waitFor()
   await setTime(cutoff)
@@ -1438,9 +1459,9 @@ async function reseedAndClaim(ctx, _, config) {
   await action(tab, 'Close demo panel')
   await tab.getByText(/Weekly roster locked/).waitFor()
   const week = tab.getByLabel('Select week')
-  assert.match(await week.locator('option:checked').innerText(), /14 Dec.*20 Dec/)
-  await week.selectOption('1')
-  assert.match(await week.locator('option:checked').innerText(), /21 Dec.*27 Dec/)
+  assert.match(await week.innerText(), /14 Dec.*20 Dec/)
+  await chooseOption(week, '1')
+  assert.match(await week.innerText(), /21 Dec.*27 Dec/)
   assert.equal(await tab.getByText(/Weekly roster locked/).count(), 0)
   const claim = tab.getByRole('button', { name: 'Claim Slot' })
   await claim.first().click()
@@ -2085,11 +2106,8 @@ async function deepLinks(ctx, { pendingDb, batch, start }, config) {
     await drawer.waitFor()
     assert.ok((await drawer.innerText()).includes(id))
     if (id === drop.id) {
-      const choices = await drawer
-        .locator('option:enabled')
-        .evaluateAll((nodes) =>
-          nodes.filter((n) => n.getAttribute('value')).map((n) => n.textContent),
-        )
+      const candidates = drawer.getByRole('combobox')
+      const choices = await candidates.count() ? await candidateLabels(candidates) : []
       console.log('B03 drop review candidate options:', choices)
     }
     await tab.keyboard.press('Escape')
@@ -2469,7 +2487,7 @@ async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
 
   const collectorSchedule = await openTab(ctx, config, parityDb, 'C01', mondayMs)
   await menu(collectorSchedule, 'Duty Schedule')
-  await collectorSchedule.getByRole('combobox', { name: 'Select week' }).selectOption('1')
+  await chooseOption(collectorSchedule.getByRole('combobox', { name: 'Select week' }), '1')
   const cOwnRow = collectorSchedule.getByRole('row').filter({ hasText: nextWeekSlots[0].id })
   const cOtherRow = collectorSchedule.getByRole('row').filter({ hasText: nextWeekSlots[1].id })
   await cOwnRow.getByText('Claimed', { exact: true }).waitFor()

@@ -1,9 +1,9 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   HardDrive,
   Lock,
@@ -292,43 +292,37 @@ export function UnifiedWorkbench() {
             />
 
             <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-              <div className="relative">
-                <select
-                  aria-label="Filter by compliance flag"
-                  value={flagFilter}
-                  onChange={(e) => setFlagFilter(e.target.value)}
-                  className={`appearance-none w-full sm:w-auto h-9 rounded-lg border pl-3 pr-8 text-[12px] font-medium focus:outline-none focus:ring-2 focus:ring-blue-700/20 ${
-                    flagFilter !== 'All Flags'
-                      ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                      : 'border-slate-200/90 bg-white text-[#334155]'
-                  }`}
-                >
-                  {flagOptions.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <BoundedSelect
+                ariaLabel="Filter by compliance flag"
+                value={flagFilter}
+                onChange={setFlagFilter}
+                options={flagOptions.map((value) => ({ value, label: value }))}
+                minMenuWidth={210}
+                compact
+                triggerClassName={`font-medium w-full sm:w-auto ${
+                  flagFilter !== 'All Flags'
+                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                    : 'border-slate-200/90 bg-white text-[#334155]'
+                }`}
+              />
 
-              <div className="relative">
-                <select
-                  aria-label="Sort items"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  className={`appearance-none w-full sm:w-auto h-9 rounded-lg border pl-3 pr-8 text-[12px] font-medium focus:outline-none focus:ring-2 focus:ring-blue-700/20 ${
-                    sortBy !== 'sla_urgency'
-                      ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                      : 'border-slate-200/90 bg-white text-[#334155]'
-                  }`}
-                >
-                  <option value="sla_urgency">Sort: SLA Urgency</option>
-                  <option value="weight_desc">Sort: Weight</option>
-                  <option value="id_asc">Sort: Item ID</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <BoundedSelect
+                ariaLabel="Sort items"
+                value={sortBy}
+                onChange={(value) => setSortBy(value as typeof sortBy)}
+                options={[
+                  { value: 'sla_urgency', label: 'Sort: SLA Urgency' },
+                  { value: 'weight_desc', label: 'Sort: Weight' },
+                  { value: 'id_asc', label: 'Sort: Item ID' },
+                ]}
+                minMenuWidth={205}
+                compact
+                triggerClassName={`font-medium w-full sm:w-auto ${
+                  sortBy !== 'sla_urgency'
+                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                    : 'border-slate-200/90 bg-white text-[#334155]'
+                }`}
+              />
             </div>
 
             <div className="hidden sm:flex items-center gap-2 ml-auto text-[12px]">

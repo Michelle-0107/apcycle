@@ -1,3 +1,4 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { campusUserLabel, publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -6,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   CheckSquare,
-  ChevronDown,
   ChevronRight,
   Download,
   Lock,
@@ -429,21 +429,25 @@ export function Operations({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
                 <span className="text-[#64748B] font-medium">Holder:</span>
-                <select
+                <BoundedSelect
+                  ariaLabel="Holder"
                   value={holderFilter}
-                  onChange={(e) => setHolderFilter(e.target.value)}
-                  className="h-9 rounded-[8px] border border-[#E2E8F0] bg-white px-3 text-[13px] font-semibold text-[#0F172A] tabular-nums"
-                >
-                  <option value="ALL">All Technicians · {workloadCount}</option>
-                  {allTechs.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ·{' '}
-                      {awaitingHandovers.filter((h) => h.assignedTechId === t.id).length +
+                  onChange={setHolderFilter}
+                  options={[
+                    { value: 'ALL', label: `All Technicians · ${workloadCount}` },
+                    ...allTechs.map((t) => ({
+                      value: t.id,
+                      label: `${t.name} · ${
+                        awaitingHandovers.filter((h) => h.assignedTechId === t.id).length +
                         pendingBatchRows.filter((r) => r.holderTechId === t.id).length +
-                        unlockedTechItems.filter((i) => i.ownerTechId === t.id).length}
-                    </option>
-                  ))}
-                </select>
+                        unlockedTechItems.filter((i) => i.ownerTechId === t.id).length
+                      }`,
+                    })),
+                  ]}
+                  minMenuWidth={250}
+                  compact
+                  triggerClassName="border-[#E2E8F0] bg-white font-semibold text-[#0F172A] tabular-nums"
+                />
                 <span className="text-[#64748B] tabular-nums">
                   {visibleCount} of {workloadCount} rows · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong>
                 </span>
@@ -857,53 +861,45 @@ export function Operations({
                   className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] outline-none focus:border-[#93C5FD]"
                 />
               </div>
-              <div className="relative shrink-0">
-                <select
-                  aria-label="Filter audit logs by actor role"
-                  value={auditActorRole}
-                  onChange={(e) => setAuditActorRole(e.target.value)}
-                  className="h-9 w-[118px] appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
-                >
-                  <option value="ALL">Actor: All</option>
-                  <option value="ADMIN">Admin</option>
-                  <option value="TECHNICIAN">Technician</option>
-                  <option value="COLLECTOR">Collector</option>
-                  <option value="SYSTEM">Automated</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-              </div>
-              <div className="relative shrink-0 max-w-full">
-                <select
-                  aria-label="Filter audit logs by event"
-                  value={auditEvent}
-                  onChange={(e) => setAuditEvent(e.target.value)}
-                  className="h-9 w-[162px] max-w-full appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
-                >
-                  <option value="ALL">Event: All</option>
-                  {uniqueEvents.map((ev) => (
-                    <option key={ev} value={ev}>
-                      {formatAuditEventLabel(ev)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-              </div>
-              <div className="relative shrink-0 max-w-full">
-                <select
-                  aria-label="Filter audit logs by account"
-                  value={auditAccount}
-                  onChange={(e) => setAuditAccount(e.target.value)}
-                  className="h-9 w-[172px] max-w-full appearance-none pl-3 pr-7 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] cursor-pointer truncate"
-                >
-                  <option value="ALL">Account: All</option>
-                  {data.accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.accountCode})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-[#64748B] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-              </div>
+              <BoundedSelect
+                ariaLabel="Filter audit logs by actor role"
+                value={auditActorRole}
+                onChange={setAuditActorRole}
+                options={[
+                  { value: 'ALL', label: 'Actor: All' },
+                  { value: 'ADMIN', label: 'Admin' },
+                  { value: 'TECHNICIAN', label: 'Technician' },
+                  { value: 'COLLECTOR', label: 'Collector' },
+                  { value: 'SYSTEM', label: 'Automated' },
+                ]}
+                minMenuWidth={165}
+                compact
+                triggerClassName="w-[118px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+              />
+              <BoundedSelect
+                ariaLabel="Filter audit logs by event"
+                value={auditEvent}
+                onChange={setAuditEvent}
+                options={[
+                  { value: 'ALL', label: 'Event: All' },
+                  ...uniqueEvents.map((ev) => ({ value: ev, label: formatAuditEventLabel(ev) })),
+                ]}
+                minMenuWidth={260}
+                compact
+                triggerClassName="w-[162px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+              />
+              <BoundedSelect
+                ariaLabel="Filter audit logs by account"
+                value={auditAccount}
+                onChange={setAuditAccount}
+                options={[
+                  { value: 'ALL', label: 'Account: All' },
+                  ...data.accounts.map((a) => ({ value: a.id, label: `${a.name} (${a.accountCode})` })),
+                ]}
+                minMenuWidth={300}
+                compact
+                triggerClassName="w-[172px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+              />
               <input
                 type="date"
                 aria-label="Filter audit logs by date"
@@ -1132,22 +1128,17 @@ export function Operations({
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
               Receiving Unified Technician
             </label>
-            <select
+            <BoundedSelect
+              ariaLabel="Receiving Unified Technician"
               value={targetTechId}
-              onChange={(e) => setTargetTechId(e.target.value)}
               disabled={reassignCandidates.length === 0}
-              className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100"
-            >
-              {reassignCandidates.length === 0 ? (
-                <option value="">No eligible active Technician available</option>
-              ) : (
-                reassignCandidates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.accountCode})
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={setTargetTechId}
+              options={
+                reassignCandidates.length === 0
+                  ? [{ value: '', label: 'No eligible active Technician available' }]
+                  : reassignCandidates.map((t) => ({ value: t.id, label: `${t.name} (${t.accountCode})` }))
+              }
+            />
           </div>
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">

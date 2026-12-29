@@ -1,6 +1,7 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { validEmail } from '@/lib/accountIdentity'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react'
+import { ChevronRight, Plus, Search } from 'lucide-react'
 import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -230,21 +231,20 @@ export function Accounts({
             className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
           />
         </div>
-        <div className="relative w-full sm:w-[172px] shrink-0">
-          <select
-            aria-label="Filter by role"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-full h-[42px] pl-3.5 pr-8 rounded-[8px] border border-[#E2E8F0] bg-white text-[13.5px] font-medium text-[#0F172A] appearance-none cursor-pointer"
-          >
-            <option value="ALL">All roles</option>
-            <option value="ADMIN">Admin</option>
-            <option value="TECHNICIAN">Unified Technician</option>
-            <option value="COLLECTOR">Collector</option>
-            <option value="CAMPUS_USER">Campus User</option>
-          </select>
-          <ChevronDown className="w-4 h-4 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-        </div>
+        <BoundedSelect
+          ariaLabel="Filter by role"
+          value={roleFilter}
+          onChange={setRoleFilter}
+          options={[
+            { value: 'ALL', label: 'All roles' },
+            { value: 'ADMIN', label: 'Admin' },
+            { value: 'TECHNICIAN', label: 'Unified Technician' },
+            { value: 'COLLECTOR', label: 'Collector' },
+            { value: 'CAMPUS_USER', label: 'Campus User' },
+          ]}
+          minMenuWidth={205}
+          triggerClassName="sm:w-[172px] shrink-0 font-medium"
+        />
       </div>
 
       {filtered.length === 0 ? (
@@ -384,15 +384,16 @@ export function Accounts({
         <div className="space-y-4">
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Role</label>
-            <select
+            <BoundedSelect
+              ariaLabel="Role"
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as 'TECHNICIAN' | 'COLLECTOR' | 'ADMIN')}
-              className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
-            >
-              <option value="TECHNICIAN">Unified Technician</option>
-              <option value="COLLECTOR">Collector</option>
-              <option value="ADMIN">Admin</option>
-            </select>
+              onChange={(value) => setInviteRole(value as 'TECHNICIAN' | 'COLLECTOR' | 'ADMIN')}
+              options={[
+                { value: 'TECHNICIAN', label: 'Unified Technician' },
+                { value: 'COLLECTOR', label: 'Collector' },
+                { value: 'ADMIN', label: 'Admin' },
+              ]}
+            />
           </div>
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Full Name</label>

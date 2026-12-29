@@ -1,3 +1,4 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useState } from 'react'
 import { Plus, Search, Trash2, Ticket, X } from 'lucide-react'
 import { api } from '@/services'
@@ -532,17 +533,12 @@ export function RewardsLedger({
           </div>
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">Category</label>
-            <select
+            <BoundedSelect
+              ariaLabel="Category"
               value={draftCategory}
-              onChange={(e) => setDraftCategory(e.target.value as CatalogReward['category'])}
-              className="w-full h-[42px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A]"
-            >
-              {REWARD_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setDraftCategory(value as CatalogReward['category'])}
+              options={REWARD_CATEGORIES.map((value) => ({ value, label: value }))}
+            />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>

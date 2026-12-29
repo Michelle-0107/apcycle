@@ -1,6 +1,7 @@
+import { BoundedSelect } from './BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useId, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
+import { ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { ledgerBalances } from '@/lib/opsLedger'
@@ -409,25 +410,19 @@ export function OpsPoints() {
               className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[360px]"
             />
             <div className="flex items-center gap-2 shrink-0">
-              <div className="relative">
-                <select
-                  aria-label="Filter by date range"
-                  value={dateDays}
-                  onChange={(e) => setDateDays(Number(e.target.value))}
-                  className={`appearance-none h-9 rounded-lg border pl-3 pr-8 text-[12px] font-medium focus:outline-none focus:ring-2 focus:ring-blue-700/20 ${
-                    dateDays !== 0
-                      ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                      : 'border-slate-200/90 bg-white text-[#334155]'
-                  }`}
-                >
-                  {DATE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <BoundedSelect
+                ariaLabel="Filter by date range"
+                value={String(dateDays)}
+                onChange={(value) => setDateDays(Number(value))}
+                options={DATE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
+                minMenuWidth={165}
+                compact
+                triggerClassName={`font-medium ${
+                  dateDays !== 0
+                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                    : 'border-slate-200/90 bg-white text-[#334155]'
+                }`}
+              />
               {tech && (
                 <button
                   type="button"

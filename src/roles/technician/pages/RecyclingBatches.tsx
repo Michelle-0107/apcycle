@@ -1,5 +1,6 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Camera, ChevronDown, ChevronRight, ShieldAlert, Upload } from 'lucide-react'
+import { Camera, ChevronRight, ShieldAlert, Upload } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api, mockMode } from '@/services'
 import { kg } from '@/lib/format'
@@ -271,25 +272,18 @@ export function RecyclingBatches() {
         <label htmlFor="batch-recycler" className="block text-[12px] font-semibold text-[#334155]">
           Authorized 3rd Party Recycler <span className="text-red-500">*</span>
         </label>
-        <div className="relative">
-          <select
-            id="batch-recycler"
-            value={recyclerId}
-            onChange={(e) => {
-              setRecyclerId(e.target.value)
-              setLockConfirmed(false)
-              setFormError('')
-            }}
-            className="w-full appearance-none h-10 pl-3 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-[13px] font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
-          >
-            {activeRecyclers.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name} ({r.id})
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-        </div>
+        <BoundedSelect
+          id="batch-recycler"
+          placeholder=""
+          value={recyclerId}
+          onChange={(value) => {
+            if (value === recyclerId) return
+            setRecyclerId(value)
+            setLockConfirmed(false)
+            setFormError('')
+          }}
+          options={activeRecyclers.map((r) => ({ value: r.id, label: `${r.name} (${r.id})` }))}
+        />
       </div>
 
       <SortedWeights weights={materialTotals} total={totalBatchWeight} />

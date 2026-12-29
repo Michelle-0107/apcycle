@@ -1,7 +1,8 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { voucherStatus } from '@/lib/timeDisplay'
 import { useState } from 'react'
-import { ChevronDown, Coins, Gift, QrCode, Ticket } from 'lucide-react'
+import { Coins, Gift, QrCode, Ticket } from 'lucide-react'
 import { getTierLabel } from '@/data/tiers'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
@@ -96,32 +97,32 @@ export function RewardsPage() {
               Showing {visible.length} digital voucher{visible.length === 1 ? '' : 's'} &amp; passes
             </span>
             <div className="flex items-center gap-2">
-              <div className="relative">
-                <select
-                  aria-label="Filter stock"
-                  value={stockFilter}
-                  onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
-                  className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-[#334155]"
-                >
-                  <option value="All">Stock: All</option>
-                  <option value="In stock">Stock: In stock</option>
-                  <option value="Low">Stock: Low (≤ 5)</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-              <div className="relative">
-                <select
-                  aria-label="Sort rewards"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  className="appearance-none h-9 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold text-[#334155]"
-                >
-                  <option value="Recommended">Sort: Recommended</option>
-                  <option value="Low to high">Sort: Low to high</option>
-                  <option value="High to low">Sort: High to low</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <BoundedSelect
+                ariaLabel="Filter stock"
+                value={stockFilter}
+                onChange={(value) => setStockFilter(value as typeof stockFilter)}
+                options={[
+                  { value: 'All', label: 'Stock: All' },
+                  { value: 'In stock', label: 'Stock: In stock' },
+                  { value: 'Low', label: 'Stock: Low (≤ 5)' },
+                ]}
+                minMenuWidth={180}
+                compact
+                triggerClassName="w-full sm:w-auto border-slate-200 bg-white font-semibold text-[#334155]"
+              />
+              <BoundedSelect
+                ariaLabel="Sort rewards"
+                value={sortBy}
+                onChange={(value) => setSortBy(value as typeof sortBy)}
+                options={[
+                  { value: 'Recommended', label: 'Sort: Recommended' },
+                  { value: 'Low to high', label: 'Sort: Low to high' },
+                  { value: 'High to low', label: 'Sort: High to low' },
+                ]}
+                minMenuWidth={205}
+                compact
+                triggerClassName="w-full sm:w-auto border-slate-200 bg-white font-semibold text-[#334155]"
+              />
             </div>
           </div>
 

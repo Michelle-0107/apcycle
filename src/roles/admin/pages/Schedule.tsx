@@ -1,7 +1,8 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, ChevronDown, ClipboardCheck, Eye, FileText, Lock, Search, Settings2, Unlock, UserPlus } from 'lucide-react'
+import { Calendar, ClipboardCheck, Eye, FileText, Lock, Search, Settings2, Unlock, UserPlus } from 'lucide-react'
 import { api } from '@/services'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { claimLimit, day, hour, iso, monday, myt } from '@/lib/format'
@@ -205,20 +206,21 @@ export function Schedule({
       <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
         <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <div className="relative max-w-full">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                aria-label="Select week"
-                value={activeWeek ?? ''}
-                disabled={!weeks.length}
-                onChange={(e) => setSelectedWeek(e.target.value)}
-                className="appearance-none h-9 pl-8 pr-8 rounded-lg border border-slate-200/90 bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8] max-w-full"
-              >
-                {!weeks.length && <option value="">No weeks available</option>}
-                {weeks.map(week => <option key={week} value={week}>{weekLabel(week, current)}</option>)}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <BoundedSelect
+              ariaLabel="Select week"
+              value={activeWeek ?? ''}
+              disabled={!weeks.length}
+              onChange={setSelectedWeek}
+              options={
+                weeks.length
+                  ? weeks.map((week) => ({ value: week, label: weekLabel(week, current) }))
+                  : [{ value: '', label: 'No weeks available' }]
+              }
+              leadingIcon={<Calendar className="w-3.5 h-3.5" />}
+              minMenuWidth={290}
+              compact
+              triggerClassName="border-slate-200/90 bg-[#F8FAFC] font-semibold text-[#0F172A]"
+            />
         <div
           role="tablist"
           aria-label="Filter schedule slots by status"
@@ -546,26 +548,24 @@ export function Schedule({
                 <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
                   Replacement Collector
                 </label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Replacement Collector"
                   value={resolveReplacementId(eligible)}
                   disabled={eligible.length === 0}
-                  onChange={(e) => setReplacementId(e.target.value)}
-                  className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
-                >
-                  {eligible.length === 0 ? (
-                    <option value="">No eligible active collector available</option>
-                  ) : (
-                    eligible.map((c) => {
-                      const cap = claimLimit(c.depositStakePts ?? 0)
-                      const used = getCollectorWeekUsage(drawer.slot, c.id)
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({c.depositStakePts ?? 0}/75 stake · {used}/{cap} wk)
-                        </option>
-                      )
-                    })
-                  )}
-                </select>
+                  onChange={setReplacementId}
+                  options={
+                    eligible.length === 0
+                      ? [{ value: '', label: 'No eligible active collector available' }]
+                      : eligible.map((c) => {
+                          const cap = claimLimit(c.depositStakePts ?? 0)
+                          const used = getCollectorWeekUsage(drawer.slot, c.id)
+                          return {
+                            value: c.id,
+                            label: `${c.name} (${c.depositStakePts ?? 0}/75 stake · ${used}/${cap} wk)`,
+                          }
+                        })
+                  }
+                />
               </div>
               )
             })()}
@@ -619,26 +619,24 @@ export function Schedule({
               <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
                 Assign Collector
               </label>
-              <select
+              <BoundedSelect
+                ariaLabel="Assign Collector"
                 value={resolveReplacementId(eligible)}
                 disabled={!locked || !inWindow || eligible.length === 0}
-                onChange={(e) => setReplacementId(e.target.value)}
-                className="w-full h-[44px] rounded-[8px] border border-[#64748B] bg-white px-3 text-[14px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
-              >
-                {eligible.length === 0 ? (
-                  <option value="">No eligible active collector available</option>
-                ) : (
-                  eligible.map((c) => {
-                    const cap = claimLimit(c.depositStakePts ?? 0)
-                    const used = getCollectorWeekUsage(drawer.slot, c.id)
-                    return (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.depositStakePts ?? 0}/75 stake · {used}/{cap} wk)
-                      </option>
-                    )
-                  })
-                )}
-              </select>
+                onChange={setReplacementId}
+                options={
+                  eligible.length === 0
+                    ? [{ value: '', label: 'No eligible active collector available' }]
+                    : eligible.map((c) => {
+                        const cap = claimLimit(c.depositStakePts ?? 0)
+                        const used = getCollectorWeekUsage(drawer.slot, c.id)
+                        return {
+                          value: c.id,
+                          label: `${c.name} (${c.depositStakePts ?? 0}/75 stake · ${used}/${cap} wk)`,
+                        }
+                      })
+                }
+              />
               {locked && !inWindow && (
                 <p className="mt-1 text-[12px] text-[#B91C1C]">
                   Reassignment window closed (past T+15 min after slot start).
@@ -731,31 +729,29 @@ export function Schedule({
                 <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1">
                   Backup Collector
                 </label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Backup Collector"
                   value={resolveReplacementId(eligible)}
                   disabled={eligible.length === 0}
-                  onChange={(e) => setReplacementId(e.target.value)}
-                  className="w-full h-[40px] rounded-[8px] border border-[#93C5FD] bg-white px-3 text-[13.5px] text-[#0F172A] disabled:bg-slate-100 disabled:text-slate-500"
-                >
-                  {eligible.length === 0 ? (
-                    <option value="">No eligible active collector available</option>
-                  ) : (
-                    eligible.map((c) => {
-                      const cap = claimLimit(c.depositStakePts ?? 0)
-                      const used = data.slots.filter(
-                        (y) =>
-                          Date.parse(y.week) === Date.parse(drawer.slot.week) &&
-                          y.collectorId === c.id &&
-                          y.status !== 'TEMPORARILY_CLOSED',
-                      ).length
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({c.depositStakePts ?? 0}/75 stake · {used}/{cap} wk)
-                        </option>
-                      )
-                    })
-                  )}
-                </select>
+                  onChange={setReplacementId}
+                  options={
+                    eligible.length === 0
+                      ? [{ value: '', label: 'No eligible active collector available' }]
+                      : eligible.map((c) => {
+                          const cap = claimLimit(c.depositStakePts ?? 0)
+                          const used = data.slots.filter(
+                            (y) =>
+                              Date.parse(y.week) === Date.parse(drawer.slot.week) &&
+                              y.collectorId === c.id &&
+                              y.status !== 'TEMPORARILY_CLOSED',
+                          ).length
+                          return {
+                            value: c.id,
+                            label: `${c.name} (${c.depositStakePts ?? 0}/75 stake · ${used}/${cap} wk)`,
+                          }
+                        })
+                  }
+                />
               </div>
               <div>
                 <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1">

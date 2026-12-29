@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
@@ -25,6 +26,9 @@ export interface BoundedSelectProps {
   disabled?: boolean
   onChange: (value: string) => void
   triggerClassName?: string
+  leadingIcon?: ReactNode
+  compact?: boolean
+  minMenuWidth?: number
 }
 
 interface PopoverPos {
@@ -45,6 +49,9 @@ export function BoundedSelect({
   disabled = false,
   onChange,
   triggerClassName = '',
+  leadingIcon,
+  compact = false,
+  minMenuWidth = 0,
 }: BoundedSelectProps) {
   const autoId = useId()
   const triggerId = id ?? autoId
@@ -108,7 +115,7 @@ export function BoundedSelect({
       Math.min(maxPopoverHeight, flipUp ? spaceAbove : spaceBelow),
     )
 
-    const width = Math.min(rect.width, window.innerWidth - edgeMargin * 2)
+    const width = Math.min(Math.max(rect.width, minMenuWidth), window.innerWidth - edgeMargin * 2)
     const left = Math.max(
       edgeMargin,
       Math.min(rect.left, window.innerWidth - width - edgeMargin),
@@ -129,17 +136,30 @@ export function BoundedSelect({
             maxHeight,
           },
     )
-  }, [])
+  }, [minMenuWidth])
 
   // Keep anchored popover positioned cleanly on open, resize, and external scroll.
   useLayoutEffect(() => {
     if (!open) return
+    if (disabled) {
+      setOpen(false)
+      return
+    }
     updatePosition()
 
     const onResize = () => updatePosition()
     const onScroll = (event: Event) => {
       const target = event.target
       if (target instanceof Node && popoverRef.current?.contains(target)) return
+      const trigger = triggerRef.current
+      if (target instanceof HTMLElement && trigger && target.contains(trigger)) {
+        const bounds = target.getBoundingClientRect()
+        const rect = trigger.getBoundingClientRect()
+        if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) {
+          setOpen(false)
+          return
+        }
+      }
       updatePosition()
     }
 
@@ -149,7 +169,7 @@ export function BoundedSelect({
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, updatePosition])
+  }, [open, disabled, updatePosition])
 
   // Outside-click / tap and keyboard navigation.
   useEffect(() => {
@@ -168,6 +188,7 @@ export function BoundedSelect({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
         closePopover(true)
       } else if (e.key === 'Tab') {
         setOpen(false)
@@ -194,10 +215,11 @@ export function BoundedSelect({
     }
 
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    // Handle Escape before a containing drawer or modal dismisses itself.
+    document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
     }
   }, [open, activeIndex, options, closePopover, selectOption])
 
@@ -208,7 +230,7 @@ export function BoundedSelect({
   }, [open, activeIndex])
 
   const handleTriggerKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (disabled) return
+    if (disabled || e.defaultPrevented) return
     if (
       !open &&
       (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ')
@@ -225,6 +247,7 @@ export function BoundedSelect({
         id={triggerId}
         type="button"
         role="combobox"
+        value={value}
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -232,10 +255,13 @@ export function BoundedSelect({
         aria-controls={open ? listboxId : undefined}
         onClick={() => (open ? closePopover(false) : openPicker())}
         onKeyDown={handleTriggerKeyDown}
-        className={`relative w-full h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[13px] text-left flex items-center justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/25 focus-visible:border-[#1D4ED8] disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed ${
-          selectedOption ? 'text-[#0F172A]' : 'text-slate-500'
+        className={`relative min-w-0 pl-3 pr-8 rounded-lg border text-left flex items-center justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/25 focus-visible:border-[#1D4ED8] disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed ${
+          compact
+            ? 'h-9 max-w-full text-[12px]'
+            : `w-full h-10 border-slate-300 bg-white text-[13px] ${selectedOption ? 'text-[#0F172A]' : 'text-slate-500'}`
         } ${triggerClassName}`}
       >
+        {leadingIcon && <span aria-hidden="true" className="mr-2 flex shrink-0 text-slate-500">{leadingIcon}</span>}
         <span className="min-w-0 flex-1 truncate">
           {selectedOption ? selectedOption.label : placeholder}
         </span>
@@ -275,6 +301,7 @@ export function BoundedSelect({
                   }}
                   type="button"
                   role="option"
+                  value={opt.value}
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => selectOption(opt.value)}

@@ -1,3 +1,4 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -5,7 +6,6 @@ import {
   Boxes,
   Camera,
   CheckCircle2,
-  ChevronDown,
   Printer,
   ShieldAlert,
   Upload,
@@ -616,40 +616,26 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                     <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                       Category <span className="text-red-500">*</span>
                     </span>
-                    <div className="relative">
-                      <select
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value as Category)}
-                        className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
-                      >
-                        {categories.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                    <BoundedSelect
+                      ariaLabel="Category"
+                      value={category}
+                      onChange={(value) => setCategory(value as Category)}
+                      options={categories.map((value) => ({ value, label: value }))}
+                      minMenuWidth={220}
+                    />
                   </label>
 
                   <label className="block">
                     <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                       Size Tier <span className="text-red-500">*</span>
                     </span>
-                    <div className="relative">
-                      <select
-                        value={sizeTier}
-                        onChange={(e) => setSizeTier(e.target.value as SizeTier)}
-                        className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
-                      >
-                        {SIZE_TIER_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                    <BoundedSelect
+                      ariaLabel="Size Tier"
+                      value={sizeTier}
+                      onChange={(value) => setSizeTier(value as SizeTier)}
+                      options={SIZE_TIER_OPTIONS}
+                      minMenuWidth={230}
+                    />
                   </label>
                 </div>
 
@@ -721,20 +707,12 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                   <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
                     Rejection Reason <span className="text-red-500">*</span>
                   </span>
-                  <div className="relative">
-                    <select
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value as RejectionReason)}
-                      className="appearance-none w-full h-10 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13.5px] font-medium text-[#0F172A]"
-                    >
-                      {REJECTION_REASONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <BoundedSelect
+                    ariaLabel="Rejection Reason"
+                    value={reason}
+                    onChange={(value) => setReason(value as RejectionReason)}
+                    options={REJECTION_REASONS.map((value) => ({ value, label: value }))}
+                  />
                 </label>
                 <label className="block">
                   <span className="block text-[12px] font-semibold text-[#334155] mb-1.5">
