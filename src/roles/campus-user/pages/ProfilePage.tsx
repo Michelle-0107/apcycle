@@ -36,21 +36,13 @@ export function ProfilePage({
   if (status) {
     const nodes = [
       { n: 0, label: 'Clear', sub: 'Good standing' },
-      { n: 2, label: 'Warning', sub: '2 strikes' },
+      { n: 1, label: 'Warning', sub: '1 strike' },
+      { n: 2, label: 'Final Warn.', sub: '2 strikes' },
       { n: 3, label: 'Suspended', sub: 'Read-only freeze' },
       { n: 4, label: 'Re-Susp.', sub: '4 strikes' },
       { n: 5, label: 'Banned', sub: 'Permanent' },
     ]
-    const activeIdx =
-      strikeCount === 0
-        ? 0
-        : strikeCount <= 2
-          ? 1
-          : strikeCount === 3
-            ? 2
-            : strikeCount === 4
-              ? 3
-              : 4
+    const activeIdx = Math.min(5, Math.max(0, strikeCount))
 
     return (
       <div className="max-w-[820px] space-y-4">
@@ -100,15 +92,15 @@ export function ProfilePage({
           </div>
 
           <div className="relative pt-1 pb-2">
-            <div className="absolute left-6 right-6 top-4 h-1 rounded-full bg-slate-200 overflow-hidden">
+            <div className="absolute left-[8.333%] right-[8.333%] top-4 h-1 rounded-full bg-slate-200 overflow-hidden">
               <div
                 className={`h-full transition-all duration-300 ${
                   strikeCount >= 3 ? 'bg-red-500' : strikeCount > 0 ? 'bg-amber-500' : 'bg-emerald-500'
                 }`}
-                style={{ width: `${(activeIdx / 4) * 100}%` }}
+                style={{ width: `${(activeIdx / 5) * 100}%` }}
               />
             </div>
-            <div className="relative grid grid-cols-5 gap-1">
+            <div className="relative grid grid-cols-6 gap-1">
               {nodes.map((node, i) => {
                 const reached = i <= activeIdx
                 const current = i === activeIdx
@@ -117,7 +109,7 @@ export function ProfilePage({
                     ? 'bg-white border-slate-200 text-slate-400'
                     : node.n >= 3
                       ? 'bg-red-600 border-red-600 text-white'
-                      : node.n >= 2
+                      : node.n >= 1
                         ? 'bg-amber-500 border-amber-500 text-white'
                         : 'bg-emerald-600 border-emerald-600 text-white'
                 return (

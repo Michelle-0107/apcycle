@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { CheckCircle2, ChevronRight, X } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import type { Handover, Item } from '@/types'
@@ -7,13 +7,19 @@ import { SearchBox } from '@/shared/components/SearchBox'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { OverlaySheet } from '@/shared/components/OverlaySheet'
+import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import {
   DrawerConfirmLayer,
   ItemPhoto,
   ItemThumbnail,
   openFromRow,
 } from '@/shared/components/uiHelpers'
-import { formatMYTShort } from '@/shared/components/BatchArtifacts'
+import {
+  DATA_WIPE_LABELS,
+  formatMYTShort,
+  getLiveSlaMeta,
+  SlaText,
+} from '@/shared/components/BatchArtifacts'
 
 import { day } from '@/lib/format'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -37,6 +43,10 @@ export function ReceiveHandover() {
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'AWAITING' | 'CONFIRMED'>('AWAITING')
   const [reviewId, setReviewId] = useState('')
+  const [lastConfirmed, setLastConfirmed] = useState<{
+    handoverId: string
+    itemIds: string[]
+  } | null>(null)
 
   const allMapped = useMemo(
     () =>
@@ -121,6 +131,68 @@ export function ReceiveHandover() {
           </div>
         )}
       </div>
+
+      {lastConfirmed && (() => {
+        const confirmedItems = data.items.filter((it) => lastConfirmed.itemIds.includes(it.id))
+        const activeSlaItems = confirmedItems.filter((it) => !it.slaEvaluated && it.slaDueAt)
+        const settledCount = confirmedItems.filter((it) => it.slaEvaluated).length
+        const allSettled = confirmedItems.length > 0 && activeSlaItems.length === 0 && settledCount === confirmedItems.length
+        return (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3.5 text-[12.5px] text-emerald-950 space-y-2"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    Handover {lastConfirmed.handoverId} confirmed
+                    {allSettled ? ' · SLA already settled (Ready to Pack)' : ' · SLA countdown active'}
+                  </div>
+                  <div className="text-emerald-900/90">
+                    {allSettled
+                      ? `${settledCount} settled item${settledCount === 1 ? '' : 's'} moved to Ready to Pack with no SLA reset.`
+                      : `Active SLA timers started (${data.settings.normalHours}h Normal · ${data.settings.hazardHours}h Hazardous).`}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss receipt confirmation"
+                onClick={() => setLastConfirmed(null)}
+                className="w-7 h-7 rounded-lg hover:bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {confirmedItems.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {confirmedItems.map((it) => {
+                  const sla = getLiveSlaMeta(it, now)
+                  return (
+                    <div
+                      key={it.id}
+                      className="rounded-lg border border-emerald-200/80 bg-white px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
+                        <div className="text-[11.5px] text-[#64748B] tabular-nums">
+                          {it.id} ·{' '}
+                          {it.slaEvaluated
+                            ? 'SLA already settled'
+                            : `${it.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due ${formatMYTShort(it.slaDueAt)} MYT`}
+                        </div>
+                      </div>
+                      <SlaText sla={sla} />
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })()}
 
       <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
         <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100">
@@ -295,14 +367,34 @@ export function ReceiveHandover() {
           collector={reviewRow.collector}
           normalHours={data.settings.normalHours}
           hazardHours={data.settings.hazardHours}
+          now={now}
           pending={pending}
           onClose={() => setReviewId('')}
           onConfirm={async (reviewedIds) => {
+            const normalActive = reviewRow.items.filter((it) => !it.isHazardous && !it.slaEvaluated).length
+            const hazardActive = reviewRow.items.filter((it) => it.isHazardous && !it.slaEvaluated).length
+            const settledOnly = reviewRow.items.length > 0 && normalActive === 0 && hazardActive === 0
+            const slaSummary = settledOnly
+              ? 'SLA already settled (ready to pack)'
+              : [
+                  normalActive > 0 ? `${data.settings.normalHours}h Normal` : '',
+                  hazardActive > 0 ? `${data.settings.hazardHours}h Hazardous` : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+            const toastMsg = settledOnly
+              ? `Handover ${reviewRow.h.id} confirmed · ${slaSummary}`
+              : slaSummary
+                ? `Handover ${reviewRow.h.id} confirmed · SLA started (${slaSummary})`
+                : `Handover ${reviewRow.h.id} confirmed`
             const ok = await run(
               () => api.tech.receive({ id: reviewRow.h.id, reviewedIds }),
-              `Handover ${reviewRow.h.id} confirmed`,
+              toastMsg,
             )
-            if (ok) setReviewId('')
+            if (ok) {
+              setLastConfirmed({ handoverId: reviewRow.h.id, itemIds: reviewedIds })
+              setReviewId('')
+            }
           }}
         />
       )}
@@ -317,6 +409,7 @@ function HandoverReviewDrawer({
   collector,
   normalHours,
   hazardHours,
+  now,
   pending,
   onClose,
   onConfirm,
@@ -327,6 +420,7 @@ function HandoverReviewDrawer({
   collector: string
   normalHours: number
   hazardHours: number
+  now: number
   pending: boolean
   onClose: () => void
   onConfirm: (reviewedIds: string[]) => void
@@ -469,23 +563,34 @@ function HandoverReviewDrawer({
               <span className="min-w-[140px] flex-1">
                 <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
                 <span className="tabular-nums">
-                  {it.id} · {it.category} · {it.sizeTier} ·{' '}
+                  {it.id} · {it.category} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
                   {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')} · {it.actualWeightKg === null ? 'Pending Weighing' : it.actualWeightKg.toFixed(2) + ' kg'}
                 </span>
                 <span className="block">
                   {h.origin === 'ADMIN_REASSIGN' && isAwaiting && (
-                    <>{transferStage(it)} · Data Wipe · {it.dataWipeStatus.replaceAll('_', ' ')}</>
+                    <>{transferStage(it)} · Data Wipe · {DATA_WIPE_LABELS[it.dataWipeStatus] ?? it.dataWipeStatus}</>
                   )}
                 </span>
               </span>
               <span className="flex flex-col shrink-0 items-end gap-1">
                 {it.isHazardous && <Pill tone="red">Hazardous</Pill>}
-                <span className="tabular-nums">
-                  {it.slaEvaluated ? 'SLA Already Settled' : (
-                    <>{isAwaiting && h.origin === 'ADMIN_REASSIGN' && 'Fresh '}
-                      {it.isHazardous ? hazardHours : normalHours}h {it.isHazardous ? 'Hazardous' : 'Standard'} SLA</>
-                  )}
-                </span>
+                {isAwaiting ? (
+                  <span className="tabular-nums">
+                    {it.slaEvaluated ? 'SLA Already Settled' : (
+                      <>{h.origin === 'ADMIN_REASSIGN' && 'Fresh '}
+                        {it.isHazardous ? hazardHours : normalHours}h {it.isHazardous ? 'Hazardous' : 'Standard'} SLA</>
+                    )}
+                  </span>
+                ) : (
+                  <span className="flex flex-col items-end gap-0.5 tabular-nums">
+                    <SlaText sla={getLiveSlaMeta(it, now)} />
+                    {!it.slaEvaluated && it.slaDueAt && (
+                      <span className="text-[11px] text-[#64748B]">
+                        {it.isHazardous ? `${hazardHours}h Hazardous` : `${normalHours}h Normal`} · Due {formatMYTShort(it.slaDueAt)} MYT
+                      </span>
+                    )}
+                  </span>
+                )}
               </span>
             </label>
           )

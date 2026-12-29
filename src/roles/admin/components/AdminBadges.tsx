@@ -1,6 +1,7 @@
 import { campusUserLabel } from '@/lib/accountIdentity'
 import { AlertTriangle, CheckCircle2, Clock, Lock } from 'lucide-react'
 import type { Account } from '@/types'
+import { formatEventLabel } from '@/shared/components/formatLabels'
 
 const BADGE_CLASSES: Record<string, string> = {
   // Account & general statuses
@@ -101,15 +102,15 @@ export function StandingBadge({
 }) {
   if (account.status === 'BANNED') {
     return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold bg-[#FEE2E2] text-[#B91C1C]">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold whitespace-nowrap bg-[#FEE2E2] text-[#B91C1C]">
         Banned
       </span>
     )
   }
   if (account.status === 'SUSPENDED') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold bg-[#FFEDD5] text-[#C2410C]">
-        <AlertTriangle className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold whitespace-nowrap bg-[#FFEDD5] text-[#C2410C]">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
         Suspended
       </span>
     )
@@ -122,10 +123,10 @@ export function StandingBadge({
   }
   if (account.role === 'TECHNICIAN' && isProtectedTech) {
     return (
-      <div className="inline-flex flex-wrap items-center gap-1.5">
+      <div className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
         <AdminBadge value="ACTIVE" />
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold bg-[#FEF3C7] text-[#A16207]">
-          <Lock className="w-3 h-3" />
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold whitespace-nowrap bg-[#FEF3C7] text-[#A16207]">
+          <Lock className="w-3 h-3 shrink-0" />
           Protected
         </span>
       </div>
@@ -133,9 +134,9 @@ export function StandingBadge({
   }
   if (account.role === 'COLLECTOR' && (account.depositStakePts ?? 0) < 25) {
     return (
-      <div className="inline-flex flex-wrap items-center gap-1.5">
+      <div className="inline-flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
         <AdminBadge value="ACTIVE" />
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold bg-[#FEE2E2] text-[#B91C1C]">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11.5px] font-semibold whitespace-nowrap bg-[#FEE2E2] text-[#B91C1C]">
           Stake Locked
         </span>
       </div>
@@ -144,16 +145,16 @@ export function StandingBadge({
   const strikes = account.strikeCount ?? 0
   if (account.role === 'CAMPUS_USER' && strikes >= 2) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold bg-[#FEF3C7] text-[#A16207]">
-        <AlertTriangle className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold whitespace-nowrap bg-[#FEF3C7] text-[#A16207]">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
         {compact ? 'Final Warning' : 'Active · Final Warning'}
       </span>
     )
   }
   if (account.role === 'CAMPUS_USER' && strikes === 1) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold bg-[#FEF3C7] text-[#A16207]">
-        <AlertTriangle className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[12px] font-semibold whitespace-nowrap bg-[#FEF3C7] text-[#A16207]">
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
         {compact ? 'Warning' : 'Active · Warning'}
       </span>
     )
@@ -181,7 +182,7 @@ export function EventPill({ action }: { action: string }) {
       ) : isWarn ? (
         <Clock className="w-3 h-3" />
       ) : null}
-      {action.replace(/_/g, ' ')}
+      {formatEventLabel(action)}
     </span>
   )
 }

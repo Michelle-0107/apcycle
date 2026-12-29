@@ -156,7 +156,7 @@ export function ReportExportHistory({
                     ? 'Loading export history…'
                     : search
                       ? 'No matching exports.'
-                      : 'No PDF exports yet.'}
+                      : 'No PDF exports yet. Snapshots are saved to history when you export a PDF (not when previewing).'}
                 </td>
               </tr>
             )}

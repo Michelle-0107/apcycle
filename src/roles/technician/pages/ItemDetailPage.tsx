@@ -15,6 +15,7 @@ import { api } from '@/services'
 import { donorPoints, kg, myt, precise } from '@/lib/format'
 import type { DataWipeStatus, Item, Materials, Track } from '@/types'
 import { Pill } from '@/shared/components/Pill'
+import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { OverlaySheet } from '@/shared/components/OverlaySheet'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
@@ -399,7 +400,7 @@ export function ItemDetailPage({
 
   const summaryRows: [string, React.ReactNode][] = [
     ['Category', item.category],
-    ['Size Tier', item.sizeTier],
+    ['Size Tier', SIZE_TIER_SHORT_LABELS[item.sizeTier]],
     [
       'Storage Box',
       item.isHazardous ? 'Fireproof Box (Hazardous)' : 'Normal Box',

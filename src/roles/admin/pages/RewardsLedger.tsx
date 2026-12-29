@@ -6,6 +6,7 @@ import { myt, rm } from '@/lib/format'
 import type { Audit, CatalogReward } from '@/types'
 import { AdminBadge, EventPill } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
+import { humanizeUiEnums } from '@/shared/components/formatLabels'
 
 type LedgerRow = Omit<Audit, 'actor'>
 
@@ -337,7 +338,7 @@ export function RewardsLedger({
                         {rm(p.amount)}
                       </td>
                       <td className="px-5 py-3.5">
-                        <AdminBadge value="CONFIRMED" label={p.status} />
+                        <AdminBadge value="CONFIRMED" label={p.status === 'PAID' ? 'Paid' : p.status} />
                       </td>
                     </tr>
                   ))
@@ -637,7 +638,7 @@ export function RewardsLedger({
             </div>
             <div className="px-4 py-3 space-y-1">
               <dt className="text-[#64748B]">Description</dt>
-              <dd className="text-[#334155]">{ledgerDrawer.detail || ledgerDrawer.ref}</dd>
+              <dd className="text-[#334155]">{humanizeUiEnums(ledgerDrawer.detail || ledgerDrawer.ref)}</dd>
             </div>
           </dl>
         )}

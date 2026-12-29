@@ -317,23 +317,22 @@ export function GuestScannerSkeleton() {
         aria-hidden="true"
         className="min-w-0 rounded-lg border border-solid border-slate-200 bg-white p-5 shadow-xs max-[460px]:p-4"
       >
-        <div className="mb-4 flex h-[23px] items-center">
-          <SkeletonBlock className="h-4 w-32 rounded-[5px]" />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <SkeletonBlock className="h-4 w-32 rounded-[5px]" />
+            <SkeletonBlock className="h-3.5 w-full rounded-[4px]" />
+            <SkeletonBlock className="h-3.5 w-[56%] rounded-[4px]" />
+          </div>
+          <SkeletonBlock className="h-11 w-11 shrink-0 rounded-xl" />
         </div>
         <div className="grid min-w-0 gap-4">
-          {/* Matches real 2-line <p> with browser default 16px margin-bottom */}
-          <div className="mb-4 flex flex-col justify-center gap-2 py-0.5">
-            <SkeletonBlock className="h-4 w-full rounded-[4px]" />
-            <SkeletonBlock className="h-4 w-[52%] rounded-[4px]" />
-          </div>
-          <div className="grid gap-2">
-            <div className="grid gap-1.5">
-              <div className="flex h-4 items-center">
-                <SkeletonBlock className="h-3 w-40 rounded-[4px]" />
-              </div>
-              <SkeletonBlock className="h-10 w-full rounded-lg" />
+          <div className="space-y-2">
+            <SkeletonBlock className="h-3.5 w-40 rounded-[4px]" />
+            <div className="flex items-center gap-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <SkeletonBlock key={i} className="h-12 w-12 rounded-xl" />
+              ))}
             </div>
-            <SkeletonButton full size="sm" className="h-[38px]" />
           </div>
           <SkeletonButton full size="sm" className="h-[38px]" />
           <SkeletonButton full size="sm" className="h-[38px]" />

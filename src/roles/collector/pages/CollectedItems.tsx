@@ -12,7 +12,7 @@ import { api } from '@/services'
 import { ApiError } from '@/services/contract'
 import { hour, myt } from '@/lib/format'
 import { categories, type Category, type Item, type SizeTier } from '@/types'
-import { SIZE_TIER_LABELS, SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
+import { SIZE_TIER_LABELS, SIZE_TIER_OPTIONS, SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { SearchBox } from '@/shared/components/SearchBox'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
@@ -213,7 +213,7 @@ export function CollectedItems() {
                 )}
               </div>
 
-              <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_120px_132px_120px] lg:items-center lg:gap-4 px-5 py-2 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_128px_140px_124px] lg:items-center lg:gap-4 px-5 py-2 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <span>Item</span>
                 <span>Box</span>
                 <span>Status</span>
@@ -224,7 +224,7 @@ export function CollectedItems() {
                 {groupItems.map((item) => (
                   <div
                     key={item.id}
-                    className={`px-4 sm:px-5 py-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_120px_132px_120px] lg:items-center lg:gap-4 ${
+                    className={`px-4 sm:px-5 py-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_128px_140px_124px] lg:items-center lg:gap-4 ${
                       item.isHazardous ? 'bg-red-50/35 shadow-[inset_3px_0_0_#DC2626]' : ''
                     }`}
                   >
@@ -239,12 +239,12 @@ export function CollectedItems() {
                           {item.model}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
-                          <span>{item.id}</span>
+                          <span className="whitespace-nowrap">{item.id}</span>
                           <CopyIdButton value={item.id} label="Item ID" />
                           <span>·</span>
                           <span>{item.category}</span>
                           <span>·</span>
-                          <span>{item.sizeTier}</span>
+                          <span>{SIZE_TIER_SHORT_LABELS[item.sizeTier]}</span>
                           <span>·</span>
                           <span>{donorOf(item)}</span>
                         </div>
@@ -484,7 +484,7 @@ function HandoverModal({
                       <div className="min-w-0 flex-1">
                         <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
                         <div className="text-[#64748B] tabular-nums">
-                          {it.id} · {it.category} · {it.sizeTier} ·{' '}
+                          {it.id} · {it.category} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
                           {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')}
                         </div>
                       </div>

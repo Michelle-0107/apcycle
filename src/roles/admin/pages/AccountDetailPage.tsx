@@ -25,60 +25,51 @@ import { AdminDrawer } from '../components/AdminDrawer'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Button } from '@/shared/components/Button'
+import { formatEventLabel, formatStrikeReason, humanizeUiEnums } from '@/shared/components/formatLabels'
 import { formatSlotWindow, formatWeekRange, MONTH_SHORT } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
 function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned: boolean }) {
   const nodes = [
     { v: 0, l: 'Clear' },
-    { v: 2, l: 'Warning' },
+    { v: 1, l: 'Warning' },
+    { v: 2, l: 'Final Warn.' },
     { v: 3, l: 'Suspended' },
     { v: 4, l: 'Re-Susp.' },
     { v: 5, l: 'Perm. Ban' },
   ]
-  const idx = isBanned
-    ? 4
-    : strikeCount >= 5
-      ? 4
-      : strikeCount === 4
-        ? 3
-        : strikeCount === 3
-          ? 2
-          : strikeCount === 2
-            ? 1
-            : 0
-  const isOneStrike = !isBanned && strikeCount === 1
-  const progress = isOneStrike ? 0.5 : idx
-  const pct = (progress / (nodes.length - 1)) * 100
-  const lineCls = idx >= 2 ? 'bg-[#B91C1C]' : progress > 0 ? 'bg-[#D97706]' : 'bg-transparent'
+  const idx = isBanned ? 5 : Math.min(5, Math.max(0, strikeCount))
+  const pct = (idx / 5) * 100
+  const lineCls = idx >= 3 ? 'bg-[#B91C1C]' : idx > 0 ? 'bg-[#D97706]' : 'bg-transparent'
 
   return (
     <div className="rounded-[10px] border border-[#E2E8F0] bg-white px-5 py-4">
       <div className="text-[12px] font-medium text-[#475569] mb-4">Strike Escalation Track</div>
-      <div className="relative px-1">
-        <div className="absolute left-7 right-7 top-[14px] h-[3px] rounded-full bg-[#E2E8F0]" />
-        <div
-          className={`absolute left-7 top-[14px] h-[3px] rounded-full transition-all ${lineCls}`}
-          style={{ width: progress === 0 ? '0%' : `calc(${pct}% - ${(pct / 100) * 56}px)` }}
-        />
-        <div className="relative z-10 flex items-start justify-between">
+      <div className="relative">
+        <div className="absolute left-[8.333%] right-[8.333%] top-[14px] h-[3px] rounded-full bg-[#E2E8F0] overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${lineCls}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="relative z-10 grid grid-cols-6 gap-1">
           {nodes.map((n, i) => {
             const cur = i === idx
             const done = i < idx
             let circ = 'bg-white border-slate-300 text-[#64748B]'
             let lblCls = 'text-[#64748B] font-medium'
-            if (idx === 0 && !isOneStrike && i === 0) {
+            if (idx === 0 && i === 0) {
               circ = 'bg-[#15803D] border-[#15803D] text-white ring-4 ring-emerald-100'
               lblCls = 'text-[#15803D] font-semibold'
-            } else if (i <= 1 && (cur || done)) {
+            } else if (i <= 2 && (cur || done)) {
               circ = `bg-[#D97706] border-[#D97706] text-white${cur ? ' ring-4 ring-amber-100' : ''}`
               if (cur) lblCls = 'text-[#A16207] font-semibold'
-            } else if (i >= 2 && (cur || done)) {
+            } else if (i >= 3 && (cur || done)) {
               circ = `bg-[#B91C1C] border-[#B91C1C] text-white${cur ? ' ring-4 ring-red-100' : ''}`
               if (cur) lblCls = 'text-[#B91C1C] font-bold'
             }
             return (
-              <div key={n.v} className="flex flex-col items-center gap-2 min-w-[44px]">
+              <div key={n.v} className="flex flex-col items-center gap-2 text-center">
                 <div
                   className={`w-[30px] h-[30px] text-[12px] rounded-full border-2 flex items-center justify-center font-bold tabular-nums ${circ}`}
                 >
@@ -848,7 +839,7 @@ export function AccountDetailPage({
                 {techStageTab && (
                   <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
                     <div className="text-[13.5px] font-bold text-[#0F172A]">
-                      {techStageTab.replace(/_/g, ' ')} ({stageItems(techStageTab).length})
+                      {formatEventLabel(techStageTab)} ({stageItems(techStageTab).length})
                     </div>
                     {stageItems(techStageTab).length === 0 ? (
                       <p className="text-[13px] text-[#64748B]">No items in this stage.</p>
@@ -1007,7 +998,7 @@ export function AccountDetailPage({
                       <div key={s.id} className="py-3.5 flex items-center justify-between gap-4">
                         <div>
                           <div className="text-[14px] font-semibold text-[#0F172A]">
-                            Strike {i + 1} · {s.reason.replaceAll('_', ' ')}
+                            Strike {i + 1} · {formatStrikeReason(s.reason)}
                           </div>
                           <div className="text-[12.5px] text-[#64748B] tabular-nums mt-0.5">
                             {myt(s.at)}{s.ref ? ` · Ref ${s.ref}` : ''}
@@ -1133,10 +1124,10 @@ export function AccountDetailPage({
                     {myt(log.at)} · {log.actor === 'SYSTEM' ? 'System' : data.accounts.find(a => a.id === log.actor)?.accountCode ?? 'Account'}
                   </div>
                   <div className="text-[14px] font-bold text-[#0F172A]">
-                    {log.action.replace(/_/g, ' ')}
+                    {formatEventLabel(log.action)}
                   </div>
                   <p className="text-[13px] text-[#475569] leading-relaxed">
-                    {publicReference(log.detail || log.ref, data.accounts)}
+                    {humanizeUiEnums(publicReference(log.detail || log.ref, data.accounts))}
                   </p>
                 </div>
               ))}

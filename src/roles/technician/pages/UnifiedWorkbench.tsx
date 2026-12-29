@@ -18,6 +18,7 @@ import { ItemThumbnail, LightboxModal, openFromRow } from '@/shared/components/u
 import {
   BatchDetailDrawer,
   DISPOSITION_LABELS,
+  formatMYTShort,
   getLiveSlaMeta,
   SlaText,
   StageBadge,
@@ -470,9 +471,16 @@ export function UnifiedWorkbench() {
                     {renderIdentity(item)}
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" />
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <StageBadge status={item.status} />
-                    <SlaText sla={sla} />
+                    <div className="flex flex-col items-end gap-0.5">
+                      <SlaText sla={sla} />
+                      {item.slaDueAt && !item.slaEvaluated && (item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR') && (
+                        <span className="text-[11px] text-[#64748B] tabular-nums">
+                          {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px]">
                     {renderFlags(item)}
@@ -551,6 +559,11 @@ export function UnifiedWorkbench() {
                       </td>
                       <td className="px-3 py-3 align-middle">
                         <SlaText sla={sla} />
+                        {item.slaDueAt && !item.slaEvaluated && (item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR') && (
+                          <div className="text-[11px] text-[#64748B] tabular-nums whitespace-nowrap mt-0.5">
+                            {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-3 align-middle">{renderFlags(item)}</td>
                       <td className="px-3 py-3 align-middle text-right">{renderWeight(item)}</td>

@@ -28,7 +28,7 @@ import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
-import { SIZE_TIER_OPTIONS } from '@/shared/components/DeviceFields'
+import { SIZE_TIER_OPTIONS, SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { ItemTagPrint } from '@/shared/components/ItemTagPrint'
 import { dataUrlBytes, formatKB } from '@/shared/components/BatchArtifacts'
 
@@ -447,7 +447,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           {verifying && <Pill tone="blue">Verifying</Pill>}
                         </div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
-                          {d.id} · {d.category} · {d.sizeTier}
+                          {d.id} · {d.category} · {SIZE_TIER_SHORT_LABELS[d.sizeTier]}
                         </div>
                       </div>
                       {d.status !== 'PENDING' ? (
@@ -460,7 +460,13 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                                 : 'slate'
                           }
                         >
-                          {d.status.replaceAll('_', ' ')}
+                          {d.status === 'ACCEPTED'
+                            ? 'Accepted'
+                            : d.status === 'REJECTED'
+                              ? 'Rejected'
+                              : d.status === 'MISSING'
+                                ? 'Not Brought'
+                                : d.status}
                         </Pill>
                       ) : (
                         <div className="flex flex-wrap items-center gap-1.5">

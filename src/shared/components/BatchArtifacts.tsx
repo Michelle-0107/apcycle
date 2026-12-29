@@ -20,6 +20,7 @@ import { OverlaySheet } from './OverlaySheet'
 import { CopyIdButton } from './CopyIdButton'
 import { Pill } from './Pill'
 import { ItemPhoto, TONE_CLASSES } from './uiHelpers'
+import { formatEventLabel, humanizeUiEnums } from './formatLabels'
 
 export const MATERIAL_FIELDS = [
   { key: 'metalsKg', label: 'Metals (kg)', shortLabel: 'Metals' },
@@ -435,11 +436,11 @@ export function ActivityTimeline({
                 <div className="text-[12px] text-[#64748B] tabular-nums">
                   {myt(log.at)} MYT · {actorName(log.actor)}
                 </div>
-                <div className="text-[13.5px] font-bold text-[#0F172A] capitalize">
-                  {log.action.replaceAll('_', ' ').toLowerCase()}
+                <div className="text-[13.5px] font-bold text-[#0F172A]">
+                  {formatEventLabel(log.action)}
                 </div>
                 <p className="text-[12px] text-[#475569] leading-relaxed break-words">
-                  {publicReference(log.detail, accounts ?? [])}
+                  {humanizeUiEnums(publicReference(log.detail, accounts ?? []))}
                 </p>
                 {log.delta !== undefined && log.delta !== 0 && (
                   <span
@@ -849,7 +850,15 @@ export function LedgerDetailDrawer({
             </div>
             <div className="py-2.5 flex items-center justify-between gap-3">
               <span className="text-[#64748B]">Status</span>
-              <Pill tone="emerald">{entry.status}</Pill>
+              <Pill tone="emerald">
+                {entry.status === 'POSTED'
+                  ? 'Posted'
+                  : entry.status === 'STAKE'
+                    ? 'Stake'
+                    : entry.status === 'PAID'
+                      ? 'Paid'
+                      : entry.status}
+              </Pill>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-3">
               <span className="text-[#64748B]">Linked Record</span>

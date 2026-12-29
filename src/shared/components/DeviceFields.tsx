@@ -1,5 +1,11 @@
 import { type SizeTier } from '@/types'
 
+export const SIZE_TIER_SHORT_LABELS: Record<SizeTier, string> = {
+  SMALL: 'Small',
+  MEDIUM: 'Medium',
+  LARGE: 'Large',
+}
+
 export const SIZE_TIER_LABELS: Record<SizeTier, string> = {
   SMALL: 'Small · ≤ 10 × 10 cm',
   MEDIUM: 'Medium · ≤ 30 × 30 cm',

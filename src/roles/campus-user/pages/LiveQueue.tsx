@@ -2,17 +2,16 @@ import { formatQueueCooldown, queueCooldownMs } from '@/lib/queueCooldown'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useState } from 'react'
-import { Camera, CheckCircle2, Keyboard, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
-import { CenteredModal } from '@/shared/components/CenteredModal'
+import { CheckCircle2, QrCode, ShieldCheck, Wifi, AlertTriangle } from 'lucide-react'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { Pill } from '@/shared/components/Pill'
-import { CodeInput } from '@/shared/components/CodeInput'
+import { QrScannerModal, SegmentedCodeInput } from '@/shared/components/CodeInput'
 
 export function LiveQueue() {
   const { data, run, pending } = useWorkspace()
-  const [mode, setMode] = useState<'scan' | 'code' | ''>('')
+  const [scanOpen, setScanOpen] = useState(false)
   const [digits, setDigits] = useState(['', '', '', ''])
   const now = useAuthoritativeNow()
   const [leaveConfirm, setLeaveConfirm] = useState(false)
@@ -86,7 +85,7 @@ export function LiveQueue() {
       ? [
           {
             code: nowCallingCode,
-            status: 'NOW CALLING',
+            status: 'Now Calling',
             isMe: Boolean(myTicket && (myTicket.ticketCode || myTicket.number) === nowCallingCode),
             tier: nowCallingCode.startsWith('B') ? 'Priority' : 'Normal',
           },
@@ -94,7 +93,7 @@ export function LiveQueue() {
       : []),
     ...upNextCodes.map((code) => ({
       code,
-      status: 'WAITING',
+      status: 'Waiting',
       isMe: Boolean(myTicket && (myTicket.ticketCode || myTicket.number) === code),
       tier: code.startsWith('B') ? 'Priority' : 'Normal',
     })),
@@ -106,9 +105,14 @@ export function LiveQueue() {
     if (!openSlot || !activeAccount || inCooldown || myTicket) return
     const ok = await run(() => api.campus.join({ code }), 'Joined Live Queue')
     if (ok) {
-      setMode('')
+      setScanOpen(false)
       setDigits(['', '', '', ''])
     }
+  }
+
+  const handleQrDetected = (code: string) => {
+    setDigits(Array.from({ length: 4 }, (_, idx) => code[idx] ?? ''))
+    void submitCode(code)
   }
 
   return (
@@ -235,9 +239,7 @@ export function LiveQueue() {
         {myTicket ? (
           <div className="text-center space-y-3 py-4">
             <div className="flex justify-center gap-2">
-              <Pill tone={myTicket.status === 'CALLED' ? 'emerald' : 'blue'}>
-                {myTicket.status}
-              </Pill>
+              <Pill tone={myTicket.status === 'CALLED' ? 'emerald' : 'blue'} value={myTicket.status} />
               <Pill tone={myTicket.bookingId ? 'blue' : 'slate'}>
                 {myTicket.bookingId ? 'Priority' : 'Normal'}
               </Pill>
@@ -272,14 +274,26 @@ export function LiveQueue() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div>
-              <h2 className="text-[15.5px] font-bold text-[#0F172A]">
-                Atrium Booth A · Queue Check-In
-              </h2>
-              <p className="text-[13px] text-[#64748B] mt-0.5">
-                Scan the live rotating QR or enter the 4-character booth code displayed at the
-                counter.
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[15.5px] font-bold text-[#0F172A]">
+                  Atrium Booth A · Queue Check-In
+                </h2>
+                <p className="text-[13px] text-[#64748B] mt-0.5">
+                  Scan the live rotating QR or enter the 4-character booth code displayed at the
+                  counter.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!openSlot || inCooldown || !activeAccount}
+                onClick={() => setScanOpen(true)}
+                aria-label="Scan Booth QR"
+                title="Scan Booth QR"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed text-[#1D4ED8] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/30 focus-visible:border-[#1D4ED8]"
+              >
+                <QrCode className="w-5 h-5" aria-hidden="true" />
+              </button>
             </div>
 
             {miss && (
@@ -301,29 +315,11 @@ export function LiveQueue() {
 
             {/* 4-Box Inline Code Entry */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <div className="flex items-center gap-2">
-                {digits.map((d, i) => (
-                  <input
-                    key={i}
-                    type="text"
-                    maxLength={1}
-                    aria-label={`Code character ${i + 1}`}
-                    value={d}
-                    disabled={!openSlot || inCooldown || !activeAccount}
-                    onChange={(e) => {
-                      const v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
-                      const next = [...digits]
-                      next[i] = v
-                      setDigits(next)
-                      if (v && i < 3) {
-                        const sibling = e.target.nextElementSibling as HTMLInputElement | null
-                        sibling?.focus()
-                      }
-                    }}
-                    className="w-12 h-12 rounded-xl border border-slate-300 bg-[#F8FAFC] text-center text-[20px] font-extrabold text-[#0F172A] uppercase tabular-nums focus:bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-blue-700/20 disabled:opacity-50"
-                  />
-                ))}
-              </div>
+              <SegmentedCodeInput
+                value={digits}
+                onChange={setDigits}
+                disabled={!openSlot || inCooldown || !activeAccount}
+              />
               <button
                 type="button"
                 disabled={!openSlot || joinedCode.length !== 4 || pending || inCooldown || !activeAccount}
@@ -331,27 +327,6 @@ export function LiveQueue() {
                 className="h-12 px-5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold transition-colors"
               >
                 Join Queue
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                disabled={!openSlot || inCooldown || !activeAccount}
-                onClick={() => setMode('scan')}
-                className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
-              >
-                <Camera className="w-4 h-4 text-[#1D4ED8]" />
-                Scan Booth QR
-              </button>
-              <button
-                type="button"
-                disabled={!openSlot || inCooldown || !activeAccount}
-                onClick={() => setMode('code')}
-                className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
-              >
-                <Keyboard className="w-4 h-4 text-slate-500" />
-                Use Keypad Input
               </button>
             </div>
           </div>
@@ -388,7 +363,7 @@ export function LiveQueue() {
                     <span className="text-[11.5px] font-bold text-[#1D4ED8]">(You)</span>
                   )}
                 </div>
-                <Pill tone={row.status === 'NOW CALLING' ? 'emerald' : 'slate'}>
+                <Pill tone={row.status === 'Now Calling' ? 'emerald' : 'slate'}>
                   {row.status}
                 </Pill>
               </div>
@@ -397,31 +372,11 @@ export function LiveQueue() {
         )}
       </section>
 
-      {mode && (
-        <CenteredModal title="Booth Check-In" onRequestClose={() => setMode('')}>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const code = String(new FormData(e.currentTarget).get('code') ?? '').trim()
-              if (code) void submitCode(code)
-            }}
-          >
-            <CodeInput camera={mode === 'scan'} label="Four-character booth code" />
-            <button
-              type="submit"
-              disabled={!openSlot || pending || !activeAccount || inCooldown}
-              className="w-full h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold"
-            >
-              Join Queue
-            </button>
-            <p className="text-[12px] text-[#64748B] text-center">
-              Priority: 3 skips max · Registered walk-in: 2 skips max before +1 strike and 5-minute
-              cooldown.
-            </p>
-          </form>
-        </CenteredModal>
-      )}
+      <QrScannerModal
+        open={scanOpen && Boolean(openSlot) && activeAccount && !inCooldown && !myTicket}
+        onClose={() => setScanOpen(false)}
+        onDetected={handleQrDetected}
+      />
       {leaveConfirm && myTicket && (
         <ConfirmDialog
           title={myTicket.bookingId ? 'Leave Priority Queue (+1 Strike)?' : 'Leave Normal Queue?'}

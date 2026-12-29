@@ -546,6 +546,9 @@ function DirectWalkInModal({
   const [override, setOverride] = useState(false)
   const guest = mode === 'guest'
   const cleanId = isAccountCode(id) ? id.trim().toUpperCase() : id.trim().toLowerCase()
+  const hasTyped = id.trim().length > 0
+  const isValidIdentity = isAccountCode(cleanId) || campusEmail(cleanId)
+  const showInvalidError = !guest && hasTyped && !isValidIdentity
 
   return (
     <ConfirmDialog
@@ -555,7 +558,7 @@ function DirectWalkInModal({
       tone="primary"
       cancelLabel="Cancel"
       confirmLabel="Start Collection"
-      confirmDisabled={pending || (!guest && !isAccountCode(cleanId) && !campusEmail(cleanId))}
+      confirmDisabled={pending || (!guest && !isValidIdentity)}
       onCancel={onClose}
       onConfirm={() => onStart(guest ? '' : cleanId, override)}
     >
@@ -588,7 +591,7 @@ function DirectWalkInModal({
         </div>
 
         {!guest && (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block">
               <span className="block text-[12px] font-semibold text-[#334155] mb-1">
                 Account Code or APU Email
@@ -597,10 +600,25 @@ function DirectWalkInModal({
                 type="text"
                 placeholder="ACC-2026-000001 or APU email"
                 value={id}
+                aria-invalid={showInvalidError}
+                aria-describedby="direct-walkin-hint"
                 onChange={(e) => setId(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-[#1D4ED8]"
+                className={`w-full h-10 px-3 rounded-lg border bg-white text-[13.5px] font-semibold tabular-nums focus:outline-none focus:ring-2 ${
+                  showInvalidError
+                    ? 'border-red-400 focus:ring-red-500/20 focus:border-red-500'
+                    : 'border-slate-300 focus:ring-blue-700/20 focus:border-[#1D4ED8]'
+                }`}
               />
             </label>
+            {showInvalidError ? (
+              <p id="direct-walkin-hint" role="alert" className="m-0 text-[12px] font-medium text-[#B91C1C]">
+                Use Account Code (ACC-YYYY-XXXXXX) or official APU email
+              </p>
+            ) : (
+              <p id="direct-walkin-hint" className="m-0 text-[11.5px] text-[#64748B]">
+                Enter an Account Code (ACC-YYYY-XXXXXX) or official APU email (@mail.apu.edu.my / @apu.edu.my).
+              </p>
+            )}
           </div>
         )}
 

@@ -107,7 +107,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
                     Active Priority Booking
                   </span>
-                  <Pill tone="blue">{b.status}</Pill>
+                  <Pill tone="blue" value={b.status} />
                   {!beforeCutoff && (
                     <Pill tone="amber">Past 23:59 MYT Cutoff</Pill>
                   )}

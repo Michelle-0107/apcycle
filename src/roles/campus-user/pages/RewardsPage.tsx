@@ -12,9 +12,16 @@ import { Pill } from '@/shared/components/Pill'
 import { QrCodeDisplay } from '@/shared/components/QrCodeDisplay'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
+import { formatEventLabel } from '@/shared/components/formatLabels'
 
 const expiryMyt = (iso: string) => new Date(iso).toLocaleString('en-GB', {
-  timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'medium',
+  timeZone: 'Asia/Kuala_Lumpur',
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
 }) + ' MYT'
 
 export function RewardsPage() {
@@ -235,7 +242,9 @@ export function RewardsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <Pill tone={v.status === 'ACTIVE' ? 'emerald' : 'slate'}>{v.status}</Pill>
+                    <Pill tone={v.status === 'ACTIVE' ? 'emerald' : 'slate'}>
+                      {v.status === 'ACTIVE' ? 'Active' : 'Expired'}
+                    </Pill>
                     <button
                       type="button"
                       disabled={v.status === 'EXPIRED'}
@@ -270,8 +279,8 @@ export function RewardsPage() {
                   className="px-5 py-3.5 flex items-center justify-between gap-3 text-[13px]"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#0F172A] capitalize">
-                      {l.action.replaceAll('_', ' ').toLowerCase()}
+                    <div className="font-semibold text-[#0F172A]">
+                      {formatEventLabel(l.action)}
                     </div>
                     <div className="text-[12px] text-[#64748B] tabular-nums">
                       {l.ref} · {myt(l.at)} MYT
@@ -343,12 +352,12 @@ export function RewardsPage() {
                 value={qrVoucher.code}
                 size={188}
                 label={qrVoucher.code}
-                sublabel={`${qrVoucher.category} · ${qrVoucher.status}`}
+                sublabel={`${qrVoucher.category} · ${qrVoucher.status === 'ACTIVE' ? 'Active' : 'Expired'}`}
               />
             )}
             <div className="flex items-center justify-center gap-2">
               <Pill tone={qrVoucher.status === 'ACTIVE' ? 'emerald' : 'slate'}>
-                {qrVoucher.status}
+                {qrVoucher.status === 'ACTIVE' ? 'Active' : 'Expired'}
               </Pill>
               {qrVoucher.status === 'ACTIVE' && <CopyIdButton value={qrVoucher.code} label="Voucher code" />}
             </div>

@@ -63,8 +63,8 @@ export function OpsPoints() {
   const LEDGER_LABELS: Record<string, string> = {
     STAKE_TOP_UP: 'Stake Top-Up',
     SHIFT_REWARD: 'Shift Reward',
-    NO_SHOW_PENALTY: 'NO_SHOW',
-    WEEKLY_MISS: 'WEEKLY_MISS',
+    NO_SHOW_PENALTY: 'No-Show Penalty',
+    WEEKLY_MISS: 'Weekly Miss',
     STAKE_RESET: 'Stake Reset',
     TECH_DISPOSITION: 'Tech Disposition',
     PAYOUT: 'Payout',
@@ -84,7 +84,7 @@ export function OpsPoints() {
       return {
         id: l.id,
         eventLabel: LEDGER_LABELS[l.type] ?? l.type,
-        info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status}` : ''}`,
+        info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status === 'PAID' ? 'Paid' : payout.status}` : ''}`,
         refId,
         at: l.at,
         ...balances,

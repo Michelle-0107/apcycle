@@ -209,7 +209,7 @@ export function DashboardPage({ go }: { go: (v: string) => void }) {
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-bold text-[#0F172A]">
             {activeTicket
-              ? `Live Queue Ticket · ${activeTicket.number} (${activeTicket.status})`
+              ? `Live Queue Ticket · ${activeTicket.number} (${activeTicket.status === 'CALLED' ? 'Called' : activeTicket.status === 'SERVING' ? 'Serving' : activeTicket.status === 'SKIPPED' ? 'Skipped' : 'Waiting'})`
               : activeBooking
                 ? `Upcoming Priority Drop-Off · ${activeBooking.number}`
                 : openSlot

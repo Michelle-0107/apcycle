@@ -114,8 +114,8 @@ export function Accounts({
     return true
   })
 
-  const workloadText = (id: string, role: string, status: string) => {
-    if (status === 'INVITED' || status === 'DEACTIVATED') return '—'
+  const workloadInfo = (id: string, role: string, status: string): { primary: string; secondary?: string } => {
+    if (status === 'INVITED' || status === 'DEACTIVATED') return { primary: '—' }
     if (role === 'TECHNICIAN') {
       const n = data.items.filter(
         (i) =>
@@ -125,7 +125,10 @@ export function Accounts({
       const pending = data.handovers
         .filter((h) => h.status === 'AWAITING' && h.assignedTechId === id)
         .reduce((total, h) => total + h.items.length, 0)
-      return `${n + pending} Open ${n + pending === 1 ? 'Item' : 'Items'}${pending ? ' · ' + pending + ' awaiting receipt' : ''}`
+      return {
+        primary: `${n + pending} Open ${n + pending === 1 ? 'Item' : 'Items'}`,
+        secondary: pending ? `${pending} awaiting receipt` : undefined,
+      }
     }
     if (role === 'COLLECTOR') {
       const n = data.slots.filter(
@@ -133,9 +136,9 @@ export function Accounts({
           s.collectorId === id &&
           !['COMPLETED', 'TEMPORARILY_CLOSED'].includes(s.status),
       ).length
-      return n > 0 ? `${n} Upcoming Slots` : 'No Upcoming Slots'
+      return { primary: n > 0 ? `${n} Upcoming Slots` : 'No Upcoming Slots' }
     }
-    return '—'
+    return { primary: '—' }
   }
 
   return (
@@ -255,39 +258,40 @@ export function Accounts({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
-                  <th className="py-3.5 pl-6 pr-4">User</th>
-                  <th className="py-3.5 px-4">Role &amp; Account Code</th>
-                  <th className="py-3.5 px-4">Standing</th>
-                  <th className="py-3.5 px-4">Strikes</th>
-                  <th className="py-3.5 px-4">Workload</th>
-                  <th className="py-3.5 px-4">Points</th>
-                  <th className="py-3.5 pl-4 pr-6 text-right">Action</th>
+                  <th className="py-3.5 pl-4 pr-3 whitespace-nowrap">User</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Role &amp; Account Code</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Standing</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Strikes</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Workload</th>
+                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Points</th>
+                  <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filtered.map((u) => {
                   const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
                   const isProtectedTech = getTechCustodySummary(u, data).isProtected
+                  const workload = workloadInfo(u.id, u.role, u.status)
                   return (
                     <tr
                       key={u.id}
                       onClick={() => setSelectedId(u.id)}
                       className="hover:bg-[#F8FAFC] cursor-pointer transition"
                     >
-                      <td className="py-4 pl-6 pr-4">
-                        <div className="font-semibold text-[#0F172A]">{u.name}</div>
-                        <div className="text-[12.5px] text-[#64748B] mt-0.5">{u.email}</div>
+                      <td className="py-3.5 pl-4 pr-3 max-w-[205px] xl:max-w-[245px]">
+                        <div className="font-semibold text-[#0F172A] truncate" title={u.name}>{u.name}</div>
+                        <div className="text-[12px] text-[#64748B] mt-0.5 truncate" title={u.email}>{u.email}</div>
                       </td>
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="font-medium text-[#0F172A]">{RoleLabel(u.role, u.email)}</div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
-                          <span className="font-semibold text-[#334155]">{u.accountCode}</span>
+                          <span className="font-semibold text-[#334155] whitespace-nowrap">{u.accountCode}</span>
                         </div>
                       </td>
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <StandingBadge account={u} isProtectedTech={isProtectedTech} />
                       </td>
-                      <td className="py-4 px-4 tabular-nums font-semibold">
+                      <td className="py-3.5 px-3 tabular-nums font-semibold whitespace-nowrap">
                         {u.role !== 'CAMPUS_USER' ? (
                           <span className="text-[#94A3B8] font-normal">—</span>
                         ) : (
@@ -304,10 +308,15 @@ export function Accounts({
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-4 text-[13px] font-medium text-[#334155]">
-                        {workloadText(u.id, u.role, u.status)}
+                      <td className="py-3.5 px-3 text-[13px] font-medium text-[#334155] whitespace-nowrap">
+                        <div>{workload.primary}</div>
+                        {workload.secondary && (
+                          <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
+                            {workload.secondary}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
                         {isOps
                           ? `${u.opsPointsBalance} Ops pts`
                           : u.role === 'ADMIN'
@@ -317,7 +326,7 @@ export function Accounts({
                               : `${u.ecoPoints} pts`}
                       </td>
                       <td
-                        className="py-4 pl-4 pr-6 text-right whitespace-nowrap"
+                        className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button

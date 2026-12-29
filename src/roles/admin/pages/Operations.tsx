@@ -34,6 +34,8 @@ import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { OverlaySheet } from '@/shared/components/OverlaySheet'
 import { Pill } from '@/shared/components/Pill'
 import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
+import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
+import { humanizeUiEnums } from '@/shared/components/formatLabels'
 import type { AdminNavPayload } from './DashboardPage'
 
 type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
@@ -55,7 +57,6 @@ const mytFull = (iso: string) =>
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: false,
   })
 
@@ -1025,7 +1026,9 @@ export function Operations({
                         <div className="font-medium text-[#0F172A]">
                           {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
                         </div>
-                        <div className="text-[11.5px] text-[#64748B]">{r.visitorType} · {r.entrySource}</div>
+                        <div className="text-[11.5px] text-[#64748B]">
+                          {r.visitorType === 'PRIORITY' ? 'Priority' : r.visitorType === 'GUEST' ? 'Guest' : 'Walk-In'} · {humanizeUiEnums(r.entrySource)}
+                        </div>
                       </td>
                       <td className="py-3 px-5 font-medium text-[#334155]">
                         {accName(r.collectorId)}
@@ -1511,7 +1514,7 @@ export function Operations({
         }
         const detailRows: [string, React.ReactNode][] = [
           ['Category', itemDrawer.category],
-          ['Size Tier', itemDrawer.sizeTier],
+          ['Size Tier', SIZE_TIER_SHORT_LABELS[itemDrawer.sizeTier]],
           ['Storage Box', itemDrawer.isHazardous ? 'Fireproof Box (Hazardous)' : 'Normal Box'],
           [
             'Bench Weight',
@@ -1886,6 +1889,7 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   OPS_POINTS_REDEEMED: 'Ops Points Redeemed',
   ECO_POINTS_AWARDED: 'Eco Points Awarded',
   REWARD_POINTS_REDEEMED: 'Reward Redeemed',
+  VOUCHER_REDEEMED: 'Voucher Redeemed',
   REWARD_CREATED: 'Reward Created',
   REWARD_UPDATED: 'Reward Updated',
   REWARD_DEACTIVATED: 'Reward Deactivated',
@@ -1901,13 +1905,18 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   WEEKLY_MISS: 'Weekly Miss',
   NO_SHOW: 'No-Show',
   NO_SHOW_PENALTY: 'No-Show Penalty',
+  BOOKING_NO_SHOW: 'Priority Booking No-Show',
+  NORMAL_QUEUE_NO_SHOW: 'Normal Queue No-Show',
+  LATE_CANCELLATION: 'Late Cancellation',
   HANDOVER_SUBMITTED: 'Handover Submitted',
   HANDOVER_CONFIRMED: 'Handover Confirmed',
   HANDOVER_CANCELLED: 'Handover Cancelled',
+  WEIGHT_RECORDED: 'Weight Recorded',
   WEIGHT_EDITED: 'Weight Edited',
   REPAIR_STARTED: 'Repair Started',
   COMPLIANCE_UPDATED: 'Compliance Updated',
   SLA_EVALUATED: 'SLA Evaluated',
+  SLA_OVERDUE: 'SLA Overdue',
   ITEM_REASSIGNED: 'Item Reassigned',
   BATCH_SUBMITTED: 'Batch Submitted',
   BATCH_CONFIRMED: 'Batch Confirmed',
@@ -1937,6 +1946,15 @@ const AUDIT_ENUM_PHRASES: Record<string, string> = {
   STAKE_TOP_UP: 'Stake top-up',
   STAKE_RESET: 'Stake reset',
   NO_SHOW_PENALTY: 'No-show penalty',
+  BOOKING_NO_SHOW: 'Priority booking no-show',
+  NORMAL_QUEUE_NO_SHOW: 'Normal queue no-show',
+  LATE_CANCELLATION: 'Late cancellation',
+  VOUCHER_REDEEMED: 'Voucher redeemed',
+  WEIGHT_RECORDED: 'Weight recorded',
+  WEIGHT_EDITED: 'Weight edited',
+  HANDOVER_CONFIRMED: 'Handover confirmed',
+  SLA_OVERDUE: 'SLA overdue',
+  BATCH_CONFIRMED: 'Batch confirmed',
   WEEKLY_MISS: 'Weekly miss',
   DIRECT_REUSE: 'Direct reuse',
   REPAIRED_TO_REUSE: 'Repaired to reuse',
@@ -1945,6 +1963,9 @@ const AUDIT_ENUM_PHRASES: Record<string, string> = {
   SOFTWARE: 'Software track',
   HARDWARE: 'Hardware track',
   WIPED: 'Data wiped',
+  DATA_WIPED: 'Data wiped',
+  STORAGE_REMOVED: 'Storage removed',
+  NO_STORAGE: 'No storage',
   NOT_REQUIRED: 'Not required',
   PENDING: 'Pending',
 }

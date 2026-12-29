@@ -9,6 +9,8 @@ import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { Pill } from '@/shared/components/Pill'
 import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
 import { StageBadge } from '@/shared/components/BatchArtifacts'
+import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
+import { formatTrackLabel } from '@/shared/components/formatLabels'
 
 type StageFilter = 'All' | 'At Booth' | 'In Lab' | 'Completed' | 'Rejected'
 
@@ -163,16 +165,16 @@ export function MyItemsPage() {
 
         {/* Desktop Table */}
         <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[680px]">
+          <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-5 py-2.5">Item</th>
-                <th className="px-3 py-2.5">Stage</th>
-                <th className="px-3 py-2.5">Data Wipe</th>
-                <th className="px-3 py-2.5">Weight</th>
-                <th className="px-3 py-2.5">Reward Points</th>
-                <th className="px-3 py-2.5">Updated (MYT)</th>
-                <th className="px-4 py-2.5 w-10" />
+                <th className="px-4 py-2.5 whitespace-nowrap">Item</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Stage</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Data Wipe</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Weight</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Reward Points</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Updated (MYT)</th>
+                <th className="px-3 py-2.5 w-9" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -193,46 +195,46 @@ export function MyItemsPage() {
                         onClick={() => setSelectedId(i.id)}
                         className="group cursor-pointer hover:bg-blue-50/40 transition-colors"
                       >
-                        <td className="px-5 py-3">
-                          <div className="flex items-center gap-3 min-w-0">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3 min-w-0 max-w-[240px] xl:max-w-[300px]">
                             {i.photo ? (
                               <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
                             ) : (
                               <ItemThumbnail item={i} size="sm" />
                             )}
-                            <div className="min-w-0">
-                              <div className="font-bold text-[#0F172A] group-hover:text-[#1D4ED8] truncate">
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-[#0F172A] group-hover:text-[#1D4ED8] truncate" title={i.model}>
                                 {i.model}
                               </div>
-                              <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums">
-                                <span>{i.id}</span>
+                              <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums min-w-0">
+                                <span className="whitespace-nowrap">{i.id}</span>
                                 <CopyIdButton value={i.id} label="Item ID" />
-                                <span>· {i.category}</span>
+                                <span className="truncate">· {i.category}</span>
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           <StageBadge status={i.status} />
                           {i.status === 'RECYCLED' && (
-                            <div className="mt-1 text-[11px] font-medium text-emerald-700">
+                            <div className="mt-1 text-[11px] font-medium text-emerald-700 whitespace-nowrap">
                               Confirmed recycled
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-[12.5px] text-slate-600 capitalize">
+                        <td className="px-3 py-3 text-[12.5px] text-slate-600 capitalize whitespace-nowrap">
                           {i.isHazardous ? 'Exempt' : i.dataWipeStatus.toLowerCase().replaceAll('_', ' ')}
                         </td>
-                        <td className="px-3 py-3 tabular-nums text-slate-700">
+                        <td className="px-3 py-3 tabular-nums text-slate-700 whitespace-nowrap">
                           {i.actualWeightKg !== null ? kg(i.actualWeightKg) : 'Pending'}
                         </td>
-                        <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums">
+                        <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                           {rewPts > 0 ? `+${rewPts} pts` : 'Pending'}
                         </td>
                         <td className="px-3 py-3 text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
                           {myt(log?.at ?? i.createdAt)}
                         </td>
-                        <td className="px-4 py-3 text-right text-slate-400 group-hover:text-[#1D4ED8]">
+                        <td className="px-3 py-3 text-right text-slate-400 group-hover:text-[#1D4ED8]">
                           <ChevronRight className="w-4 h-4 ml-auto" />
                         </td>
                       </tr>
@@ -240,22 +242,22 @@ export function MyItemsPage() {
                   })}
                   {rejections.map((r) => (
                     <tr key={r.id} className="bg-red-50/25">
-                      <td className="px-5 py-3">
-                        <div className="font-bold text-[#0F172A]">{r.reason}</div>
-                        <div className="text-[12px] text-[#64748B] tabular-nums">
-                          {r.id} · {r.notes}
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-[#0F172A] max-w-[240px] xl:max-w-[300px] truncate">{r.reason}</div>
+                        <div className="text-[12px] text-[#64748B] tabular-nums max-w-[240px] xl:max-w-[300px] truncate">
+                          <span className="whitespace-nowrap">{r.id}</span> · {r.notes}
                         </div>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <Pill tone="red">Rejected</Pill>
                       </td>
-                      <td className="px-3 py-3 text-slate-400">—</td>
-                      <td className="px-3 py-3 text-slate-400">—</td>
-                      <td className="px-3 py-3 text-slate-400 tabular-nums">0 pts</td>
+                      <td className="px-3 py-3 text-slate-400 whitespace-nowrap">—</td>
+                      <td className="px-3 py-3 text-slate-400 whitespace-nowrap">—</td>
+                      <td className="px-3 py-3 text-slate-400 tabular-nums whitespace-nowrap">0 pts</td>
                       <td className="px-3 py-3 text-slate-400 tabular-nums whitespace-nowrap">
                         {myt(r.createdAt)}
                       </td>
-                      <td className="px-4 py-3" />
+                      <td className="px-3 py-3" />
                     </tr>
                   ))}
                 </>
@@ -271,7 +273,7 @@ export function MyItemsPage() {
           title={selectedItem.model}
           idCopyValue={selectedItem.id}
           idCopyLabel="Item ID"
-          subtitle={`${selectedItem.id} · ${selectedItem.category} · ${selectedItem.sizeTier}`}
+          subtitle={`${selectedItem.id} · ${selectedItem.category} · ${SIZE_TIER_SHORT_LABELS[selectedItem.sizeTier]}`}
           headerBadge={<StageBadge status={selectedItem.status} />}
           onRequestClose={() => setSelectedId('')}
           footer={
@@ -369,9 +371,9 @@ export function MyItemsPage() {
                     {
                       label: 'Inspecting / Under Repair',
                       meta: selectedItem.activeRepairTrack
-                        ? `Active repair track: ${selectedItem.activeRepairTrack}`
+                        ? `Active repair track: ${formatTrackLabel(selectedItem.activeRepairTrack)}`
                         : selectedItem.tracks.length > 0
-                          ? `Repair tracks: ${selectedItem.tracks.join(' → ')}`
+                          ? `Repair tracks: ${selectedItem.tracks.map(formatTrackLabel).join(' → ')}`
                           : selectedItem.slaDueAt
                             ? `SLA due ${myt(selectedItem.slaDueAt)}`
                             : 'Pending tech receipt',

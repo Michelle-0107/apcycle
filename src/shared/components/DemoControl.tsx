@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   Database,
   FlaskConical,
   RotateCcw,
@@ -159,6 +160,14 @@ export function DemoControl() {
               </div>
             ) : (
               <>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11.5px] text-amber-950 leading-snug flex items-start gap-2">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    Switching a UI state preset or clicking <strong>Reset Demo</strong> immediately
+                    wipes unsaved test changes in the demo database (separate from Real Mode).
+                  </span>
+                </div>
+
                 {/* Role-Aware UI State / Scenario Switcher */}
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
@@ -201,10 +210,11 @@ export function DemoControl() {
                 {/* Reset Demo Data */}
                 <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
                   <span className="text-[11px] text-[#64748B]">
-                    Separate from empty Real DB
+                    Wipes demo edits · Real DB untouched
                   </span>
                   <button
                     type="button"
+                    title="Immediately resets the demo database and clears unsaved demo test changes"
                     onClick={handleResetDemo}
                     className="h-8 px-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
                   >

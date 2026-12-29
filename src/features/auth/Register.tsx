@@ -107,6 +107,9 @@ export function Register({
             hint="Students use @mail.apu.edu.my. Campus staff use @apu.edu.my."
             name="email"
             required
+            onChange={() => {
+              if (error) fail('')
+            }}
             error={error}
           />
         </div>
@@ -117,7 +120,10 @@ export function Register({
             name="password"
             minLength={8}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value)
+              if (confirmError) setConfirmError('')
+            }}
             type={showPassword ? 'text' : 'password'}
             placeholder="Create a strong password"
             action={
@@ -151,6 +157,9 @@ export function Register({
             required
             type="password"
             placeholder="Enter password again"
+            onChange={() => {
+              if (confirmError) setConfirmError('')
+            }}
             error={confirmError}
           />
         </div>

@@ -12,6 +12,7 @@ import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { isQueueNotification, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
+import { humanizeUiEnums } from '@/shared/components/formatLabels'
 import type { Dashboard } from '@/types'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -71,8 +72,8 @@ export function NotificationsPage({
 
       return {
         id: n.id,
-        title: n.title,
-        message: n.message,
+        title: humanizeUiEnums(n.title),
+        message: humanizeUiEnums(n.message),
         at: n.at,
         unread: !n.read,
         ...route,
