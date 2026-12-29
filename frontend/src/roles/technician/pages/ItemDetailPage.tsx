@@ -380,10 +380,6 @@ export function ItemDetailPage({
     </div>
   )
 
-  const savedDelta =
-    item.initialWeightKg != null && item.actualWeightKg != null
-      ? toGrams(item.actualWeightKg) - toGrams(item.initialWeightKg)
-      : 0
   const closed = ['REUSED', 'AWAITING_BATCH', 'RECYCLED'].includes(item.status)
   const batch = item.batchId ? data.batches.find((b) => b.id === item.batchId) : undefined
   const handover = data.handovers
@@ -679,77 +675,58 @@ export function ItemDetailPage({
                 </div>
               ) : (
                 <section className={cardCls}>
-                  <h2 className="text-[15px] font-bold text-[#0F172A]">
-                    <label htmlFor="item-weight-input">1. Bench Weight (kg)</label>
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
-                    <div className="sm:col-span-5 min-w-0 space-y-1.5">
-                      <div className="relative w-full">
-                        <input
-                          id="item-weight-input"
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          inputMode="decimal"
-                          onWheel={(e) => e.currentTarget.blur()}
-                          onKeyDown={guardNumberKey}
-                          placeholder="Pending weighing"
-                          value={weightInput}
-                          aria-invalid={weightInvalid}
-                          onChange={(e) => {
-                            setBadWeightInput(e.target.validity.badInput)
-                            setWeightInput(e.target.value)
-                          }}
-                          className={`w-full h-10 border rounded-lg pl-3 pr-9 tabular-nums font-semibold text-[14px] focus:outline-none focus:ring-2 ${
-                            weightInvalid
-                              ? 'border-red-600 focus:ring-red-200'
-                              : 'border-slate-300 focus:ring-blue-200 focus:border-[#1D4ED8]'
-                          }`}
-                        />
-                        <span className="absolute right-3 top-2.5 text-slate-500 text-[12px] pointer-events-none">
-                          kg
-                        </span>
-                      </div>
-                      {weightDirty && weightValid && (
-                        <button
-                          type="button"
-                          disabled={pending}
-                          className="text-[#1D4ED8] text-[12px] font-semibold hover:underline"
-                          onClick={saveWeightOnly}
-                        >
-                          Save weight only
-                        </button>
-                      )}
-                      {weightInvalid && (
-                        <p role="alert" className="text-red-700 text-[12px]">
-                          Enter a valid weight greater than 0.00 kg (max 2 decimal places).
-                        </p>
-                      )}
-                      <p className="text-[12px] text-slate-500">
-                        Also saved automatically on Step 3 confirm.
-                      </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15px] font-bold text-[#0F172A]">
+                      <label htmlFor="item-weight-input">1. Bench Weight (kg)</label>
+                    </h2>
+                    {item.actualWeightKg != null && (
+                      <span className="shrink-0 whitespace-nowrap text-[12px] text-slate-500 tabular-nums">
+                        Last Saved: {kg(item.actualWeightKg)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="relative w-full">
+                      <input
+                        id="item-weight-input"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        inputMode="decimal"
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onKeyDown={guardNumberKey}
+                        placeholder="Pending weighing"
+                        value={weightInput}
+                        aria-invalid={weightInvalid}
+                        onChange={(e) => {
+                          setBadWeightInput(e.target.validity.badInput)
+                          setWeightInput(e.target.value)
+                        }}
+                        className={`w-full h-10 border rounded-lg pl-3 pr-9 tabular-nums font-semibold text-[14px] focus:outline-none focus:ring-2 ${
+                          weightInvalid
+                            ? 'border-red-600 focus:ring-red-200'
+                            : 'border-slate-300 focus:ring-blue-200 focus:border-[#1D4ED8]'
+                        }`}
+                      />
+                      <span className="absolute right-3 top-2.5 text-slate-500 text-[12px] pointer-events-none">
+                        kg
+                      </span>
                     </div>
-
-                    <dl className="sm:col-span-7 grid grid-cols-2 gap-2.5 text-[12px] text-slate-500">
-                      <div className="rounded-lg border border-slate-200 p-2.5">
-                        <dt>Initial Recorded</dt>
-                        <dd className="mt-1 font-bold text-slate-900 tabular-nums">
-                          {item.initialWeightKg == null ? 'Not recorded' : kg(item.initialWeightKg)}
-                        </dd>
-                      </div>
-                      <div className="rounded-lg border border-slate-200 p-2.5">
-                        <dt>Current Saved</dt>
-                        <dd className="mt-1 flex flex-wrap items-center gap-1 text-slate-900 tabular-nums font-bold">
-                          {item.actualWeightKg !== null ? kg(item.actualWeightKg) : 'Unweighed'}
-                          {savedDelta !== 0 && (
-                            <span className="bg-slate-100 text-slate-600 rounded px-1 font-medium">
-                              {savedDelta > 0 ? '+' : ''}
-                              {kg(savedDelta / 100)}
-                            </span>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
+                    {weightDirty && weightValid && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        className="text-[#1D4ED8] text-[12px] font-semibold hover:underline"
+                        onClick={saveWeightOnly}
+                      >
+                        Save weight only
+                      </button>
+                    )}
+                    {weightInvalid && (
+                      <p role="alert" className="text-red-700 text-[12px]">
+                        Enter a valid weight greater than 0.00 kg (max 2 decimal places).
+                      </p>
+                    )}
                   </div>
                   {showInlineSoftwareWipe && renderWipeSelector()}
                 </section>

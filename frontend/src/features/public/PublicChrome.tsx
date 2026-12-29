@@ -1,9 +1,8 @@
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useRef, useState } from 'react'
 import { mockMode } from '@/services'
 import { Logo } from '@/shared/components/Logo'
 import { Modal } from '@/shared/components/Modal'
 import { Button } from '@/shared/components/Button'
-import { btnBase } from './classNames'
 
 const chromeAssets = `${import.meta.env.BASE_URL}images/public-chrome/`
 const navLinks = [
@@ -27,7 +26,42 @@ const footerInfo: Record<FooterTopic, string> = {
     'For drop-off assistance, speak with the collector on duty at Atrium Booth A (Level 3 Atrium) during scheduled hours.',
 }
 
-export function PublicFooter() {
+type FooterOverrides = Partial<Record<FooterTopic, string>>
+
+export function withoutLandingHash(navigate: () => void) {
+  return () => {
+    navigate()
+    if (navLinks.some(([, href]) => href === window.location.hash)) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+  }
+}
+
+export function PublicShell({
+  children,
+  onHome,
+  onLogin,
+  landing = false,
+  mobileOnly = false,
+  footerInfo,
+}: {
+  children: ReactNode
+  onHome: () => void
+  onLogin?: () => void
+  landing?: boolean
+  mobileOnly?: boolean
+  footerInfo?: FooterOverrides
+}) {
+  return (
+    <div className={`public-site text-[#202830] bg-[#F2F6FB] min-h-dvh flex flex-col ${mobileOnly ? 'lg:contents lg:[&>header]:hidden lg:[&>footer]:hidden' : ''}`}>
+      <PublicTopbar landing={landing} onHome={withoutLandingHash(onHome)} onLogin={onLogin} />
+      {children}
+      <PublicFooter overrides={footerInfo} />
+    </div>
+  )
+}
+
+function PublicFooter({ overrides }: { overrides?: FooterOverrides }) {
   const [topic, setTopic] = useState<FooterTopic | null>(null)
   return (
     <>
@@ -72,28 +106,48 @@ export function PublicFooter() {
         onClose={() => setTopic(null)}
         actions={<Button className="min-h-11 transition-none" onClick={() => setTopic(null)}>Got it</Button>}
       >
-        <p>{topic && footerInfo[topic]}</p>
+        <p>{topic && (overrides?.[topic] ?? footerInfo[topic])}</p>
       </Modal>
     </>
   )
 }
 
-export function PublicTopbar({
+function PublicTopbar({
   onHome,
   onLogin,
   landing,
 }: {
   onHome: () => void
-  onLogin: () => void
+  onLogin?: () => void
   landing: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const closeMenu = () => setMenuOpen(false)
 
+  const sectionLinks = (mobile: boolean) => (landing || !onLogin) && navLinks.map(([label, href]) => (
+    <a
+      key={href}
+      href={landing ? href : '/' + href}
+      className={mobile ? menuRow : `inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-white/75 no-underline transition-colors hover:text-white ${darkLinkInteractive}`}
+      onClick={event => {
+        closeMenu()
+        if (landing || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        onHome()
+        requestAnimationFrame(() => {
+          window.history.replaceState(window.history.state, '', href)
+          document.querySelector(href)?.scrollIntoView()
+        })
+      }}
+    >
+      {label}
+    </a>
+  ))
+
   return (
     <header
-      className="sticky top-0 z-30 bg-[#24282F]"
+      className="sticky top-0 z-30 h-16 shrink-0 border-b [border-bottom-style:solid] border-white/10 bg-[#24282F]"
       onKeyDown={event => {
         if (menuOpen && event.key === 'Escape') {
           closeMenu()
@@ -101,12 +155,10 @@ export function PublicTopbar({
         }
       }}
     >
-      <div className="mx-auto grid min-h-[76px] max-w-[1440px] grid-cols-[auto_1fr_auto] items-center gap-4 px-16 max-[1100px]:px-8 max-[768px]:flex max-[768px]:min-h-[72px] max-[768px]:justify-between max-[768px]:pl-4 max-[768px]:pr-6">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1440px] items-center justify-between px-16 max-[1100px]:px-8 max-lg:pl-4 max-lg:pr-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <button
           type="button"
-          className={`${touchTarget} ${darkInteractive} shrink-0 border-0 bg-transparent p-0 [&_.logo]:gap-[11px] [&_.logo]:text-[24px] [&_.logo]:font-bold [&_.logo]:tracking-normal [&_.logo]:text-[#E0EDFF] [&_.logo>span]:translate-y-[3px] [&_.logo-mark]:-translate-y-0.5 [&_.logo-mark]:box-content [&_.logo-mark]:size-[27px] [&_.logo-mark]:rounded-[9px] [&_.logo-mark]:pt-[7px] [&_.logo-mark]:pr-[2px] [&_.logo-mark]:pb-[2px] [&_.logo-mark]:pl-[7px] max-[768px]:[&_.logo]:gap-2 max-[768px]:[&_.logo]:text-[18px] max-[768px]:[&_.logo-mark]:-translate-y-px ${
-            menuOpen ? 'max-[768px]:[&_.logo]:text-white max-[768px]:[&_.logo-mark]:bg-white' : ''
-          }`}
+          className={`${touchTarget} ${darkInteractive} shrink-0 border-0 bg-transparent p-0 lg:justify-self-start [&_.logo]:inline-flex [&_.logo]:items-center [&_.logo]:gap-2.5 [&_.logo]:text-[18px] [&_.logo]:font-bold [&_.logo]:leading-none [&_.logo]:tracking-[-0.02em] [&_.logo]:text-white [&_.logo-mark]:size-8 [&_.logo-mark]:rounded-lg`}
           aria-label="APCycle home"
           onClick={() => {
             closeMenu()
@@ -115,29 +167,23 @@ export function PublicTopbar({
         >
           <Logo />
         </button>
-        {landing && (
-          <nav className="col-start-2 hidden items-center justify-self-center whitespace-nowrap min-[768px]:flex min-[768px]:gap-[clamp(12px,3.15vw,34px)] min-[1200px]:grid min-[1200px]:grid-cols-[140px_110px_130px_85px] min-[1200px]:translate-x-12" aria-label="Main navigation">
-            {navLinks.map(([label, href]) => (
-              <a
-                key={href}
-                className={`grid min-h-11 place-items-center text-[16px] leading-[22px] text-[#C8D3DA] no-underline hover:text-white ${darkLinkInteractive}`}
-                href={href}
-              >
-                {label}
-              </a>
-            ))}
+        {(landing || !onLogin) && (
+          <nav className="hidden items-center gap-8 lg:col-start-2 lg:flex lg:justify-self-center" aria-label="Main navigation">
+            {sectionLinks(false)}
           </nav>
         )}
-        <button
-          type="button"
-          className={`${btnBase} ${darkInteractive} col-start-3 min-w-[137px] rounded-full bg-[#1475BB] text-white hover:bg-[#12649F] max-[768px]:hidden`}
-          onClick={onLogin}
-        >
-          Sign in
-        </button>
+        {onLogin && (
+          <button
+            type="button"
+            className={`${darkInteractive} hidden h-9 items-center justify-center rounded-full border-0 bg-[#1475BB] px-5 py-0 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#12649F] lg:col-start-3 lg:inline-flex lg:justify-self-end`}
+            onClick={onLogin}
+          >
+            Sign in
+          </button>
+        )}
         <button
           ref={menuButton}
-          className={`hidden size-11 shrink-0 place-items-center rounded-[8px] border-0 bg-transparent p-0 hover:bg-white/10 max-[768px]:grid ${darkInteractive}`}
+          className={`hidden size-11 shrink-0 place-items-center rounded-[8px] border-0 bg-transparent p-0 hover:bg-white/10 max-lg:grid ${darkInteractive}`}
           type="button"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen}
@@ -155,23 +201,23 @@ export function PublicTopbar({
       </div>
       <div
         id="public-mobile-navigation"
-        className="absolute inset-x-0 top-full rounded-b-[12px] bg-[#24282F] px-4 pt-2 pb-4 min-[768px]:hidden"
+        className="absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-b-[12px] bg-[#24282F] px-4 pt-2 pb-4 lg:hidden"
         hidden={!menuOpen}
       >
         <nav className="flex flex-col gap-0.5 rounded-[12px] bg-[#343D4D] px-2 pt-2 pb-[10px]" aria-label="Mobile navigation">
-          {landing && navLinks.map(([label, href]) => (
-            <a key={href} href={href} onClick={closeMenu} className={menuRow}>{label}</a>
-          ))}
-          <button
-            type="button"
-            className={`${menuRow} border-0 bg-transparent enabled:active:brightness-90`}
-            onClick={() => {
-              closeMenu()
-              onLogin()
-            }}
-          >
-            {landing ? 'Track Item' : 'Sign in'}
-          </button>
+          {sectionLinks(true)}
+          {onLogin && (
+            <button
+              type="button"
+              className={`${menuRow} border-0 bg-transparent enabled:active:brightness-90`}
+              onClick={() => {
+                closeMenu()
+                onLogin()
+              }}
+            >
+              {landing ? 'Track Item' : 'Sign in'}
+            </button>
+          )}
         </nav>
       </div>
     </header>

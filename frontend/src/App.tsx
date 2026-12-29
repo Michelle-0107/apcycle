@@ -131,7 +131,11 @@ export default function App() {
       return <AppShellSkeleton label="Loading workspace…" />
     }
     if (!publicView) {
-      return <AuthFormSkeleton withSplitLayout variant={view} />
+      return (
+        <AuthLayout view={view} onHome={home}>
+          <AuthFormSkeleton variant={view} />
+        </AuthLayout>
+      )
     }
     return (
       <PublicPages

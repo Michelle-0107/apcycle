@@ -547,7 +547,7 @@ export function AppShell({
         <main
           key={title}
           aria-busy={pending}
-          className={`flex-1 w-full mx-auto min-w-0 px-4 sm:px-7 py-5 sm:py-6 pb-[88px] lg:pb-9 space-y-5 ${
+          className={`flex-1 w-full mx-auto min-w-0 px-4 sm:px-7 pt-5 sm:pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-9 space-y-5 ${
             admin ? 'max-w-[1156px]' : 'max-w-[1220px]'
           }`}
         >

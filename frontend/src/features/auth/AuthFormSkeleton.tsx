@@ -129,7 +129,7 @@ function AuthFormBody({
           <SkeletonField labelWidth="w-20" />
           <div className="flex h-[21px] items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <SkeletonBlock className="size-4 rounded-[4px]" />
+              <SkeletonBlock className="size-[18px] shrink-0 rounded-[5px]" />
               <SkeletonBlock className="h-3.5 w-24 rounded-[4px]" />
             </div>
             <SkeletonBlock className="h-3.5 w-28 rounded-[4px]" />
@@ -189,16 +189,12 @@ function AuthFormBody({
           </div>
           <div className="col-span-full">
             <SkeletonField labelWidth="w-20" />
-            <div className="mt-2 grid h-[21px] grid-cols-[110px_1fr] items-center gap-[10px]">
-              <SkeletonBlock className="h-1.5 w-full rounded-full" />
-              <SkeletonBlock className="h-3 w-56 max-w-full rounded-[4px]" />
-            </div>
           </div>
           <div className="col-span-full">
             <SkeletonField labelWidth="w-32" />
           </div>
           <div className="col-span-full flex h-[21px] items-center gap-[9px]">
-            <SkeletonBlock className="size-4 rounded-[4px]" />
+            <SkeletonBlock className="size-[18px] shrink-0 rounded-[5px]" />
             <SkeletonBlock className="h-3.5 w-72 max-w-[88%] rounded-[4px]" />
           </div>
           <div className="col-span-full">
@@ -274,98 +270,60 @@ function AuthFormBody({
   )
 }
 
-/**
- * Layout-matched skeleton for Auth screens inside `AuthLayout`.
- * Set `withSplitLayout` to render the full two-column split frame standalone.
- */
+export function AuthHeroSkeleton() {
+  return (
+    <aside className="auth-art before:content-none after:hidden bg-[linear-gradient(180deg,#24282F_0%,#343D4D_33.333%,#126AC2_66.667%,#168CE4_100%)] min-w-0 hidden lg:flex min-h-screen py-[35px] px-[clamp(24px,3.3vw,62px)] pb-10 gap-9">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <SkeletonBlock tone="dark" className="size-10 rounded-[10px]" />
+          <SkeletonBlock tone="dark" className="h-6 w-24 rounded-[5px]" />
+        </div>
+        <SkeletonBlock tone="dark" className="h-8 w-44 rounded-[6px]" />
+      </div>
+
+      <div className="flex flex-1 flex-col justify-center gap-6">
+        <div className="flex flex-col gap-3">
+          <SkeletonBlock tone="dark" className="h-12 w-[72%] rounded-[8px]" />
+          <SkeletonBlock tone="dark" className="h-12 w-[84%] rounded-[8px]" />
+        </div>
+        <div className="max-w-[520px]">
+          <SkeletonText tone="dark" lines={2} lineClassName="h-4" gapClassName="gap-2" />
+        </div>
+        <div className="space-y-4 w-[60%]">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-4">
+              <SkeletonCircle tone="dark" size={44} />
+              <div className="flex flex-col gap-1.5">
+                <SkeletonBlock tone="dark" className="h-4 w-28 rounded-[4px]" />
+                <SkeletonBlock tone="dark" className="h-3 w-48 max-w-full rounded-[4px]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <SkeletonBlock tone="dark" className="h-7 w-20 rounded-[5px]" />
+            <SkeletonBlock tone="dark" className="h-3 w-24 rounded-[4px]" />
+          </div>
+        ))}
+      </div>
+    </aside>
+  )
+}
+
 export function AuthFormSkeleton({
   variant = 'login',
   showDemoAccess = true,
-  withSplitLayout = false,
 }: {
   variant?: AuthSkeletonVariant
   showDemoAccess?: boolean
-  withSplitLayout?: boolean
 }) {
-  if (!withSplitLayout) {
-    return (
-      <SkeletonRegion label="Loading authentication form…">
-        <AuthFormBody variant={variant} showDemoAccess={showDemoAccess} />
-      </SkeletonRegion>
-    )
-  }
-
   return (
-    <SkeletonRegion label="Loading authentication page…">
-      <main
-        aria-hidden="true"
-        className="auth-layout grid-cols-[minmax(0,.94fr)_minmax(0,1.06fr)] bg-white max-[900px]:flex max-[900px]:flex-col max-[900px]:min-h-[100dvh]"
-      >
-        {/* Left Brand/Journey Split Panel — matches AuthLayout retro-blue aesthetic */}
-        <aside className="auth-art before:content-none after:hidden bg-[linear-gradient(180deg,#24282F_0%,#343D4D_33.333%,#126AC2_66.667%,#168CE4_100%)] min-w-0 flex min-h-screen py-[35px] px-[clamp(24px,3.3vw,62px)] pb-10 gap-9 max-[900px]:min-h-0 max-[900px]:pt-[17px] max-[900px]:px-6 max-[900px]:pb-[22px] max-[900px]:gap-4 max-[767px]:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <SkeletonBlock tone="dark" className="size-10 rounded-[10px]" />
-              <SkeletonBlock tone="dark" className="h-6 w-24 rounded-[5px]" />
-            </div>
-            <SkeletonBlock tone="dark" className="h-8 w-44 rounded-[6px]" />
-          </div>
-
-          <div className="flex flex-1 flex-col justify-center gap-6">
-            <div className="flex flex-col gap-3">
-              <SkeletonBlock tone="dark" className="h-12 w-[72%] rounded-[8px]" />
-              <SkeletonBlock tone="dark" className="h-12 w-[84%] rounded-[8px]" />
-            </div>
-            <div className="max-w-[520px]">
-              <SkeletonText tone="dark" lines={2} lineClassName="h-4" gapClassName="gap-2" />
-            </div>
-            <div className="space-y-4 w-[60%] max-[900px]:w-full">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-4">
-                  <SkeletonCircle tone="dark" size={44} />
-                  <div className="flex flex-col gap-1.5">
-                    <SkeletonBlock tone="dark" className="h-4 w-28 rounded-[4px]" />
-                    <SkeletonBlock tone="dark" className="h-3 w-48 max-w-full rounded-[4px]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 max-[900px]:grid max-[900px]:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="flex flex-col gap-1.5">
-                <SkeletonBlock tone="dark" className="h-7 w-20 rounded-[5px]" />
-                <SkeletonBlock tone="dark" className="h-3 w-24 rounded-[4px]" />
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        {/* Right Form Panel */}
-        <section className="auth-content min-h-screen bg-[#F8F9FA] py-10 px-[clamp(24px,5vw,100px)] pb-6 max-[900px]:min-h-0 max-[900px]:py-6 max-[900px]:px-6 max-[767px]:min-h-[100dvh] max-[767px]:justify-start max-[767px]:pt-4">
-          <div className="hidden max-[767px]:flex items-center justify-between w-full max-w-[498px] mb-9">
-            <div className="flex items-center gap-2">
-              <SkeletonBlock className="size-9 rounded-[9px]" />
-              <SkeletonBlock className="h-5 w-20 rounded-[4px]" />
-            </div>
-            <SkeletonBlock className="h-4 w-24 rounded-[4px]" />
-          </div>
-          <SkeletonBlock className="absolute top-5 right-6 h-4 w-24 rounded-[4px] max-[767px]:hidden" />
-          <div
-            className={`auth-card ${
-              variant === 'register' ? 'auth-card--register w-[min(560px,100%)]' : 'w-[min(498px,100%)]'
-            }`}
-          >
-            <AuthFormBody variant={variant} showDemoAccess={showDemoAccess} />
-          </div>
-          <div className="mt-[26px] flex items-center justify-center gap-3">
-            <SkeletonBlock className="h-3.5 w-44 rounded-[4px]" />
-            <SkeletonBlock className="h-3.5 w-12 rounded-[4px]" />
-            <SkeletonBlock className="h-3.5 w-10 rounded-[4px]" />
-          </div>
-        </section>
-      </main>
+    <SkeletonRegion label="Loading authentication form…">
+      <AuthFormBody variant={variant} showDemoAccess={showDemoAccess} />
     </SkeletonRegion>
   )
 }

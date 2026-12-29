@@ -81,8 +81,6 @@
 .auth-impact span { display: flex; flex-direction: column; gap: 4px; }
 .auth-impact i { width: 1px; height: 29px; background: rgba(255,255,255,.18); }
 .auth-content { min-height: 100vh; padding: 38px 7vw 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; }
-.auth-card { width: min(450px, 100%); }
-.auth-card--register { width: min(560px, 100%); }
 
 .auth-heading--left { text-align: left; margin-top: 18px; }
 .auth-heading h2, .simple-state h2 { font-size: 28px; letter-spacing: -.8px; margin-bottom: 8px; }
@@ -103,10 +101,6 @@
 }
 .input-eye { width: 32px; height: 32px; }
 .form-row { display: flex; justify-content: space-between; align-items: center; }
-.checkbox { display: flex; align-items: flex-start; gap: 9px; color: #475569; font-size: 14px; line-height: 1.5; }
-.checkbox input { appearance: none; width: 16px; height: 16px; margin: 1px 0 0; border: 1.5px solid #94A3B8; border-radius: 4px; display: grid; place-items: center; flex: 0 0 auto; }
-.checkbox input:checked { background: var(--primary); border-color: var(--primary); }
-.checkbox input:checked::after { content: '✓'; color: #fff; font-size: 14px; font-weight: 700; }
 .link-button, .inline-link { color: var(--primary); border: 0; background: transparent; padding: 0; font-weight: 600; font-size: 14px; }
 .divider { display: flex; align-items: center; gap: 13px; text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 18px; }
 .divider::before, .divider::after { content: ''; height: 1px; background: var(--border); flex: 1; }
@@ -120,9 +114,6 @@
 .auth-footer button { border: 0; background: none; color: #64748B; padding: 0; font-size: inherit; }
 .back-link { border: 0; background: none; display: flex; align-items: center; gap: 4px; padding: 0; color: var(--muted); font-size: 14px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-.password-strength { display: grid; gap: 10px; align-items: center; margin-top: 8px; }
-.password-strength span { font-size: 14px; color: var(--muted); }
-.password-strength strong { color: var(--primary); }
 .progress { width: 100%; height: 6px; border-radius: 99px; background: #E2E8F0; overflow: hidden; }
 .progress span { display: block; height: 100%; border-radius: inherit; background-color: #2563EB; }
 .simple-state { text-align: center; }
@@ -154,20 +145,7 @@ td small { font-size: 13px; color: #64748B; }
 .modal-head h2 { font-size: 17px; margin: 0; }
 .modal-actions { padding: 16px 22px; gap: 10px; background: #F8FAFC; border-top: 1px solid var(--border); border-radius: 0 0 14px 14px; display: flex; justify-content: flex-end; }
 
-@media (max-width: 1000px) {
-  .auth-layout { grid-template-columns: .8fr 1fr; }
-  .auth-art { padding: 30px; }
-  .auth-impact { gap: 14px; }
-  .auth-impact i { display: none; }
-}
-
 @media (max-width: 767px) {
-  .auth-layout { display: block; background: #f7faf7; }
-  .auth-art { display: none; }
-  .auth-content { padding: 28px 20px 45px; justify-content: flex-start; }
-  .auth-card { background: #fff; padding: 25px 20px; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
-  .auth-card--register { width: min(500px, 100%); }
-  .auth-footer { position: static; margin-top: 25px; }
   .form-grid { display: flex; }
   .role-grid { grid-template-columns: repeat(2, 1fr); }
   .role-grid button { flex-direction: row; }
@@ -175,7 +153,6 @@ td small { font-size: 13px; color: #64748B; }
 
 @media (max-width: 460px) {
   .auth-heading h2, .simple-state h2 { font-size: 24px; }
-  .auth-card { padding: 22px 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,6 +7,41 @@ import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { AuthFormSkeleton } from './AuthFormSkeleton'
+import { PasswordFeedback } from './PasswordFeedback'
+
+function ResetPasswordFields({ mismatch }: { mismatch: string }) {
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const confirmError = password && confirm && password !== confirm ? mismatch : ''
+  return (
+    <>
+      <div>
+        <Field
+          name="password"
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          minLength={8}
+          label="New password"
+          type="password"
+          placeholder="Enter new password"
+        />
+        <PasswordFeedback password={password} />
+      </div>
+      <div>
+        <Field
+          label="Confirm new password"
+          name="confirm"
+          onChange={(e) => setConfirm(e.target.value)}
+          required
+          type="password"
+          placeholder="Enter password again"
+        />
+        <PasswordFeedback password={password} confirm={confirm} fieldError={confirmError} />
+        {confirmError && <span role="alert">{confirmError}</span>}
+      </div>
+    </>
+  )
+}
 
 export function Recovery({
   view,
@@ -60,6 +95,7 @@ export function Recovery({
   const isInbox = view === 'inbox'
   const isReset = view === 'reset'
   const isSuccess = view === 'reset-success'
+  const mismatch = isReset && error === 'Passwords do not match.' ? error : ''
   if (previewSkeleton) {
     return (
       <AuthFormSkeleton
@@ -168,21 +204,7 @@ export function Recovery({
               onChange={(e) => setToken(e.target.value)}
               required
             />
-            <Field
-              name="password"
-              required
-              minLength={8}
-              label="New password"
-              type="password"
-              placeholder="Enter new password"
-            />
-            <Field
-              label="Confirm new password"
-              name="confirm"
-              required
-              type="password"
-              placeholder="Enter password again"
-            />
+            <ResetPasswordFields mismatch={mismatch} />
           </>
         ) : (
           <Field
@@ -195,7 +217,7 @@ export function Recovery({
             required
           />
         )}
-        {error && <span role="alert">{error}</span>}
+        {error && !mismatch && <span role="alert">{error}</span>}
         <Button full size="lg" disabled={pending}>
           {isReset ? 'Reset password' : 'Send reset link'}
         </Button>

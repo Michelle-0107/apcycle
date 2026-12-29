@@ -1,5 +1,5 @@
 import { booths, type PublicBooth } from './booths'
-import { PublicFooter, PublicTopbar } from './PublicChrome'
+import { PublicShell, withoutLandingHash } from './PublicChrome'
 import { LandingPage } from './LandingPage'
 import { Scanner } from './GuestScanner'
 import { LiveQueueBanner } from '@/shared/components/LiveQueueBanner'
@@ -35,9 +35,10 @@ export function PublicPages({
   onJoin: (b: PublicBooth) => void
   onLeave: () => void
 }) {
+  const login = withoutLandingHash(onLogin)
+  const register = withoutLandingHash(onCreateAccount)
   return (
-    <div className="public-site text-[#202830] bg-[#F2F6FB] min-h-[100dvh] flex flex-col">
-      <PublicTopbar landing={view === 'landing'} onHome={onHome} onLogin={onLogin} />
+    <PublicShell landing={view === 'landing'} onHome={onHome} onLogin={login}>
       <LiveQueueBanner ticket={observation.ticket} roleLabel="guest"
         onOpenQueue={view === 'ticket' ? undefined : () => onJoin(booths[0])} />
       {(observation.offline || (observation.error && view !== 'ticket')) &&
@@ -53,11 +54,10 @@ export function PublicPages({
       ) : view === 'scanner' ? (
         <Scanner observation={observation} onJoin={onJoin} onHome={onHome} />
       ) : view === 'ticket' && booth ? (
-        <QueueTicket observation={observation} onRegister={onCreateAccount} booth={booth} onLeave={onLeave} onHome={onHome} />
+        <QueueTicket observation={observation} onRegister={register} booth={booth} onLeave={onLeave} onHome={onHome} />
       ) : (
-        <LandingPage onLogin={onLogin} onCreateAccount={onCreateAccount} onJoinQueue={observation.ticket ? () => onJoin(booths[0]) : onScanner} />
+        <LandingPage onLogin={login} onCreateAccount={register} onJoinQueue={observation.ticket ? () => onJoin(booths[0]) : onScanner} />
       )}
-      <PublicFooter />
-    </div>
+    </PublicShell>
   )
 }

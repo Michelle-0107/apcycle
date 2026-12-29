@@ -9,25 +9,10 @@ import type { AuthView } from '@/types'
 import { Button } from '@/shared/components/Button'
 import { Field } from '@/shared/components/Field'
 import { Checkbox } from '@/shared/components/Checkbox'
-import { ProgressBar } from '@/shared/components/ProgressBar'
+import { PasswordFeedback } from './PasswordFeedback'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { useSkeletonPreview } from '@/shared/components/skeletons'
 import { AuthFormSkeleton } from './AuthFormSkeleton'
-
-function getPasswordStrength(pw: string): { value: number; label: string; hint: string } {
-  if (!pw) return { value: 0, label: 'None', hint: 'Use 8+ characters, a number and symbol' }
-  let score = 0
-  if (pw.length >= 8) score += 25
-  if (pw.length >= 12) score += 15
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 20
-  if (/\d/.test(pw)) score += 20
-  if (/[^A-Za-z0-9]/.test(pw)) score += 20
-  const value = Math.min(100, score)
-  if (value < 40) return { value, label: 'Weak', hint: 'Use 8+ characters, a number and symbol' }
-  if (value < 70) return { value, label: 'Fair', hint: 'Add uppercase, a number, or a symbol' }
-  if (value < 90) return { value, label: 'Good', hint: 'Solid password strength' }
-  return { value, label: 'Strong', hint: 'Strong password' }
-}
 
 export function Register({
   onNavigate,
@@ -38,6 +23,7 @@ export function Register({
 }) {
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [terms, setTerms] = useState(false)
   const [policyTopic, setPolicyTopic] = useState<'terms' | 'privacy' | null>(null)
   const [submitted, setSubmitted] = useState(false)
@@ -45,7 +31,6 @@ export function Register({
     [error, fail] = useState(''),
     [confirmError, setConfirmError] = useState(''),
     [busy, loading] = useState(false)
-  const strength = getPasswordStrength(password)
   const previewSkeleton = useSkeletonPreview()
   if (previewSkeleton) return <AuthFormSkeleton variant="register" />
   if (challenge)
@@ -137,18 +122,7 @@ export function Register({
               </button>
             }
           />
-          <div className="password-strength grid-cols-[110px_1fr]">
-            <ProgressBar value={strength.value} />
-            <span>
-              {password ? (
-                <>
-                  <strong>{strength.label}</strong> · {strength.hint}
-                </>
-              ) : (
-                strength.hint
-              )}
-            </span>
-          </div>
+          <PasswordFeedback password={password} />
         </div>
         <div className="col-span-full">
           <Field
@@ -157,11 +131,13 @@ export function Register({
             required
             type="password"
             placeholder="Enter password again"
-            onChange={() => {
+            onChange={(e) => {
+              setConfirm(e.target.value)
               if (confirmError) setConfirmError('')
             }}
             error={confirmError}
           />
+          <PasswordFeedback password={password} confirm={confirm} fieldError={confirmError} />
         </div>
         <div className="col-span-full">
           <Checkbox
