@@ -37,29 +37,29 @@ interface AccountDetails {
   strikesExpireAt: ISO | null
   strikesPaused: boolean
   depositStakePts: number | null
-  opsPointsBalance: number
+  opsPointsBalance: number | null
   ecoPoints: number
   rewardPoints: number
 }
 export const categories = [
-  'Laptop',
-  'Phone / Tablet',
-  'Battery / Powerbank',
-  'Charger / Cable',
-  'Audio / Accessory',
-  'Peripheral',
-  'Monitor',
-  'Desktop',
-  'E-Waste / Metal',
+  'LAPTOP',
+  'PHONE_TABLET',
+  'BATTERY_POWERBANK',
+  'CHARGER_CABLE',
+  'AUDIO_ACCESSORY',
+  'PERIPHERAL',
+  'MONITOR',
+  'DESKTOP',
+  'EWASTE_METAL',
 ] as const
 export type Category = (typeof categories)[number]
 export const rejectionReasons = [
-  'Household plastic / packaging',
-  'Cardboard / paper box',
-  'General household trash',
-  'Non-electronic glass / metal',
-  'Liquid / chemical container',
-  'Other non-e-waste',
+  'HOUSEHOLD_PLASTIC_PACKAGING',
+  'CARDBOARD_PAPER_BOX',
+  'GENERAL_HOUSEHOLD_TRASH',
+  'NON_ELECTRONIC_GLASS_METAL',
+  'LIQUID_CHEMICAL_CONTAINER',
+  'OTHER_NON_EWASTE',
 ] as const
 export type RejectionReason = (typeof rejectionReasons)[number]
 export type SizeTier = 'SMALL' | 'MEDIUM' | 'LARGE'
@@ -186,7 +186,7 @@ export interface QueueBoard {
   position: number | null
   upNext: string[]
 }
-export type VisitorType = 'PRIORITY' | 'WALK_IN' | 'GUEST'
+export type VisitorType = 'PRIORITY' | 'NORMAL_REGISTERED' | 'NORMAL_GUEST'
 export type EntrySource =
   | 'UNKNOWN'
   | 'PRE_BOOKED'
@@ -226,9 +226,9 @@ export interface Handover {
   reassignmentReason?: string
   collectorAccountCode?: string
   assignedTechAccountCode?: string
-  slotId: string
+  slotId: string | null
   id: string
-  collectorId: string
+  collectorId: string | null
   assignedTechId: string
   status: 'AWAITING' | 'CONFIRMED' | 'CANCELLED'
   submittedAt: ISO
@@ -238,7 +238,7 @@ export interface Handover {
 }
 export interface RecyclingBatch {
   confirmedAt?: ISO | null
-  revision: string
+  version: number
   id: string
   techId: string
   items: string[]
@@ -257,13 +257,14 @@ export interface RecyclingBatch {
   status: 'PENDING_ADMIN' | 'CONFIRMED'
   receipt: { id: string; stamp: 'PENDING_ADMIN' | 'CONFIRMED'; createdAt: ISO }
 }
+export const rewardCategories = ['CAFETERIA_VOUCHER', 'BOOKSHOP_VOUCHER', 'WORKSHOP_PASS', 'DIGITAL_VOUCHER'] as const
 export interface CatalogReward {
   version: number
   id: string
   name: string
   cost: number
   stock: number
-  category: 'Cafeteria Voucher' | 'Bookshop Voucher' | 'Workshop Pass' | 'Digital Voucher'
+  category: (typeof rewardCategories)[number]
   validityDays: number
   isActive: boolean
 }
@@ -308,17 +309,17 @@ export interface Settings {
   collectorGraceDays: number
   recyclers: AuthorizedRecycler[]
 }
-type OpsAccount = 'DEPOSIT_STAKE_PTS' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
+type OpsAccount = 'COLLECTOR_DEPOSIT_STAKE' | 'SYSTEM_OPS_POOL' | 'STAFF_OPS_POINTS' | 'PAYOUT_DISBURSED'
 export interface Impact {
   count: number
   kg: number
 }
-export type ReportExportPeriod = 'Monthly' | 'Yearly' | 'Custom' | 'All-Time'
+export type ReportExportPeriod = 'MONTHLY' | 'YEARLY' | 'CUSTOM' | 'ALL_TIME'
 
 export interface CreateReportExportInput {
   period: ReportExportPeriod
-  dateStart: string
-  dateEnd: string
+  dateStart: string | null
+  dateEnd: string | null
 }
 
 export interface ReportExportSnapshot {
@@ -342,7 +343,7 @@ export interface ReportExportRecord extends CreateReportExportInput {
   periodLabel: string
   generatedAt: ISO
   requestedBy: { id: string; name: string }
-  status: 'Completed'
+  status: 'COMPLETED'
   snapshot: ReportExportSnapshot
 }
 
@@ -431,14 +432,15 @@ export interface OpsLedgerEntry {
   id: string
   userId: string
   type:
+    | 'INITIAL_STAKE'
     | 'STAKE_TOP_UP'
     | 'SHIFT_REWARD'
     | 'NO_SHOW_PENALTY'
-    | 'WEEKLY_MISS'
-    | 'STAKE_RESET'
-    | 'TECH_DISPOSITION'
-    | 'PAYOUT'
-  dimension: 'DEPOSIT_STAKE_PTS' | 'STAFF_OPS_POINTS'
+    | 'WEEKLY_MISS_PENALTY'
+    | 'STAKE_ADMIN_RESET'
+    | 'TECH_DISPOSITION_REWARD'
+    | 'CASH_PAYOUT'
+  dimension: 'COLLECTOR_DEPOSIT_STAKE' | 'STAFF_OPS_POINTS'
   debitAccount: OpsAccount
   creditAccount: OpsAccount
   amount: number

@@ -4,19 +4,12 @@ import { Plus, Search, Trash2, Ticket, X } from 'lucide-react'
 import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { myt, rm } from '@/lib/format'
-import type { Audit, CatalogReward } from '@/types'
+import { rewardCategories, type Audit, type CatalogReward } from '@/types'
 import { AdminBadge, EventPill } from '../components/AdminBadges'
 import { AdminDrawer } from '../components/AdminDrawer'
-import { humanizeUiEnums } from '@/shared/components/formatLabels'
+import { REWARD_LABELS, ledgerReference, formatEventLabel, humanizeUiEnums } from '@/shared/components/formatLabels'
 
 type LedgerRow = Omit<Audit, 'actor'>
-
-const REWARD_CATEGORIES: CatalogReward['category'][] = [
-  'Cafeteria Voucher',
-  'Bookshop Voucher',
-  'Workshop Pass',
-  'Digital Voucher',
-]
 
 export function RewardsLedger({
   initialTab,
@@ -36,7 +29,7 @@ export function RewardsLedger({
 
   const [editModal, setEditModal] = useState<CatalogReward | null>(null)
   const [draftName, setDraftName] = useState('')
-  const [draftCategory, setDraftCategory] = useState<CatalogReward['category']>('Digital Voucher')
+  const [draftCategory, setDraftCategory] = useState<CatalogReward['category']>('DIGITAL_VOUCHER')
   const [draftCost, setDraftCost] = useState('200')
   const [draftStock, setDraftStock] = useState('25')
   const [draftValidity, setDraftValidity] = useState('30')
@@ -62,12 +55,12 @@ export function RewardsLedger({
       name: '',
       cost: 200,
       stock: 25,
-      category: 'Digital Voucher',
+      category: 'DIGITAL_VOUCHER',
       validityDays: 30,
       isActive: true,
     })
     setDraftName('')
-    setDraftCategory('Digital Voucher')
+    setDraftCategory('DIGITAL_VOUCHER')
     setDraftCost('200')
     setDraftStock('25')
     setDraftValidity('30')
@@ -89,7 +82,7 @@ export function RewardsLedger({
     if (filter === 'Low Stock' && !(r.isActive && r.stock <= 5)) return false
     if (filter === 'Inactive' && r.isActive) return false
     const q = search.trim().toLowerCase()
-    if (q && !`${r.id} ${r.name} ${r.category}`.toLowerCase().includes(q)) return false
+    if (q && !`${r.id} ${r.name} ${REWARD_LABELS[r.category]}`.toLowerCase().includes(q)) return false
     return true
   })
 
@@ -102,8 +95,8 @@ export function RewardsLedger({
       at: l.at,
       action: l.type,
       beneficiary: l.userId,
-      ref: l.ref ?? l.id,
-      detail: [l.id, l.dimension, l.note].join(' · '),
+      ref: ledgerReference(l, accById(l.userId)?.accountCode),
+      detail: [l.dimension === 'STAFF_OPS_POINTS' ? 'Ops Points' : 'Deposit Stake', l.note].join(' · '),
       delta: l.creditAccount === l.dimension ? l.amount : -l.amount,
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -117,7 +110,7 @@ export function RewardsLedger({
     )
       return false
     const q = search.trim().toLowerCase()
-    const hay = `${l.ref} ${l.action} ${l.detail} ${accById(l.beneficiary)?.accountCode ?? ''} ${accById(l.beneficiary)?.name ?? ''}`.toLowerCase()
+    const hay = `${l.ref} ${formatEventLabel(l.action)} ${humanizeUiEnums(l.detail)} ${accById(l.beneficiary)?.accountCode ?? ''} ${accById(l.beneficiary)?.name ?? ''}`.toLowerCase()
     if (q && !hay.includes(q)) return false
     return true
   })
@@ -240,7 +233,7 @@ export function RewardsLedger({
                           {r.id}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-[#475569]">{r.category}</td>
+                      <td className="px-4 py-3.5 text-[#475569]">{REWARD_LABELS[r.category]}</td>
                       <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[#0F172A]">
                         {r.cost.toLocaleString()} pts
                       </td>
@@ -537,7 +530,7 @@ export function RewardsLedger({
               ariaLabel="Category"
               value={draftCategory}
               onChange={(value) => setDraftCategory(value as CatalogReward['category'])}
-              options={REWARD_CATEGORIES.map((value) => ({ value, label: value }))}
+              options={rewardCategories.map((value) => ({ value, label: REWARD_LABELS[value] }))}
             />
           </div>
           <div className="grid grid-cols-3 gap-3">

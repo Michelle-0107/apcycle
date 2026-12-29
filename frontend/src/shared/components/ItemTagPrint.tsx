@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from './formatLabels'
 import { Printer, ShieldAlert, Boxes } from 'lucide-react'
 import type { Category, SizeTier } from '@/types'
 import { Button } from './Button'
@@ -23,7 +24,7 @@ export function ItemTagPrint({
   showPrintButton = true,
 }: {
   id: string
-  category: Category | string
+  category: Category
   sizeTier: SizeTier
   isHazardous: boolean
   model?: string
@@ -59,7 +60,7 @@ export function ItemTagPrint({
             <dt className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
               Category
             </dt>
-            <dd className="mt-0.5 font-bold text-[#0F172A]">{category}</dd>
+            <dd className="mt-0.5 font-bold text-[#0F172A]">{CATEGORY_LABELS[category]}</dd>
           </div>
           <div>
             <dt className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">

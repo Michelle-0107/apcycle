@@ -17,7 +17,7 @@ import {
   projectGuestTicket,
   sanitizeDashboardDto,
 } from './projection'
-import { categories, keys, rejectionReasons, type RejectionReason, type Settings } from '@/types'
+import { categories, rewardCategories, keys, rejectionReasons, type RejectionReason, type Settings } from '@/types'
 import { evidenceDataUrl } from '@/lib/image'
 import type { Account, Booking, BoothStatus, Dashboard } from '@/types'
 
@@ -41,7 +41,9 @@ const records = (v: unknown): v is Row[] => Array.isArray(v) && v.every(row)
 function validAccount(a: unknown) {
   return (
     row(a) &&
-    Number.isFinite(a.opsPointsBalance) &&
+    (a.role === 'ADMIN' || a.role === 'CAMPUS_USER'
+      ? a.opsPointsBalance === null || a.opsPointsBalance === 0
+      : Number.isFinite(a.opsPointsBalance)) &&
     Number.isFinite(a.ecoPoints) &&
     Number.isFinite(a.rewardPoints) &&
     str(a.id) &&
@@ -87,15 +89,20 @@ function validBoard(b: unknown) {
   )
 }
 
+const validCategory = (i: Row) => categories.some(c => c === i.category)
+const validRewardCategory = (r: Row) => rewardCategories.some(c => c === r.category)
+const validVisitor = (t: Row) =>
+  t.visitorType === 'PRIORITY' || t.visitorType === 'NORMAL_REGISTERED' || t.visitorType === 'NORMAL_GUEST'
+
 function validBatch(b: Row) {
   return (
     str(b.id) &&
-    str(b.revision) &&
+    Number.isSafeInteger(b.version) && Number(b.version) >= 1 &&
     str(b.techId) &&
     instant(b.submittedAt) &&
     Array.isArray(b.items) &&
     b.items.every(str) &&
-    records(b.itemSnapshots) &&
+    records(b.itemSnapshots) && b.itemSnapshots.every(validCategory) &&
     row(b.receipt) &&
     row(b.recyclerSnapshot) &&
     row(b.materialsTotal) &&
@@ -113,7 +120,7 @@ function validBooking(b: Row) {
     str(b.visitor) &&
     str(b.number) &&
     str(b.status) &&
-    records(b.items) &&
+    records(b.items) && b.items.every(validCategory) &&
     b.items.length >= 1 &&
     b.items.length <= 5
   )
@@ -123,7 +130,7 @@ function validTicket(t: Row) {
   return (
     str(t.id) &&
     str(t.slotId) &&
-    str(t.ticketCode) &&
+    validVisitor(t) && str(t.ticketCode) &&
     (t.visitorAccountCode === undefined || (str(t.visitorAccountCode) && isAccountCode(t.visitorAccountCode))) &&
     str(t.number) &&
     ['WAITING', 'CALLED', 'SERVING', 'SKIPPED', 'COMPLETED', 'NO_SHOW', 'EVICTED', 'LEFT'].includes(
@@ -139,7 +146,7 @@ function validTicket(t: Row) {
 function validItem(i: Row) {
   return (
     str(i.id) &&
-    str(i.ticketId) &&
+    validCategory(i) && str(i.ticketId) &&
     instant(i.createdAt) &&
     str(i.status) &&
     Array.isArray(i.tracks) &&
@@ -152,7 +159,7 @@ function validHandover(h: Row) {
   return (
     str(h.id) &&
     (h.origin === 'ADMIN_REASSIGN'
-      ? h.slotId === '' && h.collectorId === '' && str(h.sourceAccountCode) &&
+      ? h.slotId === null && h.collectorId === null && str(h.sourceAccountCode) &&
         isAccountCode(h.sourceAccountCode) && str(h.sourceDisplayName) && str(h.reassignmentReason) &&
         ((h.status === 'AWAITING' && h.confirmedAt === null) ||
           (h.status === 'CONFIRMED' && instant(h.confirmedAt)))
@@ -195,24 +202,25 @@ function reportDate(value: unknown): value is string {
 }
 
 function validReportPeriod({ period, dateStart, dateEnd }: Row) {
+  if (period === 'ALL_TIME') return dateStart === null && dateEnd === null
   if (!reportDate(dateStart) || !reportDate(dateEnd) || Date.parse(dateStart) > Date.parse(dateEnd))
     return false
-  if (period === 'Yearly')
+  if (period === 'YEARLY')
     return dateStart.endsWith('-01-01') && dateEnd === dateStart.slice(0, 4) + '-12-31'
-  if (period === 'Monthly') {
+  if (period === 'MONTHLY') {
     const last = new Date(dateStart)
     last.setUTCMonth(last.getUTCMonth() + 1, 0)
     return dateStart.endsWith('-01') && dateEnd === last.toISOString().slice(0, 10)
   }
-  return period === 'Custom' || period === 'All-Time'
+  return period === 'CUSTOM'
 }
 
 function validReportExport(r: Row) {
   const { requestedBy, snapshot } = r
   return (
-    str(r.id) && /^EXP-\d{4}-\d{3,}$/.test(r.id) &&
+    str(r.id) && /^RPT-[0-9]{4,}$/.test(r.id) &&
     validReportPeriod(r) && str(r.periodLabel) &&
-    r.format === 'PDF' && r.status === 'Completed' && clockInstant(r.generatedAt) &&
+    r.format === 'PDF' && r.status === 'COMPLETED' && clockInstant(r.generatedAt) &&
     row(requestedBy) && str(requestedBy.id) && str(requestedBy.name) &&
     row(snapshot) && validExportReport(snapshot.report) &&
     reportCount(snapshot.confirmedBatchesCount) &&
@@ -222,6 +230,29 @@ function validReportExport(r: Row) {
       weight(bucket.kg) && metric(bucket.co2) && reportCount(bucket.items),
     )
   )
+}
+
+function validLedgerEntry(l: Row) {
+  const stake = 'COLLECTOR_DEPOSIT_STAKE'
+  const points = 'STAFF_OPS_POINTS'
+  const pool = 'SYSTEM_OPS_POOL'
+  switch (l.type) {
+    case 'INITIAL_STAKE':
+    case 'STAKE_TOP_UP':
+    case 'STAKE_ADMIN_RESET':
+      return l.dimension === stake && l.debitAccount === pool && l.creditAccount === stake
+    case 'NO_SHOW_PENALTY':
+      return l.dimension === stake && l.debitAccount === stake && l.creditAccount === pool
+    case 'SHIFT_REWARD':
+    case 'TECH_DISPOSITION_REWARD':
+      return l.dimension === points && l.debitAccount === pool && l.creditAccount === points
+    case 'WEEKLY_MISS_PENALTY':
+    case 'CASH_PAYOUT':
+      return l.dimension === points && l.debitAccount === points &&
+        l.creditAccount === (l.type === 'CASH_PAYOUT' ? 'PAYOUT_DISBURSED' : pool)
+    default:
+      return false
+  }
 }
 
 function validDashboard(d: Row) {
@@ -255,7 +286,10 @@ function validDashboard(d: Row) {
     !d.items.every(validItem) ||
     !records(d.handovers) ||
     !d.handovers.every(validHandover) ||
-    !records(d.vouchers) ||
+    !records(d.rewards) || !d.rewards.every(validRewardCategory) ||
+    !records(d.rejections) || !d.rejections.every(r => validVisitor(r) && rejectionReasons.some(k => k === r.reason)) ||
+    !records(d.opsLedger) || !d.opsLedger.every(validLedgerEntry) ||
+    !records(d.vouchers) || !d.vouchers.every(validRewardCategory) ||
     !d.vouchers.every((v) => instant(v.redeemedAt) && instant(v.expiresAt)) ||
     !records(d.accounts) ||
     !d.accounts.every(validAccount) ||
@@ -328,7 +362,7 @@ function validateResponse(path: string, value: unknown, resend: boolean) {
       return (
         v &&
         validTicket(v) &&
-        (path === 'campus/join' || v.visitorType === 'GUEST') &&
+        (path === 'campus/join' || v.visitorType === 'NORMAL_GUEST') &&
         optionalTime(v.serverTime) &&
         validBoard(v.queueBoard) &&
         (v.booth === undefined || validBooth(v.booth))
@@ -341,7 +375,7 @@ function validateResponse(path: string, value: unknown, resend: boolean) {
     case 'campus/reschedule':
       return v && validBooking(v)
     case 'campus/redeem':
-      return v && str(v.id) && str(v.code) && instant(v.expiresAt) && instant(v.redeemedAt)
+      return v && validRewardCategory(v) && str(v.id) && str(v.code) && instant(v.expiresAt) && instant(v.redeemedAt)
     case 'collector/getPendingPhoto':
     case 'collector/clearPendingPhoto':
     case 'collector/uploadPendingPhoto':
@@ -379,6 +413,8 @@ export function validateNotificationRead(input: unknown) {
 async function request<T>(path: string, body?: unknown, method = 'POST', validate?: (value: unknown) => boolean): Promise<T> {
   if (path === 'shared/read') validateNotificationRead(body)
   const fields = body as Record<string, unknown> | undefined
+  if (path === 'admin/createReportExport' && (!fields || !validReportPeriod(fields)))
+    throw new ApiError(422, 'Invalid report period or dates.')
   if (path === 'auth/login') {
     const identity = typeof fields?.identity === 'string' ? fields.identity.trim().toLowerCase() : ''
     if (!validEmail(identity)) throw new ApiError(403, 'Invalid credentials.')
@@ -440,7 +476,7 @@ async function request<T>(path: string, body?: unknown, method = 'POST', validat
     )
       throw new ApiError(422, 'Upload evidence before submitting.')
   }
-  const res = await fetch((upload ? '/v3/' : '/api/v3/') + path + query, {
+  const res = await fetch('/api/v3/' + path + query, {
     method,
     credentials: 'include',
     headers: upload ? undefined : { 'Content-Type': 'application/json' },

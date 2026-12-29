@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Calendar, Check, ChevronDown, Printer, ShieldAlert } from 'lucide-react'
@@ -734,7 +735,7 @@ export function EnvironmentalImpactPage({
                         hasData ? 'bg-[#214DDB]' : 'bg-[#CBD5E1]'
                       }`}
                     />
-                    <span className="truncate">{row.category}</span>
+                    <span className="truncate">{CATEGORY_LABELS[row.category]}</span>
                   </span>
                   <div className="hidden sm:block h-[9px] rounded-[5px] bg-[#EEF2F7] overflow-hidden">
                     <div

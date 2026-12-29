@@ -31,7 +31,7 @@ export interface GuestQueueTicket {
   ticketCode: string
   number: string
   status: Ticket['status']
-  visitorType: 'GUEST'
+  visitorType: 'NORMAL_GUEST'
   entrySource: Ticket['entrySource']
   donorUserId: null
   skips: number
@@ -83,7 +83,6 @@ export interface ApcycleApi {
     /** Email and password only. Normalize identity with trim().toLowerCase() before email lookup. */
     login(input: { identity: string; password: string; remember?: boolean }): Promise<Account>
     register(input: {
-      id?: string
       name: string
       email: string
       password: string
@@ -223,7 +222,7 @@ export interface ApcycleApi {
     }): Promise<void>
     confirm(input: {
       id: string
-      expectedRevision: string
+      expectedVersion: number
       reviewedIds: string[]
       reviewConfirmed: boolean
     }): Promise<void>

@@ -40,7 +40,7 @@ export function checkSeedChronology(db, now) {
   }
 }
 
-export function checkSeed(db, { hour, units, settlement, batchRevision }) {
+export function checkSeed(db, { hour, units, settlement, batchChecksum }) {
   for (const r of db.rewards)
     assert.equal(r.version, 1 + db.vouchers.filter((v) => v.rewardId === r.id).length, r.id)
   const refs = new Set(db.settled)
@@ -68,14 +68,15 @@ export function checkSeed(db, { hour, units, settlement, batchRevision }) {
   for (const a of db.accounts) {
     const ledger = db.opsLedger.filter((l) => l.userId === a.id).reverse()
     let ops = 0,
-      stake = 75
+      stake = 0
+    assert.equal(ledger.filter(l => l.type === 'INITIAL_STAKE').length, a.role === 'COLLECTOR' ? 1 : 0)
     for (const l of ledger) {
       assert.ok(l.amount > 0 && l.debitAccount !== l.creditAccount)
       const sign = l.debitAccount === l.dimension ? -1 : 1
       assert.equal(sign > 0 ? l.creditAccount : l.debitAccount, l.dimension)
       assert.equal(
         sign > 0 ? l.debitAccount : l.creditAccount,
-        l.type === 'PAYOUT' ? 'PAYOUT_DISBURSED' : 'SYSTEM_OPS_POOL',
+        l.type === 'CASH_PAYOUT' ? 'PAYOUT_DISBURSED' : 'SYSTEM_OPS_POOL',
       )
       if (l.dimension === 'STAFF_OPS_POINTS') ops += sign * units(l.amount)
       else stake += sign * l.amount
@@ -91,7 +92,7 @@ export function checkSeed(db, { hour, units, settlement, batchRevision }) {
         l.id,
       )
     }
-    assert.equal(units(a.opsPointsBalance), ops, a.id)
+    assert.equal(units(a.opsPointsBalance ?? 0), ops, a.id)
     assert.equal(a.depositStakePts, a.role === 'COLLECTOR' ? stake : null, a.id)
     const earned = db.items
       .filter((i) => i.donorUserId === a.id)
@@ -121,7 +122,7 @@ export function checkSeed(db, { hour, units, settlement, batchRevision }) {
   for (const p of db.payouts)
     assert.deepEqual(
       db.opsLedger
-        .filter((l) => l.type === 'PAYOUT' && l.ref === p.id)
+        .filter((l) => l.type === 'CASH_PAYOUT' && l.ref === p.id)
         .map((l) => [l.userId, l.amount, l.at]),
       [[p.userId, p.amount, p.at]],
     )
@@ -196,7 +197,8 @@ export function checkSeed(db, { hour, units, settlement, batchRevision }) {
       )
   }
   for (const b of db.batches) {
-    assert.equal(batchRevision(b), b.revision)
+    assert.equal(b.version, b.status === 'CONFIRMED' ? 2 : 1)
+    assert.equal(batchChecksum(b), db.batchChecks[b.id])
     assert.equal(b.status, b.receipt.stamp)
     assert.equal(
       b.status === 'CONFIRMED',

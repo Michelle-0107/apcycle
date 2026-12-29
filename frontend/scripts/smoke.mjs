@@ -51,17 +51,19 @@ async function checkReportExports(admin) {
     globalThis.fetch = async () => Response.json([])
     assert.deepEqual(await admin.listReportExports(), [])
     for (const [period, dateStart, dateEnd] of [
-      ['Yearly', '2026-01-01', '2026-12-31'],
-      ['Monthly', '2026-12-01', '2026-12-31'],
-      ['Custom', minYmd, maxYmd],
-      ['All-Time', minYmd, maxYmd],
-      ['Monthly', '2024-02-01', '2024-02-29'],
-      ['Yearly', '2024-01-01', '2024-12-31'],
-      ['Custom', '2024-02-29', '2024-02-29'],
+      ['YEARLY', '2026-01-01', '2026-12-31'],
+      ['MONTHLY', '2026-12-01', '2026-12-31'],
+      ['CUSTOM', minYmd, maxYmd],
+      ['ALL_TIME', null, null],
+      ['MONTHLY', '2024-02-01', '2024-02-29'],
+      ['YEARLY', '2024-01-01', '2024-12-31'],
+      ['CUSTOM', '2024-02-29', '2024-02-29'],
     ]) {
       const input = { period, dateStart, dateEnd }
       const saved = await mockApi.admin.createReportExport(input)
-      if (dateStart.startsWith('2024')) assert.equal(saved.snapshot.report.totalItems, 0)
+      assert.equal(saved.dateStart, dateStart)
+      assert.equal(saved.dateEnd, dateEnd)
+      if (dateStart?.startsWith('2024')) assert.equal(saved.snapshot.report.totalItems, 0)
       globalThis.fetch = async () => Response.json(saved)
       assert.deepEqual(await admin.createReportExport(input), saved)
     }
@@ -71,17 +73,17 @@ async function checkReportExports(admin) {
     const valid = history.at(-1)
     const { period, dateStart, dateEnd } = valid
     const malformed = [
-      ['id', 'bad'], ['period', 'Weekly'], ['periodLabel', ' '], ['format', 'CSV'],
+      ['id', 'bad'], ['id', 'RPT-001'], ['period', 'ALL_TIME'], ['dateStart', null], ['dateEnd', null], ['period', 'Weekly'], ['periodLabel', ' '], ['format', 'CSV'],
       ['status', 'Pending'], ['generatedAt', '2026-02-30T00:00:00Z'],
       ['requestedBy.id', null], ['requestedBy.name'], ['dateStart', '2026-02-30'],
-      ['dateStart', '2027-01-01'], ['dateEnd', '2026-12-30'], ['period', 'Monthly'],
+      ['dateStart', '2027-01-01'], ['dateEnd', '2026-12-30'], ['period', 'MONTHLY'],
       ['snapshot', null], ['snapshot.confirmedBatchesCount', -1], ['snapshot.dateDisplay'],
       ['snapshot.trendGranularityLabel', ''], ['snapshot.trend', {}], ['snapshot.trend.0', null],
       ['snapshot.trend.0.key'], ['snapshot.trend.0.label', ''], ['snapshot.trend.0.range', 1],
       ['snapshot.trend.0.items', 0.5], ['snapshot.trend.0.kg', -1], ['snapshot.trend.0.co2', '0'],
       ['snapshot.report', {}], ['snapshot.report.RECYCLED'], ['snapshot.report.RECYCLED.kg'],
       ['snapshot.report.REUSED.count', -1], ['snapshot.report.REUSED.directReuse', null],
-      ['snapshot.report.REUSED.repaired.kg', '1'], ['snapshot.report.categories.Laptop'],
+      ['snapshot.report.REUSED.repaired.kg', '1'], ['snapshot.report.categories.LAPTOP'],
       ['snapshot.report.sizes.SMALL.count', 1.5], ['snapshot.report.materials.pcbKg'],
       ['snapshot.report.materials.otherKg', -1], ['snapshot.report.totalKg', 1.234],
       ['snapshot.report.totalItems', '9'], ['snapshot.report.co2Kg', null],
@@ -214,7 +216,7 @@ try {
           : 'POST',
       )
       if (expected === 'shared/uploadEvidence') {
-        assert.equal(path, '/v3/uploads/evidence')
+        assert.equal(path, '/api/v3/uploads/evidence')
         assert.equal(options.headers, undefined)
         assert.ok(options.body instanceof FormData)
         assert.deepEqual([...options.body.keys()], ['file'])
@@ -243,7 +245,7 @@ try {
         else {
           expected = g + '/' + m
           const response = fn(
-            m === 'login' ? loginInput : m === 'register' ? { id: 'ignored', name: 'Test', email: 'test@apu.edu.my', password: 'password123' } : m === 'uploadEvidence'
+            m === 'login' ? loginInput : m === 'register' ? { id: 'ignored', name: 'Test', email: 'test@apu.edu.my', password: 'password123' } : m === 'createReportExport' ? { period: 'ALL_TIME', dateStart: null, dateEnd: null } : m === 'uploadEvidence'
               ? file
               : expected === 'shared/read'
                 ? undefined
@@ -253,7 +255,7 @@ try {
                     photo: url,
                     device: { photo: url },
                     handoverPhoto: url,
-                    reason: 'Other non-e-waste',
+                    reason: 'OTHER_NON_EWASTE',
                     recycle: false,
                     settings: { version: 1, recyclers: [] },
                   },
@@ -302,13 +304,13 @@ try {
       ],
       [
         api.admin.confirm,
-        { id: 'B', expectedRevision: 'v', reviewedIds: ['I'], reviewConfirmed: true },
+        { id: 'B', expectedVersion: 1, reviewedIds: ['I'], reviewConfirmed: true },
       ],
       [
         api.campus.redeem,
         { id: 'R', expectedVersion: 3, expectedCost: 20, idempotencyKey: 'voucher' },
       ],
-      [api.admin.createReportExport, { period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' }],
+      [api.admin.createReportExport, { period: 'YEARLY', dateStart: '2026-01-01', dateEnd: '2026-12-31' }],
       [api.staff.payout, { amount: 1.25, idempotencyKey: 'payment' }],
       [api.admin.updateProfile, { id: 'A01', name: 'Sarah Lee', expectedName: 'Sarah Tan' }],
     ]) {
@@ -344,12 +346,20 @@ try {
     const dashboard = { ...db, me: { ...account('C01'), password: 'private' }, code: '1234',
       serverTime: sample, leaderboard: [], unexpected: 'private' }
     const reply = (value) => { globalThis.fetch = async () => Response.json(value) }
+    for (const id of ['A01', 'TP068419', 'C01', 'T01']) {
+      for (const opsPointsBalance of [null, 0]) {
+        reply({ ...account(id), opsPointsBalance })
+        if (opsPointsBalance === null && (id === 'C01' || id === 'T01'))
+          await assert.rejects(api.auth.session(), { status: 502 })
+        else assert.equal((await api.auth.session()).id, id)
+      }
+    }
     for (const boothOnly of [false, true]) {
       const at = clock + (boothOnly ? -8 : 8) * 86400000
       const serverTime = new Date(at).toISOString()
       const ticket = {
         id: 'visit', slotId: 'slot', ticketCode: 'Q001', number: 'Q001', skips: 1,
-        status: 'EVICTED', visitorType: 'GUEST', entrySource: 'QR_WALK_IN', donorUserId: null,
+        status: 'EVICTED', visitorType: 'NORMAL_GUEST', entrySource: 'QR_WALK_IN', donorUserId: null,
         deadline: null, remaining: 60000, override: false, cooldownUntil: new Date(at + 300000).toISOString(),
         queueBoard: { nowCalling: null, position: null, upNext: [] },
         serverTime: boothOnly ? undefined : serverTime,
@@ -413,7 +423,7 @@ try {
     const transfer = {
       id: 'HND-999', origin: 'ADMIN_REASSIGN', sourceAccountCode: account('T03').accountCode,
       sourceDisplayName: account('T03').name, reassignmentReason: 'Redistribute', status: 'AWAITING',
-      submittedAt: sample, confirmedAt: null, assignedTechId: 'T01', collectorId: '', slotId: '', items: [pendingItem.id],
+      submittedAt: sample, confirmedAt: null, assignedTechId: 'T01', collectorId: null, slotId: null, items: [pendingItem.id],
     }
     const pendingDto = { ...dashboard, me: account('T01'), items: [pendingItem], handovers: [transfer] }
     reply(pendingDto)
@@ -421,7 +431,7 @@ try {
     assert.deepEqual(incoming.accounts, [])
     assert.deepEqual(incoming.handovers, [transfer])
     assert.equal(incoming.items[0].ownerTechId, null)
-    for (const invalid of [{ sourceAccountCode: 'T03' }, { origin: 'OTHER' }, { reassignmentReason: '' }]) {
+    for (const invalid of [{ slotId: '' }, { collectorId: '' }, { sourceAccountCode: 'T03' }, { origin: 'OTHER' }, { reassignmentReason: '' }]) {
       reply({ ...pendingDto, handovers: [{ ...transfer, ...invalid }] })
       await assert.rejects(api.shared.dashboard(), { status: 502 })
     }
@@ -540,7 +550,7 @@ try {
       emptySeed,
       loadDb,
       account,
-      batchRevision,
+      batchChecksum,
       seed,
       saveDemoDb,
       activeDbKey,
@@ -559,13 +569,13 @@ try {
       mon = Date.parse('2026-12-21T00:00:00+08:00'),
       start = mon + 9 * hour
     const device = {
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       model: 'Test',
       photo,
       isHazardous: false,
     }
-    const rejection = { reason: 'Cardboard / paper box', notes: 'Box', photo }
+    const rejection = { reason: 'CARDBOARD_PAPER_BOX', notes: 'Box', photo }
     const mat = {
       metalsKg: 1,
       plasticsKg: 0,
@@ -610,7 +620,7 @@ try {
       assert.equal(d.booth.serverTime, iso(clock))
       const b = d.batches.find((b) => b.status === 'PENDING_ADMIN')
       assert.equal(b.confirmedAt, null)
-      await a.confirm({ id: b.id, expectedRevision: b.revision, reviewedIds: b.items, reviewConfirmed: true })
+      await a.confirm({ id: b.id, expectedVersion: b.version, reviewedIds: b.items, reviewConfirmed: true })
       const stamp = iso(clock)
       clock += hour
       const confirmed = (await get()).batches.find((r) => r.id === b.id)
@@ -728,22 +738,23 @@ try {
       assert.equal(logs().length, 5)
       assert.equal(target(user).name, edit.expectedName)
     })
-    await test('Admin PDF exports persist verified snapshots and use MYT years', async () => {
+    await test('Admin PDF exports persist verified snapshots across MYT years', async () => {
       setup('A01', Date.parse('2026-12-26T12:00:00+08:00'))
       const legacy = seed(clock)
       delete legacy.reportExports
       save(legacy)
       assert.deepEqual(await a.listReportExports(), [])
-      const input = { period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' }
+      const input = { period: 'YEARLY', dateStart: '2026-01-01', dateEnd: '2026-12-31' }
       for (const patch of [
+        { period: 'ALL_TIME' }, { period: 'ALL_TIME', dateStart: null }, { dateStart: null }, { dateEnd: null },
         { period: 'Semester' }, { format: 'CSV' }, { dateStart: '2026-02-30' },
         { dateEnd: 'bad' }, { dateEnd: '2025-12-31' }, { dateEnd: '2026-12-30' },
       ]) await fail(a.createReportExport({ ...input, ...patch }), 422)
       const result = await a.createReportExport(input)
-      assert.equal(result.id, 'EXP-2026-001')
+      assert.equal(result.id, 'RPT-0001')
       assert.equal(result.requestedBy.id, 'A01')
       assert.equal(result.format, 'PDF')
-      assert.equal(result.status, 'Completed')
+      assert.equal(result.status, 'COMPLETED')
       assert.equal(result.snapshot.report.totalKg, 30.66)
       assert.equal(result.snapshot.trend.length, 12)
       assert.deepEqual(read().reportExports, [result])
@@ -754,7 +765,7 @@ try {
       save(db)
       clock = Date.parse('2026-12-31T16:01:00Z')
       const later = await a.createReportExport(input)
-      assert.equal(later.id, 'EXP-2027-001')
+      assert.equal(later.id, 'RPT-0002')
       assert.equal(later.snapshot.report.totalKg, 25)
       assert.deepEqual(await a.listReportExports(), [later, frozen])
       for (const id of ['C01', 'T01', user]) {
@@ -764,11 +775,16 @@ try {
       }
       assert.deepEqual(read().reportExports, [later, frozen])
       actor('A01')
+      const allTime = await a.createReportExport({ period: 'ALL_TIME', dateStart: null, dateEnd: null })
+      assert.equal(allTime.id, 'RPT-0003')
+      assert.equal(allTime.period, 'ALL_TIME')
+      assert.deepEqual([allTime.dateStart, allTime.dateEnd], [null, null])
+      assert.match(allTime.snapshot.dateDisplay, /^\d{2} [A-Z][a-z]{2} \d{4} – \d{2} [A-Z][a-z]{2} \d{4}$/)
       const damaged = read()
       damaged.batches.find((batch) => batch.status === 'CONFIRMED').itemSnapshots = []
       save(damaged)
       await fail(a.createReportExport(input), 502)
-      assert.deepEqual(await a.listReportExports(), [later, frozen])
+      assert.deepEqual(await a.listReportExports(), [allTime, later, frozen])
     })
 
     const handoverInput = (ids) => ({
@@ -787,7 +803,7 @@ try {
     })
     const confirmation = (b) => ({
       ...review(b),
-      expectedRevision: b.revision,
+      expectedVersion: b.version,
       reviewConfirmed: true,
     })
     const book = () => u.book({ slotId: slot.id, items: [device], ownershipConfirmed: true })
@@ -1108,12 +1124,12 @@ try {
       actor('C01')
       x = await direct('', true)
       const reasons = [
-        'Household plastic / packaging',
-        'Cardboard / paper box',
-        'General household trash',
-        'Non-electronic glass / metal',
-        'Liquid / chemical container',
-        'Other non-e-waste',
+        'HOUSEHOLD_PLASTIC_PACKAGING',
+        'CARDBOARD_PAPER_BOX',
+        'GENERAL_HOUSEHOLD_TRASH',
+        'NON_ELECTRONIC_GLASS_METAL',
+        'LIQUID_CHEMICAL_CONTAINER',
+        'OTHER_NON_EWASTE',
       ]
       for (const [expectedVersion, reason] of reasons.entries())
         await c.reject({ ...x, ...rejection, reason, expectedVersion })
@@ -1236,7 +1252,7 @@ try {
       await a.account(reset)
       assert.equal((await metrics()).lockedCollectors.length, 0)
       assert.equal(read().accounts.find((a) => a.id === 'C01').depositStakePts, 75)
-      assert.equal(read().opsLedger[0].type, 'STAKE_RESET')
+      assert.equal(read().opsLedger[0].type, 'STAKE_ADMIN_RESET')
     })
     await test('Stake replenishment before balance + fixed claim limit', async () => {
       const db = setup()
@@ -1248,13 +1264,14 @@ try {
       assert.deepEqual([d.me.depositStakePts, d.me.opsPointsBalance], [75, 5])
       assert.deepEqual(
         d.opsLedger.map((l) => l.amount),
-        [5, 25],
+        [5, 25, 75],
       )
       assert.deepEqual(
         d.opsLedger.map((l) => [l.dimension, l.creditAccount, l.amount]),
         [
           ['STAFF_OPS_POINTS', 'STAFF_OPS_POINTS', 5],
-          ['DEPOSIT_STAKE_PTS', 'DEPOSIT_STAKE_PTS', 25],
+          ['COLLECTOR_DEPOSIT_STAKE', 'COLLECTOR_DEPOSIT_STAKE', 25],
+          ['COLLECTOR_DEPOSIT_STAKE', 'COLLECTOR_DEPOSIT_STAKE', 75],
         ],
       )
       assert.deepEqual([0, 24, 25, 50, 75, 100].map(claimLimit), [0, 0, 1, 2, 3, 3])
@@ -1770,6 +1787,16 @@ try {
       const base = seed(clock)
       const { getVirtualNow } = await server.ssrLoadModule('/src/lib/demoClock.ts')
       assert.equal(base.items.length, 19)
+      const { CATEGORY_LABELS, REJECTION_LABELS, REWARD_LABELS, VISITOR_LABELS, LEDGER_LABELS, humanizeUiEnums } =
+        await server.ssrLoadModule('/src/shared/components/formatLabels.ts')
+      for (const mapping of [CATEGORY_LABELS, REJECTION_LABELS, REWARD_LABELS, VISITOR_LABELS, LEDGER_LABELS]) {
+        for (const [code, label] of Object.entries(mapping)) {
+          assert.equal(humanizeUiEnums(code), label)
+          assert.doesNotMatch(label, /[A-Z]+_[A-Z]+/)
+        }
+      }
+      for (const r of [...base.rewards, ...base.vouchers]) assert.equal(r.name, REWARD_LABELS[r.category])
+      assert.deepEqual(Object.keys(CATEGORY_LABELS), Object.keys(reporting.environmentalReport([]).categories))
       assert.deepEqual(base.batches.map((b) => [b.id, b.items]), [
         ['RB-005', ['APC-000111', 'APC-000112']],
         ['RB-002', ['APC-000106', 'APC-000107']],
@@ -1778,7 +1805,7 @@ try {
       checkOracle(base, reporting)
       assert.deepEqual(
         base.opsLedger
-          .filter((l) => l.type === 'WEEKLY_MISS')
+          .filter((l) => l.type === 'WEEKLY_MISS_PENALTY')
           .map((l) => l.amount)
           .sort((a, b) => a - b),
         [6, 10],
@@ -1804,7 +1831,7 @@ try {
         for (const preset of getRoleScenarios(role)) {
           preset.apply()
           const db = read()
-          checkSeed(db, { ...format, batchRevision })
+          checkSeed(db, { ...format, batchChecksum })
           checkSeedChronology(db, getVirtualNow())
           if (preset.id.endsWith('-empty')) assert.equal(db.items.length, 0)
           else if (preset.id !== 'admin-confirmed') checkOracle(db, reporting)
@@ -1842,7 +1869,7 @@ try {
         const db = seed(time)
         checkSeedChronology(db, time)
         checkSeedChronology(emptySeed(time), time)
-        checkSeed(db, { ...format, batchRevision })
+        checkSeed(db, { ...format, batchChecksum })
         const next = db.slots.slice(-6)
         const locked = time >= lock && time < mon
         const snapped = time >= lock - 60000 && time < mon
@@ -2045,7 +2072,7 @@ try {
         reward: {
           id: '',
           version: 0,
-          category: 'Workshop Pass',
+          category: 'WORKSHOP_PASS',
           name: 'Workshop',
           cost: 5,
           validityDays: 30,
@@ -2506,7 +2533,7 @@ try {
       const normal = await c.accept({ ...visit, device, expectedVersion: 0 })
       const hazard = await c.accept({
         ...visit,
-        device: { ...device, category: 'Battery / Powerbank', isHazardous: true },
+        device: { ...device, category: 'BATTERY_POWERBANK', isHazardous: true },
         expectedVersion: 1,
       })
       assert.equal(hazard.dataWipeStatus, 'EXEMPT')
@@ -2594,7 +2621,7 @@ try {
         id: '',
         version: 0,
         name: 'Test pass',
-        category: 'Workshop Pass',
+        category: 'WORKSHOP_PASS',
         cost: 10,
         validityDays: 1,
       }
@@ -2783,7 +2810,7 @@ try {
           assert.equal(state.notifications.filter((n) => n.userId === 'A01').length, 1)
           assert.deepEqual(
             state.opsLedger.map((l) => [l.at, l.dimension, l.amount]),
-            [[iso(deadline), 'DEPOSIT_STAKE_PTS', 25]],
+            [[iso(deadline), 'COLLECTOR_DEPOSIT_STAKE', 25], [iso(mon), 'COLLECTOR_DEPOSIT_STAKE', 75], [iso(mon), 'COLLECTOR_DEPOSIT_STAKE', 75]],
           )
           assert.equal(state.attendance[0].collectorId, 'C01')
           clock = mon + 7 * day - 60000
@@ -2794,7 +2821,7 @@ try {
       setup('A01', start - hour / 2 - 1)
       await a.schedule({ id: slot.id, action: 'CLOSE', reason: 'weather' })
       clock = start
-      assert.equal((await get()).opsLedger.length, 0)
+      assert.deepEqual((await get()).opsLedger.map(l => l.type), ['INITIAL_STAKE', 'INITIAL_STAKE'])
     })
     await test('C02 / L03 changing rates cannot bypass the weekly ceiling through stake', async () => {
       const db = setup('A01')
@@ -2825,7 +2852,7 @@ try {
         ],
       )
       assert.equal(
-        d.opsLedger.reduce((n, l) => n + l.amount, 0),
+        d.opsLedger.reduce((n, l) => n + (l.type === 'INITIAL_STAKE' ? 0 : l.amount), 0),
         70,
       )
     })
@@ -2888,7 +2915,8 @@ try {
       const batch = await t.batch(input)
       const frozen = read()
       actor('A01')
-      await fail(a.confirm({ ...confirmation(batch), expectedRevision: 'stale' }))
+      assert.equal(batch.version, 1)
+      await fail(a.confirm({ ...confirmation(batch), expectedVersion: batch.version + 1 }))
       await fail(a.confirm({ ...confirmation(batch), reviewedIds: [] }))
       for (const corrupt of [
         (b) => (b.handoverPhoto = ''),
@@ -2924,7 +2952,7 @@ try {
           id: '',
           version: 0,
           name: 'Tea',
-          category: 'Cafeteria Voucher',
+          category: 'CAFETERIA_VOUCHER',
           cost: 5,
           stock: 5,
           validityDays: 30,
@@ -2959,7 +2987,7 @@ try {
         assert.equal(p.userId, id)
         await fail(staff.payout({ ...pay, amount: 2 }))
         assert.equal((await get()).me.opsPointsBalance, 23.75)
-        assert.equal((await get()).opsLedger.length, 1)
+        assert.deepEqual((await get()).opsLedger.map(l => l.type), ['CASH_PAYOUT', 'INITIAL_STAKE'])
       }
       assert.equal(read().payouts.length, 2)
     })
@@ -3043,26 +3071,47 @@ try {
     })
     await test('H02 / L03 saved mock data upgrades once and preserves reviewed evidence', async () => {
       setup('A01')
+      const old = seed(clock)
+      delete old.batchChecks
+      for (const b of old.batches) {
+        delete b.version
+        b.revision = batchChecksum(b)
+      }
+      old.items[0].category = 'Desktop'
+      old.opsLedger = old.opsLedger.filter(l => l.type !== 'INITIAL_STAKE')
+      old.auditLogs = old.auditLogs.filter(l => l.action !== 'INITIAL_STAKE')
+      old.rewards[0].category = 'Cafeteria Voucher'
+      old.rejections[0].reason = 'Household plastic / packaging'
+      save(old)
+      const migrated = loadDb(clock)
+      assert.equal(migrated.items[0].category, 'DESKTOP')
+      assert.equal(migrated.rewards[0].category, 'CAFETERIA_VOUCHER')
+      assert.equal(migrated.rejections[0].reason, 'HOUSEHOLD_PLASTIC_PACKAGING')
+      assert.equal(migrated.opsLedger.filter(l => l.type === 'INITIAL_STAKE').length, 2)
+      assert.ok(migrated.batches.every(b => !('revision' in b) && migrated.batchChecks[b.id] === batchChecksum(b)))
+      save(migrated)
+      assert.deepEqual(loadDb(clock), migrated)
       const legacy = seed(clock)
       delete legacy.operations
       delete legacy.attendance
       delete legacy.weeklyEvaluations
       for (const r of legacy.rewards) delete r.version
-      for (const b of legacy.batches) delete b.revision
+      for (const b of legacy.batches) delete b.version
       for (const s of legacy.slots) delete s.handoverRevision
       for (const h of legacy.handovers) delete h.slotId
       for (const l of legacy.opsLedger) delete l.dimension
       save(legacy)
       const d = await get()
       for (const l of d.opsLedger) {
-        const stake = ['NO_SHOW_PENALTY', 'STAKE_TOP_UP', 'STAKE_RESET'].includes(l.type)
-        assert.equal(l.dimension, stake ? 'DEPOSIT_STAKE_PTS' : 'STAFF_OPS_POINTS')
+        const stake = ['INITIAL_STAKE', 'NO_SHOW_PENALTY', 'STAKE_TOP_UP', 'STAKE_ADMIN_RESET'].includes(l.type)
+        assert.equal(l.dimension, stake ? 'COLLECTOR_DEPOSIT_STAKE' : 'STAFF_OPS_POINTS')
       }
       assert.ok(d.rewards.every((r) => r.version === 1))
       const b = d.batches.find((row) => row.status === 'PENDING_ADMIN')
-      assert.ok(b.revision)
+      assert.ok(b.version)
       await a.confirm(confirmation(b))
       assert.equal(read().batches.find((row) => row.id === b.id).receipt.stamp, 'CONFIRMED')
+      assert.equal(read().batches.find(row => row.id === b.id).version, b.version + 1)
       actor('T01')
       await t.receive(review(d.handovers.find((h) => h.status === 'AWAITING')))
     })
@@ -3115,7 +3164,7 @@ try {
       assert.equal(d.settings, null)
       assert.deepEqual(d.accounts, [])
       assert.deepEqual(d.payouts, [])
-      assert.equal(d.me.opsPointsBalance, 0)
+      assert.equal(d.me.opsPointsBalance, null)
       await fail(a.settings({ settings: db.settings }), 403)
       await fail(staff.payout({ idempotencyKey: 'no-admin-pay', amount: 1 }), 403)
       actor('A02')
@@ -3186,7 +3235,7 @@ try {
       await fail(g.join({ code }))
       const guest = await g.join({ code: (await get()).code })
       assert.equal(guest.entrySource, 'QR_WALK_IN')
-      assert.equal(guest.visitorType, 'GUEST')
+      assert.equal(guest.visitorType, 'NORMAL_GUEST')
       assert.ok(!('visitor' in guest))
       const db = read()
       db.tickets[0].visitor = 'opaque'
@@ -3216,7 +3265,7 @@ try {
           } = read()
           assert.equal(row.entrySource, 'DIRECT_WALK_IN')
           assert.equal(row.entrySource, visit.entrySource)
-          assert.equal(row.visitorType, visitor ? 'WALK_IN' : 'GUEST')
+          assert.equal(row.visitorType, visitor ? 'NORMAL_REGISTERED' : 'NORMAL_GUEST')
           assert.equal(visit.override, override)
         }
       const x = await receive()
@@ -3392,7 +3441,7 @@ try {
         const entries = db.opsLedger.filter(l => l.userId === id)
         const rows = ledgerBalances(entries, me.opsPointsBalance, me.depositStakePts ?? 0)
         assert.ok(rows.length)
-        const balances = { STAFF_OPS_POINTS: 0, DEPOSIT_STAKE_PTS: 7500 }
+        const balances = { STAFF_OPS_POINTS: 0, COLLECTOR_DEPOSIT_STAKE: 0 }
         for (const { entry, beforeBalance, delta, afterBalance } of rows.reverse()) {
           const key = entry.dimension
           assert.equal(format.units(beforeBalance), balances[key])
@@ -3402,7 +3451,7 @@ try {
         assert.equal(balances.STAFF_OPS_POINTS, format.units(me.opsPointsBalance))
       }
       const earned = db.opsLedger.find(l => l.type === 'SHIFT_REWARD')
-      const paid = db.opsLedger.find(l => l.type === 'PAYOUT')
+      const paid = db.opsLedger.find(l => l.type === 'CASH_PAYOUT')
       const rows = ledgerBalances([
         { ...earned, at: '2026-12-29T23:59:59+08:00', amount: 25 },
         { ...paid, at: '2026-12-29T16:00:00Z', amount: 0.01 },
@@ -3449,12 +3498,12 @@ try {
       assert.equal(after.opsLedger[0].at, payout.at)
       assert.equal(after.opsLedger[0].ref, payout.id)
       assert.match(payout.id, /^PAY-\d{4,}$/)
-      assert.equal(after.opsLedger[0].id, 'OPS-1')
+      assert.equal(after.opsLedger[0].id, 'OPS-3')
       const saved = read()
       saved.opsLedger[0].id = crypto.randomUUID()
       save(saved)
       await staff.payout({ amount: 0.01, idempotencyKey: 'next-payout' })
-      assert.equal(read().opsLedger[0].id, 'OPS-2')
+      assert.equal(read().opsLedger[0].id, 'OPS-4')
     })
     await test('Demo OFF clock rejects rewinds without changing records or clock state', async () => {
       setup('C01')

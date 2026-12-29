@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { Award, CalendarDays, ChevronRight, Leaf, Sparkles } from 'lucide-react'
@@ -629,7 +630,7 @@ export function DashboardPage({ go, onOpenItem }: {
                       <div className="col-span-2 sm:col-span-1 flex min-w-0 items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
                         <span className="whitespace-nowrap shrink-0">{i.id}</span>
                         <span className="shrink-0">·</span>
-                        <span className="min-w-0 truncate">{i.category}</span>
+                        <span className="min-w-0 truncate">{CATEGORY_LABELS[i.category]}</span>
                       </div>
                     </button>
                     <CopyIdButton value={i.id} label="Item ID" className="relative max-sm:hidden" />

@@ -217,7 +217,8 @@ try {
     const item = await state('items', 'RECEIVED')
     await click('Close tag preview')
     await click('Reject')
-    await chooseOption(page.getByLabel(/Rejection Reason/), 'Cardboard / paper box')
+    await chooseOption(page.getByLabel(/Rejection Reason/), 'CARDBOARD_PAPER_BOX')
+    assert.match(await page.getByLabel(/Rejection Reason/).innerText(), /Cardboard \/ paper box/)
     await page.getByLabel(/Notes/).fill('QA empty box')
     await upload()
     await click('Log Rejection')
@@ -984,7 +985,7 @@ async function ledgerReferences(ctx, _, config) {
   const now = Date.parse('2026-12-26T12:00:00+08:00')
   const db = config.seed(now)
   const uuid = crypto.randomUUID()
-  const payout = db.opsLedger.find(l => l.userId === 'C01' && l.type === 'PAYOUT')
+  const payout = db.opsLedger.find(l => l.userId === 'C01' && l.type === 'CASH_PAYOUT')
   payout.id = uuid
   const tab = await openTab(ctx, config, db, 'C01', now)
   await tab.locator('aside nav').getByRole('button', { name: /^Ops Points/ }).click()
@@ -1897,13 +1898,13 @@ async function queueCooldowns(ctx, { visitDb, booking, start }, config) {
       seed.bookings = []
       const guest = seed.tickets[0]
       Object.assign(guest, {
-        visitor: 'G-' + randomUUID(), donorUserId: null, visitorType: 'GUEST',
+        visitor: 'G-' + randomUUID(), donorUserId: null, visitorType: 'NORMAL_GUEST',
         bookingId: undefined, entrySource: 'QR_WALK_IN', status: 'EVICTED',
         skips: 1, deadline: null, remaining: 60000, ticketCode: 'Q001', number: 'Q001',
         cooldownUntil: new Date(start + 300000).toISOString(),
       })
       seed.tickets.push({ ...guest, id: randomUUID(), visitor: booking.visitor,
-        donorUserId: booking.visitor, visitorType: 'WALK_IN', skips: 2, number: 'Q002', ticketCode: 'Q002' })
+        donorUserId: booking.visitor, visitorType: 'NORMAL_REGISTERED', skips: 2, number: 'Q002', ticketCode: 'Q002' })
       const tab = await openTab(context, config, seed, null, start)
       await tab.evaluate(async ({ seed, start }) => {
         const { saveDemoDb } = await import('/src/data/mockDb.ts')
@@ -1979,7 +1980,7 @@ async function terminalPopups(ctx, { visitDb, booking, serving, start }, config)
       seed.bookings = []
       Object.assign(t, {
         visitor: 'G-' + randomUUID(),
-        visitorType: 'GUEST',
+        visitorType: 'NORMAL_GUEST',
         bookingId: undefined,
         donorUserId: null,
         entrySource: 'QR_WALK_IN',
@@ -2138,14 +2139,26 @@ async function reportExport(ctx, { finalDb, start }, config) {
   const [header, ...entries] = auditCsv.trimEnd().split(/\r?\n/)
   assert.equal(header, 'Log ID,Time (MYT),ISO Timestamp,Actor,Action,Ref,Detail')
   assert.ok(entries.length > 0)
+  assert.match(auditCsv, /Cardboard \/ paper box/)
+  assert.doesNotMatch(auditCsv, /CARDBOARD_PAPER_BOX|INITIAL_STAKE|COLLECTOR_DEPOSIT_STAKE/)
   assert.equal(entries.length, finalDb.auditLogs.length)
-  for (const [i, log] of finalDb.auditLogs.entries()) {
+  const expectedLogs = [...finalDb.auditLogs].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id))
+  const csvLabels = {
+    'COL-15': 'Item Rejected', 'COL-16': 'Walk-In Logged',
+    ECO_POINTS_AWARDED: 'Eco Points Awarded', OPS_POINTS_AWARDED: 'Ops Points Awarded',
+    COMPLIANCE_UPDATED: 'Compliance Updated', WEIGHT_RECORDED: 'Weight Recorded',
+    SLA_EVALUATED: 'SLA Evaluated', NO_STORAGE: 'No Storage',
+    CARDBOARD_PAPER_BOX: 'Cardboard / paper box', INITIAL_STAKE: 'Initial Stake',
+  }
+  for (const [i, log] of expectedLogs.entries()) {
     assert.ok(entries[i].startsWith('"' + String(log.id ?? '') + '",'), 'Audit CSV missing Log ID at row ' + (i + 2))
     const display = value => value.split(' · ').map(part => finalDb.accounts.find(a => a.id === part)?.accountCode ?? part).join(' · ')
-    const suffix = [log.action, display(log.ref), display(log.detail)]
+    const actionLabel = csvLabels[log.action] ?? log.action.split('_').map(word => word[0] + word.slice(1).toLowerCase()).join(' ')
+    const detail = display(log.detail).split(' · ').map(part => csvLabels[part] ?? part).join(' · ')
+    const suffix = [actionLabel, display(log.ref), detail]
       .map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"')
       .join(',')
-    assert.ok(entries[i].endsWith(',' + suffix), 'Audit CSV mismatch at row ' + (i + 2))
+    assert.ok(entries[i].endsWith(',' + suffix), 'Audit CSV mismatch at row ' + (i + 2) + ': ' + entries[i] + ' expected ' + suffix)
   }
   console.log('Audit Logs CSV verified:', entries.length, 'rows')
 
@@ -2215,7 +2228,7 @@ async function reportExport(ctx, { finalDb, start }, config) {
     'Yearly selector: ' + period,
   )
   const pageText = await tab.locator('main').innerText()
-  check(!/State Catalog|EXP-2026-064|412\.5/.test(pageText), 'ReportsPage leaked prototype catalog or fake history')
+  check(!/State Catalog|RPT-0064|412\.5/.test(pageText), 'ReportsPage leaked prototype catalog or fake history')
 
   await action(tab, 'Preview A4 PDF')
   await tab.getByRole('heading', { name: 'Sustainability Export' }).waitFor()
@@ -2396,8 +2409,8 @@ async function reportExport(ctx, { finalDb, start }, config) {
     await nyTab.evaluate(async ({ path, key }) => {
       const { api } = await import(path)
       for (let i = 0; i < 3; i++)
-        await api.admin.createReportExport({ period: 'Yearly', dateStart: '2026-01-01', dateEnd: '2026-12-31' })
-      await api.admin.createReportExport({ period: 'Monthly', dateStart: '2026-12-01', dateEnd: '2026-12-31' })
+        await api.admin.createReportExport({ period: 'YEARLY', dateStart: '2026-01-01', dateEnd: '2026-12-31' })
+      await api.admin.createReportExport({ period: 'MONTHLY', dateStart: '2026-12-01', dateEnd: '2026-12-31' })
       const db = JSON.parse(localStorage.getItem(key))
       db.items = db.items.filter((item) => item.status !== 'REUSED')
       localStorage.setItem(key, JSON.stringify(db))
@@ -2415,9 +2428,9 @@ async function reportExport(ctx, { finalDb, start }, config) {
     await search.fill('yearly')
     await action(nyTab, 'Next page')
     await nyTab.getByText('Showing 5–5 of 5 exports').waitFor()
-    await nyTab.getByText('EXP-2026-001', { exact: true }).waitFor()
+    await nyTab.getByText('RPT-0001', { exact: true }).waitFor()
     await action(nyTab, 'View Charts')
-    await nyTab.getByText('Read-only · EXP-2026-001').waitFor()
+    await nyTab.getByText('Read-only · RPT-0001').waitFor()
     await nyTab.getByText('30.66 kg', { exact: true }).first().waitFor()
     const historicalRun = await printAndExtractPdf(nyTab)
     assert.equal(historicalRun.extracted, oracleRun.extracted)
@@ -2433,7 +2446,7 @@ async function reportExport(ctx, { finalDb, start }, config) {
     assert.match(savedSheet, /26 Dec 2026, 12:00 MYT/)
     assert.equal(await historyCount(), 6)
     await nyTab.setViewportSize({ width: 390, height: 844 })
-    await search.fill('EXP-2026-001')
+    await search.fill('RPT-0001')
     assert.equal(await nyTab.locator('tbody tr').first().evaluate((row) => getComputedStyle(row).display), 'grid')
     assert.ok(await nyTab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await nyTab.close()
@@ -2557,7 +2570,7 @@ async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
       id: 'APC-900101',
       ticketId,
       collectorId: 'C01',
-      category: 'Battery / Powerbank',
+      category: 'BATTERY_POWERBANK',
       sizeTier: 'SMALL',
       model: 'Anker PowerCore 20000',
       isHazardous: true,
@@ -2569,7 +2582,7 @@ async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
       id: 'APC-900102',
       ticketId,
       collectorId: 'C01',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       model: 'ThinkPad T14 Gen 2',
       isHazardous: false,
@@ -2580,7 +2593,7 @@ async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
       id: `APC-90010${idx + 3}`,
       ticketId,
       collectorId: 'C01',
-      category: 'Peripheral',
+      category: 'PERIPHERAL',
       sizeTier: 'MEDIUM',
       model: `Logitech Mouse ${idx + 1}`,
       isHazardous: false,

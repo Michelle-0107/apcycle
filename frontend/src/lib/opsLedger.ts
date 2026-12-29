@@ -2,7 +2,7 @@ import type { OpsLedgerEntry } from '@/types'
 import { units } from './format'
 
 export function ledgerBalances(entries: readonly OpsLedgerEntry[], earned: number, stake: number) {
-  const running = { STAFF_OPS_POINTS: units(earned), DEPOSIT_STAKE_PTS: units(stake) }
+  const running = { STAFF_OPS_POINTS: units(earned), COLLECTOR_DEPOSIT_STAKE: units(stake) }
   // Stable sort preserves the source's posting order for simultaneous transactions.
   return [...entries].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((entry) => {
     const { dimension, debitAccount, amount } = entry

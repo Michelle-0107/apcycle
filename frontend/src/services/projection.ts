@@ -128,7 +128,7 @@ export function projectGuestTicket(
     ticketCode: ticket.ticketCode,
     number: ticket.number,
     status: ticket.status,
-    visitorType: 'GUEST',
+    visitorType: 'NORMAL_GUEST',
     entrySource: ticket.entrySource ?? 'UNKNOWN',
     donorUserId: null,
     skips: ticket.skips,
@@ -206,7 +206,7 @@ export function projectAccount(account: Account): Account {
     strikeCount: null,
     strikes: [],
     depositStakePts: restricted ? null : depositStakePts,
-    opsPointsBalance: account.role === 'ADMIN' ? 0 : opsPointsBalance,
+    opsPointsBalance: account.role === 'ADMIN' ? null : opsPointsBalance,
   }
 }
 
@@ -252,7 +252,7 @@ export function projectTicket({
     ticketCode,
     slotId,
     visitor,
-    ...(visitorType !== 'GUEST' && visitorAccountCode ? { visitorAccountCode } : {}),
+    ...(visitorType !== 'NORMAL_GUEST' && visitorAccountCode ? { visitorAccountCode } : {}),
     number,
     bookingId,
     status,
@@ -309,7 +309,7 @@ export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
         role: raw.me.role,
         status: 'DEACTIVATED',
         strikeCount: null,
-        opsPointsBalance: canHoldOps ? profile.opsPointsBalance : 0,
+        opsPointsBalance: canHoldOps ? profile.opsPointsBalance : null,
         depositStakePts: null,
       },
       accounts: [],
@@ -332,7 +332,7 @@ export function sanitizeDashboardDto(raw: DashboardInput): Dashboard {
       rejections: [],
       opsLedger: canHoldOps
         ? (raw.opsLedger ?? [])
-            .filter((l) => l.userId === raw.me.id && l.type === 'PAYOUT')
+            .filter((l) => l.userId === raw.me.id && l.type === 'CASH_PAYOUT')
             .map(
               ({
                 id,

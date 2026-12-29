@@ -318,7 +318,7 @@ export function Accounts({
                       </td>
                       <td className="py-3.5 px-3 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
                         {isOps
-                          ? `${u.opsPointsBalance} Ops pts`
+                          ? `${u.opsPointsBalance ?? 0} Ops pts`
                           : u.role === 'ADMIN'
                             ? '—'
                             : u.status === 'BANNED'

@@ -13,8 +13,8 @@ export function expiry(date: string) {
 }
 
 export function ledgerDimension(type: StaffDashboard['opsLedger'][number]['type']) {
-  return ['STAKE_TOP_UP', 'STAKE_RESET', 'NO_SHOW_PENALTY'].includes(type)
-    ? ('DEPOSIT_STAKE_PTS' as const)
+  return ['INITIAL_STAKE', 'STAKE_TOP_UP', 'STAKE_ADMIN_RESET', 'NO_SHOW_PENALTY'].includes(type)
+    ? ('COLLECTOR_DEPOSIT_STAKE' as const)
     : ('STAFF_OPS_POINTS' as const)
 }
 
@@ -33,12 +33,12 @@ export function replaySeedHistory(db: Database, now: number, variant: SeedVarian
   ) {
     if (!amount) return
     const dimension = ledgerDimension(type)
-    const debit = ['NO_SHOW_PENALTY', 'WEEKLY_MISS', 'PAYOUT'].includes(type)
+    const debit = ['NO_SHOW_PENALTY', 'WEEKLY_MISS_PENALTY', 'CASH_PAYOUT'].includes(type)
     const delta = debit ? -amount : amount
     const a = accounts.find((a) => a.id === userId)!
-    if (dimension === 'DEPOSIT_STAKE_PTS') a.depositStakePts = a.depositStakePts! + delta
-    else a.opsPointsBalance = (units(a.opsPointsBalance) + units(delta)) / 100
-    if (a.opsPointsBalance < 0 || (a.depositStakePts ?? 0) < 0)
+    if (dimension === 'COLLECTOR_DEPOSIT_STAKE') a.depositStakePts = a.depositStakePts! + delta
+    else a.opsPointsBalance = (units(a.opsPointsBalance ?? 0) + units(delta)) / 100
+    if ((a.opsPointsBalance ?? 0) < 0 || (a.depositStakePts ?? 0) < 0)
       throw Error('Unfunded seed transaction ' + ref)
     db.opsLedger.push({
       id: 'OPS-' + (db.opsLedger.length + 1),
@@ -49,21 +49,22 @@ export function replaySeedHistory(db: Database, now: number, variant: SeedVarian
       amount,
       dimension,
       debitAccount: debit ? dimension : 'SYSTEM_OPS_POOL',
-      creditAccount: type === 'PAYOUT' ? 'PAYOUT_DISBURSED' : debit ? 'SYSTEM_OPS_POOL' : dimension,
+      creditAccount: type === 'CASH_PAYOUT' ? 'PAYOUT_DISBURSED' : debit ? 'SYSTEM_OPS_POOL' : dimension,
       note: type,
     })
     const action =
       type === 'NO_SHOW_PENALTY'
         ? 'NO_SHOW'
-        : type === 'PAYOUT'
+        : type === 'CASH_PAYOUT'
           ? 'OPS_POINTS_REDEEMED'
-          : type === 'SHIFT_REWARD' || type === 'TECH_DISPOSITION'
+          : type === 'SHIFT_REWARD' || type === 'TECH_DISPOSITION_REWARD'
             ? 'OPS_POINTS_AWARDED'
-            : type
+            : type === 'STAKE_ADMIN_RESET' ? 'STAKE_RESET'
+              : type === 'WEEKLY_MISS_PENALTY' ? 'WEEKLY_MISS' : type
     const actor =
-      type === 'STAKE_RESET'
+      type === 'STAKE_ADMIN_RESET'
         ? 'A01'
-        : type === 'TECH_DISPOSITION' || type === 'PAYOUT'
+        : type === 'TECH_DISPOSITION_REWARD' || type === 'CASH_PAYOUT'
           ? userId
           : 'SYSTEM'
     log({
@@ -73,15 +74,20 @@ export function replaySeedHistory(db: Database, now: number, variant: SeedVarian
       action,
       beneficiary: userId,
       delta,
-      detail: type === 'STAKE_RESET' ? 'Attendance review completed' : type,
+      detail: type === 'STAKE_ADMIN_RESET' ? 'Attendance review completed' : type,
     })
   }
 
+  for (const a of accounts) {
+    if (a.role !== 'COLLECTOR') continue
+    a.depositStakePts = 0
+    post(a.id, 'INITIAL_STAKE', 75, a.id, a.createdAt)
+  }
   replayRoster(db, now, log, post)
   replayWork(db, now, log, post)
   replayStanding(db, now, variant, log)
   if (variant === 'admin-confirmed') {
-    post('C02', 'STAKE_RESET', 75, 'C02', iso(now))
+    post('C02', 'STAKE_ADMIN_RESET', 75, 'C02', iso(now))
     log({
       actor: 'A01',
       action: 'DROP_REJECTED',
@@ -190,7 +196,7 @@ function replayRoster(db: Database, now: number, log: Log, post: Post) {
         Date.parse(p.at) <= end &&
         accounts.find((a) => a.id === p.userId)?.role === 'COLLECTOR'
       )
-        post(p.userId, 'PAYOUT', p.amount, p.id, p.at)
+        post(p.userId, 'CASH_PAYOUT', p.amount, p.id, p.at)
     if (now < end) continue
     db.settled.push(week)
     const emptySlots = Math.max(...roster.map((x) => x.emptySlotsAtLock ?? 0))
@@ -209,7 +215,7 @@ function replayRoster(db: Database, now: number, log: Log, post: Post) {
         !missed &&
         prior < 3 &&
         end - Date.parse(a.createdAt) >= s.collectorGraceDays * day
-      const charged = eligible ? Math.min(s.miss, a.opsPointsBalance) : 0
+      const charged = eligible ? Math.min(s.miss, a.opsPointsBalance ?? 0) : 0
       db.weeklyEvaluations.push({
         collectorId: a.id,
         week,
@@ -223,7 +229,7 @@ function replayRoster(db: Database, now: number, log: Log, post: Post) {
         missed,
         charged,
       })
-      post(a.id, 'WEEKLY_MISS', charged, week, iso(end))
+      post(a.id, 'WEEKLY_MISS_PENALTY', charged, week, iso(end))
     }
   }
 }
@@ -231,6 +237,7 @@ function replayRoster(db: Database, now: number, log: Log, post: Post) {
 function replayWork(db: Database, now: number, log: Log, post: Post) {
   const { accounts } = db
   for (const h of db.handovers) {
+    if (!h.collectorId) throw Error('Missing seed handover collector')
     const count = h.items.length + (h.items.length === 1 ? ' item' : ' items')
     const detail = count + ' (' + h.items.join(', ') + ')'
     log(
@@ -315,11 +322,11 @@ function replayWork(db: Database, now: number, log: Log, post: Post) {
         beneficiary: actor,
         delta: 0,
       })
-    else post(actor, 'TECH_DISPOSITION', i.settledOpsPoints, ref, at)
+    else post(actor, 'TECH_DISPOSITION_REWARD', i.settledOpsPoints, ref, at)
   }
   for (const p of db.payouts)
     if (accounts.find((a) => a.id === p.userId)?.role === 'TECHNICIAN')
-      post(p.userId, 'PAYOUT', p.amount, p.id, p.at)
+      post(p.userId, 'CASH_PAYOUT', p.amount, p.id, p.at)
   for (const v of db.vouchers) {
     const donor = accounts.find((a) => a.id === v.userId)!
     // Stock in the fixture is the remaining inventory after these redemptions.
@@ -411,7 +418,7 @@ function replayStanding(db: Database, now: number, variant: SeedVariant, log: Lo
       {
         id: 'DEC-041',
         model: 'USB hub',
-        category: 'Peripheral',
+        category: 'PERIPHERAL',
         sizeTier: 'SMALL',
         status: 'PENDING',
       },
@@ -480,7 +487,7 @@ function replayStanding(db: Database, now: number, variant: SeedVariant, log: Lo
             {
               id: 'DEC-' + bookingId.slice(-3),
               model: 'USB charger',
-              category: 'Charger / Cable',
+              category: 'CHARGER_CABLE',
               sizeTier: 'SMALL',
               status: 'PENDING',
             },
@@ -494,7 +501,7 @@ function replayStanding(db: Database, now: number, variant: SeedVariant, log: Lo
           donorUserId: a.id,
           number,
           ticketCode: number,
-          visitorType: normal ? 'WALK_IN' : 'PRIORITY',
+          visitorType: normal ? 'NORMAL_REGISTERED' : 'PRIORITY',
           entrySource: normal ? 'QR_WALK_IN' : 'PRE_BOOKED',
           bookingId: normal ? undefined : bookingId,
           status: normal ? 'EVICTED' : 'NO_SHOW',

@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { usePendingPhoto } from '../usePendingPhoto'
 import { useMemo, useState } from 'react'
@@ -49,7 +50,7 @@ export function CollectedItems() {
   const scoped = data.items.filter((i) => {
     if (
       q &&
-      !`${i.id} ${i.model} ${donorOf(i)} ${i.category} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
+      !`${i.id} ${i.model} ${donorOf(i)} ${CATEGORY_LABELS[i.category]} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
         .toLowerCase()
         .includes(q)
     ) {
@@ -242,7 +243,7 @@ export function CollectedItems() {
                           <span className="whitespace-nowrap">{item.id}</span>
                           <CopyIdButton value={item.id} label="Item ID" />
                           <span>·</span>
-                          <span>{item.category}</span>
+                          <span>{CATEGORY_LABELS[item.category]}</span>
                           <span>·</span>
                           <span>{SIZE_TIER_SHORT_LABELS[item.sizeTier]}</span>
                           <span>·</span>
@@ -385,7 +386,7 @@ function HandoverModal({
   const normalCount = items.length - fireproofCount
   const q = query.trim().toLowerCase()
   const filteredItems = items.filter(
-    (i) => !q || `${i.id} ${i.model} ${i.category}`.toLowerCase().includes(q),
+    (i) => !q || `${i.id} ${i.model} ${CATEGORY_LABELS[i.category]}`.toLowerCase().includes(q),
   )
 
   return (
@@ -484,7 +485,7 @@ function HandoverModal({
                       <div className="min-w-0 flex-1">
                         <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
                         <div className="text-[#64748B] tabular-nums">
-                          {it.id} · {it.category} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
+                          {it.id} · {CATEGORY_LABELS[it.category]} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
                           {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')}
                         </div>
                       </div>
@@ -546,7 +547,7 @@ function ItemDetailModal({
       title={item.id}
       idCopyValue={item.id}
       idCopyLabel="Item ID"
-      subtitle={`${item.category} · Logged ${myt(item.createdAt)} MYT`}
+      subtitle={`${CATEGORY_LABELS[item.category]} · Logged ${myt(item.createdAt)} MYT`}
       headerBadge={<Pill value={item.status} />}
       onRequestClose={onClose}
       footer={
@@ -631,7 +632,7 @@ function ItemDetailModal({
                 ariaLabel="Category"
                 value={category}
                 onChange={(value) => setCategory(value as Category)}
-                options={categories.map((value) => ({ value, label: value }))}
+                options={categories.map((value) => ({ value, label: CATEGORY_LABELS[value] }))}
                 minMenuWidth={220}
               />
             </label>

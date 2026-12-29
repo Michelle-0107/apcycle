@@ -684,8 +684,8 @@ export function savedReport(record: ReportExportRecord): DisplayReport {
 export function buildValidatedReportSummary(
   items: readonly Item[],
   batches: readonly RecyclingBatch[] | undefined,
-  selection: {
-    period: ReportPeriod
+  selection: { period: 'All-Time' } | {
+    period: Exclude<ReportPeriod, 'All-Time'>
     year: number
     month: number
     weekStart?: string
@@ -808,8 +808,8 @@ export function buildValidatedReportSummary(
   ).length
 
   const { trend, granularityLabel } = buildTrendBuckets(selection.period, filteredItems, {
-    year: selection.year,
-    month: selection.month,
+    year: selection.period === 'All-Time' ? todayDt.getUTCFullYear() : selection.year,
+    month: selection.period === 'All-Time' ? todayDt.getUTCMonth() : selection.month,
     dateStart,
     dateEnd,
     hasRecordsInData: bounds.hasRecords,

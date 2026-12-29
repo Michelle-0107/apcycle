@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useMemo, useState } from 'react'
 import { CheckCircle2, ChevronRight, X } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
@@ -68,7 +69,7 @@ export function ReceiveHandover() {
   const q = search.trim().toLowerCase()
   const filtered = tabRows.filter(({ h, items, collector }) => {
     if (!q) return true
-    const hay = `${h.id} ${originLabel(h)} ${collector} ${items.map((i) => `${i.id} ${i.model} ${i.category} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
+    const hay = `${h.id} ${originLabel(h)} ${collector} ${items.map((i) => `${i.id} ${i.model} ${CATEGORY_LABELS[i.category]} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
   const totalItemCount = tabRows.reduce((s, r) => s + r.originalCount, 0)
@@ -563,7 +564,7 @@ function HandoverReviewDrawer({
               <span className="min-w-[140px] flex-1">
                 <strong className="block text-[13.5px] text-slate-900 truncate">{it.model}</strong>
                 <span className="tabular-nums">
-                  {it.id} · {it.category} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
+                  {it.id} · {CATEGORY_LABELS[it.category]} · {SIZE_TIER_SHORT_LABELS[it.sizeTier]} ·{' '}
                   {it.donorName ?? (it.donorUserId ? 'Campus User' : 'Anonymous Guest')} · {it.actualWeightKg === null ? 'Pending Weighing' : it.actualWeightKg.toFixed(2) + ' kg'}
                 </span>
                 <span className="block">

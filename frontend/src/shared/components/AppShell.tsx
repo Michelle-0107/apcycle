@@ -592,7 +592,7 @@ export function AppShell({
               className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900"
             >
               {restricted
-                ? me.opsPointsBalance === 0
+                ? (me.opsPointsBalance ?? 0) === 0
                   ? 'Account deactivated · Navigation is restricted to Ops Points & Payouts (read-only payout history).'
                   : 'Account deactivated · Navigation is restricted to Ops Points & Payouts. Only remaining earned points can be withdrawn.'
                 : 'Account suspended · Read-only mode. Booking, Live Queue Check-In, Reward Redemption, and Profile Name Editing are disabled.'}

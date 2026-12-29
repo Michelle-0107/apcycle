@@ -1,3 +1,4 @@
+import { humanizeUiEnums } from './formatLabels'
 import {
   useEffect,
   useLayoutEffect,
@@ -172,7 +173,7 @@ export function ItemThumbnail({
 }) {
   const src = item.imageUrl || item.photo
   if (src) return <ItemPhoto imageUrl={src} alt={item.model} size={size} />
-  const category = item.category?.split(' / ')[0] ?? 'E-Waste'
+  const category = humanizeUiEnums(item.category ?? 'E-Waste').split(' / ')[0]
   return (
     <span
       className="w-8 h-8 shrink-0 rounded-md bg-slate-100 text-slate-600 grid place-items-center"

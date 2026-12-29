@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { campusEmail, isAccountCode } from '@/lib/accountIdentity'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { authoritativeNow } from '@/lib/authoritativeClock'
@@ -63,10 +64,10 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
 
   const summaryOf = (bookingId?: string) => {
     const items = bookings.find(b => b.id === bookingId)?.items
-    return items ? items.length + ' · ' + items.map(d => d.category).join(', ') : 'Walk-in'
+    return items ? items.length + ' · ' + items.map(d => CATEGORY_LABELS[d.category]).join(', ') : 'Walk-in'
   }
-  const skipLimitOf = (type: 'PRIORITY' | 'GUEST' | 'WALK_IN') =>
-    type === 'PRIORITY' ? 3 : type === 'GUEST' ? 1 : 2
+  const skipLimitOf = (type: 'PRIORITY' | 'NORMAL_GUEST' | 'NORMAL_REGISTERED') =>
+    type === 'PRIORITY' ? 3 : type === 'NORMAL_GUEST' ? 1 : 2
 
   const currentBooking = current?.bookingId
     ? bookings.find((b) => b.id === current.bookingId)
@@ -270,7 +271,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#475569]">
                     <span className="font-semibold text-[#0F172A] tabular-nums">
-                      {current.visitorType === 'GUEST' ? 'Anonymous Guest' : current.visitorAccountCode ?? 'Campus User'}
+                      {current.visitorType === 'NORMAL_GUEST' ? 'Anonymous Guest' : current.visitorAccountCode ?? 'Campus User'}
                     </span>
                     <span className="text-slate-300">·</span>
                     <span>{summaryOf(current.bookingId)}</span>
@@ -418,7 +419,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                           </Pill>
                         </div>
                         <div className="text-[12.5px] text-slate-600 truncate">
-                          {t.visitorType === 'GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'} ·{' '}
+                          {t.visitorType === 'NORMAL_GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'} ·{' '}
                           {summaryOf(t.bookingId)}
                         </div>
                       </div>
@@ -456,7 +457,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             </Pill>
                           </td>
                           <td className="px-4 py-3 text-slate-700 tabular-nums">
-                            {t.visitorType === 'GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'}
+                            {t.visitorType === 'NORMAL_GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'}
                           </td>
                           <td className="px-4 py-3 text-slate-600">{summaryOf(t.bookingId)}</td>
                           <td className="px-4 py-3 text-center font-semibold text-slate-700 tabular-nums">

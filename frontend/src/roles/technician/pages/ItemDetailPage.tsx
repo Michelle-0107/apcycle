@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -399,7 +400,7 @@ export function ItemDetailPage({
     data.accounts.find((a) => a.id === item.ownerTechId)?.name || data.me.name
 
   const summaryRows: [string, React.ReactNode][] = [
-    ['Category', item.category],
+    ['Category', CATEGORY_LABELS[item.category]],
     ['Size Tier', SIZE_TIER_SHORT_LABELS[item.sizeTier]],
     [
       'Storage Box',
@@ -1061,7 +1062,7 @@ export function ItemDetailPage({
         <LightboxModal
           media={{
             title: item.model,
-            subtitle: `${item.id} · ${item.category} · Captured ${myt(item.createdAt)}`,
+            subtitle: `${item.id} · ${CATEGORY_LABELS[item.category]} · Captured ${myt(item.createdAt)}`,
             content: (
               <img
                 src={item.photo}

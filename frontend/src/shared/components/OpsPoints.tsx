@@ -1,3 +1,4 @@
+import { LEDGER_LABELS, ledgerReference, humanizeUiEnums, formatEventLabel } from './formatLabels'
 import { BoundedSelect } from './BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useId, useMemo, useState } from 'react'
@@ -46,7 +47,7 @@ export function OpsPoints() {
   } = useWorkspace()
 
   const tech = me.role === 'TECHNICIAN'
-  const available = me.opsPointsBalance
+  const available = me.opsPointsBalance ?? 0
   const stakePts = me.depositStakePts ?? 0
   const claimCap = claimLimit(stakePts)
 
@@ -61,39 +62,23 @@ export function OpsPoints() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const redeemInputId = useId()
 
-  const LEDGER_LABELS: Record<string, string> = {
-    STAKE_TOP_UP: 'Stake Top-Up',
-    SHIFT_REWARD: 'Shift Reward',
-    NO_SHOW_PENALTY: 'No-Show Penalty',
-    WEEKLY_MISS: 'Weekly Miss',
-    STAKE_RESET: 'Stake Reset',
-    TECH_DISPOSITION: 'Tech Disposition',
-    PAYOUT: 'Payout',
-  }
-
   const ledgerEntries = useMemo<LedgerEntryView[]>(() => {
     return ledgerBalances(opsLedger, available, stakePts).map(({ entry: l, ...balances }) => {
       const payout = payouts.find((p) => p.id === l.ref)
-      const isStake = l.dimension === 'DEPOSIT_STAKE_PTS'
-      const ref = l.ref?.trim()
-      const refId = ref && /^(?:(?:PAY|SLT|APC)-\d+|ACC-\d{4}-\d{6})$/.test(ref)
-        ? ref
-        : l.type === 'STAKE_RESET' ? me.accountCode
-        : l.type === 'WEEKLY_MISS' && ref && Number.isFinite(Date.parse(ref))
-          ? myt(ref)
-          : 'Unavailable'
+      const isStake = l.dimension === 'COLLECTOR_DEPOSIT_STAKE'
+      const refId = ledgerReference(l, me.accountCode)
       return {
         id: l.id,
-        eventLabel: LEDGER_LABELS[l.type] ?? l.type,
-        info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status === 'PAID' ? 'Paid' : payout.status}` : ''}`,
+        eventLabel: LEDGER_LABELS[l.type],
+        info: `${humanizeUiEnums(l.debitAccount)} → ${humanizeUiEnums(l.creditAccount)}${payout ? ` · ${rm(payout.amount)} · ${payout.status === 'PAID' ? 'Paid' : payout.status}` : ''}`,
         refId,
         at: l.at,
         ...balances,
         status: payout ? payout.status : isStake ? 'STAKE' : 'POSTED',
         actor: l.userId,
         isPayout: Boolean(payout),
-        debitAccount: l.debitAccount,
-        creditAccount: l.creditAccount,
+        debitAccount: humanizeUiEnums(l.debitAccount),
+        creditAccount: humanizeUiEnums(l.creditAccount),
       }
     })
   }, [opsLedger, payouts, available, stakePts, me.accountCode])
@@ -323,7 +308,7 @@ export function OpsPoints() {
                     ]
                   : [
                       ['Slot ID', 'Start (MYT)', 'Status', 'Missed'],
-                      ...filteredSlots.map((s) => [s.id, myt(s.start), s.status, s.missed ? 'Yes' : 'No']),
+                      ...filteredSlots.map((s) => [s.id, myt(s.start), formatEventLabel(s.status), s.missed ? 'Yes' : 'No']),
                     ],
               )
             }

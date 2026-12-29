@@ -1,3 +1,4 @@
+import { REWARD_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { voucherStatus } from '@/lib/timeDisplay'
@@ -147,7 +148,7 @@ export function RewardsPage() {
                     >
                       <div className="absolute inset-x-3 top-3 flex justify-between text-[11px] font-semibold">
                         <span className="rounded-md bg-white/95 px-2 py-0.5 border border-slate-200/60 text-slate-700">
-                          {r.category}
+                          {REWARD_LABELS[r.category]}
                         </span>
                         <span
                           className={`rounded-md bg-white/95 px-2 py-0.5 border tabular-nums ${
@@ -226,7 +227,7 @@ export function RewardsPage() {
                     <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums mt-0.5">
                       <span className="font-mono font-semibold text-[#0F172A]">{v.code}</span>
                       <CopyIdButton value={v.code} label="Voucher code" />
-                      <span>· {v.category}</span>
+                      <span>· {REWARD_LABELS[v.category]}</span>
                       <span>· {v.cost.toLocaleString()} pts</span>
                       <span>· Expires {expiryMyt(v.expiresAt)}</span>
                     </div>
@@ -342,7 +343,7 @@ export function RewardsPage() {
                 value={qrVoucher.code}
                 size={188}
                 label={qrVoucher.code}
-                sublabel={`${qrVoucher.category} · ${qrVoucher.status === 'ACTIVE' ? 'Active' : 'Expired'}`}
+                sublabel={`${REWARD_LABELS[qrVoucher.category]} · ${qrVoucher.status === 'ACTIVE' ? 'Active' : 'Expired'}`}
               />
             )}
             <div className="flex items-center justify-center gap-2">

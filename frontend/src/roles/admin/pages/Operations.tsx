@@ -35,7 +35,7 @@ import { OverlaySheet } from '@/shared/components/OverlaySheet'
 import { Pill } from '@/shared/components/Pill'
 import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
 import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
-import { humanizeUiEnums } from '@/shared/components/formatLabels'
+import { CATEGORY_LABELS, VISITOR_LABELS, REJECTION_LABELS, humanizeUiEnums } from '@/shared/components/formatLabels'
 import type { AdminNavPayload } from './DashboardPage'
 
 type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
@@ -161,7 +161,7 @@ export function Operations({
       const memberIds = members.length
         ? members.map((m) => m.id)
         : batch.items.slice().sort((a, b) => a.localeCompare(b))
-      const categories = [...new Set(members.map((m) => m.category))]
+      const categories = [...new Set(members.map((m) => CATEGORY_LABELS[m.category]))]
       const models = members.map((m) => m.model)
       const hasHazardous = members.some((m) => m.isHazardous)
       const categorySummary =
@@ -203,7 +203,7 @@ export function Operations({
       if (stageFilter === 'Inspecting' && i.status !== 'INSPECTING') return false
       if (stageFilter === 'Under Repair' && i.status !== 'UNDER_REPAIR') return false
       if (stageFilter === 'Awaiting Batch' && i.status !== 'AWAITING_BATCH') return false
-      if (itemQuery && !`${i.id} ${i.model} ${i.category} ${accName(i.ownerTechId)}`.toLowerCase().includes(itemQuery)) return false
+      if (itemQuery && !`${i.id} ${i.model} ${CATEGORY_LABELS[i.category]} ${accName(i.ownerTechId)}`.toLowerCase().includes(itemQuery)) return false
       return true
     })
     .slice()
@@ -247,13 +247,13 @@ export function Operations({
     const source = h.origin === 'ADMIN_REASSIGN'
       ? 'Admin Reassigned · ' + (h.sourceAccountCode ?? 'Technician')
       : 'Collector Handover · ' + (h.collectorAccountCode ?? accName(h.collectorId))
-    const search = [h.id, source, accName(h.assignedTechId), ...rows.flatMap((i) => [i.id, i.model, i.category])].join(' ')
+    const search = [h.id, source, accName(h.assignedTechId), ...rows.flatMap((i) => [i.id, i.model, CATEGORY_LABELS[i.category]])].join(' ')
     if (itemQuery && !search.toLowerCase().includes(itemQuery)) return []
     const effects = new Set(rows.map((i) => i.status === 'HANDOVER_SUBMITTED'
       ? 'SLA Not Started' : i.slaEvaluated ? 'SLA Settled' : 'SLA Paused'))
     return [{
       h,
-      summary: [...new Set(rows.map((i) => i.category))].join(', '),
+      summary: [...new Set(rows.map((i) => CATEGORY_LABELS[i.category]))].join(', '),
       effects: [...effects].join(' · '),
       hasHazardous: rows.some((i) => i.isHazardous),
     }]
@@ -334,7 +334,7 @@ export function Operations({
       const q = auditSearch.trim().toLowerCase()
       if (
         q &&
-        !`${l.id} ${l.ref} ${l.action} ${l.detail} ${accName(l.actor)}`.toLowerCase().includes(q)
+        !`${l.id} ${l.ref} ${formatAuditEventLabel(l.action)} ${humanizeUiEnums(l.detail)} ${accName(l.actor)}`.toLowerCase().includes(q)
       )
         return false
       return true
@@ -358,7 +358,7 @@ export function Operations({
     const lines = [
       header.join(','),
       ...filteredAudit.map((l) =>
-        [l.id, mytFull(l.at), l.at, accName(l.actor), l.action, l.ref, l.detail]
+        [l.id, mytFull(l.at), l.at, accName(l.actor), formatAuditEventLabel(l.action), l.ref, humanizeUiEnums(l.detail)]
           .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
           .join(','),
       ),
@@ -996,7 +996,7 @@ export function Operations({
                           type="button"
                           onClick={() =>
                             setRejectionPhoto({
-                              title: `${r.id} · ${r.reason}`,
+                              title: `${r.id} · ${REJECTION_LABELS[r.reason]}`,
                               subtitle: r.notes,
                               url: r.photo,
                             })
@@ -1015,7 +1015,7 @@ export function Operations({
                         <div className="text-[12px] text-[#64748B]">{myt(r.createdAt)}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#0F172A]">{r.reason}</div>
+                        <div className="font-semibold text-[#0F172A]">{REJECTION_LABELS[r.reason]}</div>
                         <div className="text-[12px] text-[#475569] mt-0.5">{r.notes}</div>
                       </td>
                       <td className="py-3 px-4">
@@ -1023,7 +1023,7 @@ export function Operations({
                           {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
                         </div>
                         <div className="text-[11.5px] text-[#64748B]">
-                          {r.visitorType === 'PRIORITY' ? 'Priority' : r.visitorType === 'GUEST' ? 'Guest' : 'Walk-In'} · {humanizeUiEnums(r.entrySource)}
+                          {VISITOR_LABELS[r.visitorType]} · {humanizeUiEnums(r.entrySource)}
                         </div>
                       </td>
                       <td className="py-3 px-5 font-medium text-[#334155]">
@@ -1179,7 +1179,7 @@ export function Operations({
                   run(async () => {
                     await api.admin.confirm({
                       id: batchDrawer.id,
-                      expectedRevision: batchDrawer.revision,
+                      expectedVersion: batchDrawer.version,
                       reviewedIds: batchItems(batchDrawer).map((i) => i.id),
                       reviewConfirmed: verifiedCheck,
                     })
@@ -1504,7 +1504,7 @@ export function Operations({
           setItemReturnHandoverId(null)
         }
         const detailRows: [string, React.ReactNode][] = [
-          ['Category', itemDrawer.category],
+          ['Category', CATEGORY_LABELS[itemDrawer.category]],
           ['Size Tier', SIZE_TIER_SHORT_LABELS[itemDrawer.sizeTier]],
           ['Storage Box', itemDrawer.isHazardous ? 'Fireproof Box (Hazardous)' : 'Normal Box'],
           [
@@ -1621,7 +1621,7 @@ export function Operations({
                 onClick={() =>
                   setRejectionPhoto({
                     title: `${itemDrawer.id} · ${itemDrawer.model}`,
-                    subtitle: itemDrawer.category,
+                    subtitle: CATEGORY_LABELS[itemDrawer.category],
                     url: itemDrawer.photo,
                   })
                 }
@@ -1840,7 +1840,7 @@ export function Operations({
                       </div>
                       <div className="font-semibold text-[#0F172A] truncate">{it.model}</div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[#64748B]">{it.category}</span>
+                        <span className="text-[#64748B]">{CATEGORY_LABELS[it.category]}</span>
                         <StageBadge status={it.status} />
                         {it.isHazardous && (
                           <span className="text-[#B91C1C] font-semibold">Hazardous</span>
@@ -2009,7 +2009,7 @@ function formatAuditRole(actorId: string, account?: Account): string {
 }
 
 function cleanAuditDetail(detail: string, ref: string): string {
-  const trimmed = (detail ?? '').trim()
+  const trimmed = humanizeUiEnums(detail ?? '').trim()
   if (!trimmed || PUNCT_ONLY_RE.test(trimmed) || trimmed === ref) return ''
   const parts = trimmed
     .split(' · ')

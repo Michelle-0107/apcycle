@@ -1,10 +1,12 @@
 import { ledgerDimension, reconcileSeedRoster, replaySeedHistory } from './seedHistory'
 export { expiry, ledgerDimension } from './seedHistory'
+import { CATEGORY_LABELS, REJECTION_LABELS, REWARD_LABELS, REPORT_PERIODS } from '@/shared/components/formatLabels'
 import { keys } from '@/types'
 import type { Account, StaffDashboard, UserRole, Slot, Item, Materials } from '@/types'
 import { settlement, units, day, hour, iso, monday } from '@/lib/format'
 
 export type Database = Omit<StaffDashboard, 'me' | 'code' | 'leaderboard'> & {
+  batchChecks: Record<string, string>
   reportExports: import('@/types').ReportExportRecord[]
   registrations: Record<string, { id: string; name: string; email: string; credential: string }>
   emails: { purpose: import('@/types').EmailPurpose; email: string; at: string; ref: string }[]
@@ -80,8 +82,9 @@ function defaultSettings(): StaffDashboard['settings'] {
 }
 // Opaque change detector for the local mock. Hash the persisted JSON representation,
 // including evidence and notes, so even a well-formed replacement invalidates review.
-export function batchRevision(batch: Omit<StaffDashboard['batches'][number], 'revision'>) {
-  const content = JSON.stringify({ ...batch, revision: undefined })
+// Mock-only tamper check, independent of the public optimistic version.
+export function batchChecksum(batch: StaffDashboard['batches'][number]) {
+  const content = JSON.stringify(batch)
   let hash = 2166136261
   for (let i = 0; i < content.length; i++) hash = Math.imul(hash ^ content.charCodeAt(i), 16777619)
   return (hash >>> 0).toString(16)
@@ -131,7 +134,7 @@ export function emptySeed(now: number): Database {
     verified: true,
     depositStakePts: role === 'COLLECTOR' ? 75 : null,
   }))
-  return {
+  const db: Database = {
     registrations: {},
     emails: [],
     serial: 1,
@@ -141,6 +144,7 @@ export function emptySeed(now: number): Database {
     bookings: [],
     tickets: [],
     handovers: [],
+    batchChecks: {},
     batches: [],
     rewards: [],
     vouchers: [],
@@ -161,6 +165,8 @@ export function emptySeed(now: number): Database {
     weeklyEvaluations: [],
     reportExports: [],
   }
+  addOpeningEntries(db)
+  return db
 }
 
 export function account(
@@ -209,7 +215,7 @@ export function account(
     strikesExpireAt: null,
     strikesPaused: false,
     depositStakePts: role === 'COLLECTOR' ? 75 : null,
-    opsPointsBalance: 0,
+    opsPointsBalance: role === 'ADMIN' ? null : 0,
     rewardPoints: 0,
     ecoPoints: 0,
   }
@@ -434,7 +440,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-102',
       createdAt: iso(visitAt(9, 57)),
       model: 'Dell OptiPlex 7070 Tower',
-      category: 'Desktop',
+      category: 'DESKTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -458,7 +464,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-104',
       createdAt: iso(oct2),
       model: 'LG UltraGear 24" LCD',
-      category: 'Monitor',
+      category: 'MONITOR',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -483,7 +489,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-106',
       createdAt: iso(nov),
       model: 'HP EliteDesk 800 G5',
-      category: 'Desktop',
+      category: 'DESKTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -507,7 +513,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-107',
       createdAt: iso(nov2),
       model: 'UPS Battery Cartridge Rack',
-      category: 'Battery / Powerbank',
+      category: 'BATTERY_POWERBANK',
       sizeTier: 'LARGE',
       isHazardous: true,
       photo: demoPhoto,
@@ -532,7 +538,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-101',
       createdAt: iso(oct),
       model: 'ThinkPad X1 Carbon Gen 8',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -556,7 +562,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-103',
       createdAt: iso(visitAt(8, 9)),
       model: 'iPad Air 4th Gen (64GB)',
-      category: 'Phone / Tablet',
+      category: 'PHONE_TABLET',
       sizeTier: 'MEDIUM',
       isHazardous: false,
       photo: demoPhoto,
@@ -580,7 +586,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-105',
       createdAt: iso(visitAt(7, 15)),
       model: 'Dell Latitude 5420',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -604,7 +610,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-108',
       createdAt: iso(nov3),
       model: 'Keychron K2 Mechanical Keyboard',
-      category: 'Peripheral',
+      category: 'PERIPHERAL',
       sizeTier: 'MEDIUM',
       isHazardous: false,
       photo: demoPhoto,
@@ -628,7 +634,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-110',
       createdAt: iso(dec1),
       model: 'MacBook Air M1 (2020)',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -653,7 +659,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-111',
       createdAt: iso(dec1),
       model: 'Acer Aspire 5 Chassis',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -677,7 +683,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-112',
       createdAt: iso(dec2),
       model: 'Cisco 2960 Switch (Faulty PSU)',
-      category: 'E-Waste / Metal',
+      category: 'EWASTE_METAL',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -702,7 +708,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-113',
       createdAt: iso(visitAt(3, 9)),
       model: 'Lenovo 65W USB-C Chargers (x4)',
-      category: 'Charger / Cable',
+      category: 'CHARGER_CABLE',
       sizeTier: 'SMALL',
       isHazardous: false,
       photo: demoPhoto,
@@ -726,7 +732,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-114',
       createdAt: iso(dec3),
       model: 'Sony WH-1000XM3 (Cracked Hinge)',
-      category: 'Audio / Accessory',
+      category: 'AUDIO_ACCESSORY',
       sizeTier: 'SMALL',
       isHazardous: false,
       photo: demoPhoto,
@@ -750,7 +756,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-115',
       createdAt: iso(dec3),
       model: 'Samsung Galaxy S10 (Cracked Board)',
-      category: 'Phone / Tablet',
+      category: 'PHONE_TABLET',
       sizeTier: 'SMALL',
       isHazardous: false,
       photo: demoPhoto,
@@ -775,7 +781,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-118',
       createdAt: iso(dec3),
       model: 'ASUS ZenBook 14 (No Display)',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -800,7 +806,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-119',
       createdAt: iso(dec3),
       model: 'Swollen Power Bank 20,000mAh',
-      category: 'Battery / Powerbank',
+      category: 'BATTERY_POWERBANK',
       sizeTier: 'SMALL',
       isHazardous: true,
       photo: demoPhoto,
@@ -824,7 +830,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-122',
       createdAt: iso(dec4),
       model: 'Dell Latitude 5400',
-      category: 'Laptop',
+      category: 'LAPTOP',
       sizeTier: 'LARGE',
       isHazardous: false,
       photo: demoPhoto,
@@ -849,7 +855,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-126',
       createdAt: iso(pairedIntake ? lastVisit : visitAt(1, 57)),
       model: 'Logitech MX Master 3S',
-      category: 'Peripheral',
+      category: 'PERIPHERAL',
       sizeTier: 'SMALL',
       isHazardous: false,
       photo: demoPhoto,
@@ -874,7 +880,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       ticketId: 'VIS-128',
       createdAt: iso(lastVisit),
       model: 'Anker 737 USB-C Cable Set',
-      category: 'Charger / Cable',
+      category: 'CHARGER_CABLE',
       sizeTier: 'SMALL',
       isHazardous: false,
       photo: demoPhoto,
@@ -974,7 +980,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       slotId: visitSlot(i.createdAt, i.collectorId!).id,
       visitor: i.donorUserId!,
       donorUserId: i.donorUserId,
-      visitorType: 'WALK_IN',
+      visitorType: 'NORMAL_REGISTERED',
       entrySource: 'QR_WALK_IN',
       number: 'Q' + i.ticketId.slice(-3),
       status: 'COMPLETED',
@@ -984,9 +990,10 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
       override: false,
     })),
     handovers,
+    batchChecks: {},
     batches: [
       {
-        revision: '',
+        version: 1,
         id: 'RB-005',
         submittedAt: iso(now - 14 * hour),
         techId: 'T01',
@@ -1006,7 +1013,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         },
       },
       {
-        revision: '',
+        version: 1,
         id: 'RB-002',
         submittedAt: iso(nov2 + 4 * hour),
         techId: 'T01',
@@ -1026,7 +1033,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         },
       },
       {
-        revision: '',
+        version: 1,
         id: 'RB-001',
         submittedAt: iso(oct2 + 5 * hour),
         techId: 'T01',
@@ -1051,7 +1058,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         version: 1,
         id: 'RWD-0001',
         name: 'Cafeteria Voucher',
-        category: 'Cafeteria Voucher',
+        category: 'CAFETERIA_VOUCHER',
         cost: 20,
         stock: 12,
         isActive: true,
@@ -1061,7 +1068,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         version: 1,
         id: 'RWD-0002',
         name: 'Bookshop Voucher',
-        category: 'Bookshop Voucher',
+        category: 'BOOKSHOP_VOUCHER',
         cost: 80,
         stock: 8,
         isActive: true,
@@ -1071,7 +1078,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         version: 1,
         id: 'RWD-0003',
         name: 'Workshop Pass',
-        category: 'Workshop Pass',
+        category: 'WORKSHOP_PASS',
         cost: 40,
         stock: 3,
         isActive: true,
@@ -1081,7 +1088,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         version: 1,
         id: 'RWD-0004',
         name: 'Digital Voucher',
-        category: 'Digital Voucher',
+        category: 'DIGITAL_VOUCHER',
         cost: 15,
         stock: 26,
         isActive: true,
@@ -1095,7 +1102,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         rewardId: 'RWD-0002',
         userId: 'TP068419',
         name: 'Bookshop Voucher',
-        category: 'Bookshop Voucher',
+        category: 'BOOKSHOP_VOUCHER',
         cost: 80,
         status: 'ACTIVE',
         redeemedAt: iso(now - day),
@@ -1107,7 +1114,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         rewardId: 'RWD-0001',
         userId: 'TP068420',
         name: 'Cafeteria Voucher',
-        category: 'Cafeteria Voucher',
+        category: 'CAFETERIA_VOUCHER',
         cost: 20,
         status: 'EXPIRED',
         redeemedAt: iso(now - 31 * day),
@@ -1120,10 +1127,10 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         ticketId: 'VIS-104',
         collectorId: 'C02',
         donorUserId: 'TP068420',
-        visitorType: 'WALK_IN',
+        visitorType: 'NORMAL_REGISTERED',
         entrySource: 'QR_WALK_IN',
         createdAt: iso(oct2),
-        reason: 'Household plastic / packaging',
+        reason: 'HOUSEHOLD_PLASTIC_PACKAGING',
         notes: 'Plastic laptop carrying sleeve submitted without device.',
         photo: demoPhoto,
       },
@@ -1132,10 +1139,10 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
         ticketId: 'VIS-109',
         collectorId: 'C01',
         donorUserId: null,
-        visitorType: 'GUEST',
+        visitorType: 'NORMAL_GUEST',
         entrySource: 'QR_WALK_IN',
         createdAt: iso(nov),
-        reason: 'Other non-e-waste',
+        reason: 'OTHER_NON_EWASTE',
         notes: 'Box of 18 fluorescent tubes — redirected to campus facility.',
         photo: demoPhoto,
       },
@@ -1290,7 +1297,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
     ticketCode: 'Q109',
     slotId: visitSlot(iso(nov), 'C01').id,
     visitor: 'G-109',
-    visitorType: 'GUEST',
+    visitorType: 'NORMAL_GUEST',
     entrySource: 'QR_WALK_IN',
     donorUserId: null,
     status: 'COMPLETED',
@@ -1304,7 +1311,7 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
     const recycler = settings.recyclers[0]
     const submittedAt = iso(now - hour / 4)
     db.batches.push({
-      revision: '',
+      version: 1,
       id: 'RB-006',
       submittedAt,
       techId: 'T01',
@@ -1321,7 +1328,10 @@ export function seed(now: number, variant: SeedVariant = 'full'): Database {
     delete nextWeekSlots[1].dropReason
   }
   replaySeedHistory(db, now, variant)
-  for (const b of db.batches) b.revision = batchRevision(b)
+  for (const b of db.batches) {
+    if (b.status === 'CONFIRMED') b.version++
+    db.batchChecks[b.id] = batchChecksum(b)
+  }
   return db
 }
 
@@ -1353,6 +1363,78 @@ export function resetDemoDb() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 
+function addOpeningEntries(db: Database) {
+  let seq = db.opsLedger.reduce((n, l) => Math.max(n, Number(l.id.match(/^OPS-(\d+)$/)?.[1] ?? 0)), db.sequences?.OPS ?? 0)
+  let logSeq = db.auditLogs.reduce((n, l) => Math.max(n, Number(l.id.match(/^LOG-(\d+)$/)?.[1] ?? 0)), db.sequences?.LOG ?? 0)
+  for (const a of db.accounts) {
+    if (a.role !== 'COLLECTOR' || db.opsLedger.some(l => l.userId === a.id && l.type === 'INITIAL_STAKE')) continue
+    db.auditLogs.push({
+      id: 'LOG-' + String(++logSeq).padStart(4, '0'), actor: 'SYSTEM', action: 'INITIAL_STAKE',
+      ref: a.id, beneficiary: a.id, at: a.createdAt, delta: 75, detail: 'INITIAL_STAKE',
+    })
+    // These accounts already have the opening credit in their stored balance.
+    db.opsLedger.push({
+      id: 'OPS-' + ++seq, type: 'INITIAL_STAKE', ref: a.id, userId: a.id, amount: 75,
+      at: a.createdAt, note: 'INITIAL_STAKE', dimension: 'COLLECTOR_DEPOSIT_STAKE',
+      debitAccount: 'SYSTEM_OPS_POOL', creditAccount: 'COLLECTOR_DEPOSIT_STAKE',
+    })
+  }
+}
+
+function canonical<K extends string>(labels: Record<K, string>, value: K): K {
+  return (Object.keys(labels) as K[]).find(key => labels[key] === value) ?? value
+}
+
+function migrateWireValues(db: Database, preRevision: boolean) {
+  db.batchChecks = {}
+  for (const a of db.accounts) if (a.role === 'ADMIN') a.opsPointsBalance = null
+  for (const b of db.batches) {
+    const legacy = b as typeof b & { revision?: string }
+    const checksum = legacy.revision
+    delete legacy.revision
+    const intact = preRevision || checksum === batchChecksum(b)
+    b.version = b.status === 'CONFIRMED' ? 2 : 1
+    b.itemSnapshots = b.itemSnapshots.map(i => ({ ...i, category: canonical(CATEGORY_LABELS, i.category) }))
+    if (intact) db.batchChecks[b.id] = batchChecksum(b)
+  }
+  for (const i of [...db.items, ...db.bookings.flatMap(b => b.items)])
+    i.category = canonical(CATEGORY_LABELS, i.category)
+  for (const r of [...db.rewards, ...db.vouchers]) r.category = canonical(REWARD_LABELS, r.category)
+  for (const r of db.rejections) r.reason = canonical(REJECTION_LABELS, r.reason)
+  for (const t of [...db.tickets, ...db.rejections]) {
+    if (String(t.visitorType) === 'GUEST') t.visitorType = 'NORMAL_GUEST'
+    if (String(t.visitorType) === 'WALK_IN') t.visitorType = 'NORMAL_REGISTERED'
+  }
+  for (const h of db.handovers)
+    if (h.origin === 'ADMIN_REASSIGN') h.slotId = h.collectorId = null
+  const legacyTypes: Record<string, StaffDashboard['opsLedger'][number]['type']> = {
+    STAKE_RESET: 'STAKE_ADMIN_RESET', WEEKLY_MISS: 'WEEKLY_MISS_PENALTY',
+    PAYOUT: 'CASH_PAYOUT', TECH_DISPOSITION: 'TECH_DISPOSITION_REWARD',
+  }
+  for (const l of db.opsLedger) {
+    l.type = legacyTypes[l.type] ?? l.type
+    l.note = legacyTypes[l.note] ?? l.note
+    l.dimension = ledgerDimension(l.type)
+    if (String(l.creditAccount) === 'DEPOSIT_STAKE_PTS') l.creditAccount = l.dimension
+    if (String(l.debitAccount) === 'DEPOSIT_STAKE_PTS') l.debitAccount = l.dimension
+  }
+  addOpeningEntries(db)
+  let seq = db.reportExports.reduce((n, r) => Math.max(n, Number(r.id.match(/^RPT-(\d+)$/)?.[1] ?? 0)), db.sequences?.RPT ?? 0)
+  for (const r of [...db.reportExports].reverse()) {
+    if (r.id.startsWith('EXP-')) r.id = 'RPT-' + String(++seq).padStart(4, '0')
+    r.period = canonical(REPORT_PERIODS, r.period)
+    if (r.period === 'ALL_TIME') r.dateStart = r.dateEnd = null
+    r.status = 'COMPLETED'
+    const rows = r.snapshot.report.categories
+    for (const key of Object.keys(rows) as (keyof typeof rows)[]) {
+      const code = canonical(CATEGORY_LABELS, key)
+      if (code === key) continue
+      rows[code] = rows[key]
+      delete rows[key]
+    }
+  }
+}
+
 export function loadDb(now: number): Database {
   const key = activeDbKey()
   const raw = localStorage.getItem(key)
@@ -1375,6 +1457,7 @@ export function loadDb(now: number): Database {
       }
     }
     // Upgrade pre-revision browser databases once. Never regenerate a missing lock on review.
+    if (!db.batchChecks || !db.operations) migrateWireValues(db, !db.operations)
     if (!db.operations) {
       db.operations = []
       db.attendance = []
@@ -1383,13 +1466,12 @@ export function loadDb(now: number): Database {
       for (const slot of db.slots) slot.handoverRevision = 0
       for (const h of db.handovers) {
         const item = db.items.find((i) => i.id === h.items[0])
-        h.slotId = db.tickets.find((t) => t.id === item?.ticketId)?.slotId ?? ''
+        h.slotId = h.origin === 'ADMIN_REASSIGN' ? null : db.tickets.find(t => t.id === item?.ticketId)?.slotId ?? null
       }
-      for (const b of db.batches) b.revision = batchRevision(b)
       for (const l of db.opsLedger) {
         l.dimension = ledgerDimension(l.type)
         if (l.type === 'NO_SHOW_PENALTY') l.debitAccount = l.dimension
-        if (l.type === 'STAKE_RESET' || l.type === 'STAKE_TOP_UP') l.creditAccount = l.dimension
+        if (l.type === 'STAKE_ADMIN_RESET' || l.type === 'STAKE_TOP_UP') l.creditAccount = l.dimension
       }
     }
     return db

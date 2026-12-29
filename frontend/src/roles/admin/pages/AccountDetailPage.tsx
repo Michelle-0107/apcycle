@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { publicReference } from '@/lib/accountIdentity'
 import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -855,7 +856,7 @@ export function AccountDetailPage({
                                 {it.id} · {it.model}
                               </div>
                               <div className="text-[12px] text-[#64748B]">
-                                {it.category}
+                                {CATEGORY_LABELS[it.category]}
                                 {it.batchId ? ` · Locked in ${it.batchId}` : ''}
                               </div>
                             </div>
@@ -1040,7 +1041,7 @@ export function AccountDetailPage({
               <div>
                 <div className="text-[12.5px] font-medium text-[#64748B]">Ops Points Balance</div>
                 <div className="text-[28px] font-bold tabular-nums mt-0.5 text-[#0F172A]">
-                  {account.opsPointsBalance} pts
+                  {account.opsPointsBalance ?? 0} pts
                 </div>
               </div>
               <button

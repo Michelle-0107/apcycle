@@ -1,3 +1,4 @@
+import { REPORT_STATUS } from '@/shared/components/formatLabels'
 import { useEffect, useState } from 'react'
 import { ChartColumn, ChevronLeft, ChevronRight, Printer, RefreshCw, Search } from 'lucide-react'
 import { api } from '@/services'
@@ -129,7 +130,7 @@ export function ReportExportHistory({
                 <td>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-1 text-xs font-semibold">
                     <span className="size-1.5 rounded-full bg-emerald-500" />
-                    {row.status}
+                    {REPORT_STATUS[row.status]}
                   </span>
                 </td>
                 <td>

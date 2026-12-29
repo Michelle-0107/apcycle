@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Camera, ChevronRight, ShieldAlert, Upload } from 'lucide-react'
@@ -83,7 +84,7 @@ export function RecyclingBatches() {
   const qPack = packSearch.trim().toLowerCase()
   const filteredPackable = packableItems.filter((it) => {
     if (!qPack) return true
-    return `${it.id} ${it.model} ${it.category} ${it.materials?.otherNote || ''}`
+    return `${it.id} ${it.model} ${CATEGORY_LABELS[it.category]} ${it.materials?.otherNote || ''}`
       .toLowerCase()
       .includes(qPack)
   })

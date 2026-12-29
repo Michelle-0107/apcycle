@@ -1,3 +1,4 @@
+import { REPORT_PERIODS } from '@/shared/components/formatLabels'
 import { QUEUE_COOLDOWN_MS } from '@/lib/queueCooldown'
 import { campusEmail, isAccountCode, validEmail } from '@/lib/accountIdentity'
 import { projectAccount, projectGuestTicket, sanitizeDashboardDto } from './projection'
@@ -6,7 +7,7 @@ import { httpApi, validateNotificationRead } from './httpApi'
 import {
   expiry,
   batchTotals,
-  batchRevision,
+  batchChecksum,
   ledgerDimension,
   account,
   activeDbKey,
@@ -29,7 +30,6 @@ import {
 } from '@/lib/format'
 import {
   buildValidatedReportSummary,
-  getMytClockParts,
   getReportDataBounds,
   rptParseYMD,
   validateCustomDateRange,
@@ -38,6 +38,7 @@ import { validPhoto, evidenceDataUrl } from '@/lib/image'
 import { aggregateReport, resolveVerifiedReportItems, BatchSnapshotError } from '@/lib/reporting'
 import {
   categories,
+  rewardCategories,
   rejectionReasons,
   type NotificationKind,
   type BoothStatus,
@@ -181,7 +182,7 @@ function service(db: Database, now: number) {
         ? bookings.flatMap((b) => b.items)
         : prefix.startsWith('BKG-')
           ? bookings
-          : prefix.startsWith('EXP-')
+          : prefix === 'RPT'
             ? db.reportExports
             : rows[prefix]
     if (!records) {
@@ -276,7 +277,7 @@ function service(db: Database, now: number) {
     ref: string,
   ) {
     if (!amount) return
-    const deduction = ['NO_SHOW_PENALTY', 'WEEKLY_MISS', 'PAYOUT'].includes(type)
+    const deduction = ['NO_SHOW_PENALTY', 'WEEKLY_MISS_PENALTY', 'CASH_PAYOUT'].includes(type)
     const dimension = ledgerDimension(type)
     db.opsLedger.unshift({
       dimension,
@@ -289,16 +290,16 @@ function service(db: Database, now: number) {
       at,
       debitAccount: deduction ? dimension : 'SYSTEM_OPS_POOL',
       creditAccount:
-        type === 'PAYOUT' ? 'PAYOUT_DISBURSED' : deduction ? 'SYSTEM_OPS_POOL' : dimension,
+        type === 'CASH_PAYOUT' ? 'PAYOUT_DISBURSED' : deduction ? 'SYSTEM_OPS_POOL' : dimension,
     })
   }
   function ops(
     a: Account,
     n: number,
     ref: string,
-    type: 'SHIFT_REWARD' | 'TECH_DISPOSITION' | 'PAYOUT',
+    type: 'SHIFT_REWARD' | 'TECH_DISPOSITION_REWARD' | 'CASH_PAYOUT',
   ) {
-    a.opsPointsBalance = (units(a.opsPointsBalance) + units(n)) / 100
+    a.opsPointsBalance = (units(a.opsPointsBalance ?? 0) + units(n)) / 100
     ledger(a, type, Math.abs(n), ref)
     log(n < 0 ? 'OPS_POINTS_REDEEMED' : 'OPS_POINTS_AWARDED', ref, '', a.id, n)
     notify(a.id, 'OPS_POINTS_SETTLED', ref, (n > 0 ? '+' : '') + n + ' Ops Points · ' + ref)
@@ -397,7 +398,7 @@ function service(db: Database, now: number) {
         !worked &&
         prior < 3 &&
         end - Date.parse(a.createdAt) >= s.collectorGraceDays * day
-      const charged = eligible ? Math.min(s.miss, a.opsPointsBalance) : 0
+      const charged = eligible ? Math.min(s.miss, a.opsPointsBalance ?? 0) : 0
       db.weeklyEvaluations.push({
         collectorId: a.id,
         week: iso(w),
@@ -412,8 +413,8 @@ function service(db: Database, now: number) {
         charged,
       })
       if (eligible) {
-        a.opsPointsBalance = (units(a.opsPointsBalance) - units(charged)) / 100
-        ledger(a, 'WEEKLY_MISS', charged, iso(w))
+        a.opsPointsBalance = (units(a.opsPointsBalance ?? 0) - units(charged)) / 100
+        ledger(a, 'WEEKLY_MISS_PENALTY', charged, iso(w))
         log('WEEKLY_MISS', iso(w), '', a.id, -charged)
       }
     }
@@ -512,7 +513,7 @@ function service(db: Database, now: number) {
     // reads and join checks using the same transaction clock that issued it.
     for (const ticket of tickets) {
       if (ticket.status !== 'EVICTED' || ticket.cooldownUntil === undefined ||
-          (ticket.visitorType !== 'GUEST' && ticket.visitorType !== 'WALK_IN')) continue
+          (ticket.visitorType !== 'NORMAL_GUEST' && ticket.visitorType !== 'NORMAL_REGISTERED')) continue
       const until = ticket.cooldownUntil
       const end = typeof until === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(until)
         ? Date.parse(until) : NaN
@@ -726,7 +727,7 @@ function service(db: Database, now: number) {
           : opt
             ? 'MISSED_BOOKING_OPT_IN'
             : 'QR_WALK_IN',
-      visitorType: b ? 'PRIORITY' : guest ? 'GUEST' : 'WALK_IN',
+      visitorType: b ? 'PRIORITY' : guest ? 'NORMAL_GUEST' : 'NORMAL_REGISTERED',
       visitor,
       number,
       slotId: slot.id,
@@ -956,8 +957,8 @@ function service(db: Database, now: number) {
     const rows = items.filter((i) => i.batchId === b.id)
     check(
       b.status === 'PENDING_ADMIN' &&
-        b.revision &&
-        batchRevision(b) === b.revision &&
+        Number.isSafeInteger(b.version) && b.version >= 1 &&
+        batchChecksum(b) === db.batchChecks[b.id] &&
         /^REC-\d{3}$/.test(b.recyclerId) &&
         b.recyclerSnapshot?.id === b.recyclerId &&
         typeof b.recyclerSnapshot.name === 'string' &&
@@ -1089,7 +1090,7 @@ function service(db: Database, now: number) {
         const visitor = browser()
         const t = tickets.find(
           (t) =>
-            t.visitorType === 'GUEST' &&
+            t.visitorType === 'NORMAL_GUEST' &&
             t.visitor === visitor &&
             (active(t) ||
               (t.status === 'EVICTED' && t.cooldownUntil && Date.parse(t.cooldownUntil) > now)),
@@ -1098,7 +1099,7 @@ function service(db: Database, now: number) {
       },
       leave() {
         const t = tickets.find(
-          (t) => t.visitorType === 'GUEST' && t.visitor === browser() && active(t),
+          (t) => t.visitorType === 'NORMAL_GUEST' && t.visitor === browser() && active(t),
         )
         check(t && t.status !== 'SERVING')
         t.deadline = null
@@ -1475,7 +1476,7 @@ function service(db: Database, now: number) {
         t.skips++
         t.deadline = null
         t.remaining = 60000
-        const guest = t.visitorType === 'GUEST'
+        const guest = t.visitorType === 'NORMAL_GUEST'
         if (t.skips >= (t.visitorType === 'PRIORITY' ? 3 : guest ? 1 : 2)) {
           t.status = t.bookingId ? 'NO_SHOW' : 'EVICTED'
           if (t.bookingId) {
@@ -1653,7 +1654,7 @@ function service(db: Database, now: number) {
       cancelHandover({ id }) {
         const h = find(handovers, id)
         check(h.origin !== 'ADMIN_REASSIGN', 'Only Collector handovers can be cancelled.', 403)
-        check(h.collectorId === actor && h.status === 'AWAITING')
+        check(h.slotId && h.collectorId === actor && h.status === 'AWAITING')
         const rows = awaitingItems(h)
         h.status = 'CANCELLED'
         find(slots, h.slotId).handoverRevision++
@@ -1683,7 +1684,7 @@ function service(db: Database, now: number) {
           }
           if (editable(i)) i.slaDueAt = due(i)
         }
-        if (h.origin !== 'ADMIN_REASSIGN') notify(h.collectorId, 'HANDOVER_CONFIRMED', id, 'Handover confirmed · ' + id)
+        if (h.origin !== 'ADMIN_REASSIGN' && h.collectorId) notify(h.collectorId, 'HANDOVER_CONFIRMED', id, 'Handover confirmed · ' + id)
         log('HANDOVER_CONFIRMED', id)
       },
       weigh({ id, kg }) {
@@ -1765,7 +1766,7 @@ function service(db: Database, now: number) {
         check(!i.slaEvaluated)
         Object.assign(i, settlement(i, s, at))
         if (i.slaOutcome === 'OVERDUE') log('SLA_EVALUATED', id, 'OVERDUE', actor, 0)
-        else ops(me!, i.settledOpsPoints, id, 'TECH_DISPOSITION')
+        else ops(me!, i.settledOpsPoints, id, 'TECH_DISPOSITION_REWARD')
         if (i.donorUserId !== null) {
           const a = find(accounts, i.donorUserId)
           check(a.role === 'CAMPUS_USER')
@@ -1803,7 +1804,7 @@ function service(db: Database, now: number) {
         }
         const b = {
           id: ref,
-          revision: '',
+          version: 1,
           techId: actor,
           items: ids,
           submittedAt: at,
@@ -1814,7 +1815,7 @@ function service(db: Database, now: number) {
           status: 'PENDING_ADMIN' as const,
           receipt: { id: 'RCP-' + ref, stamp: 'PENDING_ADMIN' as const, createdAt: at },
         }
-        b.revision = batchRevision(b)
+        db.batchChecks[b.id] = batchChecksum(b)
         lockedItems(b)
         db.batches.unshift(b)
         log('BATCH_SUBMITTED', ref)
@@ -1828,11 +1829,11 @@ function service(db: Database, now: number) {
         const previous = replay(idempotencyKey, request)
         if (previous) return find(db.payouts, previous)
         valid(
-          positive(amount) && units(amount) <= units(me!.opsPointsBalance),
+          positive(amount) && units(amount) <= units(me!.opsPointsBalance ?? 0),
           'Enter an amount with up to two decimal places within your earned balance.',
         )
         const p = { id: id('PAY', 4), amount, userId: actor, status: 'PAID' as const, at }
-        ops(me!, -amount, p.id, 'PAYOUT')
+        ops(me!, -amount, p.id, 'CASH_PAYOUT')
         db.operations.push({ userId: actor, key: idempotencyKey, request, ref: p.id })
         db.payouts.unshift(p)
         return p
@@ -1867,32 +1868,37 @@ function service(db: Database, now: number) {
       createReportExport(input) {
         valid(input && Object.keys(input).every((key) => ['period', 'dateStart', 'dateEnd'].includes(key)))
         const { period, dateStart, dateEnd } = input
-        valid(['Monthly', 'Yearly', 'Custom', 'All-Time'].includes(period))
-        const start = typeof dateStart === 'string' && rptParseYMD(dateStart)
-        check(start && typeof dateEnd === 'string' && rptParseYMD(dateEnd) && dateStart <= dateEnd,
-          'Invalid MYT report date range.', 422)
+        valid(Object.keys(REPORT_PERIODS).includes(period))
         let summary
         try {
-          if (period === 'Custom') {
-            const bounds = getReportDataBounds(resolveVerifiedReportItems(items, db.batches), now)
-            const error = validateCustomDateRange(dateStart, dateEnd, bounds)
-            valid(!error, error ?? undefined)
+          if (period === 'ALL_TIME') {
+            valid(dateStart === null && dateEnd === null, 'All-Time takes no date boundaries.')
+            summary = buildValidatedReportSummary(items, db.batches, { period: 'All-Time' }, now)
+          } else {
+            check(typeof dateStart === 'string' && typeof dateEnd === 'string', 'Missing report dates.', 422)
+            const start = rptParseYMD(dateStart)
+            check(start && rptParseYMD(dateEnd) && dateStart <= dateEnd, 'Invalid MYT report date range.', 422)
+            if (period === 'CUSTOM') {
+              const bounds = getReportDataBounds(resolveVerifiedReportItems(items, db.batches), now)
+              const error = validateCustomDateRange(dateStart, dateEnd, bounds)
+              valid(!error, error ?? undefined)
+            }
+            summary = buildValidatedReportSummary(items, db.batches, {
+              period: REPORT_PERIODS[period],
+              year: start.getUTCFullYear(),
+              month: start.getUTCMonth(),
+              customStart: dateStart,
+              customEnd: dateEnd,
+            }, now)
+            valid(summary.dateStart === dateStart && summary.dateEnd === dateEnd,
+              'Report dates do not match the selected period.')
           }
-          summary = buildValidatedReportSummary(items, db.batches, {
-            period,
-            year: start.getUTCFullYear(),
-            month: start.getUTCMonth(),
-            customStart: dateStart,
-            customEnd: dateEnd,
-          }, now)
         } catch (error) {
           if (error instanceof BatchSnapshotError) throw new ApiError(502, error.message)
           throw error
         }
-        check(summary.dateStart === dateStart && summary.dateEnd === dateEnd,
-          'Report dates do not match the selected period.', period === 'All-Time' ? 409 : 422)
         const record: ReportExportRecord = {
-          id: id(`EXP-${getMytClockParts(now).year}`),
+          id: id('RPT', 4),
           format: 'PDF',
           period,
           periodLabel: summary.periodLabel,
@@ -1900,7 +1906,7 @@ function service(db: Database, now: number) {
           dateEnd,
           generatedAt: iso(now),
           requestedBy: { id: me!.id, name: me!.name },
-          status: 'Completed',
+          status: 'COMPLETED',
           snapshot: {
             report: summary.report,
             confirmedBatchesCount: summary.recycled.confirmedBatchesCount,
@@ -1925,6 +1931,10 @@ function service(db: Database, now: number) {
         if (input.role === 'ADMIN') verifyAdminPasskey(input.passkey)
         const a = account(key, name, role, email, now, accountSequence())
         accounts.push(a)
+        if (a.role === 'COLLECTOR') {
+          ledger(a, 'INITIAL_STAKE', 75, a.id)
+          log('INITIAL_STAKE', a.id, '', a.id, 75)
+        }
         log('ACCOUNT_INVITED', a.id)
         return challenge(a, 'STAFF_INVITE')
       },
@@ -1965,7 +1975,7 @@ function service(db: Database, now: number) {
           if (action === 'RESET_STAKE') {
             valid(reason?.trim())
             check(a.role === 'COLLECTOR' && a.depositStakePts !== null && a.depositStakePts < 25)
-            ledger(a, 'STAKE_RESET', 75 - a.depositStakePts, id)
+            ledger(a, 'STAKE_ADMIN_RESET', 75 - a.depositStakePts, id)
             a.depositStakePts = 75
             notify(id, 'STAKE_RESET', id, 'Stake reset · 75')
           } else if (action === 'REACTIVATE') {
@@ -2122,7 +2132,7 @@ function service(db: Database, now: number) {
           const h: Handover = {
             id: id('HND'), origin: 'ADMIN_REASSIGN', status: 'AWAITING',
             // Mixed shifts retain their original provenance on each item.
-            collectorId: '', slotId: '', assignedTechId: techId,
+            collectorId: null, slotId: null, assignedTechId: techId,
             sourceAccountCode: source.accountCode, sourceDisplayName: source.name,
             reassignmentReason: note, submittedAt: at, confirmedAt: null,
             items: rows.map((i) => i.id),
@@ -2136,12 +2146,12 @@ function service(db: Database, now: number) {
           notify(techId, 'HANDOVER_AWAITING', h.id, 'Admin reassigned · ' + h.id)
         }
       },
-      confirm({ id, expectedRevision, reviewedIds, reviewConfirmed }) {
+      confirm({ id, expectedVersion, reviewedIds, reviewConfirmed }) {
         const b = find(db.batches, id)
         check(
           b.techId !== actor &&
             reviewConfirmed === true &&
-            b.revision === expectedRevision &&
+            b.version === expectedVersion &&
             sameIds(reviewedIds, b.items),
           'Review the entire current batch.',
         )
@@ -2151,14 +2161,15 @@ function service(db: Database, now: number) {
         }
         b.confirmedAt = at
         b.status = b.receipt.stamp = 'CONFIRMED'
-        b.revision = batchRevision(b)
+        b.version++
+        db.batchChecks[b.id] = batchChecksum(b)
         notify(b.techId, 'BATCH_CONFIRMED', id, 'Recycling batch confirmed · ' + id)
         log('BATCH_CONFIRMED', id)
       },
       saveReward({ reward: r }) {
         valid(
           r.name.trim() &&
-            ['Cafeteria Voucher', 'Bookshop Voucher', 'Workshop Pass', 'Digital Voucher'].includes(
+            rewardCategories.includes(
               r.category,
             ) &&
             Number.isSafeInteger(r.validityDays) &&

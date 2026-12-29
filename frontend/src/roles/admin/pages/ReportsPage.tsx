@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
@@ -399,7 +400,7 @@ function PrintableA4ReportSheet({
               {summary.categories.map((row) => (
                 <tr key={row.category}>
                   <td className="py-0.5 px-1 h-auto text-[9.5px] font-medium text-[#0F172A]">
-                    {row.category}
+                    {CATEGORY_LABELS[row.category]}
                   </td>
                   <td className="py-0.5 px-1 h-auto text-[9.5px] text-right text-[#334155]">
                     {row.count}
@@ -718,16 +719,19 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   function printLive() {
     const live = computed.summary
     if (!live || !canPrint) return
+    const exportPeriod = ({
+      Monthly: 'MONTHLY', Yearly: 'YEARLY', Weekly: 'CUSTOM', Custom: 'CUSTOM', 'All-Time': 'ALL_TIME',
+    } as const)[live.period]
     void createAndPrint({
-      period: live.period === 'Weekly' ? 'Custom' : live.period,
-      dateStart: live.dateStart,
-      dateEnd: live.dateEnd,
+      period: exportPeriod,
+      dateStart: exportPeriod === 'ALL_TIME' ? null : live.dateStart,
+      dateEnd: exportPeriod === 'ALL_TIME' ? null : live.dateEnd,
     })
   }
 
   const retry = failure && (
     <div role="alert" className="flex flex-wrap gap-2 items-center text-sm text-rose-700">
-      Failed to save PDF export ({failure.input.dateStart} – {failure.input.dateEnd}). {failure.message}
+      Failed to save PDF export ({failure.input.period === 'ALL_TIME' ? 'All-Time' : [failure.input.dateStart, failure.input.dateEnd].join(' – ')}). {failure.message}
       <button className="font-semibold underline" onClick={() => void createAndPrint(failure.input)}>Retry</button>
     </div>
   )
@@ -1504,7 +1508,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                     {summary.categories.map((row) => (
                       <tr key={row.category} className={row.count === 0 ? 'text-slate-400' : ''}>
                         <td className="py-2 pl-4 pr-3 h-auto text-[12.5px] font-medium text-[#0F172A]">
-                          {row.category}
+                          {CATEGORY_LABELS[row.category]}
                         </td>
                         <td className="py-2 px-3 h-auto text-[12.5px] text-right">{row.count}</td>
                         <td className="py-2 px-3 h-auto text-[12.5px] text-right font-semibold text-[#0F172A]">

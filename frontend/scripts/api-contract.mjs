@@ -50,7 +50,7 @@ function errorsFor(group, method) {
     'shared.uploadEvidence': '403, 409, 422, 502',
     'admin.listReportExports': '403',
     'admin.updateProfile': '400, 403, 409, 422',
-    'admin.createReportExport': '403, 409, 422, 502',
+    'admin.createReportExport': '403, 422, 502',
     'admin.invite': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
     'admin.account': '400, 403 PASSKEY_INVALID / PASSKEY_LOCKED, 409, 422',
     'admin.settings': '403, 409 SETTINGS_VERSION_CONFLICT, 422',
@@ -130,7 +130,7 @@ for (const group of methods) {
     const route = demo
       ? '—'
       : name === 'uploadEvidence'
-        ? '/v3/uploads/evidence'
+        ? '/api/v3/uploads/evidence'
         : '/api/v3/' + g + '/' + name
     const verb = demo ? 'Local' : (body.arguments[2]?.getText().replace(/['"]/g, '') ?? 'POST')
     const guard = demo
@@ -169,7 +169,7 @@ lines.push(
   '',
   'Only CAMPUS_USER self-registration requires an official APU email. Trim and lowercase emails, validate syntax and match the exact domain. Display Student for @mail.apu.edu.my and Staff for @apu.edu.my. Both retain CAMPUS_USER permissions. All three invited roles (ADMIN, COLLECTOR, TECHNICIAN) accept any valid personal or work email. Check format and uniqueness across accounts and pending registrations before counting any Admin passkey attempt. Require the passkey only for ADMIN invitations. Bind 24-hour activation to the stored invitation email, token and role.',
   '',
-  'auth.register accepts name, email and password. Ignore legacy id input. Generate an internal UUID and allocate a unique ACC-YYYY-XXXXXX accountCode at verification or staff invitation using the MYT year and a six-digit sequence. Keep internal IDs for joins and mutations only. Omit deprecated campusId. Sign-in requires registered email and password only, including personal email for activated staff. For auth.login, normalize identity with trim().toLowerCase(), validate email syntax before lookup and match only account.email. Reject invalid identifiers with 403. ACC-YYYY-XXXXXX remains the canonical display code and a collector.direct lookup identifier, never a sign-in credential. Never use internal IDs or institutional IDs for public display, login or lookup.',
+  'auth.register accepts only name, email and password. Generate an internal UUID and allocate a unique ACC-YYYY-XXXXXX accountCode at verification or staff invitation using the MYT year and a six-digit sequence. Keep internal IDs for joins and mutations only. Omit deprecated campusId. Sign-in requires registered email and password only, including personal email for activated staff. For auth.login, normalize identity with trim().toLowerCase(), validate email syntax before lookup and match only account.email. Reject invalid identifiers with 403. ACC-YYYY-XXXXXX remains the canonical display code and a collector.direct lookup identifier, never a sign-in credential. Never use internal IDs or institutional IDs for public display, login or lookup.',
   '',
   'collector.direct accepts an active verified Campus User’s accountCode or official email when the queue is empty. Only the empty string selects a guest. Resolve to the internal donor key. Supply visitorAccountCode to authorized collectors for registered tickets and collectorAccountCode and assignedTechAccountCode for authorized handovers. Keep these optional fields out of guest data and keep operational identities out of campus data. Do not widen account-directory access.',
   '',
@@ -191,7 +191,7 @@ lines.push(
   '',
   'Lock affected rows before changing queue order, cancelling or receiving handovers, issuing payouts, redeeming stock. Roll back failed commands. Reject stale transitions with 409. Keep an append-only audit ledger. Never return password data or verification tokens in production. Challenge.demoToken only appears in mock mode.',
   '',
-  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with longest edge 1280–1600 px inclusive. Reject smaller images. POST /v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.',
+  'Preserve initial weight after the first measurement. Sum Math.round(kg × 100) units of 10 g for each of the five explicit materials. Validate exact net balance. At first close, settle both ledgers in the item transaction with unique keys per item and ledger. Require JPEG, PNG or WebP evidence under 500000 bytes, with longest edge 1280–1600 px inclusive. Reject smaller images. POST /api/v3/uploads/evidence as multipart/form-data with one file field (compressed File or Blob). The server must decode and validate content, size and dimensions, store in R2, and return a server-issued key and URL. Use the URL in intake, edit, pending photo, rejection and batch requests. Verify object ownership on use. Mock URLs are local data URLs. Clear pending_photos on submission or after 24 hours.',
   '',
   'Ticket.id is the unique visit ID referenced by ticketId. ticketCode and number are slot-local display codes. completeVisitAndCallNext resolves the serving visit and calls the next waiting ticket in one transaction. Publish queue_tickets changes as scoped invalidations only. watchQueue refreshes the authorized ticket/dashboard on changes or polls every 2500 ms when disconnected. Queue events do not create notifications. Login may return 403 with code ACCOUNT_BANNED.',
   '',
@@ -199,7 +199,7 @@ lines.push(
   '',
   'The HTTP client rejects an invalid evidence key or HTTPS object URL with 502. The mock returns a data URL instead.',
   '',
-  'Process MYT deadlines before schedule overrides. Preserve the original Collector and slot on each attendance record. Persist policy and eligibility at weekly evaluation. Combined stake top-ups and spendable shift rewards may never exceed 70 per Collector per week. Require first + 2 × extra ≤ 70. Ledger dimension DEPOSIT_STAKE_PTS is unspendable. Only STAFF_OPS_POINTS funds payouts.',
+  'Process MYT deadlines before schedule overrides. Preserve the original Collector and slot on each attendance record. Persist policy and eligibility at weekly evaluation. Combined stake top-ups and spendable shift rewards may never exceed 70 per Collector per week. Require first + 2 × extra ≤ 70. Collector and Technician opsPointsBalance must be numeric. Admin and Campus User accept null or zero. Record the initial 75-point Collector stake once as INITIAL_STAKE. Ledger dimension COLLECTOR_DEPOSIT_STAKE is unspendable. Only STAFF_OPS_POINTS funds payouts.',
   '',
   'Suspending or banning a donor cancels confirmed bookings and ends active visits without further strikes. Recheck active status at booth opening, direct intake and dispatch. Expiry resets the active count and preserves strike history. Compare timestamps as instants. Compute registered donor credits as max(1, floor((weightHundredths × rate + 50) / 100)). Identical weight retries do not create audit edits.',
   '',
@@ -207,11 +207,11 @@ lines.push(
   '',
   "Handover.origin defaults to COLLECTOR when absent. Collector handovers retain collectorId and slotId. Only the submitting Collector may cancel before confirmation. Reject Collector cancellation of ADMIN_REASSIGN with 403.",
   '',
-  "For admin.reassign, lock the selected handovers and items, validate the entire selection and active target, then commit atomically. Reject stale membership, duplicate, pending or batch-locked item selections. HANDOVER redirects a whole awaiting handover without changing its origin, source or submittedAt. ITEM creates one AWAITING ADMIN_REASSIGN handover per previous holder, even across shifts. Set its collectorId and slotId to empty strings. Keep original item.handoverId, stage and progress. Supply sourceAccountCode (ACC-YYYY-XXXXXX), sourceDisplayName and reassignmentReason only to Admin and the assigned Technician. Never send an account directory to technicians.",
+  "For admin.reassign, lock the selected handovers and items, validate the entire selection and active target, then commit atomically. Reject stale membership, duplicate, pending or batch-locked item selections. HANDOVER redirects a whole awaiting handover without changing its origin, source or submittedAt. ITEM creates one AWAITING ADMIN_REASSIGN handover per previous holder, even across shifts. Set its collectorId and slotId to null. Keep original item.handoverId, stage and progress. Supply sourceAccountCode (ACC-YYYY-XXXXXX), sourceDisplayName and reassignmentReason only to Admin and the assigned Technician. Never send an account directory to technicians.",
   '',
   "During transfer, ownerTechId is null. Project review items by awaiting handover membership, deny all bench and packing writes, and count each item once against the assigned technician for load and deactivation. Clear slaDueAt only for INSPECTING and UNDER_REPAIR. On tech.receive, lock and verify the current assignment and exact reviewed membership, assign custody and restart only unsettled clocks from confirmedAt using settings.normalHours or settings.hazardHours. AWAITING_BATCH keeps all settlement and ledger values. Preserve idempotency and reject conflicting transitions with 409.",
   '',
-  'Submit slotId, the reviewed slot.handoverRevision as expectedRevision, placement confirmation and exactly the received IDs for that shift. Receipt requires every reviewed ID. Batch submission requires the current active recycler ID and name, evidence and confirmation. Verify the submitted revision, exact reviewed and linked IDs, frozen recycler, receipt, evidence, item weights and material totals before Admin confirmation. Later directory edits leave submitted snapshots intact.',
+  'Submit slotId, the reviewed slot.handoverRevision as expectedRevision, placement confirmation and exactly the received IDs for that shift. Receipt requires every reviewed ID. Batch submission requires the current active recycler ID and name, evidence and confirmation. Batches start at integer version 1. Compare expectedVersion with the current version atomically, reject stale confirmations with 409 and increment on success. Verify exact reviewed and linked IDs, frozen recycler, receipt, evidence, item weights and material totals before Admin confirmation. Later directory edits leave submitted snapshots intact.',
   '',
   '## Integration notes',
   '',
@@ -219,7 +219,7 @@ lines.push(
   '',
   'Send expectedLate from the cancellation prompt. On 409 CUTOFF_CHANGED, refresh and ask again. Only waiting tickets have a one-based position. Pass slot.id to pause/resume. Emergency backups at T-30 through before T+15 have CLAIMED plus emergencyReady and may open from T until before T+15.',
   '',
-  'Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Read version 0 initially. Send expectedVersion on upload, clear, accept, reject, missing and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.',
+  'Pending photos are scoped by session Collector and formId (normal ticket.id, priority declaration.id or edit item.id). Resolve the authorized form to queue_ticket_id: use the normal ticket directly, follow the pending declaration through its booking to the active ticket, or follow the editable received item to its ticket. Check Collector ownership. Bind storage metadata to that exact form, scope SSE by formId, and reject conflicting active uploads with 409. The database permits only one active row per Collector and one per ticket. Never return another form’s photo. Read version 0 initially. Stored photos start at version 1 with a nonempty storage key. After deletion the service must preserve version continuity separately for the empty API state. Send expectedVersion on upload, clear, accept, reject, missing and edit. Each successful mutation or 24-hour expiry increments version, retaining a null URL after consumption. On 409 PHOTO_VERSION_CONFLICT refetch. Poll every 2 seconds when offline from realtime. Ignore older versions.',
   '',
   'Confirmed technician receipts only include still-owned IDs and original itemCount. Authorize operational details and logs by current ownership. Keep personal settlement ledger entries. Freeze batch snapshots and submittedAt at lock. Notify only the submitting technician of confirmation once. RESEND_INVITE returns a fresh Challenge, invalidating previous tokens.',
   '',
@@ -229,7 +229,7 @@ lines.push(
   '',
   '## PDF export history',
   '',
-  'Active admins can list immutable PDF snapshots newest first. Create accepts only a canonical period and inclusive YYYY-MM-DD MYT dates. Reject invalid dates, reversed ranges and noncanonical periods with 422. Reject stale All-Time bounds with 409 and invalid confirmed snapshots with 502. Resolve the requester from the session, generate EXP-YYYY-XXX using the MYT year and store the verified report, trend and batch count atomically. Completed means a snapshot was saved. Reprinting reads the saved record without creating another.',
+  'Active admins can list immutable PDF snapshots newest first. ALL_TIME requires dateStart and dateEnd both null. Derive its display range from finalized records at export and freeze it in the snapshot. MONTHLY, YEARLY and CUSTOM require inclusive YYYY-MM-DD MYT dates, with complete months or years for the respective periods. Weekly maps to CUSTOM. Reject invalid dates, reversed ranges and noncanonical periods with 422. Reject invalid confirmed snapshots with 502. Resolve the requester from the session, generate a global sequential export code matching ^RPT-[0-9]{4,}$ (RPT-0001 onwards) and store the verified report, trend and batch count atomically. COMPLETED means a snapshot was saved. Reprinting reads the saved record without creating another.',
   '',
   '## Virtual clock',
   '',

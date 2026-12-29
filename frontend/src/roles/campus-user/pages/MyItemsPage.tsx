@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS, REJECTION_LABELS } from '@/shared/components/formatLabels'
 import { useEffect, useState } from 'react'
 import { ChevronRight, ZoomIn } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
@@ -33,7 +34,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
   const q = search.trim().toLowerCase()
   const itemsDesc = data.items.slice().reverse()
   const visible = itemsDesc.filter((i) => {
-    if (q && !`${i.model} ${i.id} ${i.category}`.toLowerCase().includes(q)) return false
+    if (q && !`${i.model} ${i.id} ${CATEGORY_LABELS[i.category]}`.toLowerCase().includes(q)) return false
     if (stage === 'All') return true
     if (stage === 'At Booth') return i.status === 'RECEIVED'
     if (stage === 'Completed') return i.status === 'REUSED' || i.status === 'RECYCLED'
@@ -44,7 +45,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
   const rejections =
     stage === 'All' || stage === 'Rejected'
       ? data.rejections.filter((r) =>
-          q ? `${r.id} ${r.reason} ${r.notes}`.toLowerCase().includes(q) : true,
+          q ? `${r.id} ${REJECTION_LABELS[r.reason]} ${r.notes}`.toLowerCase().includes(q) : true,
         )
       : []
   const totalDisplayed = visible.length + rejections.length
@@ -126,7 +127,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                           {i.model}
                         </div>
                         <div className="text-[12px] text-[#64748B] tabular-nums">
-                          {i.id} · {i.category}
+                          {i.id} · {CATEGORY_LABELS[i.category]}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -157,7 +158,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                   className="w-full rounded-lg border border-red-200 bg-red-50/40 p-3.5 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[13px] text-[#0F172A]">{r.reason}</span>
+                    <span className="font-bold text-[13px] text-[#0F172A]">{REJECTION_LABELS[r.reason]}</span>
                     <Pill tone="red">Rejected</Pill>
                   </div>
                   <div className="text-[12px] text-[#64748B] tabular-nums">
@@ -215,7 +216,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                               <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums min-w-0">
                                 <span className="whitespace-nowrap">{i.id}</span>
                                 <CopyIdButton value={i.id} label="Item ID" />
-                                <span className="truncate">· {i.category}</span>
+                                <span className="truncate">· {CATEGORY_LABELS[i.category]}</span>
                               </div>
                             </div>
                           </div>
@@ -249,7 +250,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                   {rejections.map((r) => (
                     <tr key={r.id} className="bg-red-50/25">
                       <td className="px-4 py-3">
-                        <div className="font-bold text-[#0F172A] max-w-[240px] xl:max-w-[300px] truncate">{r.reason}</div>
+                        <div className="font-bold text-[#0F172A] max-w-[240px] xl:max-w-[300px] truncate">{REJECTION_LABELS[r.reason]}</div>
                         <div className="text-[12px] text-[#64748B] tabular-nums max-w-[240px] xl:max-w-[300px] truncate">
                           <span className="whitespace-nowrap">{r.id}</span> · {r.notes}
                         </div>
@@ -279,7 +280,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
           title={selectedItem.model}
           idCopyValue={selectedItem.id}
           idCopyLabel="Item ID"
-          subtitle={`${selectedItem.id} · ${selectedItem.category} · ${SIZE_TIER_SHORT_LABELS[selectedItem.sizeTier]}`}
+          subtitle={`${selectedItem.id} · ${CATEGORY_LABELS[selectedItem.category]} · ${SIZE_TIER_SHORT_LABELS[selectedItem.sizeTier]}`}
           headerBadge={<StageBadge status={selectedItem.status} />}
           onRequestClose={() => setSelectedId('')}
           footer={

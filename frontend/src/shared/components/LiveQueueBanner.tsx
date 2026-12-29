@@ -21,7 +21,7 @@ export function LiveQueueBanner({
   const isSkipped = ticket.status === 'SKIPPED'
   const isEvicted = ticket.status === 'EVICTED'
 
-  const maxSkips = ticket.visitorType === 'PRIORITY' ? 3 : ticket.visitorType === 'GUEST' ? 1 : 2
+  const maxSkips = ticket.visitorType === 'PRIORITY' ? 3 : ticket.visitorType === 'NORMAL_GUEST' ? 1 : 2
 
   const wrapperCls = isCalled
     ? 'border-emerald-300 bg-emerald-50 text-emerald-950'

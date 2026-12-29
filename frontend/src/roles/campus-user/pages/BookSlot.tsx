@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
 import {
@@ -86,7 +87,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
     drafts.some(
       (d) => d.model.trim().length > 0 || d.category !== '' || d.sizeTier !== '',
     )
-  const categoryOptions = categories.map((c) => ({ value: c, label: c }))
+  const categoryOptions = categories.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))
   const mobileDateOptions = dateOptions.map((d) => ({ value: d, label: d }))
   const mobilePeriodOptions = [
     { value: 'All', label: 'All sessions' },
@@ -207,7 +208,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 >
                   <strong className="text-[#0F172A]">{d.id}</strong>
                   <span>{d.model}</span>
-                  <span className="text-slate-400">({d.category})</span>
+                  <span className="text-slate-400">({CATEGORY_LABELS[d.category]})</span>
                 </span>
               ))}
             </div>

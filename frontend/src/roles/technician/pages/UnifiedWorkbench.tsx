@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -140,7 +141,7 @@ export function UnifiedWorkbench() {
   const filteredItems = sourceList
     .filter((item) => {
       if (q) {
-        const hay = `${item.id} ${item.model} ${item.category} ${item.batchId || ''}`.toLowerCase()
+        const hay = `${item.id} ${item.model} ${CATEGORY_LABELS[item.category]} ${item.batchId || ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       if (pendingWeight && item.actualWeightKg !== null) return false
@@ -260,11 +261,11 @@ export function UnifiedWorkbench() {
           {item.model}
         </button>
         <div className="flex items-center gap-1 text-[12px] text-slate-500">
-          <span className="min-w-0 truncate" title={item.category}>
+          <span className="min-w-0 truncate" title={CATEGORY_LABELS[item.category]}>
             <span className="whitespace-nowrap tabular-nums">{item.id}</span>
             <span className="ap-category">
               <span className="ap-category-dot"> · </span>
-              {item.category}
+              {CATEGORY_LABELS[item.category]}
             </span>
           </span>
           <CopyIdButton value={item.id} label="Item ID" />

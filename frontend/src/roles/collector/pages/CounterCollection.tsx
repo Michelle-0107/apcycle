@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS, REJECTION_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -234,11 +235,11 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
 
   const [activeDec, setActiveDec] = useState<string | undefined>(initialPendingDec?.id)
   const [mode, setMode] = useState<'accept' | 'reject'>('accept')
-  const [category, setCategory] = useState<Category>(initialPendingDec?.category ?? 'Laptop')
+  const [category, setCategory] = useState<Category>(initialPendingDec?.category ?? 'LAPTOP')
   const [sizeTier, setSizeTier] = useState<SizeTier>(initialPendingDec?.sizeTier ?? 'MEDIUM')
   const [model, setModel] = useState(initialPendingDec?.model ?? '')
   const [isHazardous, setIsHazardous] = useState(
-    initialPendingDec?.category === 'Battery / Powerbank',
+    initialPendingDec?.category === 'BATTERY_POWERBANK',
   )
   const [reason, setReason] = useState<RejectionReason>(REJECTION_REASONS[0])
   const [notes, setNotes] = useState('')
@@ -267,7 +268,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
       setCategory(nextDec.category)
       setSizeTier(nextDec.sizeTier)
       setModel(nextDec.model)
-      setIsHazardous(nextDec.category === 'Battery / Powerbank')
+      setIsHazardous(nextDec.category === 'BATTERY_POWERBANK')
       setPhotoNotice('')
       setNotes('')
     } else if (activeDec !== undefined) {
@@ -283,7 +284,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
     setCategory(d.category)
     setSizeTier(d.sizeTier)
     setModel(d.model)
-    setIsHazardous(d.category === 'Battery / Powerbank')
+    setIsHazardous(d.category === 'BATTERY_POWERBANK')
     setPhotoNotice('')
     setNotes('')
   }
@@ -400,7 +401,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             </strong>
             <Pill tone={booking ? 'blue' : 'slate'}>{booking ? 'Priority' : 'Normal'}</Pill>
             <span className="text-[13px] text-slate-600 grow tabular-nums">
-              {ticket.visitorType === 'GUEST' ? 'Anonymous Guest' : ticket.visitorAccountCode ?? 'Campus User'} ·{' '}
+              {ticket.visitorType === 'NORMAL_GUEST' ? 'Anonymous Guest' : ticket.visitorAccountCode ?? 'Campus User'} ·{' '}
               {combinedCount} / {ticket.override ? '∞' : '5'} items logged ({accepted.length} accepted, {rejected.length} rejected)
             </span>
             {booking && (
@@ -447,7 +448,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           {verifying && <Pill tone="blue">Verifying</Pill>}
                         </div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
-                          {d.id} · {d.category} · {SIZE_TIER_SHORT_LABELS[d.sizeTier]}
+                          {d.id} · {CATEGORY_LABELS[d.category]} · {SIZE_TIER_SHORT_LABELS[d.sizeTier]}
                         </div>
                       </div>
                       {d.status !== 'PENDING' ? (
@@ -557,7 +558,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           {item.id} · {item.model}
                         </div>
                         <div className="text-[12px] text-[#64748B]">
-                          {item.category} · {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
+                          {CATEGORY_LABELS[item.category]} · {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
                         </div>
                       </div>
                       <button
@@ -620,7 +621,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                       ariaLabel="Category"
                       value={category}
                       onChange={(value) => setCategory(value as Category)}
-                      options={categories.map((value) => ({ value, label: value }))}
+                      options={categories.map((value) => ({ value, label: CATEGORY_LABELS[value] }))}
                       minMenuWidth={220}
                     />
                   </label>
@@ -711,7 +712,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                     ariaLabel="Rejection Reason"
                     value={reason}
                     onChange={(value) => setReason(value as RejectionReason)}
-                    options={REJECTION_REASONS.map((value) => ({ value, label: value }))}
+                    options={REJECTION_REASONS.map((value) => ({ value, label: REJECTION_LABELS[value] }))}
                   />
                 </label>
                 <label className="block">
@@ -798,7 +799,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                           <span>{item.id}</span>
                           <CopyIdButton value={item.id} label="Item ID" />
                           <span>·</span>
-                          <span>{item.category}</span>
+                          <span>{CATEGORY_LABELS[item.category]}</span>
                         </div>
                       </div>
                     </div>
