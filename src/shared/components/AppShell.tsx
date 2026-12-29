@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Award,
   Bell,
-  Coins,
   Lock,
   Menu,
   PanelLeft,
@@ -260,9 +259,7 @@ export function AppShell({
     : admin
       ? [sidebarItems[0], sidebarItems[5], sidebarItems[3], sidebarItems[4]].filter(Boolean)
       : sidebarItems.slice(0, 4)
-  const hasBottomMore = !restricted && (campus || admin)
-  const showMobileTopbarMenu =
-    !restricted && !hasBottomMore && sidebarItems.length > mobileTabs.length
+  const hasBottomMore = !restricted && (campus || admin || me.role === 'COLLECTOR')
 
   const getBadge = (name: string) => {
     const count =
@@ -451,17 +448,6 @@ export function AppShell({
         {/* Topbar (56px) */}
         <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 max-[460px]:px-2 sm:px-7 flex items-center justify-between gap-3 max-[460px]:gap-1 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-2.5 max-[460px]:gap-1 min-w-0 flex-1">
-            {showMobileTopbarMenu && (
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open menu"
-                className="lg:hidden w-8 h-8 rounded-lg border border-[#E2E8F0] hover:bg-slate-50 flex items-center justify-center text-slate-600 shrink-0"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
-            )}
-
             {/* Mobile brand logo */}
             <button
               type="button"
@@ -534,18 +520,6 @@ export function AppShell({
                   />
                 )}
               </div>
-            )}
-
-            {!admin && (
-              <button
-                type="button"
-                onClick={() => go(campus ? 'Rewards' : 'Ops Points & Payouts')}
-                title={campus ? 'Spendable Reward Points' : undefined}
-                className="h-9 px-2.5 sm:px-3 rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors tabular-nums"
-              >
-                <Coins className="w-3.5 h-3.5 text-blue-700" />
-                <span>{campus ? me.rewardPoints.toLocaleString() : me.opsPointsBalance} pts</span>
-              </button>
             )}
 
             <div className="pl-2 sm:pl-3 border-l border-[#E2E8F0]">
