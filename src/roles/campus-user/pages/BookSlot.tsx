@@ -49,14 +49,17 @@ export function BookSlot({go}: {go: (page: string) => void}) {
   const now = useAuthoritativeNow()
 
   const active = me.status === 'ACTIVE' && me.verified
-  const future = slots.filter((x) => Date.parse(x.start) > now && now >= Date.parse(x.week) - day)
-  const windows = future.length ? future : slots.filter((x) => Date.parse(x.start) > now).slice(0, 6)
+  const future = slots.filter((x) => Date.parse(x.start) > now)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+  const released = future.filter((x) => now >= Date.parse(x.week) - day)
+  const windows = released.length ? released : future.slice(0, 6)
   const dateLabel = (s: string) => myt(s).slice(0, -7).replace(',', '')
   const dateOptions = ['All dates', ...Array.from(new Set(windows.map((x) => dateLabel(x.start))))]
+  const activeDate = dateOptions.includes(dateFilter) ? dateFilter : 'All dates'
 
   const visible = windows.filter(
     (x) =>
-      (dateFilter === 'All dates' || dateLabel(x.start) === dateFilter) &&
+      (activeDate === 'All dates' || dateLabel(x.start) === activeDate) &&
       (periodFilter === 'All' ||
         periodFilter === (myt(x.start).endsWith('09:00') ? 'Morning' : 'Afternoon')),
   )
@@ -184,7 +187,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 type="button"
                 onClick={() => setDateFilter(d)}
                 className={`px-3 py-1 rounded-md text-[12px] font-semibold transition-colors ${
-                  dateFilter === d ? 'bg-white text-[#1D4ED8] shadow-sm' : 'text-[#64748B]'
+                  activeDate === d ? 'bg-white text-[#1D4ED8] shadow-sm' : 'text-[#64748B]'
                 }`}
               >
                 {d}

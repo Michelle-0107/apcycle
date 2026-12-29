@@ -346,7 +346,6 @@ export function MyItemsPage() {
               <div className="space-y-4 text-[13px]">
                 {(() => {
                   const status = selectedItem.status
-                  const isHandedOver = Boolean(selectedItem.handoverId) && status !== 'HANDOVER_SUBMITTED'
                   const inLab = status === 'INSPECTING' || status === 'UNDER_REPAIR'
                   const pastLab =
                     status === 'AWAITING_BATCH' || status === 'REUSED' || status === 'RECYCLED'
@@ -362,9 +361,9 @@ export function MyItemsPage() {
                       label: 'Handed Over',
                       meta:
                         status === 'HANDOVER_SUBMITTED'
-                          ? `Awaiting Tech Receipt · ${selectedItem.handoverId ?? 'In transit to lab'}`
-                          : selectedItem.handoverId || 'Waiting for shift handover',
-                      done: isHandedOver,
+                          ? 'Awaiting Tech Receipt'
+                          : inLab || pastLab ? 'Received by technician' : 'Waiting for shift handover',
+                      done: inLab || pastLab,
                       active: status === 'HANDOVER_SUBMITTED',
                     },
                     {

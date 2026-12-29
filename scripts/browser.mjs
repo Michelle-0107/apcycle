@@ -367,6 +367,8 @@ try {
       .first()
       .waitFor()
     const campus = await page.locator('body').innerText()
+    assert.doesNotMatch(campus, /HND-\d+/)
+    assert.match(campus, /Received by technician/)
     await page.keyboard.press('Escape')
     for (const privateField of [batch.id, batch.receipt.id, batch.recyclerSnapshot.name])
       assert.ok(!campus.includes(privateField))
@@ -562,6 +564,7 @@ try {
     // Keep independent scenarios running when another assertion fails.
     const checks = [mixedTransferReceipt, campusRegistration, directLookup, notificationReads, liveAlerts, terminalPopups, photoSync, deepLinks, reportExport, historicalReceipt]
     checks.push(queueCooldowns, adminProfile, sameDayBooking, historicalSchedule)
+    checks.push(ledgerReferences)
     checks.push(technicianActivation, technicianActivationStorage)
     checks.push(localClockPolicy, clockPanel, apiClockPanel, demoTime, mixedWeekAndRevocation, reseedAndClaim, scheduleReseed, timeDisplays, uiCrossRoleParity)
     await context.close()
@@ -956,6 +959,36 @@ async function mixedTransferReceipt(ctx, _, config) {
   }
 }
 
+async function ledgerReferences(ctx, _, config) {
+  const now = Date.parse('2026-12-26T12:00:00+08:00')
+  const db = config.seed(now)
+  const uuid = crypto.randomUUID()
+  const payout = db.opsLedger.find(l => l.userId === 'C01' && l.type === 'PAYOUT')
+  payout.id = uuid
+  const tab = await openTab(ctx, config, db, 'C01', now)
+  await tab.locator('aside nav').getByRole('button', { name: /^Ops Points/ }).click()
+  const row = tab.locator('table.ap-ledger tbody tr').filter({ hasText: payout.ref })
+  await row.waitFor()
+  const balance = await row.locator('td').nth(4).innerText()
+  await tab.getByPlaceholder('Search record or event').fill(payout.ref)
+  assert.equal(await row.locator('td').nth(4).innerText(), balance)
+  for (const width of [1366, 390]) {
+    await tab.setViewportSize({ width, height: 850 })
+    await tab.getByText(payout.ref, { exact: true }).filter({ visible: true }).first().click()
+    const drawer = tab.getByRole('dialog')
+    await drawer.getByText(payout.ref, { exact: true }).first().waitFor()
+    assert.ok(!(await tab.locator('body').innerText()).includes(uuid))
+    await tab.keyboard.press('Escape')
+    await drawer.waitFor({ state: 'hidden' })
+  }
+  const download = tab.waitForEvent('download')
+  await tab.getByRole('button', { name: /CSV/ }).first().click()
+  const stream = await (await download).createReadStream()
+  let csv = ''
+  for await (const chunk of stream) csv += chunk
+  assert.ok(csv.includes(payout.ref) && !csv.includes(uuid))
+}
+
 async function sameDayBooking(ctx, _, config) {
   const before = Date.parse('2026-12-29T23:58:59+08:00')
   const db = config.seed(before)
@@ -987,6 +1020,13 @@ async function sameDayBooking(ctx, _, config) {
     assert.doesNotMatch(await card.innerText(), /spots left/)
   }
   await tab.getByRole('button').filter({ hasText: /Fri 1 Jan.*Bookable/ }).first().waitFor()
+  await tab.getByRole('button', { name: 'Wed 30 Dec', exact: true }).click()
+  await tab.evaluate(async () => {
+    const { api } = await import('/src/services/index.ts')
+    await api.clock.set({ now: '2026-12-31T09:00:00+08:00' })
+  })
+  await tab.getByRole('button').filter({ hasText: /Fri 1 Jan.*Bookable/ }).first().waitFor()
+  assert.equal(await cards.count(), 0)
 }
 
 async function historicalSchedule(ctx, _, config) {
@@ -2549,6 +2589,7 @@ async function uiCrossRoleParity(ctx, { visitDb, start }, config) {
     })
     assert.equal(check.isBodyChild, true, '#apcycle-print-tag-root must be direct child of body')
     assert.equal(check.hasQr, false, 'Plain-text tag must contain zero QR elements')
+    assert.doesNotMatch(check.text, /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} (?:Jan|Dec) \d{4}\b/)
     assert.ok(check.rect && check.rect.width > 150 && check.rect.height > 150)
     for (const token of expected) {
       assert.ok(

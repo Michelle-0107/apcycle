@@ -54,7 +54,7 @@ export function projectCampusItem(item: Item): CampusItem {
     ticketId: item.ticketId,
     createdAt: item.createdAt,
     status: item.status,
-    handoverId: item.handoverId,
+    handoverId: null,
     ownerTechId: null,
     initialWeightKg: item.initialWeightKg,
     actualWeightKg: item.actualWeightKg,

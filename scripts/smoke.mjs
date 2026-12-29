@@ -393,6 +393,12 @@ try {
     assert.ok(!('guideSop' in projected.settings))
     assert.ok(projected.items.every((i) => i.collectorId === 'C01'))
     assert.ok(projected.opsLedger.every((l) => l.userId === 'C01'))
+    const { environmentalReport } = await server.ssrLoadModule('/src/lib/reporting.ts')
+    const donor = account('TP068419')
+    reply({ ...dashboard, me: donor, report: environmentalReport([]),
+      queueBoard: { nowCalling: null, position: null, upNext: [] },
+      items: [{ ...db.items[0], donorUserId: donor.id, handoverId: 'HND-999' }] })
+    assert.equal((await api.shared.dashboard()).items[0].handoverId, null)
     const beforeDrift = authoritativeNow()
     clock += 86400000
     assert.ok(Math.abs(beforeDrift - Date.parse(sample)) < 1000)
@@ -1526,6 +1532,60 @@ try {
       const legacy = await auth.register({ id: 'A01', name: 'Legacy', email: 'legacy@apu.edu.my', password })
       assert.notEqual((await auth.verifyEmail({ email: legacy.email, token: legacy.demoToken })).id, 'A01')
     })
+    await test('Consecutive campus verifications and invitations share the persisted MYT sequence', async () => {
+      setup('A01')
+      save(seed(clock))
+      const verify = async email => {
+        const ch = await auth.register({ name: 'New User', email, password: 'password123' })
+        return auth.verifyEmail({ email, token: ch.demoToken })
+      }
+      const first = await verify('first@mail.apu.edu.my')
+      const second = await verify('second@apu.edu.my')
+      assert.notEqual(first.accountCode, second.accountCode)
+      actor('A01')
+      await a.invite({ role: 'TECHNICIAN', name: 'New Tech', email: 'newtech@example.com' })
+      const db = read()
+      const codes = db.accounts.map(a => a.accountCode)
+      assert.equal(new Set(codes).size, codes.length)
+      assert.deepEqual([first.accountCode, second.accountCode,
+        db.accounts.find(a => a.email === 'newtech@example.com').accountCode],
+        ['ACC-2026-000011', 'ACC-2026-000012', 'ACC-2026-000013'])
+      db.sequences['ACC-2026-'] = 40
+      save(db)
+      assert.equal((await verify('third@apu.edu.my')).accountCode, 'ACC-2026-000041')
+      clock = Date.parse('2027-01-01T00:00:00+08:00')
+      assert.equal((await verify('fourth@apu.edu.my')).accountCode, 'ACC-2027-000001')
+    })
+    await test('Ambiguous legacy account codes cannot start a direct visit', async () => {
+      const db = setup()
+      const visitor = db.accounts.find(a => a.id === user).accountCode
+      db.accounts.find(a => a.id === other).accountCode = visitor
+      save(db)
+      await fail(c.direct({ visitor, override: false }), 409)
+      assert.deepEqual(read().tickets, [])
+    })
+    await test('AM and PM drops change exactly one claim, audit and recipient notification', async () => {
+      for (const index of [0, 1]) {
+        const db = setup()
+        const pair = db.slots.slice(6, 8)
+        for (const s of pair) Object.assign(s, { status: 'CLAIMED', collectorId: 'C01' })
+        save(db)
+        const { id } = pair[index]
+        const sibling = pair[1 - index]
+        await c.drop({ id, reason: 'Conflict' })
+        const saved = read()
+        assert.deepEqual(saved.slots.find(s => s.id === sibling.id), sibling)
+        assert.deepEqual(saved.auditLogs.filter(l => l.action === 'DROP_REQUESTED').map(l => l.ref), [id])
+        assert.deepEqual(saved.notifications.filter(n => n.kind === 'DROP_REQUESTED')
+          .map(n => [n.userId, n.refId]), [['A01', id]])
+        for (const role of ['C01', 'A01']) {
+          actor(role)
+          const { slots } = await get()
+          assert.equal(slots.find(s => s.id === id).status, 'PENDING_DROP')
+          assert.equal(slots.find(s => s.id === sibling.id).status, 'CLAIMED')
+        }
+      }
+    })
     await test('Personal email invitations activate for every staff role', async () => {
       setup('A01')
       for (const role of ['ADMIN', 'TECHNICIAN', 'COLLECTOR']) {
@@ -2179,6 +2239,8 @@ try {
       const campus = await get()
       assert.equal(campus.me.ecoPoints, 19)
       assert.equal(campus.me.rewardPoints, 19)
+      assert.ok(campus.items.length && campus.items.every(i => i.handoverId === null))
+      assert.ok(read().items.some(i => i.donorUserId === user && i.handoverId))
       assert.ok(!JSON.stringify(campus).includes(b.id))
     })
     await test('Priority completes without successor, pause blocks writes', async () => {
@@ -3322,6 +3384,33 @@ try {
         globalThis.window = savedWindow
       }
     })
+    await test('Ledger balances reconcile by dimension, offset and stable posting order', async () => {
+      const { ledgerBalances } = await server.ssrLoadModule('/src/lib/opsLedger.ts')
+      const db = seed(start)
+      for (const id of ['C01', 'T01']) {
+        const me = db.accounts.find(a => a.id === id)
+        const entries = db.opsLedger.filter(l => l.userId === id)
+        const rows = ledgerBalances(entries, me.opsPointsBalance, me.depositStakePts ?? 0)
+        assert.ok(rows.length)
+        const balances = { STAFF_OPS_POINTS: 0, DEPOSIT_STAKE_PTS: 7500 }
+        for (const { entry, beforeBalance, delta, afterBalance } of rows.reverse()) {
+          const key = entry.dimension
+          assert.equal(format.units(beforeBalance), balances[key])
+          balances[key] += format.units(delta)
+          assert.equal(format.units(afterBalance), balances[key])
+        }
+        assert.equal(balances.STAFF_OPS_POINTS, format.units(me.opsPointsBalance))
+      }
+      const earned = db.opsLedger.find(l => l.type === 'SHIFT_REWARD')
+      const paid = db.opsLedger.find(l => l.type === 'PAYOUT')
+      const rows = ledgerBalances([
+        { ...earned, at: '2026-12-29T23:59:59+08:00', amount: 25 },
+        { ...paid, at: '2026-12-29T16:00:00Z', amount: 0.01 },
+        { ...paid, at: '2026-12-30T00:00:00+08:00', amount: 24.99 },
+      ], 595, 75)
+      assert.deepEqual(rows.map(r => [r.beforeBalance, r.afterBalance]),
+        [[595.01, 595], [620, 595.01], [595, 620]])
+    })
     await test('Guest eviction on a shifted Demo clock then return to real time', async () => {
       const { installDemoClock, setDemoTime, setDemoEnabled } =
         await server.ssrLoadModule('/src/lib/demoClock.ts')
@@ -3340,6 +3429,32 @@ try {
       assert.equal(Date.now(), clock)
       assert.equal(await g.ticket(), null)
       assert.equal(read().tickets[0].cooldownUntil, undefined)
+    })
+    await test('Virtual booth, intake, payout and ledger share the same business instant', async () => {
+      const db = setup()
+      db.accounts.find(a => a.id === 'C01').opsPointsBalance = 20
+      save(db)
+      clock -= 2 * day
+      await api.clock.set({ now: iso(start) })
+      const dashboard = await get()
+      assert.equal(dashboard.serverTime, iso(start))
+      assert.equal(dashboard.booth.serverTime, iso(start))
+      assert.equal((await g.booth()).serverTime, iso(start))
+      const item = await c.accept({ ...await direct(), device, expectedVersion: 0 })
+      assert.equal(item.createdAt, iso(start))
+      const payout = await staff.payout({ amount: 1.23, idempotencyKey: 'clock-payout' })
+      const after = await get()
+      assert.equal(payout.at, iso(start))
+      assert.equal(after.me.opsPointsBalance, 18.77)
+      assert.equal(after.opsLedger[0].at, payout.at)
+      assert.equal(after.opsLedger[0].ref, payout.id)
+      assert.match(payout.id, /^PAY-\d{4,}$/)
+      assert.equal(after.opsLedger[0].id, 'OPS-1')
+      const saved = read()
+      saved.opsLedger[0].id = crypto.randomUUID()
+      save(saved)
+      await staff.payout({ amount: 0.01, idempotencyKey: 'next-payout' })
+      assert.equal(read().opsLedger[0].id, 'OPS-2')
     })
     await test('Demo OFF clock rejects rewinds without changing records or clock state', async () => {
       setup('C01')

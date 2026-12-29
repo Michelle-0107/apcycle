@@ -172,6 +172,7 @@ function service(db: Database, now: number) {
       APC: items,
       REJ: db.rejections,
       PAY: db.payouts,
+      OPS: db.opsLedger,
       VCH: db.vouchers,
       RWD: db.rewards,
     }
@@ -279,7 +280,7 @@ function service(db: Database, now: number) {
     const dimension = ledgerDimension(type)
     db.opsLedger.unshift({
       dimension,
-      id: crypto.randomUUID(),
+      id: id('OPS', 1),
       userId: a.id,
       type,
       amount,
@@ -1507,10 +1508,12 @@ function service(db: Database, now: number) {
         valid(typeof visitor === 'string' && typeof override === 'boolean')
         check(live()?.collectorId === actor && !tickets.some(active), 'The queue must be empty.')
         if (visitor) {
-          const a = accounts.find((a) =>
+          const matches = accounts.filter((a) =>
             isAccountCode(visitor) ? a.accountCode === visitor.trim().toUpperCase()
               : campusEmail(visitor) && a.email.toLowerCase() === visitor.trim().toLowerCase(),
           )
+          check(matches.length <= 1, 'Multiple accounts match this identifier. Contact an admin.')
+          const [a] = matches
           check(
             a && a.role === 'CAMPUS_USER' && a.status === 'ACTIVE' && a.verified,
             'Verified active campus account required.',

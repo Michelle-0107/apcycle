@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Coins, Download, Info, Wallet } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
+import { ledgerBalances } from '@/lib/opsLedger'
 import { claimLimit, day, midnight, monday, myt, precise, rm, units } from '@/lib/format'
 import { SearchBox } from './SearchBox'
 import { CopyIdButton } from './CopyIdButton'
@@ -56,7 +57,7 @@ export function OpsPoints() {
   const [redeemModalOpen, setRedeemModalOpen] = useState(false)
   const [payoutIntent, setPayoutIntent] = useState<{ amount: number; idempotencyKey: string } | null>(null)
   const confirmAmount = payoutIntent?.amount ?? null
-  const [selectedEntry, setSelectedEntry] = useState<LedgerEntryView | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const redeemInputId = useId()
 
   const LEDGER_LABELS: Record<string, string> = {
@@ -66,32 +67,27 @@ export function OpsPoints() {
     WEEKLY_MISS: 'WEEKLY_MISS',
     STAKE_RESET: 'Stake Reset',
     TECH_DISPOSITION: 'Tech Disposition',
-    PAYOUT: 'Payout (PAY)',
+    PAYOUT: 'Payout',
   }
 
   const ledgerEntries = useMemo<LedgerEntryView[]>(() => {
-    const sortedLedger = [...opsLedger].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    const runningUnits = {
-      STAFF_OPS_POINTS: units(available),
-      DEPOSIT_STAKE_PTS: units(stakePts),
-    }
-    return sortedLedger.map((l) => {
+    return ledgerBalances(opsLedger, available, stakePts).map(({ entry: l, ...balances }) => {
       const payout = payouts.find((p) => p.id === l.ref)
       const isStake = l.dimension === 'DEPOSIT_STAKE_PTS'
-      const deduction = l.debitAccount === l.dimension
-      const deltaUnits = deduction ? -units(l.amount) : units(l.amount)
-      const afterUnits = runningUnits[l.dimension]
-      const beforeUnits = afterUnits - deltaUnits
-      runningUnits[l.dimension] = beforeUnits
+      const ref = l.ref?.trim()
+      const refId = ref && /^(?:(?:PAY|SLT|APC)-\d+|ACC-\d{4}-\d{6})$/.test(ref)
+        ? ref
+        : l.type === 'STAKE_RESET' ? me.accountCode
+        : l.type === 'WEEKLY_MISS' && ref && Number.isFinite(Date.parse(ref))
+          ? myt(ref)
+          : 'Unavailable'
       return {
         id: l.id,
-        eventLabel: l.type === 'PAYOUT' && l.ref ? l.ref : (LEDGER_LABELS[l.type] ?? l.type),
+        eventLabel: LEDGER_LABELS[l.type] ?? l.type,
         info: `${l.debitAccount} → ${l.creditAccount}${payout ? ` · ${rm(payout.amount)} · ${payout.status}` : ''}`,
-        refId: l.ref ?? l.id.slice(0, 8),
+        refId,
         at: l.at,
-        delta: deltaUnits / 100,
-        beforeBalance: beforeUnits / 100,
-        afterBalance: afterUnits / 100,
+        ...balances,
         status: payout ? payout.status : isStake ? 'STAKE' : 'POSTED',
         actor: l.userId,
         isPayout: Boolean(payout),
@@ -99,7 +95,11 @@ export function OpsPoints() {
         creditAccount: l.creditAccount,
       }
     })
-  }, [opsLedger, payouts, available, stakePts])
+  }, [opsLedger, payouts, available, stakePts, me.accountCode])
+
+  const selectedEntry = ledgerEntries.find(row => row.id === selectedId)
+  // Audit joins use the original reference, even when the drawer shows an account code or MYT week.
+  const auditRef = opsLedger.find(row => row.id === selectedId)?.ref
 
   const mySlots = useMemo(() => slots.filter((s) => s.collectorId === me.id), [slots, me.id])
   const availableNumber = Number(available || 0)
@@ -146,7 +146,7 @@ export function OpsPoints() {
     () =>
       ledgerEntries.filter((r) => {
         if (!matchesDate(r.at)) return false
-        if (q && !`${r.id} ${r.refId} ${r.eventLabel} ${r.info}`.toLowerCase().includes(q)) {
+        if (q && !`${r.refId} ${r.eventLabel} ${r.info}`.toLowerCase().includes(q)) {
           return false
         }
         return true
@@ -311,9 +311,8 @@ export function OpsPoints() {
               exportCsv(
                 tab === 'Ledger'
                   ? [
-                      ['Entry ID', 'Event', 'Record', 'Time (MYT)', 'Delta', 'Balance'],
+                      ['Event', 'Record', 'Time (MYT)', 'Delta', 'Balance'],
                       ...filteredLedger.map((r) => [
-                        r.id,
                         r.eventLabel,
                         r.refId,
                         myt(r.at),
@@ -405,7 +404,7 @@ export function OpsPoints() {
               placeholder={
                 tab === 'Attendance'
                   ? 'Search slot ID or status'
-                  : 'Search entry ID, record, or event'
+                  : 'Search record or event'
               }
               className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[360px]"
             />
@@ -434,9 +433,8 @@ export function OpsPoints() {
                   type="button"
                   onClick={() =>
                     exportCsv([
-                      ['Entry ID', 'Event', 'Record', 'Time (MYT)', 'Points', 'Balance'],
+                      ['Event', 'Record', 'Time (MYT)', 'Points', 'Balance'],
                       ...filteredLedger.map((r) => [
-                        r.id,
                         r.eventLabel,
                         r.refId,
                         myt(r.at),
@@ -514,7 +512,7 @@ export function OpsPoints() {
                   return (
                     <div
                       key={`${row.id}-${row.at}`}
-                      onClick={(e) => openFromRow(e, () => setSelectedEntry(row))}
+                      onClick={(e) => openFromRow(e, () => setSelectedId(row.id))}
                       className="group cursor-pointer w-full text-left bg-white rounded-lg border border-slate-200/90 hover:border-blue-300 px-3.5 py-3 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -535,10 +533,8 @@ export function OpsPoints() {
                         </span>
                       </div>
                       <div className="mt-1 flex items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
-                        <span>{row.id}</span>
-                        <CopyIdButton value={row.id} label="Entry ID" />
-                        <span>·</span>
                         <span className="font-semibold text-[#1D4ED8]">{row.refId}</span>
+                        <CopyIdButton value={row.refId} label="Record ID" />
                       </div>
                       <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[12px] tabular-nums">
                         <span className="text-[#64748B]">
@@ -578,7 +574,7 @@ export function OpsPoints() {
                       return (
                         <tr
                           key={`${row.id}-${row.at}`}
-                          onClick={(e) => openFromRow(e, () => setSelectedEntry(row))}
+                          onClick={(e) => openFromRow(e, () => setSelectedId(row.id))}
                           className="hover:bg-blue-50/40 cursor-pointer transition-colors group"
                         >
                           <td className="px-5 py-3 align-middle">
@@ -594,10 +590,6 @@ export function OpsPoints() {
                                 {row.info}
                               </p>
                             )}
-                            <div className="flex items-center gap-1 mt-0.5 text-[11.5px] text-slate-500 tabular-nums">
-                              <span>{row.id}</span>
-                              <CopyIdButton value={row.id} label="Entry ID" />
-                            </div>
                           </td>
                           <td className="px-4 py-3 align-middle">
                             <div className="inline-flex items-center gap-1">
@@ -785,10 +777,15 @@ export function OpsPoints() {
 
       {selectedEntry && (
         <LedgerDetailDrawer
-          entry={selectedEntry}
-          auditLogs={auditLogs}
+          key={selectedEntry.id}
+          entry={{ ...selectedEntry, id: selectedEntry.refId }}
+          auditLogs={auditLogs.filter(log => auditRef && log.ref === auditRef).map(log => ({
+            ...log,
+            ref: selectedEntry.refId,
+            detail: log.detail.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, 'Staff'),
+          }))}
           accounts={accounts}
-          onClose={() => setSelectedEntry(null)}
+          onClose={() => setSelectedId(null)}
         />
       )}
     </div>
