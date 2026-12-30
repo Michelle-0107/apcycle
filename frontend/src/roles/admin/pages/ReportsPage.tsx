@@ -1,3 +1,4 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -11,6 +12,8 @@ import {
   ChevronRight,
   Eye,
   Lock,
+  Minus,
+  Plus,
   Printer,
   ShieldAlert,
   X,
@@ -230,6 +233,254 @@ function OutcomeDonutSvg({
   )
 }
 
+const A4_PREVIEW_WIDTH = 794
+const A4_MAX_ZOOM = 1.5
+const A4_ZOOM_PRESETS = [0.75, 1.0, 1.25, 1.5] as const
+
+function A4PreviewModal({
+  open,
+  sheet,
+  preparedBy,
+  saving,
+  retry,
+  onPrint,
+  onClose,
+}: {
+  open: boolean
+  sheet: DisplayReport
+  preparedBy: string
+  saving: boolean
+  retry: React.ReactNode
+  onPrint: () => void
+  onClose: () => void
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const [fitScale, setFitScale] = useState(1)
+  const [sheetHeight, setSheetHeight] = useState(0)
+  const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit')
+  const [customScale, setCustomScale] = useState(1)
+
+  const reportResetKey = `${sheet.periodLabel}|${sheet.dateDisplay}|${sheet.generatedAtMyt}`
+
+  useEffect(() => {
+    setZoomMode('fit')
+    setCustomScale(1)
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0
+      scrollRef.current.scrollLeft = 0
+    }
+  }, [open, reportResetKey])
+
+  useEffect(() => {
+    if (!open) return
+    const scroller = scrollRef.current
+    const viewport = viewportRef.current
+    const sheetEl = sheetRef.current
+    if (!scroller || !viewport || !sheetEl) return
+
+    const measure = () => {
+      const style = getComputedStyle(viewport)
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+      if (scroller.clientWidth > 0) {
+        const availW = Math.max(scroller.clientWidth - padX, 1)
+        const raw = Math.min(1, availW / A4_PREVIEW_WIDTH)
+        // Floor to 4 decimals so Math.ceil(794 * fitScale) + padX never exceeds clientWidth.
+        const safeFit = Math.floor(raw * 10000) / 10000
+        setFitScale(safeFit)
+      }
+      const nextH = sheetEl.offsetHeight
+      if (nextH > 0) {
+        setSheetHeight(nextH)
+      }
+    }
+
+    measure()
+    let ro: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure)
+      ro.observe(scroller)
+      ro.observe(sheetEl)
+    }
+    window.addEventListener('resize', measure)
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+    let disposed = false
+    if (fonts?.ready) {
+      void fonts.ready.then(() => {
+        if (!disposed) measure()
+      })
+    }
+    return () => {
+      disposed = true
+      ro?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [open])
+
+  const zoomSteps = [fitScale, ...A4_ZOOM_PRESETS.filter((s) => s > fitScale + 0.02)]
+  const effectiveScale =
+    zoomMode === 'fit' ? fitScale : Math.min(A4_MAX_ZOOM, Math.max(fitScale, customScale))
+  const isZoomed = zoomMode === 'custom' && effectiveScale > fitScale + 0.005
+  const showZoomBar = fitScale < 0.995
+  const canZoomOut = isZoomed
+  const canZoomIn = effectiveScale < A4_MAX_ZOOM - 0.005
+  const zoomPercent = Math.round(effectiveScale * 100)
+  const stageWidth = Math.ceil(A4_PREVIEW_WIDTH * effectiveScale)
+  const stageHeight = sheetHeight > 0 ? Math.ceil(sheetHeight * effectiveScale) : undefined
+
+  const selectFit = () => {
+    setZoomMode('fit')
+    setCustomScale(fitScale)
+    if (scrollRef.current) {
+      scrollRef.current.scrollLeft = 0
+    }
+  }
+  const selectActualSize = () => {
+    setZoomMode('custom')
+    setCustomScale(1)
+  }
+  const stepZoomOut = () => {
+    const prev = [...zoomSteps].reverse().find((s) => s < effectiveScale - 0.015)
+    if (!prev || prev <= fitScale + 0.005) {
+      selectFit()
+    } else {
+      setZoomMode('custom')
+      setCustomScale(prev)
+    }
+  }
+  const stepZoomIn = () => {
+    const next = zoomSteps.find((s) => s > effectiveScale + 0.015)
+    if (next !== undefined) {
+      setZoomMode('custom')
+      setCustomScale(next)
+    }
+  }
+
+  return (
+    <div
+      className={`apc-print-report-backdrop ${
+        open ? 'fixed inset-0 z-50 flex flex-col bg-[#525659] overflow-hidden' : 'hidden'
+      }`}
+    >
+      <div className="apc-print-report-toolbar h-12 shrink-0 bg-[#1E293B] text-white border-b border-white/10 px-3 flex items-center justify-between gap-2 print:hidden">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            aria-label="Close printable report preview"
+            onClick={onClose}
+            className="h-8 w-8 p-0 rounded-md border-0 bg-transparent text-white/80 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <div className="text-[13px] sm:text-[13.5px] font-semibold text-white truncate">
+            {sheet.periodLabel} · A4 Preview
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={onPrint}
+          className="h-8 px-3 rounded-md border-0 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          Print PDF
+        </button>
+      </div>
+
+      {open && retry && (
+        <div className="apc-print-report-toolbar bg-[#FEF2F2] border-b border-[#FECACA] px-3 py-2 shrink-0 print:hidden">
+          {retry}
+        </div>
+      )}
+
+      <div
+        ref={scrollRef}
+        className={`apc-print-report-scroll flex-1 min-h-0 nice-scroll bg-[#525659] ${
+          isZoomed ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'
+        }`}
+      >
+        <div
+          ref={viewportRef}
+          className={`apc-print-report-viewport p-2 sm:p-5 ${showZoomBar ? 'pb-16 sm:pb-16' : ''} ${
+            isZoomed ? 'w-max min-w-full flex justify-start' : 'w-full min-w-0 flex justify-center'
+          }`}
+        >
+          <div
+            className={`apc-print-report-stage relative shrink-0 ${isZoomed ? 'mx-0' : 'mx-auto'}`}
+            style={{
+              width: `${stageWidth}px`,
+              height: stageHeight ? `${stageHeight}px` : undefined,
+            }}
+          >
+            <div
+              ref={sheetRef}
+              className="apc-print-report-scale w-[794px]"
+              style={{
+                transform: effectiveScale !== 1 ? `scale(${effectiveScale})` : undefined,
+                transformOrigin: 'top left',
+              }}
+            >
+              <PrintableA4ReportSheet summary={sheet} preparedBy={preparedBy} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showZoomBar && (
+        <div className="apc-print-report-zoombar fixed bottom-4 left-1/2 -translate-x-1/2 z-10 bg-[#0F172A]/90 backdrop-blur text-white rounded-full shadow-lg border border-white/15 px-2 py-1 flex items-center gap-1.5 text-xs print:hidden">
+          <button
+            type="button"
+            aria-pressed={!isZoomed}
+            onClick={selectFit}
+            className={`h-7 px-2.5 rounded-full border-0 text-xs font-semibold transition whitespace-nowrap ${
+              !isZoomed
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-transparent text-white/75 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            aria-pressed={isZoomed && Math.abs(effectiveScale - 1) < 0.01}
+            onClick={selectActualSize}
+            className={`h-7 px-2.5 rounded-full border-0 text-xs font-semibold transition whitespace-nowrap ${
+              isZoomed && Math.abs(effectiveScale - 1) < 0.01
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-transparent text-white/75 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            100%
+          </button>
+          <span className="h-4 w-px bg-white/15 shrink-0" aria-hidden="true" />
+          <button
+            type="button"
+            aria-label="Zoom out"
+            disabled={!canZoomOut}
+            onClick={stepZoomOut}
+            className="h-7 w-7 p-0 rounded-full border-0 bg-transparent text-white/85 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
+          >
+            <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <span className="min-w-[38px] text-center text-xs font-semibold text-white tabular-nums">
+            {zoomPercent}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            disabled={!canZoomIn}
+            onClick={stepZoomIn}
+            className="h-7 w-7 p-0 rounded-full border-0 bg-transparent text-white/85 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PrintableA4ReportSheet({
   summary,
   preparedBy,
@@ -240,7 +491,7 @@ function PrintableA4ReportSheet({
   const useCompactTrendGrid = summary.trend.length <= 12
 
   return (
-    <article className="apc-print-report max-w-[794px] mx-auto bg-white border border-slate-200 rounded-[10px] p-6 sm:p-7 shadow-lg text-[#0F172A]">
+    <article className="apc-print-report w-[794px] min-h-[1123px] flex flex-col bg-white p-7 shadow-[0_8px_28px_rgba(0,0,0,0.38)] text-[#0F172A]">
       {/* Header */}
       <header className="apc-print-section flex items-end justify-between gap-4 pb-2 border-b-2 border-[#214DDB]">
         <div>
@@ -541,13 +792,13 @@ function PrintableA4ReportSheet({
             </tbody>
           </table>
         )}
-
-        {/* Footer attached inside final block so it never orphans onto a blank trailing page */}
-        <footer className="apc-print-footer flex items-center justify-between pt-1.5 mt-2 border-t border-[#E2E8F0] text-[9px] text-[#64748B] tabular-nums">
-          <span>APCycle · Environmental Sustainability Reporting (PDF)</span>
-          <span>Asia/Kuala_Lumpur (MYT) · Generated {summary.generatedAtMyt}</span>
-        </footer>
       </section>
+
+      {/* Footer anchored at bottom of A4 sheet on screen; reset cleanly for 1-page @media print */}
+      <footer className="apc-print-footer flex items-center justify-between pt-3 mt-auto border-t border-[#E2E8F0] text-[9px] text-[#64748B] tabular-nums">
+        <span>APCycle · Environmental Sustainability Reporting (PDF)</span>
+        <span>Asia/Kuala_Lumpur (MYT) · Generated {summary.generatedAtMyt}</span>
+      </footer>
     </article>
   )
 }
@@ -750,14 +1001,15 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
   return (
     <div ref={pageRef} className="max-w-[1160px] space-y-5">
       {/* Page Heading */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <h1 className="text-[20px] sm:text-[22px] font-bold text-[#0F172A] tracking-tight">
             Reports &amp; Export
           </h1>
         </div>
         <button type="button" disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 h-10 text-sm font-semibold text-[#214DDB] hover:bg-blue-50 disabled:opacity-50"
+          aria-label={historical ? 'Back to Export History' : historyOpen ? 'Back to Reports' : 'View Report History'}
+          className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap max-lg:gap-1 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 h-10 text-sm font-semibold text-[#214DDB] hover:bg-blue-50 disabled:opacity-50"
           onClick={() => {
             if (historical) setHistorical(null)
             else setHistoryOpen(!historyOpen)
@@ -765,7 +1017,8 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             setTooltip(null)
           }}>
           {historyOpen && <ChevronLeft size={16} />}
-          {historical ? 'Back to Export History' : historyOpen ? 'Back to Reports' : 'View Report History'}
+          <span className="lg:hidden">{historical ? 'Back to History' : historyOpen ? 'Back to Reports' : 'History'}</span>
+          <span className="max-lg:hidden">{historical ? 'Back to Export History' : historyOpen ? 'Back to Reports' : 'View Report History'}</span>
         </button>
       </div>
 
@@ -783,8 +1036,8 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
       )}
 
       {!historyOpen && (
-      <section className="bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-3.5 gap-2">
+      <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 max-lg:shadow-none bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5">
+        <div className="max-lg:flex-wrap flex items-center justify-between mb-3.5 gap-2">
           <h2 className="text-[14px] font-semibold text-[#0F172A]">
             Environmental Sustainability PDF Report
           </h2>
@@ -795,17 +1048,29 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
 
         <div
           ref={genRef}
-          className="relative grid grid-cols-2 sm:flex sm:flex-col lg:flex-row lg:items-end gap-3"
+          className="relative grid grid-cols-2 lg:flex lg:flex-row lg:items-end gap-3"
         >
           {/* Report Period */}
           <div className={`relative w-full lg:w-[146px] shrink-0 ${!showContext ? 'col-span-2' : ''}`}>
             <label className="block text-[11.5px] font-medium text-slate-600 mb-1.5">
               Report Period
             </label>
+            <BoundedSelect
+              ariaLabel="Report period"
+              value={period}
+              options={RPT_PERIOD_META.map(({ key, title }) => ({ value: key, label: title }))}
+              onChange={(value) => {
+                const next = RPT_PERIOD_META.find(({ key }) => key === value)
+                if (next) setPeriod(next.key)
+                setOpenMenu(null)
+              }}
+              compact
+              triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+            />
             <button
               type="button"
               onClick={() => setOpenMenu(openMenu === 'period' ? null : 'period')}
-              className="w-full h-10 px-3 rounded-lg bg-white border border-slate-300 hover:border-slate-400 flex items-center justify-between text-[13px] font-medium text-slate-800 transition"
+              className="max-lg:hidden w-full h-10 px-3 rounded-lg bg-white border border-slate-300 hover:border-slate-400 flex items-center justify-between text-[13px] font-medium text-slate-800 transition"
             >
               <span>{period}</span>
               <ChevronDown
@@ -814,7 +1079,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               />
             </button>
             {openMenu === 'period' && (
-              <div className="absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-xl border border-slate-200 shadow-popover py-1.5 z-30 ap-pop-in">
+              <div className="max-lg:hidden absolute left-0 right-0 top-[calc(100%+6px)] bg-white rounded-xl border border-slate-200 shadow-popover py-1.5 z-30 ap-pop-in">
                 {RPT_PERIOD_META.map((p) => {
                   const active = p.key === period
                   return (
@@ -846,6 +1111,19 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               <label className="block text-[11.5px] font-medium text-slate-600 mb-1.5">
                 {period === 'Monthly' ? 'Month' : period === 'Yearly' ? 'Year' : 'Week'}
               </label>
+              {period === 'Yearly' && (
+                <BoundedSelect
+                  ariaLabel="Report year"
+                  value={String(selectedYear)}
+                  options={selectableYears.map((y) => ({ value: String(y), label: String(y) }))}
+                  onChange={(value) => {
+                    setSelectedYear(Number(value))
+                    setOpenMenu(null)
+                  }}
+                  compact
+                  triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -858,7 +1136,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   }
                   setOpenMenu(openMenu === 'context' ? null : 'context')
                 }}
-                className="w-full h-10 px-3 rounded-lg bg-white border border-slate-300 hover:border-slate-400 flex items-center justify-between text-[13px] font-medium text-slate-800 transition"
+                className={`${period === 'Yearly' ? 'max-lg:hidden' : ''} max-lg:rounded-xl max-lg:border-slate-200 w-full h-10 px-3 rounded-lg bg-white border border-slate-300 hover:border-slate-400 flex items-center justify-between text-[13px] font-medium text-slate-800 transition`}
               >
                 <span className="truncate">
                   {period === 'Monthly'
@@ -871,7 +1149,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               </button>
 
               {openMenu === 'context' && period === 'Monthly' && (
-                <div className="absolute left-0 top-[calc(100%+6px)] w-[260px] max-w-[90vw] bg-white rounded-xl border border-slate-200 shadow-popover p-3.5 z-30 ap-pop-in">
+                <div className="absolute max-lg:right-0 lg:left-0 top-[calc(100%+6px)] w-[260px] max-w-[90vw] bg-white rounded-xl border border-slate-200 shadow-popover p-3.5 z-30 ap-pop-in">
                   <div className="flex items-center justify-between mb-3 px-1">
                     <button
                       type="button"
@@ -929,7 +1207,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               )}
 
               {openMenu === 'context' && period === 'Yearly' && (
-                <div className="absolute left-0 top-[calc(100%+6px)] w-[180px] bg-white rounded-xl border border-slate-200 shadow-popover py-1.5 z-30 ap-pop-in">
+                <div className="max-lg:hidden absolute left-0 top-[calc(100%+6px)] w-[180px] bg-white rounded-xl border border-slate-200 shadow-popover py-1.5 z-30 ap-pop-in">
                   <div className="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 mb-1">
                     Select year
                   </div>
@@ -958,7 +1236,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               )}
 
               {openMenu === 'context' && period === 'Weekly' && (
-                <div className="absolute left-0 top-[calc(100%+6px)] w-[290px] max-w-[90vw] bg-white rounded-xl border border-slate-200 shadow-popover p-3.5 z-30 ap-pop-in">
+                <div className="absolute max-lg:right-0 lg:left-0 top-[calc(100%+6px)] w-[290px] max-w-[90vw] bg-white rounded-xl border border-slate-200 shadow-popover p-3.5 z-30 ap-pop-in">
                   <div className="flex items-center justify-between mb-2.5 px-1">
                     <button
                       type="button"
@@ -1255,7 +1533,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               type="button"
               disabled={!canPrint || saving}
               onClick={() => setPreviewOpen(true)}
-              className="flex-1 lg:flex-none h-10 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-slate-800 text-[13px] font-semibold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="max-sm:px-2 max-sm:text-xs flex-1 lg:flex-none h-10 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-slate-800 text-[13px] font-semibold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Eye className="w-4 h-4" aria-hidden="true" />
               Preview A4 PDF
@@ -1264,7 +1542,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               type="button"
               disabled={!canPrint || saving}
               onClick={printLive}
-              className="flex-1 lg:flex-none h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[13px] font-semibold shadow-sm transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="max-sm:px-2 max-sm:text-xs flex-1 lg:flex-none h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-[13px] font-semibold shadow-sm transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
               Print / Save PDF
@@ -1313,7 +1591,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="text-[11.5px] font-semibold text-slate-500">Total Diverted</div>
                 <div className="text-[20px] font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                   {summary.totalKg.toFixed(2)} kg
@@ -1322,14 +1600,14 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   REUSED + Confirmed RECYCLED
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="text-[11.5px] font-semibold text-slate-500">CO₂e Saved</div>
                 <div className="text-[20px] font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                   {summary.co2Kg.toFixed(2)} kg CO₂
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">1.39 kg CO₂/kg factor</div>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="text-[11.5px] font-semibold text-slate-500">Finalized Items</div>
                 <div className="text-[20px] font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                   {summary.totalItems}
@@ -1339,7 +1617,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   {summary.recycled.confirmedBatchesCount === 1 ? '' : 'es'}
                 </div>
               </div>
-              <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3.5">
+              <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3.5">
                 <div className="text-[11.5px] font-semibold text-[#991B1B] inline-flex items-center gap-1">
                   <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
                   Hazardous Items
@@ -1368,13 +1646,13 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   onHover={(e, text) => setTooltip({ x: e.clientX, y: e.clientY, text })}
                   onLeave={() => setTooltip(null)}
                 />
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-[210px] overflow-y-auto nice-scroll">
+                <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-[210px] overflow-y-auto nice-scroll">
                   <div className="text-[11px] font-bold text-slate-600 mb-2">
                     Chronological Intervals ({summary.trend.length})
                   </div>
                   <div className="divide-y divide-slate-200/70 text-[11.5px] tabular-nums">
                     {summary.trend.map((b) => (
-                      <div key={b.key} className="py-1 flex items-center justify-between gap-2">
+                      <div key={b.key} className="max-lg:flex-wrap py-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">{b.range}</span>
                         <span className="font-semibold text-[#0F172A] whitespace-nowrap">
                           {b.kg.toFixed(2)} kg · {b.co2.toFixed(2)} kg CO₂
@@ -1399,7 +1677,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   recycledCount={summary.recycled.count}
                 />
                 <div className="flex-1 w-full space-y-2.5 text-[12.5px]">
-                  <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 space-y-1.5">
+                  <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-blue-200 bg-blue-50/50 p-3 space-y-1.5">
                     <div className="flex items-center justify-between font-bold text-[#0F172A] tabular-nums">
                       <span className="inline-flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-xs bg-[#214DDB]" />
@@ -1426,7 +1704,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-3 flex items-center justify-between font-bold text-[#0F172A] tabular-nums">
+                  <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-orange-200 bg-orange-50/50 p-3 flex items-center justify-between font-bold text-[#0F172A] tabular-nums">
                     <span className="inline-flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#C25206]" />
                       RECYCLED
@@ -1494,9 +1772,9 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                   {summary.totalItems} items · {summary.totalKg.toFixed(2)} kg
                 </span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-0 text-left border-collapse text-[12.5px]">
-                  <thead>
+              <div className="lg:overflow-x-auto">
+                <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full min-w-0 text-left border-collapse text-[12.5px]">
+                  <thead className="max-lg:sr-only">
                     <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       <th className="py-2.5 pl-4 pr-3 h-auto">Category</th>
                       <th className="py-2.5 px-3 h-auto text-right">Items</th>
@@ -1504,13 +1782,13 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                       <th className="py-2.5 pl-3 pr-4 h-auto text-right">% Mass</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                  <tbody className="max-lg:block max-lg:divide-y divide-y divide-slate-100 tabular-nums">
                     {summary.categories.map((row) => (
-                      <tr key={row.category} className={row.count === 0 ? 'text-slate-400' : ''}>
-                        <td className="py-2 pl-4 pr-3 h-auto text-[12.5px] font-medium text-[#0F172A]">
+                      <tr key={row.category} className={`max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_auto] max-lg:gap-x-4 max-lg:gap-y-1 max-lg:px-4 max-lg:py-3 ${row.count === 0 ? 'text-slate-400' : ''}`}>
+                        <td className="max-lg:col-span-full py-2 pl-4 pr-3 h-auto text-[12.5px] font-medium text-[#0F172A]">
                           {CATEGORY_LABELS[row.category]}
                         </td>
-                        <td className="py-2 px-3 h-auto text-[12.5px] text-right">{row.count}</td>
+                        <td className="max-lg:text-left py-2 px-3 h-auto text-[12.5px] text-right">{row.count}<span className="lg:hidden">{row.count === 1 ? ' item' : ' items'}</span></td>
                         <td className="py-2 px-3 h-auto text-[12.5px] text-right font-semibold text-[#0F172A]">
                           {row.kg.toFixed(2)} kg
                         </td>
@@ -1527,11 +1805,11 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
             <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5 flex flex-col justify-between gap-4">
               <div>
                 <h3 className="text-[14.5px] font-bold text-[#0F172A] mb-3">3 Size Tiers</h3>
-                <div className="space-y-2.5">
+                <div className="max-lg:divide-y max-lg:divide-slate-100 max-lg:space-y-0 space-y-2.5">
                   {summary.sizes.map((tier) => (
                     <div
                       key={tier.key}
-                      className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex items-center justify-between gap-2 text-[12.5px]"
+                      className="max-lg:border-x-0 max-lg:border-t-0 max-lg:last:border-b-0 max-lg:bg-transparent max-lg:rounded-none max-lg:px-0 max-lg:flex-wrap rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex items-center justify-between gap-2 text-[12.5px]"
                     >
                       <div>
                         <div className="font-bold text-[#0F172A]">{tier.name}</div>
@@ -1549,7 +1827,7 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11.5px] text-slate-600 space-y-1">
+              <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11.5px] text-slate-600 space-y-1">
                 <div className="font-bold text-[#0F172A]">PDF Scope &amp; Audit Rules</div>
                 <p>
                   Includes finalized REUSED items and Admin-confirmed RECYCLED batch snapshots
@@ -1565,57 +1843,15 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
       {sheet &&
         (printRecord || historical || canPrint) &&
         createPortal(
-          <div
-            className={`apc-print-report-backdrop ${
-              previewOpen
-                ? 'fixed inset-0 z-50 bg-[#0F172A]/60 flex flex-col overflow-hidden'
-                : 'hidden'
-            }`}
-            onClick={() => setPreviewOpen(false)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="apc-print-report-toolbar bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0"
-            >
-              <div>
-                <div className="text-[14.5px] font-bold text-[#0F172A]">
-                  Printable A4 Preview · {sheet.periodLabel}
-                </div>
-                <div className="text-[11.5px] text-slate-500">
-                  {sheet.dateDisplay} (MYT) · Generated {sheet.generatedAtMyt}
-                </div>
-              </div>
-              {previewOpen && retry}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={printLive}
-                  className="h-9 px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12px] font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                  Print PDF
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close printable report preview"
-                  onClick={() => setPreviewOpen(false)}
-                  className="h-9 w-9 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              className="apc-print-report-scroll flex-1 overflow-y-auto nice-scroll p-4 sm:p-8 bg-[#EEF2F7]"
-              onClick={() => setPreviewOpen(false)}
-            >
-              <div onClick={(e) => e.stopPropagation()}>
-                <PrintableA4ReportSheet summary={sheet} preparedBy={printRecord?.requestedBy.name ?? preparedBy} />
-              </div>
-            </div>
-          </div>,
+          <A4PreviewModal
+            open={previewOpen}
+            sheet={sheet}
+            preparedBy={printRecord?.requestedBy.name ?? preparedBy}
+            saving={saving}
+            retry={retry}
+            onPrint={printLive}
+            onClose={() => setPreviewOpen(false)}
+          />,
           document.body,
         )}
 

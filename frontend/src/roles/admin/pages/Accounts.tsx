@@ -143,15 +143,15 @@ export function Accounts({
   }
 
   return (
-    <div className="space-y-5 max-w-[1156px]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+    <div className="max-lg:pb-14 space-y-5 max-w-[1156px]">
+      <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
+        <h1 className="min-w-0 max-lg:leading-tight max-sm:text-[21px] text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
           Accounts &amp; Moderation
         </h1>
         <button
           type="button"
           onClick={() => setInviteStep('details')}
-          className="inline-flex items-center justify-center gap-2 h-[44px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[14px] font-semibold transition shrink-0"
+          className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap max-lg:gap-1 inline-flex items-center justify-center gap-2 h-[44px] px-5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[14px] font-semibold transition shrink-0"
         >
           <Plus className="w-4 h-4" />
           Invite Staff
@@ -185,7 +185,7 @@ export function Accounts({
       )}
 
       {/* Status Underline Tabs */}
-      <div className="overflow-x-auto no-scrollbar border-b border-[#E2E8F0]">
+      <div className="hidden lg:block overflow-x-auto no-scrollbar border-b border-[#E2E8F0]">
         <div role="tablist" aria-label="Filter accounts by status" className="flex items-center gap-6 min-w-max">
           {STATUS_TABS.map((t) => {
             const active = statusTab === t.key
@@ -220,8 +220,8 @@ export function Accounts({
       </div>
 
       {/* Search & Role Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1">
+      <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:justify-between lg:gap-3">
+        <div className="col-span-full relative flex-1">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
           <input
             type="text"
@@ -231,6 +231,17 @@ export function Accounts({
             className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
           />
         </div>
+        <BoundedSelect
+          ariaLabel="Filter accounts by status"
+          value={statusTab}
+          onChange={setStatusTab}
+          options={STATUS_TABS.map(({ key, label }) => ({
+            value: key,
+            label: `${key === 'ALL' ? 'All statuses' : label} (${counts[key] ?? 0})`,
+          }))}
+          compact
+          triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+        />
         <BoundedSelect
           ariaLabel="Filter by role"
           value={roleFilter}
@@ -243,20 +254,20 @@ export function Accounts({
             { value: 'CAMPUS_USER', label: 'Campus User' },
           ]}
           minMenuWidth={205}
-          triggerClassName="sm:w-[172px] shrink-0 font-medium"
+          compact
+          triggerClassName="w-full lg:w-[172px] h-10 max-lg:rounded-xl text-[13px] shrink-0 font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
         />
       </div>
 
       {filtered.length === 0 ? (
         <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-10 text-center space-y-1.5">
           <h3 className="text-[16px] font-semibold text-[#0F172A]">No matching accounts found</h3>
-          <p className="text-[14px] text-[#64748B]">Change your search or filters.</p>
         </section>
       ) : (
-        <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
                   <th className="py-3.5 pl-4 pr-3 whitespace-nowrap">User</th>
                   <th className="py-3.5 px-3 whitespace-nowrap">Role &amp; Account Code</th>
@@ -267,7 +278,7 @@ export function Accounts({
                   <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filtered.map((u) => {
                   const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
                   const isProtectedTech = getTechCustodySummary(u, data).isProtected
@@ -276,22 +287,22 @@ export function Accounts({
                     <tr
                       key={u.id}
                       onClick={() => setSelectedId(u.id)}
-                      className="hover:bg-[#F8FAFC] cursor-pointer transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-5 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] cursor-pointer transition"
                     >
-                      <td className="py-3.5 pl-4 pr-3 max-w-[205px] xl:max-w-[245px]">
-                        <div className="font-semibold text-[#0F172A] truncate" title={u.name}>{u.name}</div>
-                        <div className="text-[12px] text-[#64748B] mt-0.5 truncate" title={u.email}>{u.email}</div>
+                      <td className="max-lg:contents py-3.5 pl-4 pr-3 max-w-[205px] xl:max-w-[245px]">
+                        <div className="max-lg:row-start-1 max-lg:col-span-2 max-lg:whitespace-normal max-lg:self-start font-semibold text-[#0F172A] truncate" title={u.name}>{u.name}</div>
+                        <div className="max-lg:row-start-2 max-lg:col-span-full max-lg:whitespace-normal text-[12px] text-[#64748B] mt-0.5 truncate" title={u.email}>{u.email}</div>
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="font-medium text-[#0F172A]">{RoleLabel(u.role, u.email)}</div>
-                        <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                      <td className="max-lg:col-span-full max-lg:row-start-3 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:text-xs py-3.5 px-3 whitespace-nowrap">
+                        <div className="max-lg:text-slate-500 font-medium text-[#0F172A]">{RoleLabel(u.role, u.email)}</div>
+                        <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5"><span className="lg:hidden">&nbsp;· </span>
                           <span className="font-semibold text-[#334155] whitespace-nowrap">{u.accountCode}</span>
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
+                      <td className="max-lg:contents max-lg:[&>div]:contents max-lg:[&_span:first-child]:row-start-1 max-lg:[&_span:first-child]:col-start-3 max-lg:[&_span:first-child]:justify-self-end max-lg:[&_span:first-child]:self-start max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5 max-lg:[&_span+span]:row-start-4 max-lg:[&_span+span]:col-span-full max-lg:[&_span+span]:justify-self-start max-lg:[&_span+span]:mt-1 py-3.5 px-3 whitespace-nowrap">
                         <StandingBadge account={u} isProtectedTech={isProtectedTech} />
                       </td>
-                      <td className="py-3.5 px-3 tabular-nums font-semibold whitespace-nowrap">
+                      <td className={`max-lg:row-start-6 max-lg:col-start-1 ${u.role !== 'CAMPUS_USER' ? 'max-lg:hidden' : ''} py-3.5 px-3 tabular-nums font-semibold whitespace-nowrap`}>
                         {u.role !== 'CAMPUS_USER' ? (
                           <span className="text-[#94A3B8] font-normal">—</span>
                         ) : (
@@ -304,11 +315,11 @@ export function Accounts({
                                   : 'text-[#64748B]'
                             }
                           >
-                            {u.strikeCount ?? 0} / 5
+                            <span className="lg:hidden">Strikes </span>{u.strikeCount ?? 0} / 5
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-3 text-[13px] font-medium text-[#334155] whitespace-nowrap">
+                      <td className={`max-lg:row-start-6 max-lg:col-start-1 max-lg:whitespace-normal max-lg:max-w-32 ${workload.primary === '—' ? 'max-lg:hidden' : ''} py-3.5 px-3 text-[13px] font-medium text-[#334155] whitespace-nowrap`}>
                         <div>{workload.primary}</div>
                         {workload.secondary && (
                           <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
@@ -316,7 +327,7 @@ export function Accounts({
                           </div>
                         )}
                       </td>
-                      <td className="py-3.5 px-3 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                      <td className={`max-lg:row-start-6 max-lg:text-left ${workload.primary === '—' && isOps ? 'max-lg:col-span-2' : 'max-lg:col-start-2 max-lg:before:content-["·_"]'} ${u.role === 'ADMIN' ? 'max-lg:hidden' : ''} py-3.5 px-3 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap`}>
                         {isOps
                           ? `${u.opsPointsBalance ?? 0} Ops pts`
                           : u.role === 'ADMIN'
@@ -326,7 +337,7 @@ export function Accounts({
                               : `${u.ecoPoints} pts`}
                       </td>
                       <td
-                        className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap"
+                        className="max-lg:row-start-6 max-lg:col-start-3 max-lg:justify-self-end py-3.5 pl-3 pr-4 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button

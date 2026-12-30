@@ -212,11 +212,11 @@ export function RecyclingBatches() {
   ]
 
   const batchHeader = (
-    <div className="max-md:pb-2.5 md:px-3 md:py-3 md:border-b md:border-slate-100 flex flex-wrap items-center justify-between gap-2">
+    <div className="max-lg:pb-2.5 lg:px-3 lg:py-3 lg:border-b lg:border-slate-100 flex flex-wrap items-center justify-between gap-2">
       <div
         role="tablist"
         aria-label="Batch filter condition"
-        className="flex w-full md:w-auto md:inline-flex items-center gap-0.5 md:gap-1 bg-slate-200/70 md:bg-[#F1F5F9] p-1 rounded-xl md:rounded-lg md:border md:border-slate-200/80"
+        className="flex w-full sm:w-auto sm:inline-flex items-center gap-0.5 lg:gap-1 bg-slate-200/70 lg:bg-[#F1F5F9] p-1 rounded-xl lg:rounded-lg lg:border lg:border-slate-200/80"
       >
         {tabs.map((t) => {
           const active = tab === t.key
@@ -227,15 +227,15 @@ export function RecyclingBatches() {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.key)}
-              className={`flex-auto md:flex-initial inline-flex items-center justify-center gap-1 md:gap-1.5 px-1.5 min-[400px]:px-2 md:px-2.5 py-1.5 rounded-lg text-[11.5px] min-[400px]:text-[12px] font-semibold transition-all whitespace-nowrap ${
+              className={`flex-auto sm:flex-initial inline-flex items-center justify-center gap-1 lg:gap-1.5 px-1.5 min-[400px]:px-2 sm:px-3 lg:px-2.5 py-1.5 rounded-lg text-[11.5px] min-[400px]:text-[12px] font-semibold transition-all whitespace-nowrap ${
                 active
-                  ? 'bg-white text-[#1D4ED8] shadow-sm md:shadow-none md:bg-blue-50/80 md:ring-1 md:ring-blue-200'
+                  ? 'bg-white text-[#1D4ED8] shadow-sm lg:shadow-none lg:bg-blue-50/80 lg:ring-1 lg:ring-blue-200'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               <span>{t.label}</span>
               <span
-                className={`px-1 md:px-1.5 py-[1px] rounded-full text-[10.5px] md:text-[11px] font-bold tabular-nums ${
+                className={`px-1 lg:px-1.5 py-[1px] rounded-full text-[10.5px] lg:text-[11px] font-bold tabular-nums ${
                   active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
                 }`}
               >
@@ -246,7 +246,7 @@ export function RecyclingBatches() {
         })}
       </div>
       {tab === 'AWAITING' && !selectedIds.length && (
-        <span className="hidden md:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
+        <span className="hidden lg:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
           Select items to start a batch.
         </span>
       )}
@@ -424,18 +424,18 @@ export function RecyclingBatches() {
           <div
             className={`${
               selectedIds.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
-            } md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden`}
+            } lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden`}
           >
             {batchHeader}
-            <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 md:gap-2.5">
+            <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
               <SearchBox
                 value={packSearch}
                 onChange={setPackSearch}
                 placeholder="Search unlocked items"
-                className="w-full md:flex-1 md:min-w-[200px] md:max-w-[300px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
+                className="w-full lg:flex-1 lg:min-w-[200px] lg:max-w-[300px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200"
               />
-              <div className="flex items-center justify-between md:justify-end gap-3 max-md:px-0.5 text-xs font-medium md:font-normal tabular-nums">
-                <span className="text-slate-500 md:text-[#64748B]">
+              <div className="flex items-center justify-between lg:justify-end gap-3 max-lg:px-0.5 text-xs font-medium lg:font-normal tabular-nums">
+                <span className="text-slate-500 lg:text-[#64748B]">
                   {filteredPackable.length} of {packableItems.length} unlocked
                 </span>
                 {filteredPackable.length > 0 && (
@@ -451,7 +451,7 @@ export function RecyclingBatches() {
             </div>
 
             {/* Mobile Cards */}
-            <div className="md:hidden space-y-2.5">
+            <div className="lg:hidden space-y-2.5">
               {filteredPackable.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[12px] text-slate-500">
                   No unlocked items awaiting batch
@@ -516,7 +516,7 @@ export function RecyclingBatches() {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
@@ -632,21 +632,21 @@ export function RecyclingBatches() {
           )}
         </div>
       ) : (
-        <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+        <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
           {batchHeader}
-          <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 md:gap-2.5">
+          <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
             <SearchBox
               value={histSearch}
               onChange={setHistSearch}
               placeholder="Search batch ID, recycler, receipt, or item ID"
-              className="w-full md:flex-1 md:min-w-[220px] md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
+              className="w-full lg:flex-1 lg:min-w-[220px] lg:max-w-[380px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200"
             />
             <div
-              className={`items-center justify-between md:justify-end gap-3 max-md:px-0.5 text-xs font-medium md:font-normal ${
-                histSearch.trim() ? 'flex' : 'hidden md:flex'
+              className={`items-center justify-between lg:justify-end gap-3 max-lg:px-0.5 text-xs font-medium lg:font-normal ${
+                histSearch.trim() ? 'flex' : 'hidden lg:flex'
               }`}
             >
-              <span className="text-slate-500 md:text-[#64748B] tabular-nums">
+              <span className="text-slate-500 lg:text-[#64748B] tabular-nums">
                 Showing {filteredBatches.length}{' '}
                 {tab === 'PENDING_ADMIN' ? 'pending' : 'confirmed'} batch
                 {filteredBatches.length === 1 ? '' : 'es'}
@@ -663,7 +663,7 @@ export function RecyclingBatches() {
             </div>
           </div>
 
-          <div className="md:hidden space-y-2.5">
+          <div className="lg:hidden space-y-2.5">
             {filteredBatches.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[12px] text-slate-500">
                 No batches match this filter
@@ -708,7 +708,7 @@ export function RecyclingBatches() {
             )}
           </div>
 
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
             <table className="ap-history w-full text-left border-collapse min-w-[660px]">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">

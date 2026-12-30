@@ -212,7 +212,7 @@ export function OpsPoints() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="max-lg:pb-14 space-y-4">
       {me.status === 'DEACTIVATED' && (
         <div className="rounded-lg bg-slate-100 border border-slate-300 px-4 py-3 flex items-start gap-2.5 text-[13px] text-slate-700">
           <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
@@ -223,12 +223,12 @@ export function OpsPoints() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
           Ops Points &amp; Payouts
         </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {!settings ? null : tech ? (
+        <div className="max-lg:contents flex flex-wrap items-center gap-2">
+          {settings && <div className="max-lg:row-start-2 max-lg:col-span-full lg:contents">{tech ? (
             <Pill tone="slate">
               Rates: Repair +{settings.tech[0]} · Reuse +{settings.tech[1]} · Recycle +
               {settings.tech[2]}
@@ -240,7 +240,7 @@ export function OpsPoints() {
                 {claimCap === 0 ? 'Locked' : `${claimCap} slot${claimCap === 1 ? '' : 's'}/wk`}
               </Pill>
             </span>
-          )}
+          )}</div>}
           <Pill tone="emerald" icon={Coins}>
             1 pt = RM 1.00
           </Pill>
@@ -381,9 +381,9 @@ export function OpsPoints() {
       )}
 
       {/* Main Ledger / Attendance Table */}
-      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+      <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:shadow-none max-lg:space-y-2.5 bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+        <div className="max-lg:p-0 max-lg:border-0 px-3.5 sm:px-5 py-3.5 border-b border-slate-100 space-y-2.5">
+          <div className={`${tab === 'Attendance' ? 'max-lg:pr-14' : ''} flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5`}>
             <SearchBox
               value={search}
               onChange={setSearch}
@@ -392,7 +392,7 @@ export function OpsPoints() {
                   ? 'Search slot ID or status'
                   : 'Search record or event'
               }
-              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[360px]"
+              className="max-lg:[&_input]:bg-white max-lg:[&_input]:rounded-xl max-lg:[&_input]:h-10 w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[360px]"
             />
             <div className="flex items-center gap-2 shrink-0">
               <BoundedSelect
@@ -402,11 +402,7 @@ export function OpsPoints() {
                 options={DATE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
                 minMenuWidth={165}
                 compact
-                triggerClassName={`font-medium ${
-                  dateDays !== 0
-                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                    : 'border-slate-200/90 bg-white text-[#334155]'
-                }`}
+                triggerClassName="max-lg:flex-1 max-lg:h-10 max-lg:rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
               />
               {tech && (
                 <button
@@ -426,7 +422,7 @@ export function OpsPoints() {
                   className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155]"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">CSV</span>
+                  <span>CSV</span>
                 </button>
               )}
             </div>
@@ -434,7 +430,7 @@ export function OpsPoints() {
 
           {tab === 'Ledger' && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+              <div className="max-lg:grid max-lg:grid-cols-3 max-lg:w-full max-lg:bg-slate-200/70 max-lg:rounded-xl inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
                 {(['All', 'Earned', 'Deducted'] as const).map((t) => {
                   const active = typeFilter === t
                   return (
@@ -442,9 +438,9 @@ export function OpsPoints() {
                       key={t}
                       type="button"
                       onClick={() => setTypeFilter(t)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-all ${
+                      className={`max-lg:whitespace-nowrap max-lg:text-[12px] max-lg:px-1.5 max-lg:justify-center max-lg:rounded-lg max-lg:gap-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-all ${
                         active
-                          ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+                          ? 'max-lg:bg-white max-lg:shadow-sm max-lg:ring-0 bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
                           : 'text-[#64748B] hover:text-[#0F172A]'
                       }`}
                     >
@@ -461,7 +457,7 @@ export function OpsPoints() {
                 })}
               </div>
 
-              <div className="flex items-center gap-3 text-[12px]">
+              <div className="max-lg:w-full max-lg:justify-between max-lg:font-medium flex items-center gap-3 text-[12px]">
                 <span className="text-[#64748B] tabular-nums">
                   Showing {filteredLedger.length} of {ledgerEntries.length} entries
                 </span>
@@ -480,58 +476,9 @@ export function OpsPoints() {
         </div>
 
         {tab === 'Ledger' ? (
-          <>
-            <div className="md:hidden p-3 space-y-2 bg-[#F2F4F5]">
-              {filteredLedger.length === 0 ? (
-                <div className="bg-white rounded-lg border border-slate-200/90 py-10 text-center text-[12px] text-slate-500">
-                  No entries match your filters
-                </div>
-              ) : (
-                filteredLedger.map((row) => {
-                  const isPos = row.delta > 0
-                  return (
-                    <div
-                      key={`${row.id}-${row.at}`}
-                      onClick={(e) => openFromRow(e, () => setSelectedId(row.id))}
-                      className="group cursor-pointer w-full text-left bg-white rounded-lg border border-slate-200/90 hover:border-blue-300 px-3.5 py-3 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          data-row-action
-                          className="text-[13.5px] font-bold text-[#0F172A] capitalize truncate"
-                        >
-                          {row.eventLabel}
-                        </button>
-                        <span
-                          className={`shrink-0 text-right font-bold tabular-nums ${
-                            isPos ? 'text-emerald-700' : 'text-rose-700'
-                          }`}
-                        >
-                          {isPos ? '+' : ''}
-                          {formatPts(row.delta)}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-[12px] text-[#64748B] tabular-nums">
-                        <span className="font-semibold text-[#1D4ED8]">{row.refId}</span>
-                        <CopyIdButton value={row.refId} label="Record ID" />
-                      </div>
-                      <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[12px] tabular-nums">
-                        <span className="text-[#64748B]">
-                          Balance <strong className="text-[#0F172A]">{formatPts(row.afterBalance)}</strong>
-                        </span>
-                        <span className="text-slate-500">{formatMYTShort(row.at)}</span>
-                        <ChevronRight className="w-4 h-4 text-slate-500" />
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-
-            <div className="hidden md:block overflow-x-auto">
-              <table className="ap-ledger w-full text-left border-collapse min-w-[660px]">
-                <thead>
+            <div className="lg:overflow-x-auto">
+              <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] ap-ledger w-full text-left border-collapse min-w-[660px]">
+                <thead className="max-lg:sr-only">
                   <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
                     <th className="px-5 py-2.5">Event</th>
                     <th className="px-4 py-2.5 w-[176px]">Linked Record</th>
@@ -541,9 +488,9 @@ export function OpsPoints() {
                     <th className="px-4 py-2.5 w-[44px]" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-[13.5px]">
+                <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-slate-100 text-[13.5px]">
                   {filteredLedger.length === 0 ? (
-                    <tr>
+                    <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                       <td colSpan={6} className="py-12 text-center text-[13.5px] text-slate-500">
                         No transactions match your filters.
                       </td>
@@ -555,9 +502,9 @@ export function OpsPoints() {
                         <tr
                           key={`${row.id}-${row.at}`}
                           onClick={(e) => openFromRow(e, () => setSelectedId(row.id))}
-                          className="hover:bg-blue-50/40 cursor-pointer transition-colors group"
+                          className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] hover:bg-blue-50/40 cursor-pointer transition-colors group"
                         >
-                          <td className="px-5 py-3 align-middle">
+                          <td className="max-lg:row-start-1 max-lg:col-start-1 px-5 py-3 align-middle">
                             <button
                               type="button"
                               data-row-action
@@ -566,23 +513,23 @@ export function OpsPoints() {
                               {row.eventLabel}
                             </button>
                             {row.info && (
-                              <p className="text-[12px] text-slate-500 mt-0.5 break-words">
+                              <p className="max-lg:hidden text-[12px] text-slate-500 mt-0.5 break-words">
                                 {row.info}
                               </p>
                             )}
                           </td>
-                          <td className="px-4 py-3 align-middle">
+                          <td className="max-lg:row-start-2 max-lg:col-span-full max-lg:mt-1 px-4 py-3 align-middle">
                             <div className="inline-flex items-center gap-1">
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#334155] text-[12px] font-semibold tabular-nums">
+                              <span className="max-lg:bg-transparent max-lg:px-0 max-lg:text-blue-700 px-2 py-0.5 rounded-md bg-slate-100 text-[#334155] text-[12px] font-semibold tabular-nums">
                                 {row.refId}
                               </span>
-                              <CopyIdButton value={row.refId} label="Record ID" />
+                              <span className="hidden lg:contents"><CopyIdButton value={row.refId} label="Record ID" /></span>
                             </div>
                           </td>
-                          <td className="px-4 py-3 align-middle text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
+                          <td className="max-lg:row-start-3 max-lg:col-span-full px-4 py-3 align-middle text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
                             {formatMYTShort(row.at)}
                           </td>
-                          <td className="px-4 py-3 align-middle text-right whitespace-nowrap">
+                          <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:self-start max-lg:justify-self-end px-4 py-3 align-middle text-right whitespace-nowrap">
                             <span
                               className={`font-bold tabular-nums ${
                                 isPos ? 'text-emerald-700' : 'text-rose-700'
@@ -592,11 +539,11 @@ export function OpsPoints() {
                               {formatPts(row.delta)}
                             </span>
                           </td>
-                          <td className="px-4 py-3 align-middle text-right font-semibold text-[#0F172A] whitespace-nowrap tabular-nums">
-                            {formatPts(row.afterBalance)}
+                          <td className="max-lg:row-start-5 max-lg:col-start-1 max-lg:text-left px-4 py-3 align-middle text-right font-semibold text-[#0F172A] whitespace-nowrap tabular-nums">
+                            <span className="lg:hidden font-medium text-slate-500">Balance </span>{formatPts(row.afterBalance)}
                           </td>
-                          <td className="px-4 py-3 align-middle text-right text-slate-400 group-hover:text-[#1D4ED8]">
-                            <ChevronRight className="w-4 h-4 ml-auto" />
+                          <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:justify-self-end max-lg:whitespace-nowrap max-lg:flex max-lg:items-center max-lg:font-semibold max-lg:text-blue-700 px-4 py-3 align-middle text-right text-slate-400 group-hover:text-[#1D4ED8]">
+                            <span className="lg:hidden">Details</span><ChevronRight className="w-4 h-4 ml-auto" />
                           </td>
                         </tr>
                       )
@@ -605,11 +552,10 @@ export function OpsPoints() {
                 </tbody>
               </table>
             </div>
-          </>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[520px]">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse min-w-[520px]">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-2.5">Slot ID</th>
                   <th className="px-4 py-2.5">Location</th>
@@ -617,20 +563,20 @@ export function OpsPoints() {
                   <th className="px-4 py-2.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-slate-100 text-[13.5px]">
                 {filteredSlots.length === 0 ? (
-                  <tr>
+                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                     <td colSpan={4} className="py-12 text-center text-slate-500">
                       No shifts recorded in this range.
                     </td>
                   </tr>
                 ) : (
                   filteredSlots.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/60">
-                      <td className="px-5 py-3 font-semibold tabular-nums">{s.id}</td>
-                      <td className="px-4 py-3 text-slate-600">Atrium Booth A</td>
-                      <td className="px-4 py-3 text-slate-600 tabular-nums">{myt(s.start)}</td>
-                      <td className="px-4 py-3">
+                    <tr key={s.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-3 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-slate-50/60">
+                      <td className="max-lg:row-start-1 max-lg:col-start-1 px-5 py-3 font-semibold tabular-nums">{s.id}</td>
+                      <td className="max-lg:row-start-2 max-lg:col-span-full max-lg:mt-1 px-4 py-3 text-slate-600">Atrium Booth A</td>
+                      <td className="max-lg:row-start-4 max-lg:col-span-full px-4 py-3 text-slate-600 tabular-nums">{myt(s.start)}</td>
+                      <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 px-4 py-3">
                         <Pill value={s.missed ? 'MISSED' : s.status} />
                       </td>
                     </tr>

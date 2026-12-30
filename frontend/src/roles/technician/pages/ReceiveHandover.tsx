@@ -107,7 +107,7 @@ export function ReceiveHandover() {
           Receive Handover
         </h1>
         {allMapped.some((x) => x.h.status === 'CONFIRMED') && (
-          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center gap-1 bg-slate-200/70 md:bg-slate-100/90 p-1 rounded-xl md:rounded-lg">
+          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center gap-1 bg-slate-200/70 lg:bg-slate-100/90 p-1 rounded-xl lg:rounded-lg">
             {(['AWAITING', 'CONFIRMED'] as const).map((k) => {
               const count = allMapped.filter((x) => x.h.status === k).length
               const active = tab === k
@@ -116,7 +116,7 @@ export function ReceiveHandover() {
                   key={k}
                   type="button"
                   onClick={() => setTab(k)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg md:rounded-md text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg lg:rounded-md text-[12px] font-semibold transition-colors ${
                     active
                       ? 'bg-white text-[#1D4ED8] shadow-sm'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -195,17 +195,17 @@ export function ReceiveHandover() {
         )
       })()}
 
-      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
-        <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100">
-          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2.5">
+      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
+        <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100">
+          <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2 lg:gap-2.5">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search handover ID, item ID, model, or source"
-              className="w-full md:flex-1 md:min-w-[220px] md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
+              className="w-full lg:flex-1 lg:min-w-[220px] lg:max-w-[380px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200"
             />
-            <div className="flex flex-wrap items-center justify-between max-md:px-0.5 md:ml-auto md:justify-end gap-3 text-xs font-medium md:font-normal">
-              <span className="text-slate-500 md:text-[#64748B] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between max-lg:px-0.5 lg:ml-auto lg:justify-end gap-3 text-xs font-medium lg:font-normal">
+              <span className="text-slate-500 lg:text-[#64748B] tabular-nums">
                 Showing {filtered.length} of {tabRows.length} handover checklists ({totalItemCount}{' '}
                 item{totalItemCount === 1 ? '' : 's'})
               </span>
@@ -223,13 +223,13 @@ export function ReceiveHandover() {
         </div>
 
         {!filtered.length ? (
-          <p className="max-md:bg-white max-md:rounded-xl max-md:border max-md:border-slate-200/90 max-md:shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
+          <p className="max-lg:bg-white max-lg:rounded-xl max-lg:border max-lg:border-slate-200/90 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
             {tabRows.length ? 'No handovers match your search.' : 'No pending handovers.'}
           </p>
         ) : (
           <>
             {/* Mobile Cards */}
-            <div className="md:hidden space-y-2.5">
+            <div className="lg:hidden space-y-2.5">
               {filtered.map(({ h, items, originalCount, collector }) => {
                 const isOver24h = h.status === 'AWAITING' && now - Date.parse(h.submittedAt) > day
                 return (
@@ -307,7 +307,7 @@ export function ReceiveHandover() {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full min-w-[660px] text-left text-[13.5px]">
                 <thead className="bg-slate-50 text-[12px] uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
                   <tr>

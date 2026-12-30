@@ -23,32 +23,53 @@
      display:block !important;
      overflow:visible !important;
      background:#fff !important;
+     margin:0 !important;
      padding:0 !important;
+     width:auto !important;
      height:auto !important;
+     min-height:0 !important;
+     box-shadow:none !important;
+     transform:none !important;
    }
-   body:has(.apc-print-report) .apc-print-report-toolbar {display:none !important}
-   body:has(.apc-print-report) .apc-print-report-scroll {
+   body:has(.apc-print-report) .apc-print-report-toolbar,
+   body:has(.apc-print-report) .apc-print-report-zoombar {display:none !important}
+   body:has(.apc-print-report) .apc-print-report-scroll,
+   body:has(.apc-print-report) .apc-print-report-viewport,
+   body:has(.apc-print-report) .apc-print-report-stage,
+   body:has(.apc-print-report) .apc-print-report-scale {
      display:block !important;
      overflow:visible !important;
+     width:auto !important;
+     min-width:0 !important;
+     height:auto !important;
+     min-height:0 !important;
+     margin:0 !important;
      padding:0 !important;
      background:#fff !important;
-     height:auto !important;
+     box-shadow:none !important;
+     transform:none !important;
    }
    body:has(.apc-print-report) .apc-print-report {
+     display:block !important;
      max-width:none !important;
-     width:100% !important;
+     width:auto !important;
+     height:auto !important;
+     min-height:0 !important;
      margin:0 !important;
      border:none !important;
      border-radius:0 !important;
      box-shadow:none !important;
      padding:0 !important;
      background:#fff !important;
+     transform:none !important;
    }
    body:has(.apc-print-report) .apc-print-section {
      break-inside:avoid;
      page-break-inside:avoid;
    }
    body:has(.apc-print-report) .apc-print-footer {
+     margin-top:8px !important;
+     padding-top:6px !important;
      break-before:avoid;
      page-break-before:avoid;
      break-inside:avoid;

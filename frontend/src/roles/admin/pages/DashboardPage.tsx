@@ -240,9 +240,9 @@ export function DashboardPage({
   }
 
   return (
-    <div className="space-y-[14px] max-w-[1156px]">
+    <div className="max-lg:pb-14 space-y-[14px] max-w-[1156px]">
       {/* PageHeader */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <div className="min-w-0">
           <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight leading-tight">
             Executive Dashboard
@@ -251,9 +251,10 @@ export function DashboardPage({
         <button
           type="button"
           onClick={() => go('Environmental Impact')}
-          className="inline-flex items-center px-[14px] py-[8px] rounded-[8px] bg-[#EFF6FF] border border-[#DBEAFE] hover:bg-[#DBEAFE]/70 text-[13px] font-semibold text-[#1D4ED8] transition whitespace-nowrap"
+          aria-label="View Full Impact →"
+          className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap inline-flex items-center px-[14px] py-[8px] rounded-[8px] bg-[#EFF6FF] border border-[#DBEAFE] hover:bg-[#DBEAFE]/70 text-[13px] font-semibold text-[#1D4ED8] transition whitespace-nowrap"
         >
-          View Full Impact →
+          <span className="max-lg:hidden">View Full&nbsp;</span>Impact →
         </button>
       </div>
 
@@ -336,7 +337,7 @@ export function DashboardPage({
 
       {/* LiveOperationalAlertFeed */}
       <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-        <div className="px-[20px] py-[14px] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="max-lg:px-3.5 max-lg:pb-2 px-[20px] py-[14px] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-[8px] flex-wrap">
               <h2 className="m-0 text-[15px] font-bold text-[#0F172A] leading-tight">
@@ -347,7 +348,7 @@ export function DashboardPage({
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-[16px] overflow-x-auto no-scrollbar shrink-0">
+          <div className="flex items-center gap-[16px] max-lg:grid max-lg:grid-cols-4 max-lg:gap-1 lg:overflow-x-auto no-scrollbar shrink-0">
             {(['All', 'Urgent', 'Review', 'Pending'] as const).map((label) => {
               const active = alertTab === label
               return (
@@ -355,7 +356,7 @@ export function DashboardPage({
                   key={label}
                   type="button"
                   onClick={() => setAlertTab(label)}
-                  className={`inline-flex items-center gap-[5px] py-[6px] px-[2px] border-b-2 text-[13px] whitespace-nowrap transition ${
+                  className={`max-lg:justify-center max-sm:text-xs max-sm:gap-0.5 inline-flex items-center gap-[5px] py-[6px] px-[2px] border-b-2 text-[13px] whitespace-nowrap transition ${
                     active
                       ? 'border-[#1D4ED8] text-[#1D4ED8] font-semibold'
                       : 'border-transparent text-[#64748B] font-medium hover:text-[#0F172A]'
@@ -363,7 +364,7 @@ export function DashboardPage({
                 >
                   <span>{label}</span>
                   <span
-                    className={`px-[6px] py-[1px] rounded-full text-[11px] font-semibold tabular-nums ${
+                    className={`max-sm:px-1 px-[6px] py-[1px] rounded-full text-[11px] font-semibold tabular-nums ${
                       active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#64748B]'
                     }`}
                   >
@@ -380,14 +381,11 @@ export function DashboardPage({
             <div className="text-[15px] font-semibold text-[#0F172A]">
               No escalations in this filter
             </div>
-            <p className="text-[13px] text-[#334155]">
-              No alerts match this filter.
-            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-t border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-[0.02em] text-[#64748B]">
                   <th className="py-[9px] pl-[20px] pr-[12px]">ALERT TYPE</th>
                   <th className="py-[9px] px-[12px]">AFFECTED RECORD</th>
@@ -396,33 +394,33 @@ export function DashboardPage({
                   <th className="py-[9px] pl-[12px] pr-[20px] text-right">ACTION</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
+              <tbody className="max-lg:block max-lg:border-t max-lg:border-slate-100 divide-y divide-[#F1F5F9]">
                 {filtered.map((a) => (
-                  <tr key={a.id} className="hover:bg-[#F8FAFC]/80 transition">
-                    <td className="py-[12px] pl-[20px] pr-[12px] whitespace-nowrap">
+                  <tr key={a.id} className="max-lg:relative max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-1.5 max-lg:before:col-span-full max-lg:before:row-start-3 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 max-lg:p-3.5 max-lg:[overflow-wrap:anywhere] hover:bg-[#F8FAFC]/80 transition">
+                    <td className="max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start max-lg:whitespace-normal py-[12px] pl-[20px] pr-[12px] whitespace-nowrap">
                       <div className="flex items-center gap-[8px]">
                         <span className={`${a.icoCls} shrink-0`}>{renderIcon(a.icon)}</span>
                         <span className="text-[13px] font-semibold text-[#0F172A]">{a.type}</span>
                       </div>
                     </td>
-                    <td className="py-[12px] px-[12px] text-[12.5px] text-[#0F172A] tabular-nums">
+                    <td className="max-lg:mt-1 max-lg:text-slate-500 max-lg:col-span-full max-lg:row-start-2 py-[12px] px-[12px] text-[12.5px] text-[#0F172A] tabular-nums">
                       {a.record}
                     </td>
-                    <td className="py-[12px] px-[12px] text-[12.5px] text-[#475569]">
+                    <td className="max-lg:row-start-4 max-lg:col-start-1 py-[12px] px-[12px] text-[12.5px] text-[#475569]">
                       {a.owner}
                     </td>
-                    <td className="py-[12px] px-[12px] whitespace-nowrap">
+                    <td className="max-lg:justify-self-end max-lg:self-start max-lg:col-start-2 max-lg:row-start-1 py-[12px] px-[12px] whitespace-nowrap">
                       <span
                         className={`inline-flex items-center px-[10px] py-[3px] rounded-full text-[11px] font-semibold ${a.sevCls}`}
                       >
                         {a.severity}
                       </span>
                     </td>
-                    <td className="py-[12px] pl-[12px] pr-[20px] text-right whitespace-nowrap">
+                    <td className="max-lg:row-start-4 max-lg:col-start-2 max-lg:justify-self-end py-[12px] pl-[12px] pr-[20px] text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={a.onAction}
-                        className={`text-[13px] font-semibold hover:underline ${
+                        className={`max-lg:flex max-lg:after:absolute max-lg:after:inset-0 text-[13px] font-semibold hover:underline ${
                           a.ctaPrimary ? 'text-[#1D4ED8]' : 'text-[#0F172A]'
                         }`}
                       >

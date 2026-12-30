@@ -64,13 +64,13 @@ export function ReportExportHistory({
 
   return (
     <section
-      className="rounded-xl border border-slate-200 bg-white text-sm text-slate-800"
+      className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800"
       aria-busy={loading}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="max-lg:p-0 flex flex-wrap items-center justify-between gap-3 p-4">
         <h2 className="m-0 text-base font-bold">Export History ({records.length} total)</h2>
-        <div className="flex gap-2 max-[768px]:w-full">
-          <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-600 max-[768px]:flex-1 min-w-0">
+        <div className="flex gap-2 max-lg:w-full">
+          <label className="max-lg:bg-white flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-600 max-lg:flex-1 min-w-0">
             <Search size={17} className="text-slate-500" aria-hidden="true" />
             <input
               type="search"
@@ -102,9 +102,9 @@ export function ReportExportHistory({
           </button>
         </div>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left max-[768px]:block">
-          <thead className="bg-slate-50 text-xs text-slate-500 max-[768px]:sr-only">
+      <div className="lg:overflow-x-auto">
+        <table className="max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 w-full border-collapse text-left max-lg:block">
+          <thead className="bg-slate-50 text-xs text-slate-500 max-lg:sr-only">
             <tr>
               {['Export ID', 'Report Period', 'Requested By', 'Status', 'Action'].map((title) => (
                 <th key={title} scope="col" className="px-4 py-3 font-semibold last:text-right">
@@ -113,28 +113,28 @@ export function ReportExportHistory({
               ))}
             </tr>
           </thead>
-          <tbody className="max-[768px]:block">
+          <tbody className="max-lg:space-y-2.5 max-lg:block">
             {filtered.slice(offset, offset + pageSize).map((row) => (
               <tr
                 key={row.id}
-                className="border-t border-slate-100 max-[768px]:grid max-[768px]:gap-2 max-[768px]:p-4 [&>td]:p-4 max-[768px]:[&>td]:p-0"
+                className="lg:border-t lg:border-slate-100 max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:gap-y-1.5 [&>td]:p-4 max-lg:[&>td]:p-0"
               >
                 <td className="font-bold whitespace-nowrap">{row.id}</td>
-                <td>{row.periodLabel}</td>
-                <td>
+                <td className="max-lg:col-span-full">{row.periodLabel}</td>
+                <td className="max-lg:col-span-full">
                   {row.requestedBy.name} ·{' '}
                   <time className="text-slate-500" dateTime={row.generatedAt}>
                     {formatMytTimestamp(Date.parse(row.generatedAt))}
                   </time>
                 </td>
-                <td>
+                <td className="max-lg:row-start-1 max-lg:col-start-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-1 text-xs font-semibold">
                     <span className="size-1.5 rounded-full bg-emerald-500" />
                     {REPORT_STATUS[row.status]}
                   </span>
                 </td>
-                <td>
-                  <div className="flex justify-end gap-2 max-[768px]:justify-start">
+                <td className="max-lg:col-span-full">
+                  <div className="flex justify-end gap-2 max-lg:justify-start">
                     <button className={control + ' whitespace-nowrap'} onClick={() => onView(row)}>
                       <ChartColumn size={16} />
                       View Charts
@@ -151,8 +151,8 @@ export function ReportExportHistory({
               </tr>
             ))}
             {!count && !error && (
-              <tr className="max-[768px]:block">
-                <td colSpan={5} className="text-center text-slate-500 p-8 max-[768px]:block">
+              <tr className="max-lg:block">
+                <td colSpan={5} className="text-center text-slate-500 p-8 max-lg:block">
                   {loading
                     ? 'Loading export history…'
                     : search
@@ -164,7 +164,7 @@ export function ReportExportHistory({
           </tbody>
         </table>
       </div>
-      <footer className="flex flex-wrap justify-between items-center gap-3 p-4 border-t border-slate-100">
+      <footer className="max-lg:justify-start max-lg:pr-14 max-lg:p-0 max-lg:border-0 flex flex-wrap justify-between items-center gap-3 p-4 border-t border-slate-100">
         <span>
           Showing {count ? offset + 1 : 0}–{Math.min(offset + pageSize, count)} of {count} exports
         </span>

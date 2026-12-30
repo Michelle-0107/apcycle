@@ -79,32 +79,32 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
       </div>
 
-      <div className="md:bg-white md:rounded-xl md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
-        <div className="max-md:mb-3 md:p-4 md:border-b md:border-slate-100 space-y-2.5 md:space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="lg:bg-white lg:rounded-xl lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
+        <div className="max-lg:mb-3 lg:p-4 lg:border-b lg:border-slate-100 space-y-2.5 lg:space-y-3">
+          <div className="flex flex-col sm:flex-row lg:flex-wrap sm:items-center lg:justify-between gap-2.5">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search item ID, model, or category"
-              className="w-full md:flex-1 md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
+              className="w-full sm:flex-1 lg:max-w-[380px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200"
             />
-            <span className="hidden md:inline text-[12px] text-[#64748B] tabular-nums">
+            <div className="lg:hidden w-full sm:w-[220px] sm:shrink-0">
+              <BoundedSelect
+                ariaLabel="Filter by stage"
+                value={stage}
+                onChange={(value) => setStage(value as StageFilter)}
+                options={filters.map((f) => ({ value: f, label: `${f} (${stageCount(f)})` }))}
+                minMenuWidth={200}
+                compact
+                triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800"
+              />
+            </div>
+            <span className="hidden lg:inline text-[12px] text-[#64748B] tabular-nums">
               Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
             </span>
           </div>
-          <div className="md:hidden">
-            <BoundedSelect
-              ariaLabel="Filter by stage"
-              value={stage}
-              onChange={(value) => setStage(value as StageFilter)}
-              options={filters.map((f) => ({ value: f, label: `${f} (${stageCount(f)})` }))}
-              minMenuWidth={200}
-              compact
-              triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800"
-            />
-          </div>
           {hasFilters && (
-            <div className="flex md:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+            <div className="flex lg:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
               <span className="tabular-nums">
                 Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
               </span>
@@ -117,7 +117,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
               </button>
             </div>
           )}
-          <div className="hidden md:block overflow-x-auto ap-no-scrollbar">
+          <div className="hidden lg:block overflow-x-auto ap-no-scrollbar">
             <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
               {filters.map((f) => (
                 <button
@@ -138,7 +138,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
 
         {/* Mobile Cards */}
-        <div className="md:hidden space-y-2.5">
+        <div className="lg:hidden space-y-2.5">
           {visible.length === 0 && rejections.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[13px] text-slate-500">
               No matching items.
@@ -209,7 +209,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">

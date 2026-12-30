@@ -1,3 +1,4 @@
+import { SearchBox } from '@/shared/components/SearchBox'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { campusUserLabel, publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -387,12 +388,12 @@ export function Operations({
   })
 
   return (
-    <div className="space-y-5 max-w-[1156px]">
+    <div className="max-lg:pb-14 space-y-5 max-w-[1156px]">
       <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
         Operations &amp; Audits
       </h1>
 
-      <div role="tablist" className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]">
+      <div role="tablist" className="max-lg:flex max-lg:w-full max-lg:justify-between max-lg:flex-nowrap max-sm:gap-0 inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]">
         {tabs.map((t) => {
           const active = tab === t.name
           return (
@@ -402,7 +403,7 @@ export function Operations({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.name)}
-              className={`px-4 py-2 rounded-[7px] text-[13px] font-semibold transition inline-flex items-center gap-2 whitespace-nowrap ${
+              className={`max-sm:px-1 max-sm:text-[11.5px] max-sm:tracking-tight max-lg:justify-center max-lg:grow px-4 py-2 rounded-[7px] text-[13px] font-semibold transition inline-flex items-center gap-2 whitespace-nowrap ${
                 active
                   ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
                   : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
@@ -410,7 +411,7 @@ export function Operations({
             >
               <span>{t.name}</span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
+                className={`max-sm:hidden px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
                   active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-slate-200 text-slate-600'
                 }`}
               >
@@ -424,11 +425,17 @@ export function Operations({
       {/* TAB 1: TECH WORKLOAD */}
       {tab === 'Tech Workload' && (
         <div className="space-y-4">
-          <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
-          <div className="p-4 sm:px-5 sm:py-4 space-y-3 border-b border-[#E2E8F0]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
-                <span className="text-[#64748B] font-medium">Holder:</span>
+          <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
+          <div className="grid grid-cols-2 gap-2 lg:block lg:p-4 lg:px-5 lg:space-y-3 lg:border-b lg:border-[#E2E8F0]">
+            <SearchBox
+              value={itemSearch}
+              onChange={setItemSearch}
+              placeholder="Search by ID, model or technician"
+              className="lg:hidden col-span-full [&_input]:rounded-xl [&_input]:bg-white [&_input]:h-10"
+            />
+            <div className="max-lg:contents flex flex-wrap items-center justify-between gap-3">
+              <div className="max-lg:contents flex flex-wrap items-center gap-2.5 text-[13px]">
+                <span className="max-lg:hidden text-[#64748B] font-medium">Holder:</span>
                 <BoundedSelect
                   ariaLabel="Holder"
                   value={holderFilter}
@@ -446,13 +453,24 @@ export function Operations({
                   ]}
                   minMenuWidth={250}
                   compact
-                  triggerClassName="border-[#E2E8F0] bg-white font-semibold text-[#0F172A] tabular-nums"
+                  triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl font-semibold tabular-nums bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
                 />
-                <span className="text-[#64748B] tabular-nums">
-                  {visibleCount} of {workloadCount} rows · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong>
+                <BoundedSelect
+                  ariaLabel="Status"
+                  value={stageFilter}
+                  onChange={setStageFilter}
+                  options={['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((value) => ({
+                    value, label: value === 'All' ? 'Status: All' : value,
+                  }))}
+                  minMenuWidth={210}
+                  compact
+                  triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                />
+                <span className={`${activeTechs.length > 1 ? 'max-lg:row-start-3' : 'max-lg:row-start-4 max-lg:col-span-full'} max-lg:self-center max-lg:text-xs max-lg:font-medium max-lg:text-slate-500 text-[#64748B] tabular-nums`}>
+                  {visibleCount} of {workloadCount} rows<span className="max-lg:hidden"> · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong></span>
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className={`${activeTechs.length > 1 ? 'max-lg:col-start-2' : 'max-lg:col-span-full'} max-lg:row-start-3 max-lg:justify-end max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs flex flex-wrap items-center gap-2`}>
                 {activeTechs.length > 1 ? (
                   <button
                     type="button"
@@ -461,21 +479,21 @@ export function Operations({
                     className="h-9 px-3.5 rounded-[8px] bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center gap-1.5 tabular-nums disabled:opacity-45"
                   >
                     <ArrowRightLeft className="w-3.5 h-3.5" />
-                    Reassign Selected ({eligibleSelected.length})
+                    <span>Reassign<span className="max-lg:hidden"> Selected</span> ({eligibleSelected.length})</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => go?.('Accounts & Moderation')}
-                    className="h-9 px-3.5 rounded-[8px] bg-[#FEF9C3] border border-[#FACC15] text-[#854D0E] text-[13px] font-semibold inline-flex items-center gap-1.5"
+                    className="max-lg:w-full max-lg:justify-center max-lg:whitespace-nowrap h-9 px-3.5 rounded-[8px] bg-[#FEF9C3] border border-[#FACC15] text-[#854D0E] text-[13px] font-semibold inline-flex items-center gap-1.5"
                   >
                     <Lock className="w-3.5 h-3.5" />
-                    Activate 2nd Tech to Reassign
+                    <span>Activate 2nd Tech to Reassign</span>
                   </button>
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="max-lg:hidden flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((st) => (
                   <button
@@ -510,9 +528,9 @@ export function Operations({
               No workload rows match this filter.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <div className="min-w-[1040px]">
-                <div className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+            <div className="lg:overflow-x-auto">
+              <div className="lg:min-w-[1040px]">
+                <div className="max-lg:hidden grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
                   <div aria-hidden="true" />
                   <div>ID</div>
                   <div>Item / Record</div>
@@ -521,107 +539,117 @@ export function Operations({
                   <div>SLA</div>
                   <div className="text-right">Action</div>
                 </div>
-                <div className="divide-y divide-[#E2E8F0]">
+                <div className="max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0]">
                   {filteredHandovers.map(({ h, summary, effects, hasHazardous }) => (
                     <div
                       key={h.id}
-                      className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] hover:bg-[#F8FAFC] transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] hover:bg-[#F8FAFC] transition"
                     >
-                      <div className="flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
+                      <div className="max-lg:hidden flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
                         <ArrowRightLeft className="w-4 h-4" />
                       </div>
                       <button
                         type="button"
                         onClick={() => setHandoverDrawerId(h.id)}
-                        className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                        className="max-lg:row-start-2 max-lg:col-start-1 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                       >
                         {h.id}
                       </button>
-                      <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                        <span className="truncate">
-                          {h.items.length} item{h.items.length === 1 ? '' : 's'} · {summary}
+                      <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                        <span className="max-lg:contents lg:truncate">
+                          <span className="max-lg:row-start-1 max-lg:col-span-2 block lg:hidden">{h.origin === 'ADMIN_REASSIGN' ? 'Admin Reassigned' : 'Collector Handover'}</span>
+                          <span className="max-lg:row-start-2 max-lg:col-start-2 max-lg:col-end-4 max-lg:text-slate-500 max-lg:font-medium"><span className="lg:hidden">· </span>{h.items.length} item{h.items.length === 1 ? '' : 's'} · {summary}</span>
                         </span>
                         {hasHazardous && (
-                          <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                          <span className="max-lg:row-start-3 max-lg:col-span-full max-lg:justify-self-start inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
                             Hazardous
                           </span>
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0">
                         <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FEF3C7] text-[#92400E] text-[12px] font-semibold whitespace-nowrap">
-                          Awaiting Tech
+                          <span className="max-lg:hidden">Awaiting Tech</span>
+                          <span className="lg:hidden">Awaiting Handover</span>
                         </span>
                       </div>
-                      <div className="text-[13px] font-medium text-[#334155] truncate">
-                        {accName(h.assignedTechId)}
-                      </div>
-                      <div className="min-w-0 text-[12px] leading-snug">
-                        <div className="font-medium text-[#475569] truncate" title={effects}>
-                          {effects}
-                        </div>
-                        {now - Date.parse(h.submittedAt) > day && (
-                          <div className="text-[#92400E] font-semibold mt-0.5 whitespace-nowrap">
-                            Pending &gt; 24h
+                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                        <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
+                          <div className={`${accName(h.assignedTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
+                            {accName(h.assignedTechId)}<span className="lg:hidden"> ·</span>
                           </div>
-                        )}
-                      </div>
-                      <div className="text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          disabled={!activeTechs.some((t) => t.id !== h.assignedTechId)}
-                          className="text-[13px] font-semibold text-[#1D4ED8] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
-                          onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
-                        >
-                          Reassign Handover
-                        </button>
+                          <div className="min-w-0 text-[12px] leading-snug">
+                            <div className={`${now - Date.parse(h.submittedAt) > day ? 'max-lg:hidden' : ''} font-medium text-[#475569] lg:truncate`} title={effects}>
+                              {effects}
+                            </div>
+                            {now - Date.parse(h.submittedAt) > day && (
+                              <div className="max-lg:mt-0 text-[#92400E] font-semibold mt-0.5 whitespace-nowrap">
+                                Pending &gt; 24h
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="max-lg:justify-self-end text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            disabled={!activeTechs.some((t) => t.id !== h.assignedTechId)}
+                            className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
+                            onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
+                          >
+                            Reassign Handover
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
                   {filteredBatchRows.map((row) => (
                     <div
                       key={row.batch.id}
-                      className="grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] bg-[#F8FAFC] hover:bg-[#F1F5F9]/70 transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] bg-[#F8FAFC] hover:bg-[#F1F5F9]/70 transition"
                     >
-                      <div className="flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
+                      <div className="max-lg:hidden flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
                         <Lock className="w-4 h-4" />
                       </div>
                       <button
                         type="button"
                         onClick={() => openBatchReview(row.batch)}
-                        className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                        className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                       >
                         {row.batch.id}
                       </button>
-                      <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                        <span className="truncate">
-                          {row.count} item{row.count === 1 ? '' : 's'}
-                          {row.categorySummary ? ` · ${row.categorySummary}` : ''}
+                      <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                        <span className="max-lg:contents lg:truncate">
+                      <span className="max-lg:row-start-1 max-lg:col-start-2"><span className="lg:hidden">· </span>{row.count} item{row.count === 1 ? '' : 's'}</span>
+                      {row.categorySummary && <span className="max-lg:row-start-2 max-lg:col-span-full max-lg:text-slate-500 max-lg:font-medium"><span className="max-lg:hidden"> · </span>{row.categorySummary}</span>}
                         </span>
                         {row.hasHazardous && (
-                          <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                          <span className="max-lg:row-start-3 max-lg:col-span-full max-lg:justify-self-start inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
                             Hazardous
                           </span>
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0">
                         <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#EEF2FF] text-[#3730A3] text-[12px] font-semibold whitespace-nowrap">
                           Pending Confirmation
                         </span>
                       </div>
-                      <div className="text-[13px] font-medium text-[#334155] truncate">
-                        {accName(row.holderTechId)}
-                      </div>
-                      <div className="min-w-0 text-[12.5px] font-medium text-[#64748B] tabular-nums">
-                        <div className="whitespace-nowrap">SLA Settled</div>
-                      </div>
-                      <div className="text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => openBatchReview(row.batch)}
-                          className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                        >
-                          Review Batch ›
-                        </button>
+                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                        <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
+                          <div className={`${accName(row.holderTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
+                            {accName(row.holderTechId)}<span className="lg:hidden"> ·</span>
+                          </div>
+                          <div className="min-w-0 text-[12.5px] font-medium text-[#64748B] tabular-nums">
+                            <div className="whitespace-nowrap">SLA Settled</div>
+                          </div>
+                        </div>
+                        <div className="max-lg:justify-self-end text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openBatchReview(row.batch)}
+                            className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                          >
+                            Review Batch ›
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -631,15 +659,16 @@ export function Operations({
                     return (
                       <div
                         key={item.id}
-                        className={`grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] transition ${
-                          checked ? 'bg-[#EFF6FF]' : 'hover:bg-[#F8FAFC]'
+                        className={`max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] transition ${
+                          checked ? 'bg-[#EFF6FF] max-lg:ring-2 max-lg:ring-blue-500' : 'hover:bg-[#F8FAFC]'
                         }`}
                       >
-                        <div className="flex items-center justify-center">
+                        <div className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start max-lg:self-start max-lg:z-10 flex items-center justify-center">
                           <button
                             type="button"
+                            aria-pressed={checked}
                             onClick={() => toggleItem(item.id)}
-                            className={`inline-flex items-center justify-center ${
+                            className={`max-lg:p-2 max-lg:-m-2 inline-flex items-center justify-center ${
                               checked
                                 ? 'text-[#1D4ED8]'
                                 : 'text-[#94A3B8] hover:text-[#0F172A]'
@@ -659,19 +688,19 @@ export function Operations({
                             setItemReturnHandoverId(null)
                             setItemDrawerId(item.id)
                           }}
-                          className="text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                          className="max-lg:row-start-2 max-lg:col-start-2 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                         >
                           {item.id}
                         </button>
-                        <div className="min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                          <span className="truncate">{item.model}</span>
+                        <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
+                          <span className="max-lg:row-start-1 max-lg:col-start-2 max-lg:col-end-4 lg:truncate">{item.model}</span>
                           {item.isHazardous && (
-                            <span className="inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
+                            <span className="max-lg:row-start-2 max-lg:col-start-3 max-lg:col-end-5 max-lg:justify-self-start inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
                               Hazardous
                             </span>
                           )}
                         </div>
-                        <div className="min-w-0 flex flex-col items-start gap-1">
+                        <div className="max-lg:row-start-1 max-lg:col-start-4 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0 flex flex-col items-start gap-1">
                           {item.status === 'AWAITING_BATCH' ? (
                             <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FFF7ED] text-[#C2410C] text-[12px] font-semibold whitespace-nowrap">
                               Awaiting Batch
@@ -680,30 +709,34 @@ export function Operations({
                             <AdminBadge value={item.status} />
                           )}
                         </div>
-                        <div className="text-[13px] font-medium text-[#334155] truncate">
-                          {accName(item.ownerTechId)}
-                        </div>
-                        <div className="min-w-0">
-                          {item.status === 'AWAITING_BATCH' ? (
-                            <span className="text-[12.5px] font-medium text-[#64748B] whitespace-nowrap">
-                              SLA Settled
-                            </span>
-                          ) : (
-                            <SlaText sla={sla} />
-                          )}
-                        </div>
-                        <div className="text-right whitespace-nowrap">
-                          {activeTechs.length > 1 ? (
-                            <button
-                              type="button"
-                              onClick={() => openReassign([item.id])}
-                              className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
-                            >
-                              Reassign ›
-                            </button>
-                          ) : (
-                            <span className="text-[12px] text-[#64748B]">Single tech</span>
-                          )}
+                        <div className="lg:contents max-lg:col-span-full max-lg:row-start-3 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                          <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
+                            <div className={`${accName(item.ownerTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
+                              {accName(item.ownerTechId)}{activeTechs.length > 1 && <span className="lg:hidden"> ·</span>}
+                            </div>
+                            <div className={`${activeTechs.length > 1 ? '' : 'max-lg:ml-auto'} min-w-0`}>
+                              {item.status === 'AWAITING_BATCH' ? (
+                                <span className="text-[12.5px] font-medium text-[#64748B] whitespace-nowrap">
+                                  SLA Settled
+                                </span>
+                              ) : (
+                                <SlaText sla={sla} />
+                              )}
+                            </div>
+                          </div>
+                          <div className={`max-lg:justify-self-end text-right whitespace-nowrap ${activeTechs.length > 1 ? '' : 'max-lg:hidden'}`}>
+                            {activeTechs.length > 1 ? (
+                              <button
+                                type="button"
+                                onClick={() => openReassign([item.id])}
+                                className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                              >
+                                Reassign ›
+                              </button>
+                            ) : (
+                              <span className="text-[12px] text-[#64748B]">Single tech</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     )
@@ -728,8 +761,25 @@ export function Operations({
         ]
         return (
           <div className="space-y-4">
-            <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-              <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center gap-1.5">
+            <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <div className="lg:hidden space-y-2.5">
+                <BoundedSelect
+                  ariaLabel="Batch status"
+                  value={batchFilter}
+                  onChange={(value) => {
+                    if (value === 'ALL' || value === 'PENDING_ADMIN' || value === 'CONFIRMED') setBatchFilter(value)
+                  }}
+                  options={batchTabs.map(({ key, label, count }) => ({
+                    value: key, label: `${label} (${count})`,
+                  }))}
+                  compact
+                  triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                />
+                <p className="text-xs font-medium text-slate-500">
+                  {filteredBatches.length} of {data.batches.length} batches · {pendingBatchesCount} pending
+                </p>
+              </div>
+              <div className="max-lg:hidden px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center gap-1.5">
                 {batchTabs.map((bt) => {
                   const active = batchFilter === bt.key
                   return (
@@ -755,9 +805,9 @@ export function Operations({
                   )
                 })}
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
+              <div className="lg:overflow-x-auto">
+                <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+                  <thead className="max-lg:sr-only">
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
                       <th className="py-3 px-6">Batch ID</th>
                       <th className="py-3 px-4">Recycler</th>
@@ -768,38 +818,38 @@ export function Operations({
                       <th className="py-3 px-6 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+                  <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                     {filteredBatches.length === 0 ? (
-                      <tr>
+                      <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                         <td colSpan={7} className="py-10 px-6 text-center text-[13.5px] text-[#64748B]">
                           No recycling batches match this filter.
                         </td>
                       </tr>
                     ) : (
                       filteredBatches.map((b) => (
-                        <tr key={b.id} className="hover:bg-[#F8FAFC] transition">
-                          <td className="py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
-                          <td className="py-4 px-4 text-[#334155]">
+                        <tr key={b.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] transition">
+                          <td className="max-lg:row-start-1 max-lg:col-span-2 py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
+                          <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-4 px-4 text-[#334155]">
                             {batchRecyclerName(b)}
                           </td>
-                          <td className="py-4 px-4 tabular-nums">{b.items.length}</td>
-                          <td className="py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
-                            {batchWeight(b).toFixed(2)} kg
+                          <td className="max-lg:row-start-5 max-lg:col-start-1 py-4 px-4 tabular-nums">{b.items.length}<span className="lg:hidden">{b.items.length === 1 ? ' item' : ' items'}</span></td>
+                          <td className="max-lg:row-start-5 max-lg:col-start-2 py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
+                            <span className="lg:hidden">· </span>{batchWeight(b).toFixed(2)} kg
                           </td>
-                          <td className="py-4 px-4 font-medium text-[#1D4ED8] tabular-nums">
+                          <td className="max-lg:row-start-3 max-lg:col-span-full max-lg:text-slate-500 py-4 px-4 font-medium text-[#1D4ED8] tabular-nums">
                             {b.receipt.id}
                           </td>
-                          <td className="py-4 px-4">
+                          <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 py-4 px-4">
                             <AdminBadge value={b.status} />
                           </td>
-                          <td className="py-4 px-6 text-right whitespace-nowrap">
+                          <td className="max-lg:row-start-5 max-lg:col-start-3 max-lg:justify-self-end max-lg:whitespace-nowrap py-4 px-6 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => {
                                 setBatchDrawer(b)
                                 setVerifiedCheck(false)
                               }}
-                              className={`h-9 px-3.5 rounded-[8px] text-[13px] font-semibold ${
+                              className={`max-lg:h-auto max-lg:px-0 max-lg:bg-transparent max-lg:border-0 max-lg:text-blue-700 h-9 px-3.5 rounded-[8px] text-[13px] font-semibold ${
                                 b.status === 'PENDING_ADMIN'
                                   ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
                                   : 'border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A]'
@@ -830,12 +880,12 @@ export function Operations({
         )
         return (
         <div className="space-y-5">
-        <section className="bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
-          <div className="p-4 sm:px-5 sm:py-4 border-b border-[#E2E8F0] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-baseline gap-2.5">
-                <h2 className="text-[16px] font-bold text-[#0F172A]">Audit Logs</h2>
-                <span className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
+          <div className="max-lg:p-0 max-lg:border-0 max-lg:space-y-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 p-4 sm:px-5 sm:py-4 border-b border-[#E2E8F0] space-y-3">
+            <div className="max-lg:contents flex flex-wrap items-center justify-between gap-2.5">
+              <div className="max-lg:contents flex items-baseline gap-2.5">
+                <h2 className="max-lg:hidden text-[16px] font-bold text-[#0F172A]">Audit Logs</h2>
+                <span className="max-lg:row-start-4 max-lg:col-start-1 max-lg:self-center max-lg:text-xs max-lg:text-slate-500 text-[12.5px] font-medium text-[#64748B] tabular-nums">
                   {hasAuditFilters
                     ? `${filteredAudit.length} of ${data.auditLogs.length}`
                     : `${data.auditLogs.length} record${data.auditLogs.length === 1 ? '' : 's'}`}
@@ -844,14 +894,14 @@ export function Operations({
               <button
                 type="button"
                 onClick={exportCsv}
-                className="h-9 px-3.5 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="max-lg:row-start-4 max-lg:col-start-2 max-lg:justify-self-end max-lg:justify-center h-9 px-3.5 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#475569]" />
                 Export CSV
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[260px] max-[640px]:min-w-full">
+            <div className="max-lg:contents flex flex-wrap items-center gap-2">
+              <div className="max-lg:col-span-full relative flex-1 min-w-[260px] max-[640px]:min-w-full">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
                 <input
                   type="text"
@@ -874,7 +924,7 @@ export function Operations({
                 ]}
                 minMenuWidth={165}
                 compact
-                triggerClassName="w-[118px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[118px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
               />
               <BoundedSelect
                 ariaLabel="Filter audit logs by event"
@@ -886,7 +936,7 @@ export function Operations({
                 ]}
                 minMenuWidth={260}
                 compact
-                triggerClassName="w-[162px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[162px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
               />
               <BoundedSelect
                 ariaLabel="Filter audit logs by account"
@@ -898,14 +948,14 @@ export function Operations({
                 ]}
                 minMenuWidth={300}
                 compact
-                triggerClassName="w-[172px] shrink-0 border-[#E2E8F0] bg-white font-medium text-[#0F172A]"
+                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[172px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
               />
               <input
                 type="date"
                 aria-label="Filter audit logs by date"
                 value={auditDate}
                 onChange={(e) => setAuditDate(e.target.value)}
-                className="h-9 w-[140px] px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] shrink-0"
+                className="max-lg:w-full max-lg:min-w-0 max-lg:rounded-xl h-9 w-[140px] px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] shrink-0"
               />
               <button
                 type="button"
@@ -917,16 +967,16 @@ export function Operations({
                   setAuditAccount('ALL')
                   setAuditDate('')
                 }}
-                className="h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-45 disabled:text-[#64748B] disabled:cursor-not-allowed disabled:hover:bg-white"
+                className="max-lg:justify-self-start max-lg:row-start-5 max-lg:col-span-full max-lg:h-auto max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:disabled:hidden h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-45 disabled:text-[#64748B] disabled:cursor-not-allowed disabled:hover:bg-white"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset
+                <span>Reset<span className="lg:hidden"> filters</span></span>
               </button>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left border-collapse">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full min-w-[820px] text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase tracking-[0.04em]">
                   <th className="py-2.5 pl-5 pr-4 whitespace-nowrap w-[124px]">Time (MYT)</th>
                   <th className="py-2.5 px-4 whitespace-nowrap w-[168px]">Actor</th>
@@ -935,9 +985,9 @@ export function Operations({
                   <th className="py-2.5 pl-4 pr-5 text-right whitespace-nowrap w-[176px]">Record ID</th>
                 </tr>
               </thead>
-              <tbody className="text-[13px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 text-[13px]">
                 {groupedAudit.length === 0 ? (
-                  <tr>
+                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                     <td colSpan={5} className="py-10 px-5 text-center text-[14px] text-[#64748B]">
                       No audit logs match these filters.
                     </td>
@@ -960,8 +1010,8 @@ export function Operations({
         </section>
 
         {/* COL-15 Non-E-Waste Rejection Evidence Viewer */}
-        <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+          <div className="max-lg:p-0 max-lg:border-0 px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[16px] font-bold text-[#0F172A]">COL-15 Rejections</h2>
               <p className="text-[12.5px] text-[#64748B]">
@@ -977,9 +1027,9 @@ export function Operations({
               No COL-15 rejections recorded.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[680px]">
-                <thead>
+            <div className="lg:overflow-x-auto">
+              <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse min-w-[680px]">
+                <thead className="max-lg:sr-only">
                   <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
                     <th className="py-3 px-5">Photo</th>
                     <th className="py-3 px-4">ID &amp; Time (MYT)</th>
@@ -988,10 +1038,10 @@ export function Operations({
                     <th className="py-3 px-5">Collector</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-[13px]">
+                <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13px]">
                   {data.rejections.map((r) => (
-                    <tr key={r.id} className="hover:bg-[#F8FAFC]">
-                      <td className="py-3 px-5 w-20">
+                    <tr key={r.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC]">
+                      <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:w-auto max-lg:justify-self-end py-3 px-5 w-20">
                         <button
                           type="button"
                           onClick={() =>
@@ -1010,24 +1060,27 @@ export function Operations({
                           />
                         </button>
                       </td>
-                      <td className="py-3 px-4 tabular-nums">
+                      <td className="max-lg:row-start-1 max-lg:col-start-1 py-3 px-4 tabular-nums">
                         <div className="font-bold text-[#B91C1C]">{r.id}</div>
                         <div className="text-[12px] text-[#64748B]">{myt(r.createdAt)}</div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="lg:hidden row-start-1 col-start-2 self-start justify-self-end">
+                        <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">Rejected</span>
+                      </td>
+                      <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-3 px-4">
                         <div className="font-semibold text-[#0F172A]">{REJECTION_LABELS[r.reason]}</div>
                         <div className="text-[12px] text-[#475569] mt-0.5">{r.notes}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-[#0F172A]">
+                      <td className="max-lg:row-start-3 max-lg:mt-1 max-lg:col-span-full py-3 px-4">
+                        <div className={`${r.donorUserId && accName(r.donorUserId) === '—' ? 'max-lg:hidden' : ''} font-medium text-[#0F172A]`}>
                           {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
                         </div>
                         <div className="text-[11.5px] text-[#64748B]">
                           {VISITOR_LABELS[r.visitorType]} · {humanizeUiEnums(r.entrySource)}
                         </div>
                       </td>
-                      <td className="py-3 px-5 font-medium text-[#334155]">
-                        {accName(r.collectorId)}
+                      <td className={`${accName(r.collectorId) === '—' ? 'max-lg:hidden' : ''} max-lg:row-start-5 max-lg:col-start-1 py-3 px-5 font-medium text-[#334155]`}>
+                        <span className="lg:hidden text-slate-500">Collector · </span>{accName(r.collectorId)}
                       </td>
                     </tr>
                   ))}
@@ -2233,7 +2286,7 @@ function GroupRows({
 }) {
   return (
     <>
-      <tr className="bg-[#F8FAFC] border-y border-[#E2E8F0]">
+      <tr className="max-lg:block max-lg:border-0 max-lg:bg-transparent bg-[#F8FAFC] border-y border-[#E2E8F0]">
         <td colSpan={5} className="py-2 px-5 text-[11.5px] font-semibold text-[#64748B]">
           {label}
         </td>
@@ -2252,28 +2305,28 @@ function GroupRows({
                 onSelect(r)
               }
             }}
-            className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:bg-[#EFF6FF] cursor-pointer transition-colors"
+            className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 border-b border-[#E2E8F0] lg:last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:bg-[#EFF6FF] cursor-pointer transition-colors"
           >
-            <td className="py-3 pl-5 pr-4 tabular-nums whitespace-nowrap align-middle">
+            <td className="max-lg:row-start-5 max-lg:col-start-1 max-lg:flex max-lg:items-baseline max-lg:gap-2 py-3 pl-5 pr-4 tabular-nums whitespace-nowrap align-middle">
               <div className="text-[13px] font-medium text-[#0F172A]">{myt(r.at).slice(-5)}</div>
               <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">{r.id}</div>
             </td>
-            <td className="py-3 px-4 whitespace-nowrap align-middle">
-              <div className="text-[13px] font-semibold text-[#0F172A]">{accName(r.actor)}</div>
+            <td className="max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start max-lg:flex max-lg:flex-wrap max-lg:gap-x-2 max-lg:whitespace-normal py-3 px-4 whitespace-nowrap align-middle">
+              <div className={`${accName(r.actor) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-semibold text-[#0F172A]`}>{accName(r.actor)}</div>
               <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
                 {formatAuditRole(r.actor, actorObj)}
               </div>
             </td>
-            <td className="py-3 px-4 whitespace-nowrap align-middle">
+            <td className="max-lg:col-start-2 max-lg:max-w-36 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 max-lg:row-start-1 max-lg:whitespace-normal max-lg:[&>span]:whitespace-normal py-3 px-4 whitespace-nowrap align-middle">
               <AuditEventPill action={r.action} />
             </td>
-            <td className="py-3 px-4 text-[13px] text-[#334155] leading-snug align-middle max-w-[420px]">
+            <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full max-lg:max-w-none py-3 px-4 text-[13px] text-[#334155] leading-snug align-middle max-w-[420px]">
               <div className="line-clamp-2">{activity}</div>
             </td>
-            <td className="py-3 pl-4 pr-5 text-right whitespace-nowrap align-middle">
-              <span className="inline-flex items-center justify-end gap-1 text-[13px] font-semibold text-[#1D4ED8] tabular-nums">
-                <span>{r.ref}</span>
-                <ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" aria-hidden="true" />
+            <td className="max-lg:contents py-3 pl-4 pr-5 text-right whitespace-nowrap align-middle">
+              <span className="max-lg:contents inline-flex items-center justify-end gap-1 text-[13px] font-semibold text-[#1D4ED8] tabular-nums">
+                <span className={`max-lg:row-start-3 max-lg:col-span-full max-lg:text-left max-lg:text-slate-500 ${r.ref === '—' ? 'max-lg:hidden' : ''}`}>{r.ref}</span>
+                <span className="lg:contents max-lg:row-start-5 max-lg:col-start-2 max-lg:justify-self-end max-lg:flex max-lg:items-center"><span className="lg:hidden">Details</span><ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" aria-hidden="true" /></span>
               </span>
             </td>
           </tr>

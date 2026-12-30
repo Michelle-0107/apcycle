@@ -44,7 +44,7 @@ function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned:
   const lineCls = idx >= 3 ? 'bg-[#B91C1C]' : idx > 0 ? 'bg-[#D97706]' : 'bg-transparent'
 
   return (
-    <div className="rounded-[10px] border border-[#E2E8F0] bg-white px-5 py-4">
+    <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-white px-5 py-4">
       <div className="text-[12px] font-medium text-[#475569] mb-4">Strike Escalation Track</div>
       <div className="relative">
         <div className="absolute left-[8.333%] right-[8.333%] top-[14px] h-[3px] rounded-full bg-[#E2E8F0] overflow-hidden">
@@ -76,13 +76,18 @@ function StrikeTrack({ strikeCount, isBanned }: { strikeCount: number; isBanned:
                 >
                   {n.v}
                 </div>
-                <span className={`text-[11px] sm:text-[12px] whitespace-nowrap ${lblCls}`}>
+                <span className={`max-sm:hidden text-[11px] sm:text-[12px] whitespace-nowrap ${lblCls}`}>
                   {n.l}
                 </span>
               </div>
             )
           })}
         </div>
+      </div>
+      <div className="sm:hidden mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
+        {nodes.map(({ v, l }) => (
+          <span key={v} className={v === idx ? 'font-bold text-slate-900' : undefined}>{v} · {l}</span>
+        ))}
       </div>
     </div>
   )
@@ -234,11 +239,11 @@ export function AccountDetailPage({
               {RoleLabel(account.role, account.email)}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#475569] tabular-nums">
+          <div className="max-sm:flex-col max-sm:items-start flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[#475569] tabular-nums">
             <span className="font-semibold text-[#0F172A]">{account.accountCode}</span>
-            <span className="text-slate-300">•</span>
+            <span className="max-sm:hidden text-slate-300">•</span>
             <span>{account.email}</span>
-            <span className="text-slate-300">•</span>
+            <span className="max-sm:hidden text-slate-300">•</span>
             <span>Joined {myt(account.createdAt)}</span>
           </div>
         </div>
@@ -390,10 +395,10 @@ export function AccountDetailPage({
         </div>
       )}
       {!isAdmin && (
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+      <div className="max-lg:gap-2.5 max-lg:[overflow-wrap:anywhere] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-5 min-w-0">
           {isCollector && (
-            <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-5">
+            <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[18px] font-bold text-[#0F172A]">
@@ -414,24 +419,24 @@ export function AccountDetailPage({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 max-lg:gap-1 max-lg:border-b max-lg:border-slate-200 gap-3">
 
                 <button
                   type="button"
                   onClick={() => setCollectorTab(collectorTab === 'slots' ? null : 'slots')}
-                  className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                  className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
                     collectorTab === 'slots'
                       ? 'border-[#2563EB] bg-[#EFF6FF]'
-                      : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                      : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
                   }`}
                 >
                   <div>
                     <div className="text-[12.5px] font-medium text-[#64748B]">Upcoming Slots</div>
-                    <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                    <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
                       {collectorSlots.length}
                     </div>
                   </div>
-                  <ChevronDown className="w-4 h-4 text-[#475569]" />
+                  <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                 </button>
 
                 <button
@@ -439,24 +444,24 @@ export function AccountDetailPage({
                   onClick={() =>
                     setCollectorTab(collectorTab === 'handovers' ? null : 'handovers')
                   }
-                  className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                  className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
                     collectorTab === 'handovers'
                       ? 'border-[#2563EB] bg-[#EFF6FF]'
-                      : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                      : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
                   }`}
                 >
                   <div>
                     <div className="text-[12.5px] font-medium text-[#64748B]">Open Handovers</div>
-                    <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                    <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
                       {collectorHandovers.length}
                     </div>
                   </div>
-                  <ChevronDown className="w-4 h-4 text-[#475569]" />
+                  <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                 </button>
               </div>
 
               {collectorTab === 'slots' && (
-                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
                   <div className="text-[13.5px] font-bold text-[#0F172A]">
                     Upcoming Duty Slots ({collectorSlots.length})
                   </div>
@@ -465,7 +470,7 @@ export function AccountDetailPage({
                       No upcoming duty slots assigned.
                     </p>
                   ) : (
-                    <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                    <div className="max-lg:border-0 max-lg:rounded-none divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
                       {collectorSlots.map((s) => {
                         const win = formatSlotWindow(s.start)
                         return (
@@ -473,7 +478,7 @@ export function AccountDetailPage({
                             key={s.id}
                             type="button"
                             onClick={() => go?.('Schedule Oversight', { slotId: s.id })}
-                            className="w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#F8FAFC]"
+                            className="max-lg:px-0 max-lg:flex-wrap w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-[#F8FAFC]"
                           >
                             <div>
                               <div className="text-[13.5px] font-semibold text-[#0F172A]">
@@ -493,18 +498,18 @@ export function AccountDetailPage({
               )}
 
               {collectorTab === 'handovers' && (
-                <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
                   <div className="text-[13.5px] font-bold text-[#0F172A]">
                     Awaiting Handovers ({collectorHandovers.length})
                   </div>
                   {collectorHandovers.length === 0 ? (
                     <p className="text-[13px] text-[#64748B]">All handovers are confirmed.</p>
                   ) : (
-                    <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                    <div className="max-lg:border-0 max-lg:rounded-none divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
                       {collectorHandovers.map((h) => (
                         <div
                           key={h.id}
-                          className="px-4 py-3 flex items-center justify-between gap-2 text-[13px]"
+                          className="max-lg:px-0 max-lg:flex-wrap px-4 py-3 flex items-center justify-between gap-2 text-[13px]"
                         >
                           <div>
                             <div className="font-semibold text-[#0F172A] tabular-nums">
@@ -523,7 +528,7 @@ export function AccountDetailPage({
               {/* Last 4 Weeks Attendance Bar Chart + Selected Week Record List */}
               {attendanceWeeks.length > 0 && (
                 <div className="space-y-4">
-                  <div className="rounded-[10px] border border-[#E2E8F0] bg-white p-4 sm:p-5 space-y-4">
+                  <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-white p-4 sm:p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-[12.5px] font-semibold text-[#0F172A]">
                         Weekly Slots (max 3 / week{weeklyCap < 3 ? ` · current cap ${weeklyCap}` : ''}) — click a bar to inspect
@@ -544,7 +549,7 @@ export function AccountDetailPage({
                       </div>
                     </div>
 
-                    <div className="pt-5">
+                    <div className="max-sm:pr-8 pt-5">
                       <div className="flex gap-3">
                         <div className="relative h-[168px] w-5 shrink-0 select-none">
                           {attYTicks.map((t) => (
@@ -671,7 +676,7 @@ export function AccountDetailPage({
                                 className="flex flex-col items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer focus:outline-none"
                               >
                                 <span
-                                  className={`text-[12px] whitespace-nowrap ${
+                                  className={`max-sm:text-[11px] text-[12px] whitespace-nowrap ${
                                     isSelected
                                       ? 'font-bold text-[#0F172A]'
                                       : 'font-medium text-[#64748B] hover:text-[#0F172A]'
@@ -693,8 +698,8 @@ export function AccountDetailPage({
                   </div>
 
                   {activeAttWeek && (
-                    <div className="rounded-[10px] border border-[#E2E8F0] bg-white overflow-hidden">
-                      <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                    <div className="max-lg:border-0 max-lg:rounded-none rounded-[10px] border border-[#E2E8F0] bg-white overflow-hidden">
+                      <div className="max-lg:bg-transparent max-lg:px-0 max-lg:flex-wrap px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 text-[13px]">
                           <span className="font-bold text-[#0F172A]">{activeAttWeek.label}</span>
                           <span className="text-[#CBD5E1]">·</span>
@@ -732,7 +737,7 @@ export function AccountDetailPage({
                                 key={s.id}
                                 type="button"
                                 onClick={() => go?.('Schedule Oversight', { slotId: s.id })}
-                                className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] transition-colors"
+                                className="max-lg:px-0 max-lg:flex-wrap w-full text-left px-4 py-3 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] transition-colors"
                               >
                                 <div className="min-w-0">
                                   <div className="text-[13px] font-semibold text-[#0F172A] tabular-nums">
@@ -779,7 +784,7 @@ export function AccountDetailPage({
 
           {isTech && (
             <>
-              <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
+              <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-[18px] font-bold text-[#0F172A]">
@@ -798,7 +803,7 @@ export function AccountDetailPage({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="max-lg:flex max-lg:gap-0 max-lg:justify-between max-lg:border-b max-lg:border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {(
                     [
                       ['INSPECTING', 'Inspecting'],
@@ -813,43 +818,43 @@ export function AccountDetailPage({
                         key={key}
                         type="button"
                         onClick={() => setTechStageTab(active ? null : key)}
-                        className={`text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                        className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
                           active
                             ? 'border-[#2563EB] bg-[#EFF6FF]'
-                            : 'border-[#E2E8F0] bg-white hover:border-slate-300'
+                            : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
                         }`}
                       >
                         <div>
                           <div
-                            className={`text-[12.5px] font-medium ${
+                            className={`whitespace-nowrap max-sm:text-[11.5px] text-[12.5px] font-medium ${
                               active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
                             }`}
                           >
                             {label}
                           </div>
-                          <div className="text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                          <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
                             {count}
                           </div>
                         </div>
-                        <ChevronDown className="w-4 h-4 text-[#475569]" />
+                        <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                       </button>
                     )
                   })}
                 </div>
 
                 {techStageTab && (
-                  <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                  <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
                     <div className="text-[13.5px] font-bold text-[#0F172A]">
                       {formatEventLabel(techStageTab)} ({stageItems(techStageTab).length})
                     </div>
                     {stageItems(techStageTab).length === 0 ? (
                       <p className="text-[13px] text-[#64748B]">No items in this stage.</p>
                     ) : (
-                      <div className="divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
+                      <div className="max-lg:border-0 max-lg:rounded-none divide-y divide-[#E2E8F0] rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden">
                         {stageItems(techStageTab).map((it) => (
                           <div
                             key={it.id}
-                            className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
+                            className="max-lg:px-0 max-lg:flex-wrap px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
                           >
                             <div className="min-w-0">
                               <div className="font-semibold text-[#0F172A] tabular-nums">
@@ -881,7 +886,7 @@ export function AccountDetailPage({
               </section>
 
               {account.status === 'ACTIVE' && (
-                <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
+                <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
                   <div className="space-y-2.5">
                     <div>
                       <h2 className="text-[18px] font-bold text-[#0F172A]">
@@ -996,7 +1001,7 @@ export function AccountDetailPage({
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
                     {account.strikes.map((s, i) => (
-                      <div key={s.id} className="py-3.5 flex items-center justify-between gap-4">
+                      <div key={s.id} className="max-lg:flex-wrap py-3.5 flex items-center justify-between gap-4">
                         <div>
                           <div className="text-[14px] font-semibold text-[#0F172A]">
                             Strike {i + 1} · {formatStrikeReason(s.reason)}
@@ -1032,7 +1037,7 @@ export function AccountDetailPage({
         </div>
 
         {/* Right Summary Rail */}
-        <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-3">
+        <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-3">
           <h2 className="m-0 text-[17px] font-bold text-[#0F172A]">
             Points &amp; Rewards
           </h2>
@@ -1117,7 +1122,7 @@ export function AccountDetailPage({
         ) : (
           <div className="relative pl-6">
             <div className="absolute left-[5px] top-2 bottom-2 w-[2px] bg-[#E2E8F0]" />
-            <div className="space-y-6">
+            <div className="max-lg:space-y-3 space-y-6">
               {auditTrail.map((log, i) => (
                 <div key={log.at + log.ref + i} className="relative space-y-1">
                   <span className="absolute -left-[24px] top-1 w-3 h-3 rounded-full bg-[#475569] ring-4 ring-white" />

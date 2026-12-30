@@ -382,7 +382,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
 
           {/* Up Next Queue Table */}
           <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <div className="flex items-center gap-2">
                 <h2 className="text-[14.5px] font-bold text-[#0F172A]">Up Next</h2>
                 <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11.5px] font-bold tabular-nums">
@@ -400,38 +400,42 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
               </div>
             ) : (
               <>
-                <div className="md:hidden p-3 space-y-2 bg-[#F2F4F5]">
+                <div className="lg:hidden divide-y divide-slate-100">
                   {waiting.map((t, i) => (
                     <div
                       key={t.id}
-                      className="bg-white rounded-lg border border-slate-200 p-3.5 flex items-center justify-between gap-3"
+                      className="px-4 sm:px-5 py-3.5 space-y-1.5"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-bold text-slate-400 tabular-nums">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[12px] font-bold text-slate-400 tabular-nums shrink-0">
                             #{i + 1}
                           </span>
-                          <strong className="text-[15px] font-extrabold text-[#0F172A] tabular-nums">
+                          <strong className="text-[15px] font-extrabold text-[#0F172A] tabular-nums shrink-0">
                             {t.number}
                           </strong>
                           <Pill tone={t.bookingId ? 'blue' : 'slate'}>
                             {t.visitorType === 'PRIORITY' ? 'Priority' : 'Normal'}
                           </Pill>
                         </div>
-                        <div className="text-[12.5px] text-slate-600 truncate">
+                        <Pill tone={t.status === 'SKIPPED' ? 'amber' : 'slate'}>
+                          {t.status === 'SKIPPED' ? 'Skipped' : 'Waiting'}
+                        </Pill>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                        <span className="text-slate-600 truncate min-w-0 tabular-nums">
                           {t.visitorType === 'NORMAL_GUEST' ? 'Guest' : t.visitorAccountCode ?? 'Campus User'} ·{' '}
                           {summaryOf(t.bookingId)}
-                        </div>
+                        </span>
+                        <span className="text-[12px] font-semibold text-slate-600 tabular-nums shrink-0 whitespace-nowrap">
+                          {t.skips}/{skipLimitOf(t.visitorType)} skips
+                        </span>
                       </div>
-                      <span className="text-[12px] font-semibold text-slate-600 tabular-nums shrink-0 inline-flex items-center gap-1.5">
-                        {t.status === 'SKIPPED' && <Pill tone="amber">Skipped</Pill>}
-                        {t.skips}/{skipLimitOf(t.visitorType)} skips
-                      </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="hidden md:block overflow-x-auto">
+                <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[640px]">
                     <thead>
                       <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">

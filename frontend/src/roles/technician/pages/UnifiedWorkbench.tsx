@@ -282,9 +282,9 @@ export function UnifiedWorkbench() {
         </h1>
       </div>
 
-      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
         {/* Mobile Flat Filter Bar (directly on canvas, away from top-right FAB) */}
-        <div className="md:hidden space-y-2.5 mb-3">
+        <div className="lg:hidden space-y-2.5 mb-3">
           <SearchBox
             value={search}
             onChange={setSearch}
@@ -292,7 +292,7 @@ export function UnifiedWorkbench() {
             className="w-full [&_input]:h-10 [&_input]:rounded-xl [&_input]:bg-white [&_input]:border-slate-200"
           />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <BoundedSelect
               ariaLabel="Filter by stage"
               value={stageTab}
@@ -316,21 +316,23 @@ export function UnifiedWorkbench() {
               compact
               triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
             />
-          </div>
 
-          <BoundedSelect
-            ariaLabel="Sort items"
-            value={sortBy}
-            onChange={(value) => setSortBy(value as typeof sortBy)}
-            options={[
-              { value: 'sla_urgency', label: 'Sort: SLA Urgency' },
-              { value: 'weight_desc', label: 'Sort: Weight' },
-              { value: 'id_asc', label: 'Sort: Item ID' },
-            ]}
-            minMenuWidth={205}
-            compact
-            triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
-          />
+            <div className="col-span-2 sm:col-span-1">
+              <BoundedSelect
+                ariaLabel="Sort items"
+                value={sortBy}
+                onChange={(value) => setSortBy(value as typeof sortBy)}
+                options={[
+                  { value: 'sla_urgency', label: 'Sort: SLA Urgency' },
+                  { value: 'weight_desc', label: 'Sort: Weight' },
+                  { value: 'id_asc', label: 'Sort: Item ID' },
+                ]}
+                minMenuWidth={205}
+                compact
+                triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
+              />
+            </div>
+          </div>
 
           {hasFilters && (
             <div className="flex items-center justify-between px-0.5 text-xs font-medium text-slate-500">
@@ -348,8 +350,8 @@ export function UnifiedWorkbench() {
           )}
         </div>
 
-        {/* Tablet & Desktop Filter Bar */}
-        <div className="hidden md:block px-4 py-3 space-y-2.5 border-b border-slate-100">
+        {/* Desktop Filter Bar */}
+        <div className="hidden lg:block px-4 py-3 space-y-2.5 border-b border-slate-100">
           <div className="flex flex-wrap items-center gap-2">
             <SearchBox
               value={search}
@@ -476,7 +478,7 @@ export function UnifiedWorkbench() {
         </div>
 
         {/* Mobile Card View */}
-        <div className="md:hidden space-y-2.5">
+        <div className="lg:hidden space-y-2.5">
           {filteredItems.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 px-4 text-center space-y-2">
               <p className="text-[13.5px] font-semibold text-[#0F172A]">
@@ -578,7 +580,7 @@ export function UnifiedWorkbench() {
         </div>
 
         {/* Desktop Table View */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[660px]">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">

@@ -178,17 +178,14 @@ export function Schedule({
   })
 
   return (
-    <div className="space-y-5 max-w-[1156px]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="max-lg:pb-14 space-y-5 max-w-[1156px]">
+      <div className="flex items-center justify-between gap-2 lg:gap-3">
         <div>
-          <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
+          <h1 className="max-sm:text-[20px] max-lg:leading-tight text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
             Schedule Oversight
           </h1>
-          <p className="text-[13px] text-[#64748B] mt-0.5 tabular-nums">
-            Atrium Booth A · Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT · {covered} / {weekSlots.length} covered
-          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3 max-lg:[&>span]:px-2 max-lg:[&>span]:gap-1 max-lg:[&>span]:text-[11px]">
           {locked ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-semibold whitespace-nowrap">
               <Lock className="w-3.5 h-3.5" />
@@ -203,9 +200,9 @@ export function Schedule({
         </div>
       </div>
 
-      <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+      <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+        <div className="max-lg:p-0 max-lg:border-0 px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="max-lg:contents flex flex-wrap items-center gap-2.5 min-w-0">
             <BoundedSelect
               ariaLabel="Select week"
               value={activeWeek ?? ''}
@@ -219,12 +216,12 @@ export function Schedule({
               leadingIcon={<Calendar className="w-3.5 h-3.5" />}
               minMenuWidth={290}
               compact
-              triggerClassName="border-slate-200/90 bg-[#F8FAFC] font-semibold text-[#0F172A]"
+              triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl font-semibold bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
             />
         <div
           role="tablist"
           aria-label="Filter schedule slots by status"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]"
+          className="max-lg:w-full max-lg:order-last max-lg:flex-nowrap max-lg:justify-between max-sm:gap-0 inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]"
         >
           {(
             [
@@ -243,15 +240,18 @@ export function Schedule({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(k)}
-                className={`px-2 py-1.5 rounded-[7px] text-[12px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`max-lg:grow max-lg:justify-center max-sm:px-1 max-sm:text-[11.5px] px-2 py-1.5 rounded-[7px] text-[12px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap ${
                   active
                     ? 'bg-white text-[#1D4ED8] border border-[#E2E8F0]'
                     : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
                 }`}
               >
-                <span>{lbl}</span>
+                    <span className="max-sm:sr-only">{lbl}</span>
+                    <span aria-hidden="true" className="sm:hidden">
+                      {{ all: 'All', pending: 'Drops', claimed: 'Claimed', unclaimed: 'Unclaimed', closed: 'Closed' }[k]}
+                    </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
+                  className={`max-sm:sr-only px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums ${
                     active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-slate-200 text-slate-600'
                   }`}
                 >
@@ -262,7 +262,7 @@ export function Schedule({
           })}
         </div>
           </div>
-        <div className="relative w-full sm:w-[200px] shrink-0 sm:ml-auto">
+        <div className="relative w-full lg:w-[200px] shrink-0 sm:ml-auto">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
           <input
             type="text"
@@ -273,9 +273,12 @@ export function Schedule({
           />
         </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
+        <div className="text-xs font-medium text-slate-600 tabular-nums lg:px-5 lg:pt-2">
+          {covered} / {weekSlots.length} covered
+        </div>
+        <div className="lg:overflow-x-auto">
+          <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+            <thead className="max-lg:sr-only">
               <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
                 <th className="py-3.5 pl-6 pr-4">Slot &amp; Time (MYT)</th>
                 <th className="py-3.5 px-4">Booth</th>
@@ -284,7 +287,7 @@ export function Schedule({
                 <th className="py-3.5 pl-4 pr-6 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+            <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
               {filtered.map((s) => {
                 const win = formatSlotWindow(s.start)
                 const hasSlotAction = locked
@@ -296,17 +299,17 @@ export function Schedule({
                   : s.status === 'UNCLAIMED' ? 'View' : 'Manage'
                 const [Icon, style] = label ? actions[label] : []
                 return (
-                  <tr key={s.id} className="hover:bg-[#F8FAFC] transition">
-                    <td className="py-4 pl-6 pr-4">
-                      <div className="font-semibold text-[#0F172A]">
+                  <tr key={s.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] transition">
+                    <td className="max-lg:contents py-4 pl-6 pr-4">
+                      <div className="max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start font-semibold text-[#0F172A]">
                         {win.dayDate} · {win.period}
                       </div>
-                      <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
+                      <div className="max-lg:row-start-2 max-lg:col-span-full text-[12px] text-[#64748B] tabular-nums mt-0.5">
                         {s.id} · {win.time}
                       </div>
                     </td>
-                    <td className="py-4 px-4 text-[#334155]">Atrium Booth A</td>
-                    <td className="py-4 px-4">
+                    <td className="max-lg:row-start-3 max-lg:col-span-full max-lg:text-slate-500 py-4 px-4 text-[#334155]">Atrium Booth A</td>
+                    <td className="max-lg:row-start-5 max-lg:col-start-1 py-4 px-4">
                       {s.collectorId ? (
                         <button
                           type="button"
@@ -326,21 +329,21 @@ export function Schedule({
                         </div>
                       )}
                     </td>
-                    <td className="py-4 px-4">
+                    <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 py-4 px-4">
                       <AdminBadge value={s.status} />
                     </td>
-                    <td className="py-4 pl-4 pr-6 text-right whitespace-nowrap">
+                    <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:justify-self-end max-lg:whitespace-nowrap py-4 pl-4 pr-6 text-right whitespace-nowrap">
                       {Icon ? (
                         <button
                           type="button"
                           onClick={() => openSlotDrawer(s)}
-                          className={`inline-flex h-[36px] items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold transition-colors ${style}`}
+                          className={`max-lg:px-2 max-lg:text-xs inline-flex h-[36px] items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold transition-colors ${style}`}
                         >
                           <Icon aria-hidden="true" className="size-4" />
                           {label}
                         </button>
                       ) : (
-                        <span className="text-[12.5px] font-medium text-[#64748B]">Read-only</span>
+                        <span className="max-lg:hidden text-[12.5px] font-medium text-[#64748B]">Read-only</span>
                       )}
                     </td>
                   </tr>

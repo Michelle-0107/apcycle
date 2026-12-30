@@ -137,7 +137,7 @@ export function LeaderboardPage() {
       {/* Rankings Table */}
       {rest.length > 0 && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="hidden sm:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11.5px] font-semibold text-[#64748B] uppercase tracking-wider">
@@ -189,34 +189,47 @@ export function LeaderboardPage() {
             </table>
           </div>
 
-          <div className="sm:hidden divide-y divide-slate-100">
+          <div className="lg:hidden divide-y divide-slate-100">
             {visibleRest.map((r, i) => (
               <div
                 key={`${r.name}-${i}`}
-                className={`px-4 py-3 flex items-center justify-between gap-2 ${
+                className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 ${
                   r.mine ? 'bg-[#EFF6FF]/80' : ''
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 text-xs font-bold text-[#475569] tabular-nums">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <span className="w-7 text-[12.5px] font-bold text-[#475569] tabular-nums shrink-0">
                     #{i + 4}
                   </span>
-                  <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold grid place-items-center shrink-0">
+                  <span
+                    className={`w-8 h-8 rounded-full text-[11px] font-bold grid place-items-center shrink-0 ${
+                      r.mine ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
                     {initials(r.name)}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[#0F172A] truncate">
+                    <div className="text-[13.5px] font-semibold text-[#0F172A] truncate">
                       {r.name}
-                      {r.mine ? ' (You)' : ''}
+                      {r.mine && (
+                        <span className="ml-1.5 text-[11.5px] font-bold text-[#1D4ED8]">
+                          (You)
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[11px] text-[#64748B]">
-                      {getTier(r.points).name ?? 'Starter'} · {kg(r.recycledKg)}
+                    <div className="text-[12px] text-[#64748B] truncate">
+                      {getTier(r.points).name ?? 'Starter'}
                     </div>
                   </div>
                 </div>
-                <span className="text-[13px] font-bold text-[#0F172A] tabular-nums shrink-0">
-                  {r[key].toLocaleString()} pts
-                </span>
+                <div className="text-right shrink-0 tabular-nums">
+                  <div className="text-[13.5px] font-bold text-[#0F172A]">
+                    {r[key].toLocaleString()} pts
+                  </div>
+                  <div className="text-[11.5px] text-[#64748B]">
+                    {kg(r.recycledKg)}
+                  </div>
+                </div>
               </div>
             ))}
           </div>

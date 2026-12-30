@@ -46,7 +46,7 @@
   h1, h2, h3 { color: var(--solder); letter-spacing: -0.015em; font-weight: 700; }
   td { font-variant-numeric: tabular-nums; }
   @media (max-width: 767px) {
-    html, body, #root { width: 100%; max-width: 100%; overflow-x: hidden; }
+    html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
   }
   @media (prefers-reduced-motion: reduce) {
     .journey::before { animation: none; background-size: 2px 100%; }

@@ -1,7 +1,8 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Calendar, Check, ChevronDown, Printer, ShieldAlert } from 'lucide-react'
+import { AlertCircle, Calendar, Check, ChevronDown, ShieldAlert } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
 import { BatchSnapshotError } from '@/lib/reporting'
 import { CO2_FACTOR, MONTH_NAMES } from '../components/adminMetrics'
@@ -30,16 +31,44 @@ function ImpactComboSvg({
   bars: { key: string; label: string; kg: number; co2: number }[]
   showPointLabels: boolean
 }) {
-  const W = 1080
-  const H = 220
-  const m = { top: 26, right: 20, bottom: 34, left: 56 }
-  const iw = W - m.left - m.right
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [containerWidth, setContainerWidth] = useState(320)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const update = () => {
+      const next = Math.round(el.clientWidth || 320)
+      if (next > 0) setContainerWidth(next)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const W = Math.max(260, containerWidth)
+  const compact = W < 540
+  const H = compact ? 210 : 220
+  const m = compact
+    ? { top: 22, right: 12, bottom: 30, left: 42 }
+    : { top: 26, right: 20, bottom: 34, left: 56 }
+  const iw = Math.max(W - m.left - m.right, 1)
   const ih = H - m.top - m.bottom
-  const maxVal = Math.max(...bars.map((b) => Math.max(b.kg, b.co2)), 1)
-  const { yMax, ticks } = niceScale(maxVal * 1.15)
+  const maxVal = Math.max(...bars.map((b) => Math.max(b.kg, b.co2)), 0)
+  const hasData = maxVal > 0
+  const { yMax, ticks } = niceScale(hasData ? maxVal * 1.15 : 4)
   const n = Math.max(bars.length, 1)
   const slotW = iw / n
-  const barW = n > 6 ? Math.min(48, slotW * 0.58) : Math.min(82, slotW * 0.34)
+  const barW = n > 6
+    ? Math.min(compact ? 18 : 48, slotW * 0.58)
+    : Math.min(compact ? 38 : 82, slotW * 0.42)
+  const maxLabelLen = Math.max(...bars.map((b) => b.label.length), 1)
+  const labelFontSize = compact ? 10.5 : 11.5
+  const approxLabelW = maxLabelLen * (compact ? 6.2 : 6.8) + 8
+  const labelStride = Math.max(1, Math.ceil(approxLabelW / Math.max(slotW, 1)))
+  const showInlineLabels = showPointLabels && !compact
 
   const pts = bars.map((b, i) => {
     const cx = m.left + i * slotW + slotW / 2
@@ -54,104 +83,137 @@ function ImpactComboSvg({
     .join(' ')
 
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      className="w-full h-auto block"
-      role="img"
-      aria-label="Diverted mass and CO2 saved"
-    >
-      {ticks.map((t) => {
-        const y = m.top + ih - (t / yMax) * ih
-        return (
-          <g key={t}>
-            <line
-              x1={m.left}
-              y1={y.toFixed(1)}
-              x2={W - m.right}
-              y2={y.toFixed(1)}
-              stroke="#E2E8F0"
-              strokeWidth={1}
-            />
-            <text
-              x={m.left - 10}
-              y={(y + 4).toFixed(1)}
-              textAnchor="end"
-              fontSize={11.5}
-              fontWeight={500}
-              fill="#475569"
-            >
-              {t} kg
-            </text>
-          </g>
-        )
-      })}
-      {pts.map((p) => (
-        <g key={p.key}>
-          <rect
-            x={(p.cx - barW / 2).toFixed(1)}
-            y={p.barY.toFixed(1)}
-            width={barW.toFixed(1)}
-            height={Math.max(p.barH, p.kg > 0 ? 4 : 0).toFixed(1)}
-            rx={5}
-            fill="#214DDB"
-          />
+    <div ref={containerRef} className="w-full min-w-0">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto block"
+        role="img"
+        aria-label="Diverted mass and CO2 saved"
+      >
+        {ticks.map((t) => {
+          const y = m.top + ih - (t / yMax) * ih
+          return (
+            <g key={t}>
+              <line
+                x1={m.left}
+                y1={y.toFixed(1)}
+                x2={W - m.right}
+                y2={y.toFixed(1)}
+                stroke={t === 0 ? '#CBD5E1' : '#E2E8F0'}
+                strokeWidth={t === 0 ? 1.2 : 1}
+              />
+              <text
+                x={m.left - (compact ? 7 : 10)}
+                y={(y + 4).toFixed(1)}
+                textAnchor="end"
+                fontSize={compact ? 10.5 : 11.5}
+                fontWeight={500}
+                fill="#475569"
+              >
+                {compact ? `${t}` : `${t} kg`}
+              </text>
+            </g>
+          )
+        })}
+        {compact && (
           <text
-            x={p.cx.toFixed(1)}
-            y={(H - 10).toFixed(1)}
-            textAnchor="middle"
-            fontSize={11.5}
-            fontWeight={500}
-            fill="#475569"
+            x={m.left - 7}
+            y={12}
+            textAnchor="end"
+            fontSize={9.5}
+            fontWeight={600}
+            fill="#64748B"
           >
-            {p.label}
+            kg
           </text>
-          {showPointLabels && p.barH > 24 && (
-            <text
-              x={p.cx.toFixed(1)}
-              y={(p.barY + 18).toFixed(1)}
-              textAnchor="middle"
-              fontSize={11.5}
-              fontWeight={600}
-              fill="#FFFFFF"
-            >
-              {p.kg.toFixed(2)} kg
-            </text>
-          )}
-        </g>
-      ))}
-      <path
-        d={linePath}
-        fill="none"
-        stroke="#0F766E"
-        strokeWidth={2.4}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      {pts.map((p) => (
-        <g key={`dot-${p.key}`}>
-          <circle
-            cx={p.cx.toFixed(1)}
-            cy={p.lineY.toFixed(1)}
-            r={5}
-            fill="#0F766E"
-            stroke="#FFFFFF"
-            strokeWidth={1.6}
+        )}
+        {pts.map((p, i) => {
+          const showLabel = i % labelStride === 0
+          return (
+            <g key={p.key}>
+              {p.kg > 0 ? (
+                <rect
+                  x={(p.cx - barW / 2).toFixed(1)}
+                  y={p.barY.toFixed(1)}
+                  width={barW.toFixed(1)}
+                  height={Math.max(p.barH, 4).toFixed(1)}
+                  rx={compact ? 4 : 5}
+                  fill="#214DDB"
+                />
+              ) : (
+                <rect
+                  x={(p.cx - barW / 2).toFixed(1)}
+                  y={(m.top + ih - 2).toFixed(1)}
+                  width={barW.toFixed(1)}
+                  height={2}
+                  rx={1}
+                  fill="#CBD5E1"
+                />
+              )}
+              {showLabel && (
+                <text
+                  x={p.cx.toFixed(1)}
+                  y={(H - (compact ? 9 : 10)).toFixed(1)}
+                  textAnchor="middle"
+                  fontSize={labelFontSize}
+                  fontWeight={500}
+                  fill="#475569"
+                >
+                  {p.label}
+                </text>
+              )}
+              {showInlineLabels && p.barH > 24 && (
+                <text
+                  x={p.cx.toFixed(1)}
+                  y={(p.barY + 18).toFixed(1)}
+                  textAnchor="middle"
+                  fontSize={11.5}
+                  fontWeight={600}
+                  fill="#FFFFFF"
+                >
+                  {p.kg.toFixed(2)} kg
+                </text>
+              )}
+            </g>
+          )
+        })}
+        {pts.length > 0 && (
+          <path
+            d={linePath}
+            fill="none"
+            stroke="#0F766E"
+            strokeWidth={compact ? 2 : 2.4}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            strokeOpacity={hasData ? 1 : 0.65}
           />
-          {showPointLabels && (
-            <text
-              x={p.cx.toFixed(1)}
-              y={(p.lineY - 12).toFixed(1)}
-              textAnchor="middle"
-              fontSize={12}
-              fontWeight={600}
-              fill="#0F172A"
-            >
-              {p.co2.toFixed(2)} kg
-            </text>
-          )}
-        </g>
-      ))}
-    </svg>
+        )}
+        {pts.map((p) => (
+          <g key={`dot-${p.key}`}>
+            <circle
+              cx={p.cx.toFixed(1)}
+              cy={p.lineY.toFixed(1)}
+              r={compact ? 4 : 5}
+              fill={hasData ? '#0F766E' : '#FFFFFF'}
+              stroke={hasData ? '#FFFFFF' : '#0F766E'}
+              strokeWidth={compact ? 1.8 : 1.6}
+            />
+            {showInlineLabels && (
+              <text
+                x={p.cx.toFixed(1)}
+                y={(p.lineY - 12).toFixed(1)}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={600}
+                fill="#0F172A"
+              >
+                {p.co2.toFixed(2)} kg
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+    </div>
   )
 }
 
@@ -354,47 +416,73 @@ export function EnvironmentalImpactPage({
 
   return (
     <div className="space-y-[16px] max-w-[1156px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <h1 className="text-[21px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
+      <div className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-2 max-lg:gap-y-1.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-lg:contents flex flex-wrap items-center gap-3 min-w-0">
+          <h1 className="text-[19px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
             Environmental Impact
           </h1>
-          <span className="px-[9px] py-[4px] rounded-[5px] bg-[#E8EEF5] text-[#475569] text-[12px] font-semibold whitespace-nowrap">
+          <span className="max-lg:row-start-2 max-lg:col-span-full max-lg:justify-self-start max-lg:text-[11px] max-lg:px-2 max-lg:py-[3px] px-[9px] py-[4px] rounded-[5px] bg-[#E8EEF5] text-[#475569] text-[12px] font-semibold whitespace-nowrap">
             CO₂ Factor · {CO2_FACTOR} kg CO₂/kg
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          {go && (
-            <>
-              <button
-                type="button"
-                disabled={Boolean(customError)}
-                onClick={() => openReportsWithPeriod(false)}
-                className="h-[34px] px-[12px] rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-50 text-[#0F172A] text-[13px] font-semibold transition whitespace-nowrap"
-              >
-                Open Reports &amp; PDF
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(customError)}
-                onClick={() => openReportsWithPeriod(true)}
-                className="h-[34px] px-[12px] rounded-[6px] bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-400 text-white text-[13px] font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                Preview A4 PDF
-              </button>
-            </>
-          )}
-        </div>
+        {go && (
+          <button
+            type="button"
+            disabled={Boolean(customError)}
+            onClick={() => openReportsWithPeriod(false)}
+            className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end max-lg:h-8 max-lg:px-2.5 max-lg:text-xs h-[34px] px-[12px] rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-50 text-[#0F172A] text-[13px] font-semibold transition whitespace-nowrap"
+          >
+            Open Reports &amp; PDF
+          </button>
+        )}
       </div>
 
       {/* Period Filter Bar */}
       <section
         ref={barRef}
-        className="relative bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm px-[15px] py-[11px] flex flex-wrap items-center gap-[12px]"
+        className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 max-lg:shadow-none max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 relative bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm px-[15px] py-[11px] flex flex-wrap items-center gap-[12px]"
       >
-        <span className="text-[13px] font-semibold text-[#0F172A]">Report Period</span>
-        <div className="relative">
+        <span className="max-lg:hidden text-[13px] font-semibold text-[#0F172A]">Report Period</span>
+        <BoundedSelect
+          ariaLabel="Report period"
+          value={period}
+          options={IMPACT_PERIODS.map((value) => ({ value, label: value }))}
+          onChange={(value) => {
+            const next = IMPACT_PERIODS.find((p) => p === value)
+            if (next) setPeriod(next)
+            setOpenMenu(null)
+          }}
+          compact
+          triggerClassName={`lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] ${period === 'Custom' || period === 'All-Time' ? 'col-span-full' : ''}`}
+        />
+        {(period === 'Yearly' || period === 'Monthly') && (
+          <BoundedSelect
+            ariaLabel="Report year"
+            value={String(year)}
+            options={selectableYears.map((y) => ({ value: String(y), label: String(y) }))}
+            onChange={(value) => {
+              setYear(Number(value))
+              setOpenMenu(null)
+            }}
+            compact
+            triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+          />
+        )}
+        {period === 'Monthly' && (
+          <BoundedSelect
+            ariaLabel="Report month"
+            value={String(month)}
+            options={MONTH_NAMES.map((label, idx) => ({ value: String(idx), label }))}
+            onChange={(value) => {
+              setYear(year)
+              setMonth(Number(value))
+              setOpenMenu(null)
+            }}
+            compact
+            triggerClassName="lg:hidden col-span-full w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+          />
+        )}
+        <div className="max-lg:hidden relative">
           <button
             type="button"
             onClick={() => setOpenMenu(openMenu === 'period' ? null : 'period')}
@@ -428,7 +516,7 @@ export function EnvironmentalImpactPage({
         </div>
 
         {(period === 'Yearly' || period === 'Monthly') && (
-          <div className="relative">
+          <div className="max-lg:hidden relative">
             <button
               type="button"
               onClick={() => setOpenMenu(openMenu === 'year' ? null : 'year')}
@@ -463,7 +551,7 @@ export function EnvironmentalImpactPage({
         )}
 
         {period === 'Monthly' && (
-          <div className="relative">
+          <div className="max-lg:hidden relative">
             <button
               type="button"
               onClick={() => setOpenMenu(openMenu === 'month' ? null : 'month')}
@@ -501,7 +589,7 @@ export function EnvironmentalImpactPage({
         )}
 
         {period === 'Custom' ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="max-lg:col-span-full max-lg:grid max-lg:grid-cols-2 max-lg:[&_input]:min-w-0 max-lg:[&_label]:h-10 max-lg:[&_label]:px-2 flex flex-wrap items-center gap-2">
             <label className="h-[32px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center gap-1.5 tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
               <input
@@ -512,7 +600,7 @@ export function EnvironmentalImpactPage({
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
               />
             </label>
-            <span className="text-[#64748B] text-[12px]">→</span>
+            <span className="max-lg:hidden text-[#64748B] text-[12px]">→</span>
             <label className="h-[32px] px-[10px] rounded-[6px] bg-white border border-[#CBD5E1] text-[13px] font-medium text-[#0F172A] inline-flex items-center gap-1.5 tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
               <input
@@ -523,14 +611,14 @@ export function EnvironmentalImpactPage({
                 className="bg-transparent outline-none text-[12.5px] text-[#0F172A]"
               />
             </label>
-            <span className="text-[12px] font-medium text-[#475569]">(MYT)</span>
+            <span className="max-lg:col-span-full text-[12px] font-medium text-[#475569]">(MYT)</span>
           </div>
         ) : (
-          <span className="text-[13px] font-medium text-[#475569]">{rangeText}</span>
+          <span className="max-lg:col-span-full max-lg:text-xs text-[13px] font-medium text-[#475569]">{rangeText}</span>
         )}
 
         {customError && (
-          <div className="w-full mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[#B91C1C]">
+          <div className="max-lg:col-span-full w-full mt-1 flex items-center gap-1.5 text-[12px] font-medium text-[#B91C1C]">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{customError}</span>
           </div>
@@ -558,7 +646,7 @@ export function EnvironmentalImpactPage({
           </div>
         </div>
 
-        <div className="bg-[#F8FAFC] border border-[#DCE3EC] rounded-[9px] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
+        <div className="max-lg:border-0 max-lg:bg-transparent max-lg:divide-y-0 max-lg:gap-3 max-lg:[&>div]:p-0 bg-[#F8FAFC] border border-[#DCE3EC] rounded-[9px] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
           <div className="p-[14px_16px] space-y-1">
             <div className="text-[13px] font-medium text-[#475569]">Total Diverted Mass</div>
             <div className="text-[20px] font-bold text-[#0F172A] tabular-nums">
@@ -598,10 +686,8 @@ export function EnvironmentalImpactPage({
           </div>
         </div>
 
-        <div className="overflow-x-auto pt-1">
-          <div className="min-w-[540px] w-full">
-            <ImpactComboSvg bars={trend} showPointLabels={trend.length <= 7} />
-          </div>
+        <div className="w-full min-w-0 pt-1">
+          <ImpactComboSvg bars={trend} showPointLabels={trend.length <= 7} />
         </div>
       </section>
 
@@ -650,7 +736,7 @@ export function EnvironmentalImpactPage({
               recycledCount={summary.recycled.count}
             />
             <div className="flex-1 w-full space-y-3 text-[13px]">
-              <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+              <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 space-y-1.5 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
                 <div className="flex items-center justify-between font-bold text-[#0F172A]">
                   <span className="inline-flex items-center gap-2">
                     <span className="w-[10px] h-[10px] rounded-[2px] bg-[#214DDB]" />
@@ -675,7 +761,7 @@ export function EnvironmentalImpactPage({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-orange-200 bg-orange-50/50 p-3 flex items-center justify-between font-bold text-[#0F172A]">
+              <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-lg border border-orange-200 bg-orange-50/50 p-3 flex items-center justify-between font-bold text-[#0F172A]">
                 <span className="inline-flex items-center gap-2">
                   <span className="w-[10px] h-[10px] rounded-[2px] bg-[#C25206]" />
                   RECYCLED
@@ -707,7 +793,7 @@ export function EnvironmentalImpactPage({
             </span>
           </div>
 
-          <div className="px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+          <div className="max-sm:hidden px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
             <span>Category</span>
             <span className="hidden sm:block">Share</span>
             <span className="text-right">Items</span>
@@ -721,12 +807,12 @@ export function EnvironmentalImpactPage({
               return (
                 <div
                   key={row.category}
-                  className={`px-[17px] py-2.5 grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[13px] transition-colors ${
+                  className={`max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-1 px-[17px] py-2.5 grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[13px] transition-colors ${
                     hasData ? 'hover:bg-[#F8FAFC]' : 'text-[#94A3B8]'
                   }`}
                 >
                   <span
-                    className={`truncate flex items-center gap-2 ${
+                    className={`max-sm:col-span-full sm:truncate flex items-center gap-2 ${
                       hasData ? 'font-semibold text-[#0F172A]' : 'font-medium text-[#64748B]'
                     }`}
                   >
@@ -735,7 +821,7 @@ export function EnvironmentalImpactPage({
                         hasData ? 'bg-[#214DDB]' : 'bg-[#CBD5E1]'
                       }`}
                     />
-                    <span className="truncate">{CATEGORY_LABELS[row.category]}</span>
+                    <span className="sm:truncate">{CATEGORY_LABELS[row.category]}</span>
                   </span>
                   <div className="hidden sm:block h-[9px] rounded-[5px] bg-[#EEF2F7] overflow-hidden">
                     <div
@@ -744,11 +830,11 @@ export function EnvironmentalImpactPage({
                     />
                   </div>
                   <span
-                    className={`text-right tabular-nums ${
+                    className={`max-sm:text-left text-right tabular-nums ${
                       hasData ? 'font-bold text-[#0F172A]' : 'text-[#94A3B8]'
                     }`}
                   >
-                    {row.count}
+                    {row.count}<span className="sm:hidden">{row.count === 1 ? ' item' : ' items'}</span>
                   </span>
                   <span className="text-right tabular-nums whitespace-nowrap">
                     <strong className={hasData ? 'text-[#0F172A]' : 'font-medium text-[#94A3B8]'}>
@@ -803,7 +889,7 @@ export function EnvironmentalImpactPage({
               </div>
             </div>
 
-            <div className="space-y-2.5 flex-1">
+            <div className="max-lg:space-y-0 max-lg:divide-y max-lg:divide-slate-100 space-y-2.5 flex-1">
               {summary.sizes.map((tier) => {
                 const palette = sizePalette[tier.key]
                 const hasData = tier.count > 0 || tier.kg > 0
@@ -811,12 +897,12 @@ export function EnvironmentalImpactPage({
                 return (
                   <div
                     key={tier.key}
-                    className={`rounded-lg border p-3 space-y-2 transition-colors ${
+                    className={`max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:last:border-b-0 max-lg:px-0 max-lg:bg-transparent rounded-lg border p-3 space-y-2 transition-colors ${
                       hasData ? `${palette.border} ${palette.tint}` : 'border-[#E2E8F0] bg-[#F8FAFC]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[13px]">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="max-lg:flex-wrap flex items-center justify-between gap-2 text-[13px]">
+                      <div className="max-lg:flex-wrap flex items-center gap-2 min-w-0">
                         <span
                           className="w-[10px] h-[10px] rounded-[2px] shrink-0"
                           style={{ background: hasData ? palette.color : '#CBD5E1' }}

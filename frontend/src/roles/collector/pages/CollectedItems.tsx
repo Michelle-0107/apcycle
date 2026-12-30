@@ -106,47 +106,47 @@ export function CollectedItems() {
       ))}
 
       {/* Filter Bar */}
-      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:p-4 space-y-2.5 md:space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:p-4 space-y-2.5 lg:space-y-3">
+        <div className="flex flex-col sm:flex-row lg:flex-wrap sm:items-center lg:justify-between gap-2.5">
           <SearchBox
             value={search}
             onChange={setSearch}
             placeholder="Search item ID, model, category, or box"
-            className="w-full md:flex-1 md:min-w-[240px] md:max-w-[420px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200 max-md:[&_input]:shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+            className="w-full sm:flex-1 lg:min-w-[240px] lg:max-w-[420px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200 max-lg:[&_input]:shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
           />
-          <span className="hidden md:inline text-[12px] text-[#64748B] tabular-nums">
+          <div className="lg:hidden w-full sm:w-[220px] sm:shrink-0">
+            <BoundedSelect
+              ariaLabel="Filter collected items"
+              value={tab}
+              onChange={(value) => setTab(value as FilterTab)}
+              options={tabs.map((t) => ({ value: t.key, label: `${t.key} (${t.count})` }))}
+              minMenuWidth={210}
+              compact
+              triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+            />
+          </div>
+          <span className="hidden lg:inline text-[12px] text-[#64748B] tabular-nums">
             Showing {visible.length} of {data.items.length} items
           </span>
         </div>
-        <div className="md:hidden space-y-2">
-          <BoundedSelect
-            ariaLabel="Filter collected items"
-            value={tab}
-            onChange={(value) => setTab(value as FilterTab)}
-            options={tabs.map((t) => ({ value: t.key, label: `${t.key} (${t.count})` }))}
-            minMenuWidth={210}
-            compact
-            triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-          />
-          {(q !== '' || tab !== 'All') && (
-            <div className="flex items-center justify-between px-0.5 text-xs font-medium text-slate-500">
-              <span className="tabular-nums">
-                Showing {visible.length} of {data.items.length} items
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch('')
-                  setTab('All')
-                }}
-                className="text-[#1D4ED8] font-semibold"
-              >
-                Reset filters
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="hidden md:block overflow-x-auto ap-no-scrollbar">
+        {(q !== '' || tab !== 'All') && (
+          <div className="flex lg:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+            <span className="tabular-nums">
+              Showing {visible.length} of {data.items.length} items
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('')
+                setTab('All')
+              }}
+              className="text-[#1D4ED8] font-semibold"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
+        <div className="hidden lg:block overflow-x-auto ap-no-scrollbar">
           <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
             {tabs.map((t) => {
               const active = tab === t.key
@@ -178,7 +178,7 @@ export function CollectedItems() {
 
       {/* Shift-Grouped Cards */}
       {groups.length === 0 ? (
-        <div className="bg-white rounded-xl md:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
+        <div className="bg-white rounded-xl lg:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
           No items match your search or filter.
         </div>
       ) : (

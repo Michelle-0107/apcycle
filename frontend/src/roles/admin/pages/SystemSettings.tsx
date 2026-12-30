@@ -161,24 +161,24 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
   return (
     <div className="max-w-[1156px] space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-          <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+      <div className="max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-2 flex items-center justify-between gap-4">
+        <div className="max-lg:contents flex items-center gap-2.5 flex-wrap min-w-0">
+          <h1 className="max-sm:text-[20px] text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
             System Settings &amp; Rates
           </h1>
           {diffs.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[11.5px] font-semibold">
+            <span className="max-lg:justify-self-start inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[11.5px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
               {diffs.length} unsaved
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="max-lg:contents flex items-center gap-2.5 shrink-0">
           {dirty && (
             <button
               type="button"
               onClick={() => syncFromRemote(data.settings)}
-              className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] text-[13px] font-medium"
+              className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap max-lg:row-start-2 max-lg:col-start-2 max-lg:justify-self-end h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] text-[13px] font-medium"
             >
               Discard
             </button>
@@ -187,7 +187,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
             type="button"
             disabled={!canPublish}
             onClick={() => setConfirmOpen(true)}
-            className={`h-10 px-5 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
+            className={`max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap max-lg:col-start-2 max-lg:row-start-1 max-lg:gap-1 h-10 px-5 rounded-xl text-[13px] font-semibold transition-all inline-flex items-center gap-2 ${
               canPublish
                 ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
                 : 'bg-[#E2E8F0]/80 text-[#94A3B8] cursor-not-allowed'
@@ -511,15 +511,15 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           </span>
         </div>
         <div className="px-5 sm:px-6 py-5 space-y-4">
-          <div className="space-y-2.5">
+          <div className="max-lg:space-y-0 max-lg:divide-y max-lg:divide-slate-200 space-y-2.5">
             {draft.recyclers.map((r, idx) => (
               <div
                 key={r.id}
-                className={`rounded-xl border p-3.5 grid grid-cols-1 md:grid-cols-[100px_1fr_1fr_auto] gap-3 items-center ${
-                  r.isActive ? 'border-[#E2E8F0] bg-[#F8FAFC]' : 'border-slate-200 bg-slate-100 opacity-70'
+                className={`lg:rounded-xl lg:border lg:p-3.5 max-lg:py-3 max-lg:first:pt-0 max-lg:last:pb-0 grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-2 lg:grid-cols-[100px_1fr_1fr_auto] gap-3 items-center ${
+                  r.isActive ? 'border-[#E2E8F0] lg:bg-[#F8FAFC]' : 'border-slate-200 lg:bg-slate-100 opacity-70'
                 }`}
               >
-                <span className="font-mono text-[12.5px] font-bold text-[#0F172A]">{r.id}</span>
+                <span className="max-lg:row-start-1 max-lg:col-start-1 lg:font-mono text-[12.5px] font-bold text-[#0F172A]">{r.id}</span>
                 <input
                   type="text"
                   value={r.name}
@@ -529,7 +529,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     )
                     setDraft({ ...draft, recyclers: next })
                   }}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-medium text-[#0F172A]"
+                  className="max-lg:row-start-2 max-lg:col-span-full max-lg:w-full min-w-0 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-medium text-[#0F172A]"
                   placeholder="Recycler name"
                 />
                 <input
@@ -541,7 +541,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     )
                     setDraft({ ...draft, recyclers: next })
                   }}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] text-[#475569]"
+                  className="max-lg:row-start-3 max-lg:col-span-full max-lg:w-full min-w-0 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[13px] text-[#475569]"
                   placeholder="Registration or contact (required)"
                 />
                 <button
@@ -552,9 +552,9 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     )
                     setDraft({ ...draft, recyclers: next })
                   }}
-                  className={`h-9 px-3 rounded-lg text-[12px] font-semibold border whitespace-nowrap ${
+                  className={`max-lg:row-start-1 max-lg:col-start-2 max-lg:justify-self-end max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:h-7 max-lg:text-xs h-9 px-3 rounded-lg text-[12px] font-semibold border whitespace-nowrap ${
                     r.isActive
-                      ? 'border-red-200 bg-red-50 text-[#B91C1C]'
+                      ? 'max-lg:text-red-600 max-lg:hover:text-red-700 border-red-200 bg-red-50 text-[#B91C1C]'
                       : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                   }`}
                 >
@@ -564,7 +564,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
             ))}
           </div>
 
-          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+          <div className="max-sm:grid max-sm:grid-cols-1 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
             <input
               type="text"
               value={newRecName}
@@ -616,7 +616,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <Lock className="w-4 h-4 text-slate-400" />
           <h2 className="text-[15px] font-semibold text-[#0F172A]">Fixed Booth Schedule (Read-Only)</h2>
         </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] space-y-1.5">
+        <div className="max-lg:border-0 max-lg:p-0 max-lg:bg-transparent rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-[13px] space-y-1.5">
           <div className="font-bold text-[#0F172A]">Atrium Booth A · Level 3 Atrium</div>
           <div className="text-[#475569]">Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT</div>
           <div className="text-[12px] text-[#64748B]">

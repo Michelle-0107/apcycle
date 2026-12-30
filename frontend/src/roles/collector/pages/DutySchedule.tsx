@@ -168,9 +168,6 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             Duty Schedule
           </h1>
-          <p className="text-[12.5px] text-[#64748B]">
-            Atrium Booth A · Monday, Wednesday &amp; Friday · All times in MYT
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[12.5px] bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
@@ -219,10 +216,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </div>
       )}
 
-      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
         {/* Toolbar */}
-        <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2.5">
-          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-2.5 w-full md:w-auto">
+        <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
             <BoundedSelect
               ariaLabel="Select week"
               value={nextWeek ? '1' : '0'}
@@ -238,10 +235,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
               leadingIcon={<Calendar className="w-3.5 h-3.5" />}
               minMenuWidth={250}
               compact
-              triggerClassName="max-md:w-full max-md:h-10 max-md:rounded-xl max-md:bg-white max-md:border-slate-200 md:border-slate-200/90 md:bg-[#F8FAFC] font-semibold text-[#0F172A]"
+              triggerClassName="max-sm:w-full sm:w-auto max-lg:h-10 max-lg:rounded-xl max-lg:bg-white max-lg:border-slate-200 lg:border-slate-200/90 lg:bg-[#F8FAFC] font-semibold text-[#0F172A]"
             />
 
-            <div className="grid grid-cols-3 w-full md:inline-flex md:w-auto items-center gap-1 bg-slate-200/70 md:bg-slate-100/90 p-1 rounded-xl md:rounded-lg">
+            <div className="grid grid-cols-3 w-full sm:inline-flex sm:w-auto items-center gap-1 bg-slate-200/70 lg:bg-slate-100/90 p-1 rounded-xl lg:rounded-lg">
               {tabs.map((t) => {
                 const active = filter === t.key
                 return (
@@ -249,9 +246,9 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                     key={t.key}
                     type="button"
                     onClick={() => setFilter(t.key)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 md:py-1 rounded-lg md:rounded-md text-[12px] font-semibold transition-all ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 lg:py-1 rounded-lg lg:rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
                       active
-                        ? 'bg-white text-[#1D4ED8] shadow-sm md:shadow-none md:bg-blue-50/80 md:ring-1 md:ring-blue-200'
+                        ? 'bg-white text-[#1D4ED8] shadow-sm lg:shadow-none lg:bg-blue-50/80 lg:ring-1 lg:ring-blue-200'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
@@ -270,7 +267,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           </div>
 
           {filter !== 'All' && (
-            <div className="flex md:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+            <div className="flex lg:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
               <span className="tabular-nums">
                 Showing {shown.length} of {weekSlots.length} slots
               </span>
@@ -284,13 +281,13 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
             </div>
           )}
 
-          <span className="hidden md:inline text-[12px] text-[#64748B] tabular-nums">
+          <span className="hidden lg:inline text-[12px] text-[#64748B] tabular-nums">
             Showing {shown.length} of {weekSlots.length} slots
           </span>
         </div>
 
         {/* Mobile Cards */}
-        <div className="md:hidden space-y-2.5">
+        <div className="lg:hidden space-y-2.5">
           {shown.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[13px] text-slate-500">
               No slots match the selected filter.
@@ -313,7 +310,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[13.5px] font-bold text-[#0F172A] tabular-nums">
-                        {fmtRange(s.start)}
+                        {fmtRange(s.start)} MYT
                       </div>
                       <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5">
                         {s.id} · Atrium Booth A
@@ -335,7 +332,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[660px]">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
@@ -370,7 +367,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                     >
                       <td className="px-5 py-3.5 align-middle">
                         <div className="font-bold text-[#0F172A] tabular-nums">
-                          {fmtRange(s.start)}
+                          {fmtRange(s.start)} MYT
                         </div>
                         <div className="text-[12px] text-[#64748B] tabular-nums">{s.id}</div>
                       </td>

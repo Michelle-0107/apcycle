@@ -1,3 +1,4 @@
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { notificationTarget } from '@/lib/notificationTarget'
 import { useState } from 'react'
 import {
@@ -132,7 +133,7 @@ export function NotificationsPage({
 
   return (
     <div className="space-y-[20px] max-w-[1156px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <h1 className="text-[22px] sm:text-[26px] font-bold text-[#0F172A] leading-tight">
           Notifications
         </h1>
@@ -140,15 +141,15 @@ export function NotificationsPage({
           type="button"
           disabled={pending || unread === 0}
           onClick={() => run(api.shared.read, 'All notifications marked as read')}
-          className="h-[38px] px-[14px] rounded-[8px] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-50 text-[13px] font-semibold text-[#0F172A] transition whitespace-nowrap"
+          className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap h-[38px] px-[14px] rounded-[8px] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-50 text-[13px] font-semibold text-[#0F172A] transition whitespace-nowrap"
         >
           Mark all as read
         </button>
       </div>
 
       {/* Category Underline Tabs + Search */}
-      <div className="border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="flex items-center gap-[20px] overflow-x-auto no-scrollbar">
+      <div className="max-lg:gap-2 max-lg:border-0 border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="flex items-center gap-[20px] lg:overflow-x-auto max-lg:gap-3 no-scrollbar">
           {(
             [
               ['All', decorated.length],
@@ -167,7 +168,7 @@ export function NotificationsPage({
                   setTab(label)
                   setPage(1)
                 }}
-                className={`inline-flex items-center gap-[6px] pb-[12px] pt-[8px] border-b-2 text-[14px] whitespace-nowrap transition ${
+                className={`${count === null ? 'max-lg:hidden' : 'max-lg:text-xs max-lg:gap-1'} inline-flex items-center gap-[6px] pb-[12px] pt-[8px] border-b-2 text-[14px] whitespace-nowrap transition ${
                   active
                     ? 'border-[#1D4ED8] text-[#0F172A] font-semibold'
                     : 'border-transparent text-[#475569] font-medium hover:text-[#0F172A]'
@@ -186,8 +187,27 @@ export function NotificationsPage({
               </button>
             )
           })}
+          <BoundedSelect
+            ariaLabel="Notification category"
+            value={tab === 'Unread' ? 'All' : tab}
+            options={[
+              { value: 'All', label: 'All categories' },
+              { value: 'Operations', label: 'Operations' },
+              { value: 'Schedule & Compliance', label: 'Schedule & Compliance' },
+              { value: 'Accounts & Rewards', label: 'Accounts & Rewards' },
+            ]}
+            onChange={(value) => {
+              if (value === 'All' || value === 'Operations' || value === 'Schedule & Compliance' || value === 'Accounts & Rewards') {
+                setTab(value)
+                setPage(1)
+              }
+            }}
+            compact
+            minMenuWidth={230}
+            triggerClassName="lg:hidden ml-auto flex-1 max-w-[240px] rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+          />
         </div>
-        <div className="pb-[8px] shrink-0">
+        <div className="max-lg:order-first max-lg:pb-0 pb-[8px] shrink-0">
           <div className="h-[38px] w-full lg:w-[280px] rounded-[8px] bg-white border border-[#E2E8F0] px-[12px] flex items-center gap-[8px]">
             <Search className="w-4 h-4 text-[#64748B] shrink-0" />
             <input
@@ -233,28 +253,35 @@ export function NotificationsPage({
                 setDetail(n)
                 if (n.unread) void run(() => api.shared.read({ id: n.id }), '')
               }}
-              className="w-full text-left px-[20px] py-[16px] flex items-center gap-[14px] hover:bg-[#F8FAFC] transition"
+              className="max-sm:p-3 max-lg:grid max-lg:grid-cols-[8px_minmax(0,1fr)_auto] max-lg:gap-x-2 max-lg:gap-y-0 max-lg:items-start w-full text-left px-[20px] py-[16px] flex items-center gap-[14px] hover:bg-[#F8FAFC] transition"
             >
               <span
-                className={`w-[8px] h-[8px] rounded-full shrink-0 ${
+                className={`max-lg:mt-1.5 max-lg:row-start-1 max-lg:col-start-1 w-[8px] h-[8px] rounded-full shrink-0 ${
                   n.unread ? 'bg-[#1D4ED8]' : 'bg-transparent'
                 }`}
               >
                 {n.unread && <span className="sr-only">Unread</span>}
               </span>
-              {iconBox(n)}
-              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-[10px]">
+              <span className="hidden lg:contents">{iconBox(n)}</span>
+              <div className="max-lg:contents flex-1 min-w-0 flex flex-wrap items-center gap-[10px]">
                 <span
-                  className={`text-[14px] truncate max-w-full ${
+                  className={`max-lg:row-start-1 max-lg:col-start-2 text-[14px] max-lg:[overflow-wrap:anywhere] lg:truncate max-w-full ${
                     n.unread ? 'font-semibold text-[#0F172A]' : 'font-medium text-[#334155]'
                   }`}
                 >
                   {n.title}
                 </span>
-                {badgePill(n.badge, n.tone)}
+                <span className="lg:contents max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5">
+                  {n.badge === n.title ? (
+                    <>
+                      <span className="hidden lg:contents">{badgePill(n.badge, n.tone)}</span>
+                      <span className="lg:hidden">{badgePill(n.unread ? 'New' : 'Read', n.tone)}</span>
+                    </>
+                  ) : badgePill(n.badge, n.tone)}
+                </span>
               </div>
-              <div className="flex items-center gap-[12px] shrink-0">
-                <span className="hidden sm:inline text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
+              <div className="max-lg:row-start-2 max-lg:col-start-2 max-lg:col-end-4 max-lg:justify-between max-lg:mt-1.5 flex items-center gap-[12px] shrink-0">
+                <span className="text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
                   {myt(n.at)}
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
@@ -265,12 +292,12 @@ export function NotificationsPage({
       </section>
 
       {/* Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-[4px]">
+      <div className="max-lg:justify-start max-lg:pr-14 flex flex-wrap items-center justify-between gap-3 pt-[4px]">
         <span className="text-[13px] text-[#64748B] tabular-nums">
           Showing {filtered.length === 0 ? 0 : start + 1}–{start + pageRows.length} of{' '}
           {filtered.length} notifications
         </span>
-        <div className="flex items-center gap-[6px]">
+        <div className="max-lg:flex-wrap flex items-center gap-[6px]">
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
             <button
               key={p}

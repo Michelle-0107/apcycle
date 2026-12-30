@@ -72,9 +72,19 @@ export function RewardsLedger({
     setDraftName(r.name)
     setDraftCategory(r.category)
     setDraftCost(String(r.cost))
-    setDraftStock(String(r.stock))
+    setDraftStock('0')
     setDraftValidity(String(r.validityDays))
     setDraftActive(r.isActive)
+  }
+
+  const editing = Boolean(editModal?.id)
+  const currentStock = editModal?.stock ?? 0
+  const adjustment = /^[+-]?\d+$/.test(draftStock) ? Number(draftStock) : NaN
+  const newStock = Math.max(0, currentStock + adjustment)
+  const validAdjustment = Number.isSafeInteger(adjustment) && Number.isSafeInteger(newStock)
+  const stepStock = (step: number) => {
+    const total = validAdjustment ? newStock : currentStock
+    setDraftStock(String(Math.max(0, total + step) - currentStock))
   }
 
   const lowStockCount = data.rewards.filter((r) => r.isActive && r.stock <= 5).length
@@ -122,30 +132,28 @@ export function RewardsLedger({
   })
 
   return (
-    <div className="space-y-5 max-w-[1156px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="max-lg:pb-14 space-y-5 max-w-[1156px]">
+      <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <div>
           <h1 className="text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             Rewards &amp; Ledger
           </h1>
-          <p className="text-[12.5px] text-[#64748B] mt-0.5">
-            Manage digital vouchers and passes. View points and payouts in read-only mode.
-          </p>
         </div>
         {tab === 'catalog' && (
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex items-center gap-1.5 px-4 py-[9px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold shadow-card transition-colors"
+            aria-label="Add Digital Voucher"
+            className="max-lg:h-8 max-lg:px-2.5 max-lg:py-0 max-lg:text-xs shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-[9px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] font-semibold shadow-card transition-colors"
           >
             <Plus className="w-[15px] h-[15px]" />
-            <span>Add Digital Voucher</span>
+            <span>Add <span className="max-lg:hidden">Digital </span>Voucher</span>
           </button>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1.5 border-b border-[#E2E8F0] pb-3">
+      <div className="max-lg:w-full max-lg:gap-1 flex items-center gap-1.5 border-b border-[#E2E8F0] pb-3">
         {(
           [
             ['catalog', 'Digital Voucher Catalog'],
@@ -156,31 +164,34 @@ export function RewardsLedger({
           <button
             key={k}
             type="button"
+            aria-label={lbl}
+            aria-pressed={tab === k}
             onClick={() => setTab(k)}
-            className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all ${
+            className={`whitespace-nowrap max-sm:px-2 max-sm:text-xs max-lg:grow px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all ${
               tab === k
                 ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
                 : 'text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] border border-transparent'
             }`}
           >
-            {lbl}
+            {k === 'catalog' ? <><span className="max-sm:hidden">Digital Voucher </span>Catalog</> : lbl}
           </button>
         ))}
       </div>
 
       {tab === 'catalog' ? (
-        <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:shadow-none max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
+          <div className="max-lg:p-0 max-lg:border-0 max-lg:gap-2 px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <div className="max-sm:w-full sm:max-lg:flex-1 flex items-center gap-2">
+              <div className="max-lg:grid max-lg:grid-cols-3 max-lg:w-full max-lg:bg-slate-200/70 max-lg:rounded-xl whitespace-nowrap flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
                 {(['All', 'Low Stock', 'Inactive'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
+                    aria-pressed={filter === f}
                     onClick={() => setFilter(f)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-semibold ${
+                    className={`max-lg:whitespace-nowrap max-lg:text-[12px] max-lg:px-1.5 max-lg:justify-center max-lg:rounded-lg max-lg:gap-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-semibold ${
                       filter === f
-                        ? 'bg-white text-[#0F172A] shadow-card'
+                        ? 'max-lg:shadow-sm bg-white text-[#0F172A] shadow-card'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
@@ -194,21 +205,21 @@ export function RewardsLedger({
                 ))}
               </div>
             </div>
-            <div className="relative w-full sm:w-[220px]">
+            <div className="max-sm:order-first relative w-full sm:w-[220px]">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search vouchers..."
-                className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
+                className="max-lg:bg-white max-lg:h-10 max-lg:rounded-xl w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
               />
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
                   <th className="px-5 py-3">Voucher / Pass</th>
                   <th className="px-4 py-3">Category</th>
@@ -219,44 +230,44 @@ export function RewardsLedger({
                   <th className="px-5 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filteredRewards.map((r) => {
                   const low = r.isActive && r.stock <= 5
                   return (
-                    <tr key={r.id} className="hover:bg-[#F8FAFC]">
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2 font-semibold text-[#0F172A]">
+                    <tr key={r.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC]">
+                      <td className="max-lg:contents px-5 py-3.5">
+                        <div className="max-lg:row-start-1 max-lg:col-span-2 max-lg:self-start flex items-center gap-2 font-semibold text-[#0F172A]">
                           <Ticket className="w-4 h-4 text-[#1D4ED8] shrink-0" />
                           <span>{r.name}</span>
                         </div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">
+                        <div className="max-lg:row-start-2 max-lg:col-span-2 text-[11px] text-[#64748B] mt-0.5 tabular-nums">
                           {r.id}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-[#475569]">{REWARD_LABELS[r.category]}</td>
-                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[#0F172A]">
+                      <td className={`max-lg:row-start-3 max-lg:col-span-full ${r.name === REWARD_LABELS[r.category] ? 'max-lg:hidden' : ''} px-4 py-3.5 text-[#475569]`}>{REWARD_LABELS[r.category]}</td>
+                      <td className="max-lg:row-start-2 max-lg:col-start-3 max-lg:mt-0.5 px-4 py-3.5 text-right font-semibold tabular-nums text-[#0F172A]">
                         {r.cost.toLocaleString()} pts
                       </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums">
+                      <td className="max-lg:row-start-5 max-lg:col-start-1 px-4 py-3.5 text-right tabular-nums">
                         <span className={low ? 'text-[#EA580C] font-bold' : 'text-[#0F172A]'}>
-                          {r.stock}
+                          {r.stock}<span className="lg:hidden"> in stock</span>
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-right text-[#475569] tabular-nums">
-                        {r.validityDays}d
+                      <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:text-left px-4 py-3.5 text-right text-[#475569] tabular-nums">
+                        <span className="lg:hidden">· Valid for </span>{r.validityDays}d
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 px-4 py-3.5">
                         <AdminBadge
                           value={r.isActive && r.stock > 0 ? 'ACTIVE' : 'DEACTIVATED'}
                           label={!r.isActive ? 'Inactive' : r.stock > 0 ? 'Active' : 'Out of Stock'}
                         />
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="max-lg:row-start-5 max-lg:col-start-3 max-lg:justify-self-end max-lg:whitespace-nowrap px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => openEdit(r)}
-                            className="px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#334155] text-[12px] font-semibold"
+                            className="max-lg:px-2 px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#334155] text-[12px] font-semibold"
                           >
                             Edit
                           </button>
@@ -286,8 +297,8 @@ export function RewardsLedger({
           </div>
         </section>
       ) : tab === 'payouts' ? (
-        <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:shadow-none max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
+          <div className="max-lg:p-0 max-lg:border-0 max-lg:gap-2 px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <span className="text-[13px] font-bold text-[#0F172A]">
               Disbursed Staff Payouts
             </span>
@@ -298,13 +309,13 @@ export function RewardsLedger({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search PAY-xxxx or staff..."
-                className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
+                className="max-lg:bg-white max-lg:h-10 max-lg:rounded-xl w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
               />
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
                   <th className="px-5 py-3">Payout ID</th>
                   <th className="px-4 py-3">Staff Member</th>
@@ -313,25 +324,25 @@ export function RewardsLedger({
                   <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filteredPayouts.length === 0 ? (
-                  <tr>
+                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                     <td colSpan={5} className="py-10 text-center text-slate-500">
                       No payouts recorded.
                     </td>
                   </tr>
                 ) : (
                   filteredPayouts.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F8FAFC]">
-                      <td className="px-5 py-3.5 font-mono font-bold text-[#0F172A]">{p.id}</td>
-                      <td className="px-4 py-3.5 text-[#334155]">
+                    <tr key={p.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-3 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC]">
+                      <td className="max-lg:row-start-2 max-lg:col-span-full max-lg:mt-1 max-lg:font-medium max-lg:text-slate-500 px-5 py-3.5 lg:font-mono font-bold text-[#0F172A]">{p.id}</td>
+                      <td className="max-lg:row-start-1 max-lg:col-start-1 max-lg:font-semibold px-4 py-3.5 text-[#334155]">
                         {accById(p.userId)?.name ?? 'Staff'}
                       </td>
-                      <td className="px-4 py-3.5 text-[#475569] tabular-nums">{myt(p.at)}</td>
-                      <td className="px-4 py-3.5 text-right font-bold text-[#0F172A] tabular-nums">
+                      <td className="max-lg:row-start-4 max-lg:col-start-1 px-4 py-3.5 text-[#475569] tabular-nums">{myt(p.at)}</td>
+                      <td className="max-lg:row-start-4 max-lg:col-start-2 px-4 py-3.5 text-right font-bold text-[#0F172A] tabular-nums">
                         {rm(p.amount)}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 px-5 py-3.5">
                         <AdminBadge value="CONFIRMED" label={p.status === 'PAID' ? 'Paid' : p.status} />
                       </td>
                     </tr>
@@ -342,10 +353,10 @@ export function RewardsLedger({
           </div>
         </section>
       ) : (
-        <section className="bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
+        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:shadow-none max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-xl shadow-card overflow-hidden">
+          <div className="max-lg:p-0 max-lg:border-0 max-lg:gap-2 px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <div className="max-sm:w-full sm:max-lg:flex-1 flex flex-wrap items-center gap-2">
+              <div className="max-lg:grid max-lg:grid-cols-3 max-lg:w-full max-lg:bg-slate-200/70 max-lg:rounded-xl whitespace-nowrap flex items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg">
                 {(
                   [
                     ['ALL', 'All Roles'],
@@ -356,13 +367,14 @@ export function RewardsLedger({
                   <button
                     key={k}
                     type="button"
+                    aria-pressed={ledgerRole === k}
                     onClick={() => {
                       setLedgerRole(k)
                       if (userFilter) setUserFilter(null)
                     }}
-                    className={`px-3 py-1 rounded-md text-[11.5px] font-semibold ${
+                    className={`max-lg:whitespace-nowrap max-lg:text-[12px] max-lg:px-1.5 max-lg:justify-center max-lg:rounded-lg max-lg:gap-1 px-3 py-1 rounded-md text-[11.5px] font-semibold ${
                       ledgerRole === k
-                        ? 'bg-white text-[#0F172A] shadow-card'
+                        ? 'max-lg:shadow-sm bg-white text-[#0F172A] shadow-card'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
@@ -371,9 +383,9 @@ export function RewardsLedger({
                 ))}
               </div>
               {userFilter && (
-                <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[12px] font-semibold text-[#1D4ED8]">
+                <span className="max-lg:h-auto max-lg:py-1 max-lg:[overflow-wrap:anywhere] inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[12px] font-semibold text-[#1D4ED8]">
                   <span>
-                    {filteredUserAccount?.name ?? 'Account'} ({filteredUserAccount?.accountCode ?? '—'})
+                    {filteredUserAccount?.name ?? 'Account'}{filteredUserAccount?.accountCode && ` (${filteredUserAccount.accountCode})`}
                   </span>
                   <button
                     type="button"
@@ -386,21 +398,21 @@ export function RewardsLedger({
                 </span>
               )}
             </div>
-            <div className="relative w-full sm:w-[220px]">
+            <div className="max-sm:order-first relative w-full sm:w-[220px]">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search ledger..."
-                className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
+                className="max-lg:bg-white max-lg:h-10 max-lg:rounded-xl w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] text-[12.5px] text-[#0F172A] outline-none"
               />
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
+          <div className="lg:overflow-x-auto">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <thead className="max-lg:sr-only">
                 <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase">
                   <th className="px-5 py-3">Time (MYT)</th>
                   <th className="px-4 py-3">Beneficiary</th>
@@ -409,14 +421,14 @@ export function RewardsLedger({
                   <th className="px-5 py-3 text-right">Delta</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filteredLedger.length === 0 ? (
-                  <tr>
+                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
                     <td colSpan={5} className="py-10 text-center text-slate-500">
                       <div className="space-y-2">
                         <div>
                           {userFilter
-                            ? `No point ledger entries recorded for ${filteredUserAccount?.name ?? 'Account'} (${filteredUserAccount?.accountCode ?? '—'}) yet.`
+                            ? `No point ledger entries recorded for ${filteredUserAccount?.name ?? 'Account'}${filteredUserAccount?.accountCode ? ` (${filteredUserAccount.accountCode})` : ''} yet.`
                             : 'No point ledger entries match this filter.'}
                         </div>
                         {(userFilter || search.trim()) && (
@@ -440,27 +452,30 @@ export function RewardsLedger({
                   <tr
                     key={l.id}
                     onClick={() => setLedgerDrawer(l)}
-                    className="hover:bg-[#F8FAFC] cursor-pointer"
+                    className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] cursor-pointer"
                   >
-                    <td className="px-5 py-3.5 text-[#475569] tabular-nums whitespace-nowrap">
+                    <td className="max-lg:row-start-2 max-lg:col-span-full max-lg:mt-1 px-5 py-3.5 text-[#475569] tabular-nums whitespace-nowrap">
                       {myt(l.at)}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-[#0F172A]">
+                    <td className={`max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start px-4 py-3.5 font-semibold text-[#0F172A] ${accById(l.beneficiary)?.name ? '' : 'max-lg:hidden'}`}>
                       {accById(l.beneficiary)?.name ?? '—'}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 max-lg:max-w-36 max-lg:[&_span]:whitespace-normal px-4 py-3.5">
                       <EventPill action={l.action} />
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-[#1D4ED8] tabular-nums">
+                    <td className="max-lg:row-start-3 max-lg:col-span-full max-lg:text-slate-500 px-4 py-3.5 font-medium text-[#1D4ED8] tabular-nums">
                       {l.ref}
                     </td>
                     <td
-                      className={`px-5 py-3.5 text-right font-bold tabular-nums ${
+                      className={`max-lg:row-start-5 max-lg:col-start-1 max-lg:text-left px-5 py-3.5 text-right font-bold tabular-nums ${
                         (l.delta ?? 0) >= 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
                       }`}
                     >
                       {(l.delta ?? 0) > 0 ? `+${l.delta}` : l.delta} pts
                     </td>
+                      <td className="lg:hidden max-lg:row-start-5 max-lg:col-start-2 max-lg:justify-self-end">
+                        <button type="button" className="font-semibold text-blue-700">Details ›</button>
+                      </td>
                   </tr>
                 )))}
               </tbody>
@@ -486,7 +501,7 @@ export function RewardsLedger({
             </button>
             <button
               type="button"
-              disabled={pending || !draftName.trim()}
+              disabled={pending || !draftName.trim() || (editing && !validAdjustment)}
               onClick={() =>
                 run(async () => {
                   await api.admin.saveReward({
@@ -496,7 +511,7 @@ export function RewardsLedger({
                       name: draftName.trim(),
                       category: draftCategory,
                       cost: Math.max(1, parseInt(draftCost, 10) || 1),
-                      stock: Math.max(0, parseInt(draftStock, 10) || 0),
+                      stock: editing ? newStock : Math.max(0, parseInt(draftStock, 10) || 0),
                       validityDays: Math.max(1, parseInt(draftValidity, 10) || 30),
                       isActive: draftActive,
                     },
@@ -533,7 +548,7 @@ export function RewardsLedger({
               options={rewardCategories.map((value) => ({ value, label: REWARD_LABELS[value] }))}
             />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className={editing ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-3 gap-3'}>
             <div>
               <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">
                 Cost (pts)
@@ -546,16 +561,17 @@ export function RewardsLedger({
                 className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums"
               />
             </div>
-            <div>
-              <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">Stock</label>
+            {!editing && <div>
+              <label htmlFor="voucher-stock" className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">Stock</label>
               <input
                 type="number"
                 min={0}
+                id="voucher-stock"
                 value={draftStock}
                 onChange={(e) => setDraftStock(e.target.value)}
                 className="w-full h-[42px] rounded-[8px] border border-[#64748B] px-3 text-[14px] font-semibold text-[#0F172A] tabular-nums"
               />
-            </div>
+            </div>}
             <div>
               <label className="block text-[12.5px] font-bold text-[#0F172A] mb-1.5">
                 Valid Days
@@ -569,6 +585,45 @@ export function RewardsLedger({
               />
             </div>
           </div>
+          {editing && (
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[13px] tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <strong>Stock Adjustment</strong>
+                <span>Current: {currentStock}</span>
+              </div>
+              <label htmlFor="stock-adjustment" className="block font-medium">Adjust (+/-)</label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease stock"
+                  disabled={validAdjustment && newStock === 0}
+                  onClick={() => stepStock(-1)}
+                  className="size-10 shrink-0 rounded-lg border border-slate-300 bg-white text-lg disabled:opacity-40"
+                >−</button>
+                <input
+                  id="stock-adjustment"
+                  type="text"
+                  inputMode="numeric"
+                  value={draftStock}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setDraftStock(e.target.value)}
+                  aria-invalid={!validAdjustment}
+                  aria-describedby="stock-preview"
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-500 bg-white text-center text-base font-semibold"
+                />
+                <button
+                  type="button"
+                  aria-label="Increase stock"
+                  disabled={newStock === Number.MAX_SAFE_INTEGER}
+                  onClick={() => stepStock(1)}
+                  className="size-10 shrink-0 rounded-lg border border-slate-300 bg-white text-lg disabled:opacity-40"
+                >+</button>
+              </div>
+              <output id="stock-preview" htmlFor="stock-adjustment" className="block font-semibold">
+                {validAdjustment ? `New stock: ${newStock}` : 'Enter a whole number.'}
+              </output>
+            </div>
+          )}
           <label className="flex items-center gap-2 text-[13px] font-semibold text-[#0F172A] cursor-pointer">
             <input
               type="checkbox"
