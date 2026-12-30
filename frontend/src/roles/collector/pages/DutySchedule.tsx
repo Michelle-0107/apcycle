@@ -151,7 +151,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </button>
       )
     }
-    return <span className="text-slate-400">—</span>
+    return null
   }
 
   const tabs: { key: 'All' | 'Mine' | 'Available'; count: number }[] = [
@@ -219,10 +219,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         </div>
       )}
 
-      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
         {/* Toolbar */}
-        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2.5">
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-2.5 w-full md:w-auto">
             <BoundedSelect
               ariaLabel="Select week"
               value={nextWeek ? '1' : '0'}
@@ -238,10 +238,10 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
               leadingIcon={<Calendar className="w-3.5 h-3.5" />}
               minMenuWidth={250}
               compact
-              triggerClassName="border-slate-200/90 bg-[#F8FAFC] font-semibold text-[#0F172A]"
+              triggerClassName="max-md:w-full max-md:h-10 max-md:rounded-xl max-md:bg-white max-md:border-slate-200 md:border-slate-200/90 md:bg-[#F8FAFC] font-semibold text-[#0F172A]"
             />
 
-            <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+            <div className="grid grid-cols-3 w-full md:inline-flex md:w-auto items-center gap-1 bg-slate-200/70 md:bg-slate-100/90 p-1 rounded-xl md:rounded-lg">
               {tabs.map((t) => {
                 const active = filter === t.key
                 return (
@@ -249,9 +249,9 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                     key={t.key}
                     type="button"
                     onClick={() => setFilter(t.key)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-all ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 md:py-1 rounded-lg md:rounded-md text-[12px] font-semibold transition-all ${
                       active
-                        ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+                        ? 'bg-white text-[#1D4ED8] shadow-sm md:shadow-none md:bg-blue-50/80 md:ring-1 md:ring-blue-200'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
                   >
@@ -269,15 +269,30 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
             </div>
           </div>
 
-          <span className="text-[12px] text-[#64748B] tabular-nums">
+          {filter !== 'All' && (
+            <div className="flex md:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+              <span className="tabular-nums">
+                Showing {shown.length} of {weekSlots.length} slots
+              </span>
+              <button
+                type="button"
+                onClick={() => setFilter('All')}
+                className="text-[#1D4ED8] font-semibold"
+              >
+                Show all
+              </button>
+            </div>
+          )}
+
+          <span className="hidden md:inline text-[12px] text-[#64748B] tabular-nums">
             Showing {shown.length} of {weekSlots.length} slots
           </span>
         </div>
 
         {/* Mobile Cards */}
-        <div className="md:hidden p-3 space-y-2.5 bg-[#F2F4F5]">
+        <div className="md:hidden space-y-2.5">
           {shown.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200/90 py-10 text-center text-[13px] text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[13px] text-slate-500">
               No slots match the selected filter.
             </div>
           ) : (
@@ -285,10 +300,11 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
               const meta = statusMeta(s)
               const isLive = s.status === 'OPEN' || s.status === 'PAUSED'
               const isMine = s.collectorId === me.id
+              const actionBtn = renderAction(s)
               return (
                 <div
                   key={s.id}
-                  className={`bg-white rounded-lg border p-3.5 space-y-2.5 ${
+                  className={`bg-white rounded-xl border shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5 ${
                     isLive
                       ? 'border-blue-300 shadow-[inset_3px_0_0_#1D4ED8]'
                       : 'border-slate-200/90'
@@ -305,12 +321,12 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                     </div>
                     <Pill tone={meta.tone}>{meta.label}</Pill>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[12px]">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px]">
                     <span className="text-slate-600">
                       {s.collectorName ?? 'Unassigned'}
                       {isMine ? ' (You)' : ''}
                     </span>
-                    {renderAction(s)}
+                    {actionBtn}
                   </div>
                 </div>
               )
@@ -379,7 +395,9 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                       <td className="px-4 py-3.5 align-middle">
                         <Pill tone={meta.tone}>{meta.label}</Pill>
                       </td>
-                      <td className="px-5 py-3.5 align-middle text-right">{renderAction(s)}</td>
+                      <td className="px-5 py-3.5 align-middle text-right">
+                        {renderAction(s) ?? <span className="text-slate-400">—</span>}
+                      </td>
                     </tr>
                   )
                 })

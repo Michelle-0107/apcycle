@@ -196,7 +196,6 @@ export function AppShell({
   const { me } = data
   const admin = me.role === 'ADMIN'
   const campus = me.role === 'CAMPUS_USER'
-  const tech = me.role === 'TECHNICIAN'
   const nowMs = useAuthoritativeNow()
   const activeCampusTicket = campus
     ? data.tickets.find(
@@ -446,16 +445,22 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar (56px) */}
-        <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 max-[460px]:px-2 sm:px-7 flex items-center justify-between gap-3 max-[460px]:gap-1 sticky top-0 z-30 print:hidden">
+        <header className="h-[56px] shrink-0 bg-white border-b border-[#E2E8F0] px-4 sm:px-7 flex items-center justify-between gap-3 max-[460px]:gap-2 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-2.5 max-[460px]:gap-1 min-w-0 flex-1">
             {/* Mobile brand logo */}
             <button
               type="button"
+              aria-label="APCycle home"
               onClick={() => go(nav[0][0])}
-              className="lg:hidden flex items-center gap-2 min-w-0 text-left max-[460px]:gap-0"
+              className="lg:hidden inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg border-0 bg-transparent p-0 text-left"
             >
-              <APCycleLogo size={28} />
-              <span className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[#0F172A] truncate">
+              <img
+                src={import.meta.env.BASE_URL + 'images/apcycle-logo.png'}
+                alt=""
+                aria-hidden="true"
+                className="block size-8 shrink-0 rounded-lg object-contain"
+              />
+              <span className="text-[18px] font-bold leading-none tracking-[-0.02em] text-[#0F172A] whitespace-nowrap">
                 APCycle
               </span>
             </button>
@@ -533,15 +538,6 @@ export function AppShell({
             </div>
           </div>
         </header>
-
-        {/* Mobile context breadcrumb strip for Technician */}
-        {tech && (
-          <div className="lg:hidden h-[34px] flex items-center gap-1.5 border-b border-slate-200 bg-white px-4 text-[12px] text-[#64748B] print:hidden">
-            <span>Technician</span>
-            <span className="text-slate-300">/</span>
-            <strong className="text-[#0F172A] font-semibold">{title}</strong>
-          </div>
-        )}
 
         {/* Main Content Canvas */}
         <main

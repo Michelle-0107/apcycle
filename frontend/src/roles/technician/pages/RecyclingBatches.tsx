@@ -197,6 +197,14 @@ export function RecyclingBatches() {
       </span>
     ))
 
+  const materialSummaryLine = (mw: Partial<Materials>) => {
+    const parts = MATERIAL_FIELDS.filter((f) => Number(mw[f.key] || 0) > 0).map(
+      (f) => `${f.shortLabel} ${Number(mw[f.key]).toFixed(2)}`,
+    )
+    if (!parts.length) return ''
+    return `${parts.join(' · ')} kg${mw.otherNote ? ` · Other: ${mw.otherNote}` : ''}`
+  }
+
   const tabs: { key: ConditionTab; label: string; count: number }[] = [
     { key: 'AWAITING', label: 'Ready to Pack', count: packableItems.length },
     { key: 'PENDING_ADMIN', label: 'Pending Admin', count: pendingCount },
@@ -204,11 +212,11 @@ export function RecyclingBatches() {
   ]
 
   const batchHeader = (
-    <div className="px-3 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 overflow-x-auto ap-no-scrollbar">
+    <div className="max-md:pb-2.5 md:px-3 md:py-3 md:border-b md:border-slate-100 flex flex-wrap items-center justify-between gap-2">
       <div
         role="tablist"
         aria-label="Batch filter condition"
-        className="inline-flex min-w-max items-center gap-1 bg-[#F1F5F9] p-1 rounded-lg border border-slate-200/80"
+        className="flex w-full md:w-auto md:inline-flex items-center gap-0.5 md:gap-1 bg-slate-200/70 md:bg-[#F1F5F9] p-1 rounded-xl md:rounded-lg md:border md:border-slate-200/80"
       >
         {tabs.map((t) => {
           const active = tab === t.key
@@ -219,15 +227,15 @@ export function RecyclingBatches() {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.key)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-all whitespace-nowrap ${
+              className={`flex-auto md:flex-initial inline-flex items-center justify-center gap-1 md:gap-1.5 px-1.5 min-[400px]:px-2 md:px-2.5 py-1.5 rounded-lg text-[11.5px] min-[400px]:text-[12px] font-semibold transition-all whitespace-nowrap ${
                 active
-                  ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+                  ? 'bg-white text-[#1D4ED8] shadow-sm md:shadow-none md:bg-blue-50/80 md:ring-1 md:ring-blue-200'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               <span>{t.label}</span>
               <span
-                className={`px-1.5 py-[1px] rounded-full text-[11px] font-bold tabular-nums ${
+                className={`px-1 md:px-1.5 py-[1px] rounded-full text-[10.5px] md:text-[11px] font-bold tabular-nums ${
                   active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
                 }`}
               >
@@ -238,7 +246,7 @@ export function RecyclingBatches() {
         })}
       </div>
       {tab === 'AWAITING' && !selectedIds.length && (
-        <span className="hidden sm:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
+        <span className="hidden md:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
           Select items to start a batch.
         </span>
       )}
@@ -416,18 +424,18 @@ export function RecyclingBatches() {
           <div
             className={`${
               selectedIds.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
-            } bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden`}
+            } md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden`}
           >
             {batchHeader}
-            <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 md:gap-2.5">
               <SearchBox
                 value={packSearch}
                 onChange={setPackSearch}
                 placeholder="Search unlocked items"
-                className="w-full sm:flex-1 sm:min-w-[200px] sm:max-w-[300px]"
+                className="w-full md:flex-1 md:min-w-[200px] md:max-w-[300px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
               />
-              <div className="flex items-center gap-3 text-[12px] tabular-nums">
-                <span className="text-[#64748B]">
+              <div className="flex items-center justify-between md:justify-end gap-3 max-md:px-0.5 text-xs font-medium md:font-normal tabular-nums">
+                <span className="text-slate-500 md:text-[#64748B]">
                   {filteredPackable.length} of {packableItems.length} unlocked
                 </span>
                 {filteredPackable.length > 0 && (
@@ -443,9 +451,9 @@ export function RecyclingBatches() {
             </div>
 
             {/* Mobile Cards */}
-            <div className="md:hidden p-3 space-y-2 bg-[#F2F4F5]">
+            <div className="md:hidden space-y-2.5">
               {filteredPackable.length === 0 ? (
-                <div className="bg-white rounded-lg border border-slate-200/90 py-10 text-center text-[12px] text-slate-500">
+                <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[12px] text-slate-500">
                   No unlocked items awaiting batch
                 </div>
               ) : (
@@ -459,51 +467,48 @@ export function RecyclingBatches() {
                     otherKg: 0,
                     otherNote: null,
                   }
+                  const summary = materialSummaryLine(mw)
                   return (
                     <div
                       key={item.id}
                       onClick={() => toggleItem(item.id)}
-                      className={`group rounded-lg border p-3 flex items-start gap-2.5 cursor-pointer transition-colors ${
-                        checked ? 'border-blue-200 bg-blue-50/70' : 'bg-white border-slate-200/90'
+                      className={`group rounded-xl border shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5 cursor-pointer transition-colors ${
+                        checked ? 'border-blue-300 bg-blue-50/70' : 'bg-white border-slate-200/90'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${item.id}`}
-                        checked={checked}
-                        onChange={() => toggleItem(item.id)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-1 w-4 h-4 rounded border-slate-300"
-                      />
-                      <ItemThumbnail item={item} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#0F172A] tabular-nums">
-                            {item.id}
-                            <CopyIdButton value={item.id} label="Item ID" />
-                          </span>
-                          <span className="text-[12px] font-bold text-[#0F172A] tabular-nums">
-                            {kg(sumMaterialWeights(mw))}
-                          </span>
-                        </div>
-                        <div className="text-[13.5px] font-semibold text-[#0F172A] truncate mt-0.5">
-                          {item.model}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                          {item.isHazardous && <Pill tone="red">Hazardous</Pill>}
-                          <span className="text-[12px] text-slate-500">
-                            {item.outcome === 'BER_RECYCLE' ? 'BER Recycle' : 'Direct Recycle'}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mt-1 text-[11.5px] text-[#64748B]">
-                          {materialBreakdown(mw)}
-                        </div>
-                        {mw.otherNote && (
-                          <div className="text-[12px] text-slate-500 mt-0.5 truncate">
-                            Other: {mw.otherNote}
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${item.id}`}
+                          checked={checked}
+                          onChange={() => toggleItem(item.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-4 h-4 shrink-0 rounded border-slate-300"
+                        />
+                        <ItemThumbnail item={item} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div className="text-[13.5px] font-bold text-[#0F172A] truncate">
+                              {item.model}
+                            </div>
+                            <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums shrink-0">
+                              {kg(sumMaterialWeights(mw))}
+                            </span>
                           </div>
-                        )}
+                          <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#64748B] tabular-nums min-w-0">
+                            <span className="truncate">
+                              <span className="whitespace-nowrap">{item.id}</span> ·{' '}
+                              {item.outcome === 'BER_RECYCLE' ? 'BER Recycle' : 'Direct Recycle'}
+                            </span>
+                            {item.isHazardous && <Pill tone="red">Hazardous</Pill>}
+                          </div>
+                        </div>
                       </div>
+                      {summary && (
+                        <div className="pt-2 border-t border-slate-100 text-[11.5px] text-[#64748B] tabular-nums leading-snug">
+                          {summary}
+                        </div>
+                      )}
                     </div>
                   )
                 })
@@ -627,17 +632,21 @@ export function RecyclingBatches() {
           )}
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
+        <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
           {batchHeader}
-          <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100 flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-2 md:gap-2.5">
             <SearchBox
               value={histSearch}
               onChange={setHistSearch}
               placeholder="Search batch ID, recycler, receipt, or item ID"
-              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px]"
+              className="w-full md:flex-1 md:min-w-[220px] md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
             />
-            <div className="flex items-center gap-3 text-[12px]">
-              <span className="text-[#64748B] tabular-nums">
+            <div
+              className={`items-center justify-between md:justify-end gap-3 max-md:px-0.5 text-xs font-medium md:font-normal ${
+                histSearch.trim() ? 'flex' : 'hidden md:flex'
+              }`}
+            >
+              <span className="text-slate-500 md:text-[#64748B] tabular-nums">
                 Showing {filteredBatches.length}{' '}
                 {tab === 'PENDING_ADMIN' ? 'pending' : 'confirmed'} batch
                 {filteredBatches.length === 1 ? '' : 'es'}
@@ -654,9 +663,9 @@ export function RecyclingBatches() {
             </div>
           </div>
 
-          <div className="md:hidden p-3 space-y-2.5 bg-[#F2F4F5]">
+          <div className="md:hidden space-y-2.5">
             {filteredBatches.length === 0 ? (
-              <div className="bg-white rounded-lg border border-slate-200/90 py-10 text-center text-[12px] text-slate-500">
+              <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[12px] text-slate-500">
                 No batches match this filter
               </div>
             ) : (
@@ -664,35 +673,35 @@ export function RecyclingBatches() {
                 <div
                   key={b.id}
                   onClick={(e) => openFromRow(e, () => setOpenBatchId(b.id))}
-                  className="group bg-white rounded-lg border border-slate-200/90 p-3.5 space-y-2 cursor-pointer shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                  className="group bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-2.5 cursor-pointer shadow-[0_1px_2px_rgba(15,30,54,0.04)]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
                         <button
                           type="button"
                           data-row-action
-                          className="text-[13.5px] font-bold text-[#0F172A] tabular-nums"
+                          className="text-[13.5px] font-bold text-[#0F172A] group-hover:text-[#1D4ED8] tabular-nums shrink-0"
                         >
                           {b.id}
                         </button>
-                        <CopyIdButton value={b.id} label="Batch ID" />
+                        <Pill tone={b.status === 'CONFIRMED' ? 'emerald' : 'amber'}>
+                          {b.status === 'CONFIRMED' ? 'Confirmed' : 'Pending Admin'}
+                        </Pill>
                       </div>
-                      <div className="text-[12px] font-medium text-slate-700 truncate mt-0.5">
-                        {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'}
+                      <div className="text-[12px] text-[#64748B] truncate mt-0.5 tabular-nums">
+                        {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'} ·{' '}
+                        {formatMYTShort(b.receipt.createdAt)} MYT
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 shrink-0 text-slate-500" />
+                    <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#1D4ED8]" />
                   </div>
-                  <p className="text-[12px] text-slate-500 tabular-nums">
-                    Submitted {formatMYTShort(b.receipt.createdAt)} MYT
-                  </p>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[12px] tabular-nums">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px] tabular-nums">
                     <span className="text-[#64748B]">
                       {b.items.length} item{b.items.length === 1 ? '' : 's'} ·{' '}
                       <strong className="text-[#0F172A]">{kg(totalWeightKg)}</strong>
                     </span>
-                    <span className="font-mono text-slate-600">{b.receipt.id}</span>
+                    <span className="font-semibold text-slate-600">{b.receipt.id}</span>
                   </div>
                 </div>
               ))

@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS, REJECTION_LABELS } from '@/shared/components/formatLabels'
+import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useState } from 'react'
 import { ChevronRight, ZoomIn } from 'lucide-react'
 import { useWorkspace } from '@/state/AppContext'
@@ -33,25 +34,37 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
 
   const q = search.trim().toLowerCase()
   const itemsDesc = data.items.slice().reverse()
-  const visible = itemsDesc.filter((i) => {
-    if (q && !`${i.model} ${i.id} ${CATEGORY_LABELS[i.category]}`.toLowerCase().includes(q)) return false
-    if (stage === 'All') return true
-    if (stage === 'At Booth') return i.status === 'RECEIVED'
-    if (stage === 'Completed') return i.status === 'REUSED' || i.status === 'RECYCLED'
-    if (stage === 'Rejected') return false
+  const searchedItems = itemsDesc.filter((i) =>
+    q ? `${i.model} ${i.id} ${CATEGORY_LABELS[i.category]}`.toLowerCase().includes(q) : true,
+  )
+  const searchedRejections = data.rejections.filter((r) =>
+    q ? `${r.id} ${REJECTION_LABELS[r.reason]} ${r.notes}`.toLowerCase().includes(q) : true,
+  )
+  const matchesStage = (i: Item, f: StageFilter) => {
+    if (f === 'All') return true
+    if (f === 'At Booth') return i.status === 'RECEIVED'
+    if (f === 'Completed') return i.status === 'REUSED' || i.status === 'RECYCLED'
+    if (f === 'Rejected') return false
     return !['RECEIVED', 'REUSED', 'RECYCLED'].includes(i.status)
-  })
+  }
+  const visible = searchedItems.filter((i) => matchesStage(i, stage))
 
-  const rejections =
-    stage === 'All' || stage === 'Rejected'
-      ? data.rejections.filter((r) =>
-          q ? `${r.id} ${REJECTION_LABELS[r.reason]} ${r.notes}`.toLowerCase().includes(q) : true,
-        )
-      : []
+  const rejections = stage === 'All' || stage === 'Rejected' ? searchedRejections : []
   const totalDisplayed = visible.length + rejections.length
   const selectedItem = data.items.find((i) => i.id === selectedId)
 
   const filters: StageFilter[] = ['All', 'At Booth', 'In Lab', 'Completed', 'Rejected']
+  const stageCount = (f: StageFilter) =>
+    f === 'All'
+      ? searchedItems.length + searchedRejections.length
+      : f === 'Rejected'
+        ? searchedRejections.length
+        : searchedItems.filter((i) => matchesStage(i, f)).length
+  const hasFilters = q !== '' || stage !== 'All'
+  const resetFilters = () => {
+    setSearch('')
+    setStage('All')
+  }
 
   const ecoPtsFor = (i: Item) => i.settledEcoPoints || 0
   const rewardPtsFor = (i: Item) => i.settledRewardPoints || 0
@@ -66,20 +79,45 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-        <div className="p-4 border-b border-slate-100 space-y-3">
+      <div className="md:bg-white md:rounded-xl md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+        <div className="max-md:mb-3 md:p-4 md:border-b md:border-slate-100 space-y-2.5 md:space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search item ID, model, or category"
-              className="w-full sm:flex-1 sm:max-w-[380px]"
+              className="w-full md:flex-1 md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
             />
-            <span className="text-[12px] text-[#64748B] tabular-nums">
+            <span className="hidden md:inline text-[12px] text-[#64748B] tabular-nums">
               Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
             </span>
           </div>
-          <div className="overflow-x-auto ap-no-scrollbar">
+          <div className="md:hidden">
+            <BoundedSelect
+              ariaLabel="Filter by stage"
+              value={stage}
+              onChange={(value) => setStage(value as StageFilter)}
+              options={filters.map((f) => ({ value: f, label: `${f} (${stageCount(f)})` }))}
+              minMenuWidth={200}
+              compact
+              triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800"
+            />
+          </div>
+          {hasFilters && (
+            <div className="flex md:hidden items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+              <span className="tabular-nums">
+                Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
+              </span>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[#1D4ED8] font-semibold"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+          <div className="hidden md:block overflow-x-auto ap-no-scrollbar">
             <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
               {filters.map((f) => (
                 <button
@@ -100,9 +138,9 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
 
         {/* Mobile Cards */}
-        <div className="md:hidden p-3 space-y-2.5 bg-[#F2F4F5]">
+        <div className="md:hidden space-y-2.5">
           {visible.length === 0 && rejections.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200 py-10 text-center text-[13px] text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 text-center text-[13px] text-slate-500">
               No matching items.
             </div>
           ) : (
@@ -114,7 +152,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                     key={i.id}
                     type="button"
                     onClick={() => setSelectedId(i.id)}
-                    className="w-full text-left bg-white active:bg-slate-50 rounded-lg border border-slate-200 p-3.5 space-y-2.5"
+                    className="w-full text-left bg-white active:bg-slate-50 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center gap-3">
                       {i.photo ? (
@@ -155,7 +193,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
               {rejections.map((r) => (
                 <div
                   key={r.id}
-                  className="w-full rounded-lg border border-red-200 bg-red-50/40 p-3.5 space-y-1.5"
+                  className="w-full rounded-xl border border-red-200 bg-red-50/40 shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[13px] text-[#0F172A]">{REJECTION_LABELS[r.reason]}</span>

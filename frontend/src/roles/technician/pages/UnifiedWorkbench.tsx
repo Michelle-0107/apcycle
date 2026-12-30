@@ -276,23 +276,89 @@ export function UnifiedWorkbench() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight truncate">
           Unified Workbench
         </h1>
       </div>
 
-      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-        <div className="px-3.5 sm:px-4 py-3 space-y-2.5 border-b border-slate-100">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+        {/* Mobile Flat Filter Bar (directly on canvas, away from top-right FAB) */}
+        <div className="md:hidden space-y-2.5 mb-3">
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Search item ID, model, or batch"
+            className="w-full [&_input]:h-10 [&_input]:rounded-xl [&_input]:bg-white [&_input]:border-slate-200"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <BoundedSelect
+              ariaLabel="Filter by stage"
+              value={stageTab}
+              onChange={(value) => {
+                if (value === stageTab) return
+                setFlagFilter('All Flags')
+                setStageTab(value)
+              }}
+              options={tabs.map((tab) => ({ value: tab.key, label: `${tab.label} (${tab.count})` }))}
+              minMenuWidth={205}
+              compact
+              triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
+            />
+
+            <BoundedSelect
+              ariaLabel="Filter by compliance flag"
+              value={flagFilter}
+              onChange={setFlagFilter}
+              options={flagOptions.map((value) => ({ value, label: value }))}
+              minMenuWidth={205}
+              compact
+              triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
+            />
+          </div>
+
+          <BoundedSelect
+            ariaLabel="Sort items"
+            value={sortBy}
+            onChange={(value) => setSortBy(value as typeof sortBy)}
+            options={[
+              { value: 'sla_urgency', label: 'Sort: SLA Urgency' },
+              { value: 'weight_desc', label: 'Sort: Weight' },
+              { value: 'id_asc', label: 'Sort: Item ID' },
+            ]}
+            minMenuWidth={205}
+            compact
+            triggerClassName="font-medium w-full h-10 rounded-xl bg-white border-slate-200 text-slate-800"
+          />
+
+          {hasFilters && (
+            <div className="flex items-center justify-between px-0.5 text-xs font-medium text-slate-500">
+              <span className="tabular-nums">
+                Showing {filteredItems.length} of {sourceList.length} items
+              </span>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[#1D4ED8] font-semibold"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Tablet & Desktop Filter Bar */}
+        <div className="hidden md:block px-4 py-3 space-y-2.5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search item ID, model, or batch"
-              className="w-full sm:flex-1 sm:min-w-[180px] sm:max-w-[360px]"
+              className="flex-1 min-w-[180px] max-w-[360px]"
             />
 
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <BoundedSelect
                 ariaLabel="Filter by compliance flag"
                 value={flagFilter}
@@ -300,11 +366,7 @@ export function UnifiedWorkbench() {
                 options={flagOptions.map((value) => ({ value, label: value }))}
                 minMenuWidth={210}
                 compact
-                triggerClassName={`font-medium w-full sm:w-auto ${
-                  flagFilter !== 'All Flags'
-                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                    : 'border-slate-200/90 bg-white text-[#334155]'
-                }`}
+                triggerClassName="font-medium w-auto bg-white border-slate-200 text-slate-800"
               />
 
               <BoundedSelect
@@ -318,15 +380,11 @@ export function UnifiedWorkbench() {
                 ]}
                 minMenuWidth={205}
                 compact
-                triggerClassName={`font-medium w-full sm:w-auto ${
-                  sortBy !== 'sla_urgency'
-                    ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                    : 'border-slate-200/90 bg-white text-[#334155]'
-                }`}
+                triggerClassName="font-medium w-auto bg-white border-slate-200 text-slate-800"
               />
             </div>
 
-            <div className="hidden sm:flex items-center gap-2 ml-auto text-[12px]">
+            <div className="flex items-center gap-2 ml-auto text-[12px]">
               <span className="text-[#64748B] tabular-nums">
                 Showing {filteredItems.length} of {sourceList.length} items
               </span>
@@ -342,7 +400,7 @@ export function UnifiedWorkbench() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="relative min-w-0 max-w-full overflow-x-auto ap-no-scrollbar">
               <div className="ap-stages inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
                 {tabs.map((tab) => {
@@ -377,7 +435,7 @@ export function UnifiedWorkbench() {
               </div>
             </div>
 
-            <div className="ap-quick flex flex-wrap gap-2 sm:ml-auto">
+            <div className="ap-quick flex flex-wrap gap-2 ml-auto">
               {[
                 {
                   label: 'SLA At Risk',
@@ -415,27 +473,12 @@ export function UnifiedWorkbench() {
               ))}
             </div>
           </div>
-
-          <div className="flex sm:hidden items-center justify-between text-[12px] pt-0.5">
-            <span className="text-[#64748B] tabular-nums">
-              Showing {filteredItems.length} of {sourceList.length} items
-            </span>
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-[#1D4ED8] font-semibold"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Mobile Card View */}
-        <div className="md:hidden p-3 space-y-2.5 bg-[#F2F4F5]">
+        <div className="md:hidden space-y-2.5">
           {filteredItems.length === 0 ? (
-            <div className="bg-white rounded-lg border border-slate-200/90 py-10 px-4 text-center space-y-2">
+            <div className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-10 px-4 text-center space-y-2">
               <p className="text-[13.5px] font-semibold text-[#0F172A]">
                 No matching items.
               </p>
@@ -452,34 +495,81 @@ export function UnifiedWorkbench() {
           ) : (
             filteredItems.map((item) => {
               const sla = getLiveSlaMeta(item, nowMs)
+              const batch = item.batchId ? batchesMap[item.batchId] : null
+              const isLockedPending = batch?.status === 'PENDING_ADMIN'
+              const showSlaDeadline =
+                item.slaDueAt &&
+                !item.slaEvaluated &&
+                (item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR')
               return (
                 <div
                   key={item.id}
                   onClick={(e) => openFromRow(e, () => setSelectedItemId(item.id))}
-                  className={`group bg-white rounded-lg border p-3.5 space-y-2.5 cursor-pointer transition-all ${
+                  className={`group rounded-xl border shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5 cursor-pointer transition-all ${
                     item.isHazardous
                       ? 'border-red-200 bg-red-50/40 shadow-[inset_3px_0_0_#DC2626]'
-                      : 'border-slate-200/90'
+                      : 'bg-white border-slate-200/90'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    {renderIdentity(item)}
+                  <div className="flex items-center gap-3">
+                    <ItemThumbnail item={item} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        data-row-action
+                        title={item.model}
+                        className="block text-left text-[13.5px] font-bold text-[#0F172A] group-hover:text-[#1D4ED8] transition-colors truncate max-w-full"
+                      >
+                        {item.model}
+                      </button>
+                      <div className="text-[12px] text-[#64748B] tabular-nums truncate">
+                        <span className="whitespace-nowrap">{item.id}</span> · {CATEGORY_LABELS[item.category]}
+                      </div>
+                    </div>
                     <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" />
                   </div>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <StageBadge status={item.status} />
-                    <div className="flex flex-col items-end gap-0.5">
+
+                  <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[12px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <StageBadge status={item.status} />
+                        {item.isHazardous && (
+                          <Pill tone="red" icon={AlertTriangle}>
+                            Hazardous
+                          </Pill>
+                        )}
+                        {!item.isHazardous && item.dataWipeStatus === 'PENDING' && (
+                          <span className="inline-flex items-center gap-1 text-amber-700 text-[11.5px] font-medium">
+                            <HardDrive className="w-3 h-3 shrink-0" />
+                            Wipe Pending
+                          </span>
+                        )}
+                        {isLockedPending && batch && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setOpenBatchId(batch.id)
+                            }}
+                            className="inline-flex items-center gap-1 text-slate-600 hover:text-[#1D4ED8] hover:underline text-[11.5px] font-semibold tabular-nums"
+                            title={`Open batch ${batch.id}`}
+                          >
+                            <Lock className="w-3 h-3 shrink-0" />
+                            {batch.id}
+                          </button>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-right">{renderWeight(item)}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11.5px]">
                       <SlaText sla={sla} />
-                      {item.slaDueAt && !item.slaEvaluated && (item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR') && (
+                      {showSlaDeadline && (
                         <span className="text-[11px] text-[#64748B] tabular-nums">
                           {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
                         </span>
                       )}
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px]">
-                    {renderFlags(item)}
-                    {renderWeight(item)}
                   </div>
                 </div>
               )

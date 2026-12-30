@@ -102,12 +102,12 @@ export function ReceiveHandover() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
           Receive Handover
         </h1>
         {allMapped.some((x) => x.h.status === 'CONFIRMED') && (
-          <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+          <div className="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center gap-1 bg-slate-200/70 md:bg-slate-100/90 p-1 rounded-xl md:rounded-lg">
             {(['AWAITING', 'CONFIRMED'] as const).map((k) => {
               const count = allMapped.filter((x) => x.h.status === k).length
               const active = tab === k
@@ -116,7 +116,7 @@ export function ReceiveHandover() {
                   key={k}
                   type="button"
                   onClick={() => setTab(k)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg md:rounded-md text-[12px] font-semibold transition-colors ${
                     active
                       ? 'bg-white text-[#1D4ED8] shadow-sm'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -195,17 +195,17 @@ export function ReceiveHandover() {
         )
       })()}
 
-      <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-        <div className="px-3.5 sm:px-5 py-3.5 border-b border-slate-100">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+      <div className="md:bg-white md:rounded-lg md:border md:border-slate-200/90 md:shadow-[0_1px_3px_rgba(15,30,54,0.05)] md:overflow-hidden">
+        <div className="max-md:mb-3 md:px-5 md:py-3.5 md:border-b md:border-slate-100">
+          <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2.5">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search handover ID, item ID, model, or source"
-              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px]"
+              className="w-full md:flex-1 md:min-w-[220px] md:max-w-[380px] max-md:[&_input]:h-10 max-md:[&_input]:rounded-xl max-md:[&_input]:bg-white max-md:[&_input]:border-slate-200"
             />
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-3 text-[12px]">
-              <span className="text-[#64748B] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between max-md:px-0.5 md:ml-auto md:justify-end gap-3 text-xs font-medium md:font-normal">
+              <span className="text-slate-500 md:text-[#64748B] tabular-nums">
                 Showing {filtered.length} of {tabRows.length} handover checklists ({totalItemCount}{' '}
                 item{totalItemCount === 1 ? '' : 's'})
               </span>
@@ -223,61 +223,87 @@ export function ReceiveHandover() {
         </div>
 
         {!filtered.length ? (
-          <p className="py-12 text-center text-[13.5px] text-slate-500">
+          <p className="max-md:bg-white max-md:rounded-xl max-md:border max-md:border-slate-200/90 max-md:shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
             {tabRows.length ? 'No handovers match your search.' : 'No pending handovers.'}
           </p>
         ) : (
           <>
             {/* Mobile Cards */}
-            <div className="md:hidden p-3 space-y-3 bg-slate-50">
-              {filtered.map(({ h, items, originalCount, collector }) => (
-                <div
-                  key={h.id}
-                  onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
-                  className="group cursor-pointer rounded-lg bg-white border border-slate-200 p-3.5 space-y-3 text-[12px]"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 font-bold text-slate-900 group-hover:text-[#1D4ED8] tabular-nums">
-                      <button type="button" data-row-action>
-                        {h.id}
-                      </button>
-                      <CopyIdButton value={h.id} label="Handover ID" />
+            <div className="md:hidden space-y-2.5">
+              {filtered.map(({ h, items, originalCount, collector }) => {
+                const isOver24h = h.status === 'AWAITING' && now - Date.parse(h.submittedAt) > day
+                return (
+                  <div
+                    key={h.id}
+                    onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
+                    className="group cursor-pointer rounded-xl bg-white border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5 text-[12px]"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <button
+                            type="button"
+                            data-row-action
+                            className="text-[13.5px] font-bold text-[#0F172A] group-hover:text-[#1D4ED8] tabular-nums shrink-0"
+                          >
+                            {h.id}
+                          </button>
+                          <Pill tone={h.origin === 'ADMIN_REASSIGN' ? 'amber' : 'slate'}>
+                            {originLabel(h)}
+                          </Pill>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" />
+                      </div>
+
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {items.length === 1 ? (
+                          <ItemThumbnail size="sm" item={items[0]} />
+                        ) : items.length > 1 ? (
+                          <div className="flex gap-1 shrink-0">
+                            {items.slice(0, 2).map((it) => (
+                              <ItemThumbnail key={it.id} size="xs" item={it} />
+                            ))}
+                            {items.length > 2 && (
+                              <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
+                                +{items.length - 2}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                        <span className="min-w-0 flex-1 text-[12.5px] text-[#64748B] truncate">
+                          <strong className="text-[#0F172A] font-semibold">
+                            {originalCount} item{originalCount === 1 ? '' : 's'}
+                          </strong>{' '}
+                          {items.length > 0
+                            ? `· ${items.slice(0, 2).map((it) => it.model).join(', ')}${items.length > 2 ? ` +${items.length - 2} more` : ''}`
+                            : '· Reassigned / transferred from your queue'}
+                        </span>
+                      </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8]" />
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    {items.length > 0 && (
-                      <div className="flex gap-1">
-                        {items.slice(0, 2).map((it) => (
-                          <ItemThumbnail key={it.id} size="xs" item={it} />
-                        ))}
-                        {items.length > 2 && (
-                          <span className="w-8 h-8 grid place-items-center bg-slate-100 rounded-md font-bold text-[12px]">
-                            +{items.length - 2}
+
+                    <div className="border-t border-slate-100 pt-2 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2 text-[12px]">
+                        <span className="font-medium text-slate-700 tabular-nums truncate min-w-0">
+                          {collector}
+                        </span>
+                        <div className="shrink-0 text-right text-[11.5px] tabular-nums">
+                          {renderSafety(items)}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                        <span className="text-[#64748B] tabular-nums">
+                          {formatMYTShort(h.submittedAt)} MYT
+                        </span>
+                        {isOver24h && (
+                          <span className="inline-flex items-center rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                            Pending &gt; 24h
                           </span>
                         )}
                       </div>
-                    )}
-                    <span className="text-slate-600">
-                      <strong className="text-slate-900">
-                        {originalCount} item{originalCount === 1 ? '' : 's'}
-                      </strong>{' '}
-                      {items.length > 0
-                        ? `· ${items.slice(0, 2).map((it) => it.model).join(', ')}${items.length > 2 ? ` +${items.length - 2} more` : ''}`
-                        : '· Reassigned / transferred from your queue'}
-                    </span>
-                  </div>
-                  <div className="border-t border-slate-100 pt-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="font-medium text-slate-800">{renderSource(h, collector)}</div>
-                      <div className="text-slate-500 text-[12px] tabular-nums">
-                        {formatMYTShort(h.submittedAt)} MYT
-                      </div>
                     </div>
-                    {renderSafety(items)}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             {/* Desktop Table */}
