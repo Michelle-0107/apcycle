@@ -1,3 +1,5 @@
+import { hybridDemo, syncHybridTabs } from '@/lib/dataMode'
+import { createSseSubscription, httpApi } from './httpApi'
 import { loadDb } from '@/data/mockDb'
 import { formatDemoMytInput, installDemoClock, parseDemoMytInput, subscribeDemoClock } from '@/lib/demoClock'
 import type { ExportRecord } from '@/roles/admin/components/reportUtils'
@@ -11,25 +13,29 @@ export const mockClockTools = {
   formatDemoMytInput, parseDemoMytInput, subscribeDemoClock, mockJump, reseedDemoAt,
 }
 
-export const runtimeMode: 'mock' | 'api' = 'mock'
-export const runtimeApi: ApcycleApi = mockApi
+const live = import.meta.env.VITE_DATA_MODE === 'hybrid' && !hybridDemo
+export const runtimeMode: 'mock' | 'api' = live ? 'api' : 'mock'
+export const runtimeApi: ApcycleApi = live ? httpApi : mockApi
 
 export function initRuntime(): void {
-  installDemoClock()
+  if (import.meta.env.VITE_DATA_MODE === 'hybrid') syncHybridTabs()
+  if (!live) installDemoClock()
 }
 
 export function createScopeSubscription(scope: RealtimeScope): QueueSubscription {
-  return createMockSubscription(scope)
+  return live ? createSseSubscription(scope) : createMockSubscription(scope)
 }
 
 export function getDemoSeedExports(): ExportRecord[] {
+  if (live) return []
   return RPT_DEMO_EXPORTS.map((row) => ({ ...row }))
 }
 
 export { DemoControl } from '@/shared/components/DemoControl'
 export { isDemoModeEnabled as isDemoMode } from '@/lib/demoClock'
-export const demoPasskeyHint = 'Demo passkey: APCycle-Demo-2026'
+export const demoPasskeyHint = live ? undefined : 'Demo passkey: APCycle-Demo-2026'
 export function demoAccounts() {
+  if (live) return []
   return loadDb(Date.now())
     .accounts.filter(
       (a) => a.status !== 'INVITED' && ['C01', 'C02', 'T01', 'T02', 'A01', 'TP068419'].includes(a.id),

@@ -1,3 +1,4 @@
+import { hybridDemo } from './dataMode'
 import { day, hour, monday } from './format'
 
 const CLOCK_KEY = 'apcycle.demoClock'
@@ -5,6 +6,7 @@ export const DEMO_MODE_KEY = 'apcycle.demoMode'
 const nativeNow = Date.now.bind(Date)
 
 export function isDemoModeEnabled(): boolean {
+  if (import.meta.env.VITE_DATA_MODE === 'hybrid') return hybridDemo
   try {
     return localStorage.getItem(DEMO_MODE_KEY) === 'true'
   } catch {

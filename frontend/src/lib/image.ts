@@ -1,3 +1,4 @@
+import { hybridDemo } from './dataMode'
 import { authoritativeNow } from '@/lib/authoritativeClock'
 export const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_EVIDENCE_BYTES = 500000
@@ -261,7 +262,9 @@ export async function compressImage(file: File): Promise<Blob> {
 }
 
 export function simulateCameraPhoto(label: string, sublabel = 'APCycle Capture'): string {
-  if (import.meta.env.VITE_DATA_MODE === 'api') throw Error('Camera simulation is demo only.')
+  if (import.meta.env.VITE_DATA_MODE === 'api' ||
+      (import.meta.env.VITE_DATA_MODE === 'hybrid' && !hybridDemo))
+    throw Error('Camera simulation is demo only.')
   const canvas = document.createElement('canvas')
   canvas.width = 1280
   canvas.height = 720

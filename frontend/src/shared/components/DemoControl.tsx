@@ -7,6 +7,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
+import { switchHybridMode } from '@/lib/dataMode'
 import { mockMode } from '@/services'
 import { isDemoMode, resetDemoDb, setDemoMode } from '@/data/mockDb'
 import { getRoleScenarios } from '@/data/demoScenarios'
@@ -64,6 +65,7 @@ export function DemoControl() {
 
   const scenarios = getRoleScenarios(data.me.role)
   const handleToggle = () => {
+    if (import.meta.env.VITE_DATA_MODE === 'hybrid') return switchHybridMode()
     const next = !demoOn
     if (!next) {
       // Switching back to Real (empty) mode also turns off any virtual clock override.
@@ -129,12 +131,15 @@ export function DemoControl() {
                   Demo Data
                 </div>
                 <div className="text-[11.5px] text-[#64748B]">
-                  {demoOn ? 'Showing populated demo data' : 'Showing empty real data (default)'}
+                  {import.meta.env.VITE_DATA_MODE === 'hybrid'
+                    ? 'Turn off to reload with the live API.'
+                    : demoOn ? 'Showing populated demo data' : 'Showing empty real data (default)'}
                 </div>
               </div>
               <button
                 type="button"
                 role="switch"
+                aria-label="Demo Data"
                 aria-checked={demoOn}
                 onClick={handleToggle}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${

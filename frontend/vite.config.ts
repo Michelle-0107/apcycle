@@ -3,10 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
-export function resolveDataMode(raw: string | undefined): 'mock' | 'api' {
+export function resolveDataMode(raw: string | undefined): 'mock' | 'api' | 'hybrid' {
   if (raw === undefined || raw === 'mock') return 'mock'
   if (raw === 'api') return 'api'
-  throw new Error(`Invalid VITE_DATA_MODE "${raw}". Expected "mock" or "api".`)
+  if (raw === 'hybrid') return 'hybrid'
+  throw new Error(`Invalid VITE_DATA_MODE "${raw}". Expected "mock", "hybrid" or "api".`)
 }
 
 // https://vite.dev/config/
@@ -15,7 +16,7 @@ export default defineConfig(({ mode }) => {
   const dataMode = resolveDataMode(process.env.VITE_DATA_MODE ?? env.VITE_DATA_MODE)
 
   const clockFlag = process.env.VITE_ENABLE_VIRTUAL_CLOCK ?? env.VITE_ENABLE_VIRTUAL_CLOCK
-  const clockEnabled = dataMode === 'mock' || clockFlag === 'true'
+  const clockEnabled = dataMode !== 'api' || clockFlag === 'true'
 
   return {
     define: {

@@ -1,3 +1,4 @@
+import { hybridDemo } from '@/lib/dataMode'
 import { ledgerDimension, reconcileSeedRoster, replaySeedHistory } from './seedHistory'
 export { expiry, ledgerDimension } from './seedHistory'
 import { CATEGORY_LABELS, REJECTION_LABELS, REWARD_LABELS, REPORT_PERIODS } from '@/shared/components/formatLabels'
@@ -49,6 +50,7 @@ const DEMO_DB_KEY = 'apcycle.demo.v3'
 export const DEMO_MODE_KEY = 'apcycle.demoMode'
 
 export function isDemoMode(): boolean {
+  if (import.meta.env.VITE_DATA_MODE === 'hybrid') return hybridDemo
   try {
     return localStorage.getItem(DEMO_MODE_KEY) === 'true'
   } catch {
@@ -1351,14 +1353,14 @@ export function setDemoMode(enabled: boolean) {
 }
 
 export function saveDemoDb(db: Database, beforeNotify?: () => void) {
-  localStorage.setItem(DEMO_MODE_KEY, 'true')
+  if (import.meta.env.VITE_DATA_MODE !== 'hybrid') localStorage.setItem(DEMO_MODE_KEY, 'true')
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(db))
   beforeNotify?.()
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }
 
 export function resetDemoDb() {
-  localStorage.setItem(DEMO_MODE_KEY, 'true')
+  if (import.meta.env.VITE_DATA_MODE !== 'hybrid') localStorage.setItem(DEMO_MODE_KEY, 'true')
   localStorage.setItem(DEMO_DB_KEY, JSON.stringify(seed(Date.now())))
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('apcycle-demo'))
 }

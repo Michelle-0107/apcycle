@@ -410,6 +410,8 @@ export function validateNotificationRead(input: unknown) {
     throw new ApiError(422, 'Invalid notification ID.')
 }
 
+const apiRoot = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '') + '/api/v3/'
+
 async function request<T>(path: string, body?: unknown, method = 'POST', validate?: (value: unknown) => boolean): Promise<T> {
   if (path === 'shared/read') validateNotificationRead(body)
   const fields = body as Record<string, unknown> | undefined
@@ -476,7 +478,7 @@ async function request<T>(path: string, body?: unknown, method = 'POST', validat
     )
       throw new ApiError(422, 'Upload evidence before submitting.')
   }
-  const res = await fetch('/api/v3/' + path + query, {
+  const res = await fetch(apiRoot + path + query, {
     method,
     credentials: 'include',
     headers: upload ? undefined : { 'Content-Type': 'application/json' },
@@ -632,7 +634,7 @@ async function unavailable(): Promise<never> {
 }
 
 export const httpApi: ApcycleApi = {
-  clock: import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true'
+  clock: (import.meta.env.VITE_DATA_MODE === 'hybrid' ? false : import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true')
     ? clockRoutes
     : { status: unavailable, set: unavailable, shift: unavailable, jump: unavailable, reset: unavailable },
   auth: {
@@ -727,7 +729,7 @@ export function createSseSubscription(scope: RealtimeScope): QueueSubscription {
     if (scope.topic === 'pending-photo') params.set('formId', scope.formId)
     let source: EventSource
     try {
-      source = new EventSource('/api/v3/events?' + params.toString(), { withCredentials: true })
+      source = new EventSource(apiRoot + 'events?' + params.toString(), { withCredentials: true })
     } catch {
       disconnected()
       return () => {}

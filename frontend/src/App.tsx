@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, useEffect } from 'react'
-import { api } from './services'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { api, mockMode } from './services'
+import { HybridModeSwitch } from './shared/components/HybridModeSwitch'
 
 import { Workspace } from './state/AppContext'
 import type { Account, AuthView } from './types'
@@ -66,14 +67,53 @@ function parseLocationState(): {
 }
 
 export default function App() {
+  const [me, session] = useState<Account | null>()
+  const [error, fail] = useState('')
+  const request = useRef(0)
+  const liveHybrid = import.meta.env.VITE_DATA_MODE === 'hybrid' && !mockMode
+  function load() {
+    const id = ++request.current
+    fail('')
+    if (liveHybrid) session(undefined)
+    api.auth.session().then((account) => {
+      if (id === request.current) session(account)
+    }).catch((e) => {
+      if (id !== request.current) return
+      if (liveHybrid) {
+        session(null)
+        if (e.status === 401 || e.status === 403) return
+      }
+      fail(e.message || 'Session unavailable')
+    })
+  }
+  useEffect(load, [])
+  const workspace = !!me && me.status !== 'BANNED'
+  return (
+    <>
+      {import.meta.env.VITE_DATA_MODE === 'hybrid' && (!workspace || !mockMode) && (
+        <HybridModeSwitch workspace={workspace} retry={liveHybrid && error ? load : undefined} />
+      )}
+      {error && !liveHybrid ? <Failure message={error} retry={load} /> : (
+        <AppViews me={me} session={(account) => {
+          fail('')
+          session(account)
+        }} sessionFailed={!!error} />
+      )}
+    </>
+  )
+}
+
+function AppViews({ me, session, sessionFailed }: {
+  me: Account | null | undefined
+  session: (account: Account | null) => void
+  sessionFailed: boolean
+}) {
   const [initial] = useState(parseLocationState)
   const [publicView, setPublic] = useState<PublicView | null>(initial.publicView),
     [booth, select] = useState<PublicBooth | null>(initial.booth),
     [view, set] = useState<AuthView>(initial.view),
     [authLink, setAuthLink] = useState<{ email?: string; token?: string }>(initial.authLink)
-  const [me, session] = useState<Account | null>(),
-    [error, fail] = useState('')
-  const observation = useGuestTicket(me === null)
+  const observation = useGuestTicket(me === null && !sessionFailed)
   useEffect(() => {
     const sync = () => {
       const next = parseLocationState()
@@ -85,14 +125,6 @@ export default function App() {
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
   }, [])
-  function load() {
-    fail('')
-    api.auth
-      .session()
-      .then(session)
-      .catch((e) => fail(e.message))
-  }
-  useEffect(load, [])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [view, publicView, me])
@@ -125,7 +157,6 @@ export default function App() {
     session(a)
     if (!a) home()
   }
-  if (error) return <Failure message={error} retry={load} />
   if (me === undefined) {
     if (readUrlParam('page')) {
       return <AppShellSkeleton label="Loading workspace…" />
@@ -133,7 +164,7 @@ export default function App() {
     if (!publicView) {
       return (
         <AuthLayout view={view} onHome={home}>
-          <AuthFormSkeleton variant={view} />
+          <AuthFormSkeleton variant={view} showDemoAccess={import.meta.env.VITE_DATA_MODE !== 'hybrid' || mockMode} />
         </AuthLayout>
       )
     }
