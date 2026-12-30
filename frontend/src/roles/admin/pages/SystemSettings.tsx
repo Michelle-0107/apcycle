@@ -620,7 +620,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <div className="font-bold text-[#0F172A]">Atrium Booth A · Level 3 Atrium</div>
           <div className="text-[#475569]">Mon / Wed / Fri · 09:00–11:00 &amp; 15:00–17:00 MYT</div>
           <div className="text-[12px] text-[#64748B]">
-            Single locked campus booth. Collector leave / MC exemptions are not supported.
+            APCycle uses one fixed campus booth.
           </div>
         </div>
       </section>
@@ -665,7 +665,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           }
         >
           <p className="text-[13px] text-[#475569]">
-            New rates apply strictly to future outcomes without mutating historical ledgers.
+            New rates apply only to future outcomes. Historical ledger entries stay unchanged.
           </p>
           <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
             {diffs.map((d) => (

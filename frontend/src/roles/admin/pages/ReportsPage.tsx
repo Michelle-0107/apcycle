@@ -1552,8 +1552,8 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11.5px] text-slate-600 space-y-1">
                 <div className="font-bold text-[#0F172A]">PDF Scope &amp; Audit Rules</div>
                 <p>
-                  Only finalized REUSED items and Admin-confirmed RECYCLED batch snapshots are
-                  included. Pending batches are excluded until confirmation.
+                  Includes finalized REUSED items and Admin-confirmed RECYCLED batch snapshots
+                  only. Pending batches are excluded.
                 </p>
               </div>
             </section>

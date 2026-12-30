@@ -990,7 +990,7 @@ export function AccountDetailPage({
                       No active strikes recorded
                     </div>
                     <p className="text-[13px] text-[#64748B]">
-                      This account currently has 0 / 5 strikes in the rolling 6-month window.
+                      0 / 5 strikes in the rolling 6-month window.
                     </p>
                   </div>
                 ) : (
@@ -1253,7 +1253,7 @@ export function AccountDetailPage({
       {unsuspendOpen && (
         <CenteredModal
           title="Unsuspend Account"
-          subtitle={`Restore access for ${account.name}. Existing strikes remain on record (no waive).`}
+          subtitle={`Restore access for ${account.name}. Existing strikes remain, and the 6-month expiry period restarts.`}
           onRequestClose={() => setUnsuspendOpen(false)}
         >
           <div className="space-y-4">

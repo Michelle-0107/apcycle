@@ -210,7 +210,7 @@ export function NotificationsPage({
           <div className="px-6 py-12 text-center space-y-2">
             <div className="text-[15px] font-bold text-[#0F172A]">No matching notifications</div>
             <p className="text-[13px] text-[#64748B]">
-              Try clearing your search query or switching category tabs.
+              Clear your search or choose another category.
             </p>
             <button
               type="button"
@@ -347,7 +347,7 @@ export function NotificationsPage({
           >
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              Open the target console page to take live APCycle v3 administrative action.
+              Open the linked page to take action.
             </span>
           </div>
         </CenteredModal>

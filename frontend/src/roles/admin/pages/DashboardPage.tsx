@@ -381,7 +381,7 @@ export function DashboardPage({
               No escalations in this filter
             </div>
             <p className="text-[13px] text-[#334155]">
-              No operational alerts currently match this filter.
+              No alerts match this filter.
             </p>
           </div>
         ) : (

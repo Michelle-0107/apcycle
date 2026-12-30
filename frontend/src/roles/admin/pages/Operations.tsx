@@ -1096,7 +1096,7 @@ export function Operations({
         <div className="space-y-4">
           {reassignTargetType === 'HANDOVER' && (
             <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-950">
-              The entire handover moves to the new technician’s Receive Handover queue. SLA clocks stay paused or unstarted until receipt. Settled items stay settled.
+              The entire handover moves to the receiving Technician’s Receive Handover queue. SLA timers stay paused or unstarted until receipt. Settled items stay settled.
             </div>
           )}
           {reassignHasTier2 && (
@@ -1331,8 +1331,8 @@ export function Operations({
 
               {batchDrawer.status === 'CONFIRMED' ? (
                 <div className="rounded-[10px] bg-[#DCFCE7] border border-[#86EFAC] p-4 text-[13px] text-[#15803D]">
-                  <strong>Confirmed &amp; Locked:</strong> All linked items have transitioned to
-                  RECYCLED.
+                  <strong>Confirmed &amp; Locked:</strong> All linked items are now
+                  Recycled.
                 </div>
               ) : (
                 <label className="flex items-start gap-2.5 p-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] cursor-pointer">

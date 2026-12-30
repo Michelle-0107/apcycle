@@ -85,11 +85,11 @@ export function PasskeyGateModal({
     e.preventDefault()
     if (isLocked) return
     if (requireReason && !reason.trim()) {
-      setError('A mandatory reason is required.')
+      setError('Enter a reason.')
       return
     }
     if (!passkey.trim()) {
-      setError('Enter your Admin passkey to continue.')
+      setError('Enter your Admin passkey.')
       return
     }
     setBusy(true)

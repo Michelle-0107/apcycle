@@ -250,7 +250,7 @@ export function Accounts({
       {filtered.length === 0 ? (
         <section className="bg-white border border-[#E2E8F0] rounded-[12px] p-10 text-center space-y-1.5">
           <h3 className="text-[16px] font-semibold text-[#0F172A]">No matching accounts found</h3>
-          <p className="text-[14px] text-[#64748B]">Try adjusting your search or filters.</p>
+          <p className="text-[14px] text-[#64748B]">Change your search or filters.</p>
         </section>
       ) : (
         <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
@@ -357,7 +357,7 @@ export function Accounts({
         open={inviteStep === 'details'}
         onClose={() => setInviteStep(null)}
         title="Invite Staff Account"
-        subtitle="Creates an INVITED account awaiting self-activation"
+        subtitle="The invitee must activate their account."
         footer={
           <>
             <button
@@ -419,7 +419,7 @@ export function Accounts({
             {inviteError && <p role="alert" className="text-sm text-red-700">{inviteError}</p>}
           </div>
           <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
-            Personal and work emails are accepted for all staff roles. Invitees set their own password using the activation link. Collectors begin with 75 / 75 Deposit Stake points.
+            All staff roles accept personal or work email. Invitees set their password through the activation link. Collectors start with 75 / 75 Deposit Stake points.
           </div>
         </div>
       </AdminDrawer>

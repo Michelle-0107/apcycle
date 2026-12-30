@@ -608,7 +608,7 @@ export function Schedule({
             </dl>
             {!locked && (
               <div className="rounded-[10px] bg-[#EFF6FF] border border-[#DBEAFE] p-3.5 text-[12.5px] text-[#1E40AF]">
-                Direct admin slot assignment and closure apply after the Sunday 00:00 MYT lock.
+                Admins can directly assign or close slots after the Sunday 00:00 MYT lock.
               </div>
             )}
             {(() => {
@@ -652,7 +652,7 @@ export function Schedule({
                     Zero-Strike Emergency Closure
                   </div>
                   <div className="text-[12px] text-[#991B1B]">
-                    Closes slot temporarily and cancels active bookings with 0 strike.
+                    Temporarily closes the slot and cancels active bookings with 0 strikes.
                   </div>
                 </div>
                 <input

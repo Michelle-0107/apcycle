@@ -129,7 +129,7 @@ export function RewardsLedger({
             Rewards &amp; Ledger
           </h1>
           <p className="text-[12.5px] text-[#64748B] mt-0.5">
-            Digital vouchers &amp; passes catalog plus read-only points &amp; payout oversight.
+            Manage digital vouchers and passes. View points and payouts in read-only mode.
           </p>
         </div>
         {tab === 'catalog' && (

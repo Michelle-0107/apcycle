@@ -778,7 +778,7 @@ export function EnvironmentalImpactPage({
               Breakdown by 3 Size Tiers
             </h3>
             <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
-              Weight distribution across canonical intake dimensions
+              Weight distribution by size tier
             </p>
           </div>
 
