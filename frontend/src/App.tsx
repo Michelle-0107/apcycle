@@ -87,14 +87,18 @@ export default function App() {
     })
   }
   useEffect(load, [])
-  const workspace = !!me && me.status !== 'BANNED'
   return (
     <>
-      {import.meta.env.VITE_DATA_MODE === 'hybrid' && (!workspace || !mockMode) && (
-        <HybridModeSwitch workspace={workspace} retry={liveHybrid && error ? load : undefined} />
+      {import.meta.env.VITE_DATA_MODE === 'hybrid' && (
+        <HybridModeSwitch
+          account={mockMode && me && me.status !== 'BANNED' ? me : undefined}
+          onScenarioChange={load}
+          retry={liveHybrid && error ? load : undefined}
+        />
       )}
       {error && !liveHybrid ? <Failure message={error} retry={load} /> : (
         <AppViews me={me} session={(account) => {
+          if (import.meta.env.VITE_DATA_MODE === 'hybrid') request.current++
           fail('')
           session(account)
         }} sessionFailed={!!error} />

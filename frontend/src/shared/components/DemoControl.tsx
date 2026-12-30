@@ -1,49 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  Database,
-  FlaskConical,
-  RotateCcw,
-  Sparkles,
-  X,
-} from 'lucide-react'
-import { switchHybridMode } from '@/lib/dataMode'
+import { Database, FlaskConical, X } from 'lucide-react'
 import { mockMode } from '@/services'
-import { isDemoMode, resetDemoDb, setDemoMode } from '@/data/mockDb'
-import { getRoleScenarios } from '@/data/demoScenarios'
+import { isDemoMode, setDemoMode } from '@/data/mockDb'
+import { DemoResetFooter, DemoScenarioControls, ROLE_TITLES, useDemoSelection } from './DemoScenarioControls'
 import { setDemoEnabled } from '@/lib/demoClock'
 import { useWorkspace } from '@/state/AppContext'
-
-const ROLE_TITLES = {
-  ADMIN: 'Admin',
-  COLLECTOR: 'Collector',
-  TECHNICIAN: 'Technician',
-  CAMPUS_USER: 'Campus User',
-} as const
 
 export function DemoControl() {
   const { data } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [demoOn, setDemoOn] = useState(isDemoMode)
-  const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null)
+  const selection = useDemoSelection(demoOn ? data.me.id : undefined)
   const wrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const syncDemo = () => setDemoOn(isDemoMode())
-    const clearScenario = () => setActiveScenarioId(null)
-    window.addEventListener('apcycle-reseed', clearScenario)
     window.addEventListener('apcycle-demo', syncDemo)
     window.addEventListener('storage', syncDemo)
     return () => {
       window.removeEventListener('apcycle-demo', syncDemo)
       window.removeEventListener('storage', syncDemo)
-      window.removeEventListener('apcycle-reseed', clearScenario)
     }
   }, [])
-
-  useEffect(() => {
-    setActiveScenarioId(null)
-  }, [data.me.role])
 
   useEffect(() => {
     if (!open) return
@@ -63,22 +41,13 @@ export function DemoControl() {
 
   if (!mockMode) return null
 
-  const scenarios = getRoleScenarios(data.me.role)
   const handleToggle = () => {
-    if (import.meta.env.VITE_DATA_MODE === 'hybrid') return switchHybridMode()
     const next = !demoOn
     if (!next) {
       // Switching back to Real (empty) mode also turns off any virtual clock override.
       setDemoEnabled(false)
-      setActiveScenarioId(null)
     }
     setDemoMode(next)
-  }
-
-  const handleResetDemo = () => {
-    setDemoEnabled(false)
-    setActiveScenarioId(null)
-    resetDemoDb()
   }
 
   return (
@@ -95,7 +64,9 @@ export function DemoControl() {
         }`}
       >
         <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden sm:inline">{demoOn ? 'Demo ON' : 'Demo'}</span>
+        <span className="hidden sm:inline">
+          {demoOn ? 'Demo ON' : 'Demo'}
+        </span>
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${
             demoOn ? 'bg-[#F59E0B] ap-pulse-dot' : 'bg-[#CBD5E1]'
@@ -124,36 +95,34 @@ export function DemoControl() {
           </div>
 
           <div className="p-4 space-y-3.5 max-h-[75vh] overflow-y-auto nice-scroll">
-            {/* Primary ON/OFF Switch: Empty Real DB ↔ Populated Demo DB */}
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[13px] font-semibold text-[#0F172A]">
-                  Demo Data
+            {import.meta.env.VITE_DATA_MODE === 'mock' && (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-semibold text-[#0F172A]">
+                    Demo Data
+                  </div>
+                  <div className="text-[11.5px] text-[#64748B]">
+                    {demoOn ? 'Showing populated demo data' : 'Showing empty real data (default)'}
+                  </div>
                 </div>
-                <div className="text-[11.5px] text-[#64748B]">
-                  {import.meta.env.VITE_DATA_MODE === 'hybrid'
-                    ? 'Turn off to reload with the live API.'
-                    : demoOn ? 'Showing populated demo data' : 'Showing empty real data (default)'}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-label="Demo Data"
-                aria-checked={demoOn}
-                onClick={handleToggle}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
-                  demoOn ? 'bg-[#1D4ED8]' : 'bg-[#CBD5E1]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                    demoOn ? 'translate-x-6' : 'translate-x-1'
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Demo Data"
+                  aria-checked={demoOn}
+                  onClick={handleToggle}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors shrink-0 ${
+                    demoOn ? 'bg-[#1D4ED8]' : 'bg-[#CBD5E1]'
                   }`}
-                />
-              </button>
-            </div>
-
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      demoOn ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
             {!demoOn ? (
               <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[12px] text-[#475569] leading-relaxed flex items-start gap-2">
                 <Database className="w-4 h-4 text-[#64748B] shrink-0 mt-0.5" />
@@ -165,68 +134,8 @@ export function DemoControl() {
               </div>
             ) : (
               <>
-                <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11.5px] text-amber-950 leading-snug flex items-start gap-2">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                  <span>
-                    Switching a UI state preset or clicking <strong>Reset Demo</strong> immediately
-                    wipes unsaved test changes in the demo database (separate from Real Mode).
-                  </span>
-                </div>
-
-                {/* Role-Aware UI State / Scenario Switcher */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-[#D97706]" />
-                    {ROLE_TITLES[data.me.role]} UI States
-                  </div>
-                  <div className="space-y-1.5">
-                    {scenarios.map((s) => {
-                      const isActive = activeScenarioId === s.id
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            s.apply()
-                            setActiveScenarioId(s.id)
-                          }}
-                          className={`w-full text-left px-3 py-2 rounded-lg border transition-colors ${
-                            isActive
-                              ? 'border-[#1D4ED8] bg-[#EFF6FF]'
-                              : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'
-                          }`}
-                        >
-                          <div
-                            className={`text-[12.5px] font-semibold ${
-                              isActive ? 'text-[#1D4ED8]' : 'text-[#0F172A]'
-                            }`}
-                          >
-                            {s.label}
-                          </div>
-                          <div className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                            {s.desc}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Reset Demo Data */}
-                <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#64748B]">
-                    Wipes demo edits · Real DB untouched
-                  </span>
-                  <button
-                    type="button"
-                    title="Immediately resets the demo database and clears unsaved demo test changes"
-                    onClick={handleResetDemo}
-                    className="h-8 px-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    Reset Demo
-                  </button>
-                </div>
+                <DemoScenarioControls role={data.me.role} selection={selection} />
+                <DemoResetFooter reset={selection.reset} />
               </>
             )}
           </div>

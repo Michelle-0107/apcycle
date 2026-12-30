@@ -16,7 +16,7 @@ try {
   await server.listen()
   const base = server.resolvedUrls.local[0]
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
-  const context = await browser.newContext()
+  const context = await browser.newContext({ hasTouch: true })
   const errors = []
   const screens = [{ width: 375, height: 812 }, { width: 768, height: 1024 }]
   await context.route(origin + '/**', route => {
@@ -69,30 +69,130 @@ try {
   tab.setDefaultTimeout(15000)
   tab.on('pageerror', e => errors.push(e.message))
   const toggle = tab.getByRole('switch', { name: 'Use demo data' })
+  const fab = tab.getByRole('button', { name: /^Data source,/ })
+  const card = tab.getByRole('region', { name: 'Data source' })
+  const openCard = async () => {
+    if (!await card.isVisible()) await fab.click()
+    await card.waitFor()
+  }
   const panel = tab.getByRole('button', { name: 'Demo Mode data and UI state controls' })
+  const reset = card.getByRole('button', { name: 'Reset Demo', exact: true })
+  const presets = card.locator('button[aria-pressed]')
+  const assertCleanTopbar = async () => {
+    assert.equal(await panel.count(), 0)
+    assert.equal(await tab.locator('header').getByText('Scenarios', { exact: true }).count(), 0)
+    assert.equal(await tab.getByRole('switch', { name: 'Demo Data', exact: true }).count(), 0)
+  }
   const clock = tab.getByRole('button', { name: 'Virtual Clock' })
   const login = tab.locator('form').getByRole('button', { name: 'Sign in', exact: true })
   const checkToggle = async on => {
-    await toggle.waitFor()
+    await fab.waitFor()
+    assert.equal(await fab.count(), 1)
+    await openCard()
     assert.equal(await toggle.count(), 1)
     assert.equal(await toggle.getAttribute('aria-checked'), String(on))
-    assert.equal(await panel.count(), 0)
+    assert.match(await card.innerText(), /api\.apcycle\.tech/)
+    await assertCleanTopbar()
+    assert.equal(await presets.count(), 0)
+    assert.equal(await reset.count(), 0)
+    assert.equal((await card.boundingBox()).width, 300)
+    await tab.keyboard.press('Escape')
+    await card.waitFor({ state: 'hidden' })
   }
   const switchMode = async (button = toggle) => {
+    await openCard()
     await Promise.all([tab.waitForEvent('domcontentloaded'), button.click()])
   }
   async function checkClearance(target) {
     for (const size of screens) {
       await tab.setViewportSize(size)
       await target.waitFor()
-      const a = await toggle.boundingBox()
+      await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const a = await fab.boundingBox()
       const b = await target.boundingBox()
-      assert.ok(a.x >= 0 && a.x + a.width <= size.width && a.y >= 0 && a.y + a.height <= b.y,
+      assert.ok(a.x >= 0 && a.x + a.width <= size.width && a.y >= 0 && a.y + a.height <= size.height - 68 &&
+        (a.y + a.height <= b.y || b.y + b.height <= a.y || a.x + a.width <= b.x || b.x + b.width <= a.x),
         JSON.stringify({ size, a, b }))
     }
   }
   await tab.goto(base)
   await checkToggle(true)
+  const header = tab.locator('.public-site > header').first()
+  await header.waitFor()
+  const settle = () => tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  async function dragTo(x, y) {
+    const start = await fab.boundingBox()
+    await tab.mouse.move(start.x + 24, start.y + 24)
+    await tab.mouse.down()
+    await tab.mouse.move(x, y, { steps: 4 })
+    await tab.mouse.up()
+    await settle()
+  }
+  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, ...screens]) {
+    await tab.setViewportSize(size)
+    await settle()
+    const before = await header.boundingBox()
+    assert.equal(before.y, 0)
+    const box = await fab.boundingBox()
+    assert.deepEqual([box.width, box.height], [48, 48])
+    assert.equal(await fab.evaluate(el => getComputedStyle(el).zIndex), '60')
+    if (size.width === 1440) {
+      assert.equal(box.x, size.width - 68)
+      assert.equal(box.y, size.height - 68)
+      await dragTo(box.x + 29, box.y + 24)
+      assert.ok(await card.isVisible())
+      await fab.click()
+      assert.equal(await card.isVisible(), false)
+    }
+    for (const x of [1, size.width - 1]) {
+      for (const y of [1, size.height - 1]) {
+        await dragTo(x, y)
+        assert.equal(await card.isVisible(), false)
+        const p = await fab.boundingBox()
+        assert.equal(p.x, x === 1 ? 16 : size.width - 64)
+        assert.equal(p.y, y === 1 ? 16 : size.height - (size.width < 1024 ? 132 : 64))
+        await openCard()
+        assert.deepEqual(await header.boundingBox(), before)
+        const rect = await card.boundingBox()
+        assert.ok(rect.x >= 16 && rect.y >= 16 && rect.x + rect.width <= size.width - 16 &&
+          rect.y + rect.height <= size.height - 16)
+        assert.equal(await card.evaluate(el => getComputedStyle(el).zIndex), '60')
+        await tab.getByRole('button', { name: 'Close data source' }).click()
+      }
+    }
+  }
+  const saved = await fab.boundingBox()
+  await tab.reload()
+  await fab.waitFor()
+  assert.deepEqual(await fab.boundingBox(), saved)
+  const cdp = await context.newCDPSession(tab)
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x == null ? [] : [{ x, y }],
+  })
+  for (const end of ['touchCancel', 'touchEnd']) {
+    await touch('touchStart', saved.x + 24, saved.y + 24)
+    await touch('touchMove', 110, 150)
+    await settle()
+    assert.equal((await fab.boundingBox()).x, 86)
+    await touch(end)
+    await settle()
+    assert.equal(await card.isVisible(), false)
+    assert.equal((await fab.boundingBox()).x, end === 'touchCancel' ? saved.x : 86)
+  }
+  await fab.tap()
+  await card.waitFor()
+  await tab.mouse.click(5, 200)
+  await card.waitFor({ state: 'hidden' })
+  await fab.focus()
+  await tab.keyboard.press('Enter')
+  await card.waitFor()
+  await tab.keyboard.press('Escape')
+  assert.ok(await fab.evaluate(el => el === document.activeElement))
+  await tab.setViewportSize(screens[0])
+  await settle()
+  await dragTo(374, 811)
+  await tab.evaluate(() => localStorage.removeItem('apcycle.hybrid.fabPos'))
+  console.log('PASS zero offset, corners, drag threshold, touch cancellation, persistence and dismissal')
   await tab.evaluate(() => {
     localStorage.setItem('apcycle.demoMode', 'false')
     localStorage.setItem('apcycle.hybrid.demoEnabled', 'invalid')
@@ -102,6 +202,7 @@ try {
       original.call(this, key, value)
     }
   })
+  await openCard()
   const dialog = tab.waitForEvent('dialog')
   const click = toggle.click()
   const warning = await dialog
@@ -118,6 +219,7 @@ try {
   await switchMode()
   assert.equal(tab.url(), base)
   await checkToggle(false)
+  assert.equal((await header.boundingBox()).y, 0)
   await tab.goto(base + '?view=scanner')
   await checkToggle(false)
   await tab.goto(base + '?view=login')
@@ -161,12 +263,31 @@ try {
   for (const state of ['403', '404', '500', 'network', 'invalid', 'pending']) {
     await tab.evaluate(x => sessionStorage.setItem('response', x), state)
     await tab.goto(base + '?view=login')
-    await checkToggle(false)
-    if (state === 'pending') break
+    await fab.waitFor()
+    if (state === 'pending') {
+      await checkToggle(false)
+      break
+    }
     await login.waitFor()
+    if (state !== '403') await card.waitFor()
     assert.equal(await tab.getByText('API session unavailable').count(), Number(state !== '403'))
+    await checkToggle(false)
+    await tab.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
+    await settle()
+    assert.equal(await card.isVisible(), false)
     if (state !== '403') assert.equal(await tab.evaluate(() => window.streams.length), 0)
+    if (state === '500') {
+      await openCard()
+      await switchMode(card.getByText('Turn Demo ON'))
+      await checkToggle(true)
+      await switchMode()
+      await card.waitFor()
+    }
     if (state === 'network') {
+      await openCard()
+      await tab.getByRole('button', { name: 'Retry', exact: true }).click()
+      await card.waitFor()
+      assert.ok(await card.getByText('Turn Demo ON').isVisible())
       await tab.evaluate(() => sessionStorage.removeItem('response'))
       await tab.getByRole('button', { name: 'Retry', exact: true }).click()
       await tab.waitForFunction(() => window.streams.length > 0)
@@ -177,14 +298,114 @@ try {
   await checkToggle(true)
   await tab.goto(base + '?view=scanner')
   await checkToggle(true)
-  await tab.goto(base + '?view=login')
-  await tab.getByRole('button', { name: 'Admin', exact: true }).click()
-  await panel.waitFor()
-  assert.equal(await toggle.count(), 0)
-  await clock.waitFor()
-  await panel.click()
-  await tab.getByRole('button', { name: 'Reset Demo', exact: true }).click()
-  await tab.getByRole('button', { name: 'Close demo panel' }).click()
+  async function checkRole(role, count) {
+    await clock.waitFor()
+    await assertCleanTopbar()
+    await openCard()
+    await card.getByText(role + ' UI States', { exact: true }).waitFor()
+    assert.equal(await presets.count(), count)
+    assert.equal(await toggle.count(), 1)
+    assert.equal(await reset.count(), 1)
+    assert.match(await card.innerText(), /wipes unsaved test changes/)
+    assert.equal(await card.locator('[aria-pressed=true]').count(), 0)
+  }
+  async function checkExpandedBounds() {
+    for (const { width, height } of [...screens, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+      await tab.setViewportSize({ width, height })
+      await settle()
+      const bottom = height - (width < 1024 ? 84 : 16)
+      for (const [x, y] of [[1, 1], [width - 1, 1], [width / 2, bottom / 2], [1, height - 1], [width - 1, height - 1]]) {
+        await dragTo(x, y)
+        await openCard()
+        const rect = await card.boundingBox()
+        assert.equal(rect.width, 340)
+        assert.ok(rect.x >= 16 && rect.x + rect.width <= width - 16 &&
+          rect.y >= 16 && rect.y + rect.height <= bottom, JSON.stringify(rect))
+        const footer = await reset.boundingBox()
+        const close = card.getByRole('button', { name: 'Close data source' })
+        const head = await close.boundingBox()
+        assert.ok(footer.y + footer.height <= rect.y + rect.height && head.y >= rect.y)
+        for (const target of [presets.last(), presets.first(), toggle]) {
+          await target.scrollIntoViewIfNeeded()
+          const b = await target.boundingBox()
+          assert.ok(b.y >= head.y + head.height - 1 && b.y + b.height <= footer.y + 1, JSON.stringify({ b, head, footer }))
+          assert.deepEqual(await reset.boundingBox(), footer)
+          assert.deepEqual(await close.boundingBox(), head)
+        }
+      }
+    }
+  }
+  const status = async expected => tab.waitForFunction(async value => {
+    const { api } = await import('/src/services/index.ts')
+    return ((await api.auth.session())?.status ?? null) === value
+  }, expected)
+  for (const [role, count, empty] of [
+    ['Collector', 5, 'Empty / No Shifts'], ['Technician', 4, 'Empty Workbench'],
+    ['Campus User', 5, 'Empty / New Campus User'], ['Admin', 3, 'Empty / All Clear'],
+  ]) {
+    await tab.evaluate(async () => (await import('/src/services/index.ts')).api.auth.logout())
+    await tab.goto(base + '?view=login')
+    const access = tab.getByRole('button', { name: role, exact: true })
+    await access.waitFor()
+    if (role === 'Campus User') {
+      // Keep the popover open through sign-in to exercise compact -> expanded layout.
+      await openCard()
+      assert.equal((await card.boundingBox()).width, 300)
+      await access.evaluate(button => button.click())
+      await reset.waitFor()
+    } else await access.click()
+    await checkRole(role, count)
+    if (role === 'Campus User') await checkExpandedBounds()
+    for (const preset of await presets.all()) {
+      const name = await preset.locator('div').first().innerText()
+      if (name === empty || /^(Active \(|Suspended \(|Banned \()/.test(name)) continue
+      await preset.click()
+      await status('ACTIVE')
+      assert.equal(await preset.getAttribute('aria-pressed'), 'true', name)
+    }
+    await card.getByText(empty, { exact: true }).click()
+    await status('ACTIVE')
+    assert.equal(await card.locator('[aria-pressed=true]').count(), 1)
+    assert.equal(await tab.evaluate(async () =>
+      (await (await import('/src/services/index.ts')).api.shared.dashboard()).items.length), 0)
+    await tab.evaluate(async () => (await import('/src/services/index.ts')).api.clock.shift({ deltaMs: 60000 }))
+    await reset.click()
+    await status('ACTIVE')
+    assert.equal(await tab.evaluate(async () => {
+      const { api } = await import('/src/services/index.ts')
+      return !(await api.clock.status()).isVirtual && (await api.shared.dashboard()).items.length > 0
+    }), true)
+    assert.equal(await card.locator('[aria-pressed=true]').count(), 0)
+    if (role === 'Campus User') {
+      const suspended = tab.getByText(/Account suspended · Read-only mode/)
+      await card.getByText('Suspended (3/5 Frozen)').click()
+      await suspended.waitFor()
+      await status('SUSPENDED')
+      await card.getByText('Active (1/5 Strike)').click()
+      await status('ACTIVE')
+      await suspended.waitFor({ state: 'hidden' })
+      await card.getByText('Banned (5/5 Blocked)').click()
+      await status(null)
+      await clock.waitFor({ state: 'hidden' })
+      await reset.waitFor({ state: 'hidden' })
+      await checkToggle(true)
+    }
+    if (role === 'Technician') {
+      // The full seed contains a deactivated technician, without a dedicated preset.
+      await tab.evaluate(async () => {
+        const { dbKey } = await import('/src/data/mockDb.ts')
+        sessionStorage.setItem(dbKey, 'T03')
+      })
+      await tab.reload()
+      await tab.getByText(/Account deactivated · Navigation is restricted/).waitFor()
+      assert.equal(await tab.getByRole('heading', { name: 'Unified Workbench' }).count(), 0)
+      await tab.getByRole('heading', { name: 'Ops Points & Payouts', exact: true }).first().waitFor()
+      await checkRole(role, count)
+      await reset.click()
+      await status('DEACTIVATED')
+    }
+  }
+  console.log('PASS 17 role presets, reset, account restrictions, clean Topbar and bounded FAB scrolling')
   assert.equal(await tab.evaluate(() => localStorage.getItem('apcycle.demoMode')), 'false')
   await tab.evaluate(async () => {
     const { api } = await import('/src/services/index.ts')
@@ -192,13 +413,15 @@ try {
     sessionStorage.setItem('fixture', JSON.stringify(await api.shared.dashboard()))
     sessionStorage.removeItem('response')
   })
-  await panel.click()
-  await switchMode(tab.getByRole('switch', { name: 'Demo Data' }))
+  await switchMode()
   await checkToggle(false)
   await checkClearance(tab.getByRole('navigation', { name: 'Mobile navigation' }))
+  await openCard()
   await tab.emulateMedia({ media: 'print' })
+  assert.equal(await fab.isVisible(), false)
   assert.equal(await toggle.isVisible(), false)
   await tab.emulateMedia({ media: 'screen' })
+  await tab.keyboard.press('Escape')
   await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await tab.waitForFunction(() => window.calls.filter(c => c.url.endsWith('/shared/dashboard')).length >= 2)
   assert.equal(await clock.count(), 0)
@@ -209,15 +432,15 @@ try {
   await checkToggle(false)
   const other = await context.newPage()
   await other.goto(base + '?view=ticket')
-  await other.getByText('Demo OFF', { exact: true }).waitFor()
+  await other.getByRole('button', { name: 'Data source, Demo OFF' }).waitFor()
   await tab.evaluate(() => {
     // Capture the last document's stream count before the browser tears it down.
     window.addEventListener('pagehide', () => sessionStorage.setItem('previousStreams', String(window.streams.length)))
   })
   await switchMode()
-  await panel.waitFor()
+  await checkRole('Admin', 3)
   assert.ok(await tab.evaluate(() => Number(sessionStorage.getItem('previousStreams')) > 0 && window.streams.length === 0))
-  await other.getByText('Demo ON', { exact: true }).waitFor()
+  await other.getByRole('button', { name: 'Data source, Demo ON' }).waitFor()
   assert.equal(await tab.evaluate(() => localStorage.getItem('apcycle.demoMode')), 'false')
   assert.equal(await tab.evaluate(() => window.calls.length), 0)
   assert.deepEqual(errors, [])
