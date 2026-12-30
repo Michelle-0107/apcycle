@@ -208,12 +208,12 @@ export function RewardsPage() {
           <div className="px-5 py-3.5 border-b border-slate-100">
             <h2 className="text-[14.5px] font-bold text-[#0F172A]">My Vouchers</h2>
             <p className="text-[12px] text-[#64748B]">
-              Present your digital voucher QR code at participating campus outlets before expiry.
+              Show your voucher QR code at participating campus outlets before it expires.
             </p>
           </div>
           {data.vouchers.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500">
-              No digital vouchers redeemed yet.
+              No vouchers redeemed yet.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -260,7 +260,7 @@ export function RewardsPage() {
           </div>
           {ecoLogs.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500">
-              No points activity recorded yet.
+              No points activity yet.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">

@@ -168,8 +168,8 @@ export function ProfilePage({
               <CheckCircle2 className="w-6 h-6 text-emerald-700" />
               <strong className="text-[13.5px]">No strikes recorded</strong>
               <span>
-                Your account is in good standing. Cancel bookings before 23:59 MYT the night before
-                to keep it clear.
+                Cancel bookings before 23:59 MYT the night before your slot
+                to avoid a strike.
               </span>
             </div>
           )}
@@ -212,7 +212,7 @@ export function ProfilePage({
             />
             {me.status === 'SUSPENDED' && (
               <span className="mt-1 block text-[11.5px] text-amber-700">
-                Name editing is disabled while your account is suspended.
+                You can’t change your name while suspended.
               </span>
             )}
           </label>

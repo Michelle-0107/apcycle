@@ -679,7 +679,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 </p>
               ) : options.length === 0 ? (
                 <p className="text-sm text-slate-600">
-                  No other bookable slots are available in the same week.
+                  No other slots are available that week.
                 </p>
               ) : (
                 <div className="space-y-2">

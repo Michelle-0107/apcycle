@@ -143,8 +143,8 @@ export function LiveQueue() {
         >
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
           <span>
-            <strong>Booth Paused.</strong> Queue check-ins are temporarily paused. Check-in
-            controls will re-enable once the collector resumes Atrium Booth A.
+            <strong>Booth Paused.</strong> Check-in opens again when the collector
+            resumes Atrium Booth A.
           </span>
         </div>
       )}
@@ -174,7 +174,7 @@ export function LiveQueue() {
               </strong>{' '}
               {cooldownMs === null
                 ? 'The remaining time is unavailable.'
-                : 'Wait until the countdown reaches 00:00 before rejoining the normal queue.'}
+                : 'You can rejoin the normal queue when the timer reaches 00:00.'}
             </span>
           </div>
           {cooldownMs !== null && (
@@ -261,7 +261,7 @@ export function LiveQueue() {
                   Atrium Booth A · Queue Check-In
                 </h2>
                 <p className="text-[13px] text-[#64748B] mt-0.5">
-                  Scan the live rotating QR or enter the 4-character booth code displayed at the
+                  Scan the rotating QR code or enter the 4-character code shown at the
                   counter.
                 </p>
               </div>
@@ -323,7 +323,7 @@ export function LiveQueue() {
           </div>
           {anonRows.length === 0 ? (
             <div className="py-10 text-center text-[13px] text-slate-500">
-              Queue board is currently empty.
+              No tickets in the queue.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -367,7 +367,7 @@ export function LiveQueue() {
           description={
             myTicket.bookingId
               ? `Leaving priority ticket ${myTicket.number} will cancel your booking and record +1 Strike (Late Cancellation).`
-              : `Leave normal queue ticket ${myTicket.number}? No strikes apply (0 strikes).`
+              : `Leaving ticket ${myTicket.number} won’t add a strike.`
           }
           cancelLabel="Stay in Queue"
           confirmLabel={myTicket.bookingId ? 'Leave (+1 Strike)' : 'Leave Queue'}

@@ -223,7 +223,7 @@ export function DashboardPage({ go, onOpenItem }: {
           <div className="text-[12.5px] text-[#64748B] mt-0.5 tabular-nums">
             {activeTicket
               ? activeTicket.status === 'CALLED'
-                ? 'Proceed to the Atrium Booth A counter now.'
+                ? 'Go to the Atrium Booth A counter now.'
                 : `Queue skips used: ${activeTicket.skips}/${activeTicket.bookingId ? 3 : 2}`
               : activeBooking && nextSlot
                 ? `${myt(nextSlot.start)} MYT · ${activeBooking.items.length} declared item${activeBooking.items.length === 1 ? '' : 's'}`
@@ -596,8 +596,8 @@ export function DashboardPage({ go, onOpenItem }: {
           </div>
           {items.length === 0 ? (
             <div className="flex-1 grid place-items-center py-12 px-5 text-center text-[13px] text-slate-500">
-              No e-waste items handed in yet. Book a slot at Atrium Booth A to start earning
-              Eco-Points!
+              No items handed in yet. Book a slot at Atrium Booth A to start earning
+              Eco-Points.
             </div>
           ) : (
             <div className="divide-y divide-slate-100 flex-1">
