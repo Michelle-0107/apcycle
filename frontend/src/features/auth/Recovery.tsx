@@ -75,7 +75,7 @@ export function Recovery({
   async function send(rawEmail: string) {
     const targetEmail = rawEmail.trim()
     if (!targetEmail) {
-      fail('Enter your account email address first.')
+      fail('Enter your account email.')
       onNavigate('forgot')
       return
     }
@@ -112,11 +112,11 @@ export function Recovery({
         <h2>{isSuccess ? 'Password updated' : 'Check your inbox'}</h2>
         <p>
           {isSuccess ? (
-            'Your password has been reset successfully. You can now sign in with your new password.'
+            'Sign in with your new password.'
           ) : (
             <>
               If {resolvedEmail ? <strong>{resolvedEmail}</strong> : 'your account email'} is
-              registered, a reset code will arrive shortly. It expires in 15 minutes.{' '}
+              registered, you’ll receive a reset code shortly. It expires in 15 minutes.{' '}
               {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && challenge?.demoToken && <strong>Mock code · {challenge.demoToken}</strong>}
             </>
           )}
@@ -153,7 +153,7 @@ export function Recovery({
         <p>
           {isReset
             ? 'Choose a strong password you haven’t used before.'
-            : 'No worries. Enter your account email and we’ll send you reset instructions.'}
+            : 'Enter your account email to request a password reset.'}
         </p>
       </div>
       <form
@@ -219,7 +219,7 @@ export function Recovery({
         )}
         {error && !mismatch && <span role="alert">{error}</span>}
         <Button full size="lg" disabled={pending}>
-          {isReset ? 'Reset password' : 'Send reset link'}
+          {isReset ? 'Reset password' : 'Send reset code'}
         </Button>
       </form>
     </>

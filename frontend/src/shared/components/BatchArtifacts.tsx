@@ -563,8 +563,8 @@ export function BatchDetailDrawer({
 
           {batch.status === 'PENDING_ADMIN' ? (
             <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 text-[12px] text-amber-900 leading-relaxed">
-              <strong>Pending Admin Confirmation.</strong> This batch is permanently locked upon
-              submission. Admin can confirm recycling to mark all linked items as Recycled.
+              <strong>Pending Admin Confirmation.</strong> Submission permanently locks this batch.
+              Admin confirmation marks all linked items as Recycled.
             </div>
           ) : (
             <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-[12px] text-emerald-900 leading-relaxed">

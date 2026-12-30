@@ -70,7 +70,7 @@ export function VerifyEmail({
       const msg = (err as Error).message || 'Verification failed.'
       if (/expired/i.test(msg)) {
         setState('expired')
-        setError('This verification link or code has expired (valid for 24 hours). Request a new email below.')
+        setError('Your link or code has expired. Request a new verification email.')
       } else {
         setError(msg)
       }
@@ -81,7 +81,7 @@ export function VerifyEmail({
 
   async function handleResend() {
     if (!email.trim()) {
-      setError('Enter the APU email address used during sign-up.')
+      setError('Enter the APU email you registered with.')
       return
     }
     setResending(true)
@@ -93,7 +93,7 @@ export function VerifyEmail({
       setChallenge(next)
       setToken('')
       setState('form')
-      setNotice('A new 24-hour verification email has been sent.')
+      setNotice('Verification email sent. The code expires in 24 hours.')
     } catch (err) {
       setError((err as Error).message || 'Could not resend verification email.')
     } finally {
@@ -110,7 +110,7 @@ export function VerifyEmail({
         <h2>Email verified</h2>
         <p>
           Your APU campus account <strong>{verifiedAccount.accountCode}</strong> is now active. You
-          can book priority drop-off slots, track items, and redeem Eco-Points vouchers.
+          can book priority drop-off slots, track items, and redeem vouchers with Reward Points.
         </p>
         <Button full size="lg" onClick={() => onLogin(verifiedAccount)}>
           Continue to APCycle
@@ -131,8 +131,8 @@ export function VerifyEmail({
           </span>
           <h2 className="m-0 text-xl font-bold text-[#0F172A]">Verification link expired</h2>
           <p className="m-0 text-sm text-amber-900">
-            Verification codes expire after <strong>24 hours</strong>. Resend a fresh verification
-            email to <strong>{email || 'your APU inbox'}</strong> to activate your account.
+            Codes expire after <strong>24 hours</strong>. Send a new one
+            to <strong>{email || 'your APU inbox'}</strong> to activate your account.
           </p>
         </div>
         {error && (
@@ -171,7 +171,7 @@ export function VerifyEmail({
       <div className="auth-heading auth-heading--left">
         <h2>Verify your APU email</h2>
         <p>
-          Enter the verification code sent to your APU inbox. Codes stay valid for{' '}
+          Enter the code from your APU inbox. It expires in{' '}
           <strong>24 hours</strong>.
         </p>
       </div>
@@ -233,7 +233,7 @@ export function VerifyEmail({
       </form>
 
       <div className="flex flex-col items-center gap-2 pt-2 text-center text-sm text-[var(--muted)]">
-        <span>Didn’t receive it or link expired after 24 hours?</span>
+        <span>Didn’t get the email or has the link expired?</span>
         <button
           type="button"
           disabled={resending}

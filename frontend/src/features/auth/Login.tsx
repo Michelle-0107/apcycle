@@ -47,7 +47,7 @@ export function Login({
         try {
           await api.auth.logout()
         } catch {
-          setError('We could not end your session. Please close this browser and try signing out again.')
+          setError('We couldn’t end your session. Close this browser and try signing out again.')
         }
         return
       }
@@ -68,7 +68,6 @@ export function Login({
     <>
       <div className="auth-heading">
         <h2>Welcome back</h2>
-        <p>Sign in to continue to your APCycle account.</p>
       </div>
       {banned && (
         <div
@@ -81,8 +80,8 @@ export function Login({
               Account Permanently Banned
             </strong>
             <span>
-              This account has been permanently banned due to policy violations or reaching 5
-              strikes and can no longer sign in to APCycle. Bans do not auto-expire.
+              Policy violations or 5 strikes triggered this ban. You can no longer sign in.
+              The ban never expires automatically.
             </span>
           </div>
         </div>

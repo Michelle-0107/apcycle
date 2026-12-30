@@ -44,11 +44,11 @@ export function LiveQueueBanner({
       : `Ticket ${ticket.number} was evicted from the queue`
 
   const detail = isCalled
-    ? 'Please proceed to Atrium Booth A (Level 3 Atrium) immediately before the 60-second timer ends.'
+    ? 'Go to Atrium Booth A (Level 3 Atrium) now, before the 60-second timer ends.'
     : isSkipped
       ? roleLabel === 'guest'
-        ? 'Please watch the queue closely — guests are removed after 1 skip.'
-        : 'You have been placed back in line. Please stay near Atrium Booth A for your next call.'
+        ? 'Watch the queue closely. Guests are removed after 1 skip.'
+        : 'You’re back in line. Stay near Atrium Booth A for your next call.'
       : roleLabel === 'guest'
         ? 'A 5-minute browser cooldown applies before joining again. No strikes apply to guests.'
         : 'A 5-minute account cooldown applies before rejoining the normal queue (+1 Strike recorded).'

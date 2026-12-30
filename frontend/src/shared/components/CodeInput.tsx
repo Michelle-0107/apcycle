@@ -240,7 +240,7 @@ export function QrScannerModal({
           releaseTracks()
           setCameraState('error')
           setError(
-            'Camera access was denied or is unavailable. Close this window to enter the 4-character booth code manually.',
+          'Camera access denied or unavailable. Close the scanner to enter the 4-character booth code manually.',
           )
         }
       }

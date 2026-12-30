@@ -127,9 +127,9 @@ export function DemoControl() {
               <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[12px] text-[#475569] leading-relaxed flex items-start gap-2">
                 <Database className="w-4 h-4 text-[#64748B] shrink-0 mt-0.5" />
                 <span>
-                  <strong>Real Mode (Empty)</strong> is active — all roles start with 0 items, 0
-                  batches, 0 alerts, and 0 logs. Turn <strong>Demo Data ON</strong> above to load
-                  populated data and switch UI states for every role.
+                  <strong>Real Mode (Empty)</strong> starts every role with no items, batches,
+                  alerts or logs. Turn <strong>Demo Data ON</strong> to load sample data and
+                  switch UI states for all roles.
                 </span>
               </div>
             ) : (
