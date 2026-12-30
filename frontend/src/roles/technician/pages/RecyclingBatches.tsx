@@ -239,7 +239,7 @@ export function RecyclingBatches() {
       </div>
       {tab === 'AWAITING' && !selectedIds.length && (
         <span className="hidden sm:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
-          Select items to create a recycling batch
+          Select items to start a batch.
         </span>
       )}
     </div>

@@ -547,8 +547,8 @@ export function ItemDetailPage({
               <strong className="flex gap-2 items-center mb-1">
                 <Clock className="w-4 h-4" /> SLA Overdue
               </strong>
-              Completing this item now awards <strong>0 Tech Ops Points</strong>. Campus User
-              Eco-Points remain unaffected.
+              Completing this item now earns <strong>0 Tech Ops Points</strong>. Campus User
+              Eco-Points stay unchanged.
             </div>
           )}
 
@@ -724,7 +724,7 @@ export function ItemDetailPage({
                     )}
                     {weightInvalid && (
                       <p role="alert" className="text-red-700 text-[12px]">
-                        Enter a valid weight greater than 0.00 kg (max 2 decimal places).
+                        Enter a weight above 0.00 kg with up to 2 decimal places.
                       </p>
                     )}
                   </div>
@@ -769,7 +769,7 @@ export function ItemDetailPage({
                     <div className="flex flex-wrap items-center justify-end gap-3">
                       {!weightValid && (
                         <span className="text-amber-800 text-[12px] mr-auto" role="status">
-                          Enter item weight in Step 1 to continue
+                          Enter the weight in Step 1 to continue.
                         </span>
                       )}
                       {showInlineSoftwareWipe && !wipeValid && (
@@ -948,7 +948,7 @@ export function ItemDetailPage({
                             />
                             {otherNoteMissing && (
                               <p className="text-[12px] text-[#B91C1C] font-medium mt-0.5">
-                                Note is required when Other &gt; 0 kg.
+                                Add a note when Other exceeds 0 kg.
                               </p>
                             )}
                           </div>

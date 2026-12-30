@@ -224,7 +224,7 @@ export function ReceiveHandover() {
 
         {!filtered.length ? (
           <p className="py-12 text-center text-[13.5px] text-slate-500">
-            {tabRows.length ? 'No handovers match your filter.' : 'No pending handovers.'}
+            {tabRows.length ? 'No handovers match your search.' : 'No pending handovers.'}
           </p>
         ) : (
           <>
@@ -450,7 +450,7 @@ function HandoverReviewDrawer({
           <DrawerConfirmLayer
             tone="danger"
             title="Discard verification progress?"
-            subtitle="Closing clears the items you checked."
+            subtitle="Closing clears your checkmarks."
             cancelLabel="Keep checking"
             confirmLabel="Discard & close"
             onCancel={() => setDiscard(false)}
@@ -498,8 +498,8 @@ function HandoverReviewDrawer({
         <>
           <p className="text-[13px] text-slate-600 leading-relaxed">
             {h.origin === 'ADMIN_REASSIGN'
-              ? 'Check each item. Receipt starts a fresh SLA for inspection and repair. Settled items go to Ready to Pack.'
-              : 'Check each item before confirming. Receipt starts each SLA and transfers custody to you. No weight is passed from the Collector.'}
+              ? 'Check each item. Confirming starts a fresh SLA for inspection and repair. Settled items go to Ready to Pack.'
+              : 'Check each item before confirming. Confirming starts each SLA and transfers custody to you. Collectors don’t record weight.'}
           </p>
           <label className="flex gap-3 items-center cursor-pointer text-[13.5px] font-bold py-1 text-[#0F172A]">
             <input
@@ -532,7 +532,7 @@ function HandoverReviewDrawer({
       {items.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-center text-[13px] text-slate-600">
           Receipt summary preserved ({originalCount} original item{originalCount === 1 ? '' : 's'}).
-          All items from this handover have been reassigned out of your active custody.
+          All items from this handover were reassigned and are no longer in your custody.
         </div>
       ) : (
         <div className="space-y-2.5">

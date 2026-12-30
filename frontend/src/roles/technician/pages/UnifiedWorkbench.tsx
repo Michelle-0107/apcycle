@@ -437,7 +437,7 @@ export function UnifiedWorkbench() {
           {filteredItems.length === 0 ? (
             <div className="bg-white rounded-lg border border-slate-200/90 py-10 px-4 text-center space-y-2">
               <p className="text-[13.5px] font-semibold text-[#0F172A]">
-                No matching items found
+                No matching items.
               </p>
               {hasFilters && (
                 <button

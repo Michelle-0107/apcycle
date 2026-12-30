@@ -18,7 +18,7 @@ export function TechnicianApp() {
       'Receive Handover',
       ArrowDownToLine,
       <ReceiveHandover />,
-      'Confirm physical receipt to start the calendar SLA.',
+      'Confirm physical receipt to start active SLAs. Settled items go to Ready to Pack.',
     ],
     ['Recycling Batches', Recycle, <RecyclingBatches />],
     ['Ops Points & Payouts', Wallet, <OpsPoints />],
