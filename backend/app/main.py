@@ -1,24 +1,50 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-
-app = FastAPI(
-    title="APCycle API",
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
-)
-
-# Configure the frontend origin allowlist during backend integration.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[],
-    allow_credentials=True,
-    allow_methods=["GET"],
-    allow_headers=[],
-)
+from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
+from app.db.pool import close_pool, init_pool
 
 
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    if settings.DATABASE_URL:
+        init_pool()
+    try:
+        yield
+    finally:
+        close_pool()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="APCycle API",
+        docs_url="/docs" if settings.APP_ENV == "development" else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.APP_ENV == "development" else None,
+        lifespan=lifespan,
+    )
+
+    # Strict cross-origin CORS matching docs/api-contract.md (never '*' with credentials).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
+
+    register_exception_handlers(app)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
