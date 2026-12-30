@@ -213,7 +213,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-900 flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 text-[#B91C1C]" />
           <span>
-            Deposit stake is below 25 pts. New slot claims are paused until Admin resets your stake
+            Your deposit stake is below 25 pts. You can claim slots again when Admin resets it
             to 75 pts.
           </span>
         </div>

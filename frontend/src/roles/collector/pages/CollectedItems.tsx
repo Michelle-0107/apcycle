@@ -330,7 +330,7 @@ export function CollectedItems() {
                   await onPhotoConflict()
                   throw new ApiError(
                     err.status,
-                    'Photo updated from another device. Review the refreshed preview and save again.',
+                    'Photo changed on another device. Review the latest preview and save again.',
                     err.code,
                   )
                 }
@@ -349,7 +349,7 @@ export function CollectedItems() {
           title="Cancel Handover?"
           tone="danger"
           icon={ShieldAlert}
-          description={`Recall handover ${cancelHandoverId} back to Pending Handover? This is only possible before the Technician confirms receipt.`}
+          description={`Return items in handover ${cancelHandoverId} to Pending Handover? Available only before the Technician confirms receipt.`}
           cancelLabel="Keep Submitted"
           confirmLabel="Cancel Handover"
           confirmDisabled={pending}
@@ -451,7 +451,7 @@ function HandoverModal({
 
       {filteredItems.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 py-8 text-center text-[13px] text-slate-500">
-          No items match your search inside these boxes.
+          No matching items in these boxes.
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -501,7 +501,7 @@ function HandoverModal({
       <div className="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-[12px] text-[#1E40AF] flex items-center gap-2">
         <Info className="w-4 h-4 shrink-0" />
         <span>
-          Technician assignment is automatic based on the lowest active lab workload.
+          Automatically assigned to the Technician with the lowest active lab workload.
         </span>
       </div>
     </CenteredModal>
@@ -598,7 +598,7 @@ function ItemDetailModal({
             />
           )}
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-[12px] text-slate-600">
-            This item has already been submitted for handover and can no longer be edited.
+            This item can’t be edited after handover submission.
           </div>
           <dl className="grid grid-cols-2 gap-3 text-[13px]">
             <div>

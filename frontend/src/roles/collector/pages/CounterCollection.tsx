@@ -379,7 +379,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
         <div className="bg-white rounded-lg border border-slate-200/90 shadow-sm p-8 text-center space-y-3">
           <h2 className="text-[16px] font-bold text-[#0F172A]">No Active Visitor at Counter</h2>
           <p className="text-[13px] text-[#64748B]">
-            Call a visitor or start a Direct Walk-In session from Live Booth &amp; Queue.
+            In Live Booth &amp; Queue, call a visitor or start a Direct Walk-In.
           </p>
           <button
             type="button"
@@ -523,8 +523,8 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                     </h2>
                   </div>
                   <p className="text-[13px] text-emerald-800">
-                    Print plain-text <strong>APC-XXXXXX</strong> tags for every accepted item
-                    below, then click <strong>Complete Visit &amp; Call Next</strong>.
+                    Print a plain-text <strong>APC-XXXXXX</strong> tag for each accepted item,
+                    then select <strong>Complete Visit &amp; Call Next</strong>.
                   </p>
                 </div>
                 <button
@@ -544,7 +544,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               </div>
               {accepted.length === 0 ? (
                 <p className="m-0 text-[13px] text-emerald-900">
-                  No e-waste items were accepted in this visit. Ready to call the next visitor.
+                  No items accepted this visit. You can call the next visitor.
                 </p>
               ) : (
                 <div className="rounded-lg border border-emerald-200 bg-white divide-y divide-slate-100">

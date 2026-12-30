@@ -205,8 +205,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   <strong className="text-[#0F172A]">
                     {otherActiveSlot.collectorName ?? 'another collector'}
                   </strong>
-                  . Live queue controls (Pause, Resume, Call, Skip, and Direct Walk-In) are enabled
-                  only for the assigned collector.
+                  . Only the assigned collector can pause, resume, call, skip or start
+                  a Direct Walk-In.
                 </p>
               </div>
             ) : (
@@ -215,7 +215,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   No Active Booth Shift Right Now
                 </h2>
                 <p className="text-[13px] text-[#64748B]">
-                  Confirm opening and open a scheduled shift in Duty Schedule to launch the live queue
+                  In Duty Schedule, confirm opening, then open your shift to start the live queue
                   and rotating check-in code.
                 </p>
               </div>
@@ -239,8 +239,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
               <span>
-                <strong>Booth paused.</strong> Skip countdown is frozen at {skipLeftSec}s. Any
-                unsaved intake form draft is preserved.
+                <strong>Booth paused.</strong> Skip timer paused at {skipLeftSec}s. Your
+                unsaved intake draft is preserved.
               </span>
             </div>
           )}
@@ -363,8 +363,8 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                     No visitors currently waiting
                   </div>
                   <p className="text-[13px] text-[#64748B]">
-                    You can start a Direct Walk-In Collection by entering an account code or APU email
-                    or logging a Guest Drop-Off (unlocks 5-item cap override).
+                    Use an Account Code or official APU email, or choose Guest Drop-Off.
+                    Direct Walk-In allows a 5-item cap override.
                   </p>
                 </div>
                 <button
@@ -396,7 +396,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
 
             {waiting.length === 0 ? (
               <div className="py-10 text-center text-[13px] text-slate-500">
-                No visitors waiting in queue.
+                No visitors waiting.
               </div>
             ) : (
               <>
@@ -554,7 +554,7 @@ function DirectWalkInModal({
   return (
     <ConfirmDialog
       title="Start Direct Walk-In Collection"
-      description="Only available while the queue has 0 waiting visitors."
+      description="Available only when the queue is empty."
       icon={UserCheck}
       tone="primary"
       cancelLabel="Cancel"
