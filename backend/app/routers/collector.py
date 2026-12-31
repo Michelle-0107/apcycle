@@ -4,14 +4,26 @@ from app.core.auth import SessionActor, require_active_collector
 from app.core.events import publish_invalidation
 from app.db.pool import db_tx
 from app.schemas.collector import (
+    AcceptItemRequest,
     ClearPendingPhotoRequest,
     DirectWalkInRequest,
     DropSlotRequest,
+    EditItemRequest,
+    MissingDeclarationRequest,
+    RejectItemRequest,
     SlotIdRequest,
     TicketIdRequest,
     UploadPendingPhotoRequest,
 )
-from app.schemas.common import PendingPhotoOut
+from app.schemas.common import ItemOut, PendingPhotoOut
+from app.services.collector.intake import (
+    accept_item,
+    complete_visit_and_call_next,
+    edit_received_item,
+    finish_normal_visit,
+    mark_declaration_missing,
+    reject_item,
+)
 from app.services.collector.photos import (
     clear_pending_photo,
     get_pending_photo,
@@ -215,3 +227,119 @@ def post_clear_pending_photo(
     commit_mem()
     publish_invalidation("pending-photo", form_id=dto.formId)
     return dto
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Counter Intake, Rejections, Auto Shift-End & Pre-Handover Edits
+# ---------------------------------------------------------------------------
+
+
+@router.post("/accept", response_model=ItemOut)
+def post_accept_item(
+    body: AcceptItemRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> ItemOut:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        item_out, form_id, commit_mem = accept_item(
+            cur,
+            actor,
+            ticket_identifier=body.id,
+            declaration=body.declaration,
+            device=body.device,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("dashboard")
+    publish_invalidation("pending-photo", form_id=form_id)
+    return item_out
+
+
+@router.post("/reject", status_code=status.HTTP_204_NO_CONTENT)
+def post_reject_item(
+    body: RejectItemRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        form_id, commit_mem = reject_item(
+            cur,
+            actor,
+            ticket_identifier=body.id,
+            declaration=body.declaration,
+            reason=body.reason,
+            notes=body.notes,
+            photo=body.photo,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("dashboard")
+    publish_invalidation("pending-photo", form_id=form_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/missing", status_code=status.HTTP_204_NO_CONTENT)
+def post_missing_declaration(
+    body: MissingDeclarationRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        form_id, commit_mem = mark_declaration_missing(
+            cur,
+            actor,
+            ticket_identifier=body.id,
+            declaration=body.declaration,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("dashboard")
+    publish_invalidation("pending-photo", form_id=form_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/completeVisitAndCallNext", status_code=status.HTTP_204_NO_CONTENT)
+def post_complete_visit_and_call_next(
+    body: TicketIdRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        complete_visit_and_call_next(cur, actor, body.id)
+    publish_invalidation("dashboard")
+    publish_invalidation("guest")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/finish", status_code=status.HTTP_204_NO_CONTENT)
+def post_finish_normal_visit(
+    body: TicketIdRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        finish_normal_visit(cur, actor, body.id)
+    publish_invalidation("dashboard")
+    publish_invalidation("guest")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/edit", status_code=status.HTTP_204_NO_CONTENT)
+def post_edit_received_item(
+    body: EditItemRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        form_id, commit_mem = edit_received_item(
+            cur,
+            actor,
+            item_identifier=body.id,
+            device=body.device,
+            reason=body.reason,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("dashboard")
+    publish_invalidation("pending-photo", form_id=form_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

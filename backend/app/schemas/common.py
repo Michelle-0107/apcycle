@@ -1,5 +1,5 @@
 from typing import Any, ClassVar, Literal
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator, model_serializer
 
 
 class StrictModel(BaseModel):
@@ -73,12 +73,28 @@ OpsAccount = Literal["COLLECTOR_DEPOSIT_STAKE", "SYSTEM_OPS_POOL", "STAFF_OPS_PO
 class DeviceIn(StrictModel):
     category: Category
     sizeTier: SizeTier
-    model: str = Field(..., min_length=1, max_length=500)
+    model: StrictStr = Field(..., min_length=1, max_length=500)
+
+    @field_validator("model")
+    @classmethod
+    def _non_blank_model(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Model description is required.")
+        return trimmed
 
 
 class IntakeIn(DeviceIn):
-    isHazardous: bool
-    photo: str = Field(..., min_length=1)
+    isHazardous: StrictBool
+    photo: StrictStr = Field(..., min_length=1, max_length=2048)
+
+    @field_validator("photo")
+    @classmethod
+    def _non_blank_photo(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Evidence photo is required.")
+        return trimmed
 
 
 class MaterialsOut(OutputModel):
