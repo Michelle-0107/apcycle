@@ -136,14 +136,12 @@ class CommandTransaction:
         return TransferScope(self, body)
 
     def mark_notifications_read(self, actor, target):
-        # Match opaque("notice", uuid) without transferring the inbox to Python.
         # The unread predicate is rechecked after a competing UPDATE commits.
         self.db.execute("""
             UPDATE public.notifications SET is_read=true, read_at=%(instant)s
             WHERE recipient_account_id=%(actor)s AND NOT is_read
               AND notification_type <> ALL(%(live)s::text[])
-              AND (%(target)s::text IS NULL OR %(target)s =
-                   'notice-' || left(encode(sha256(convert_to('notice/' || id::text, 'UTF8')), 'hex'), 32))
+              AND (%(target)s::uuid IS NULL OR id = %(target)s::uuid)
         """, dict(instant=self.instant, actor=actor, live=sorted(LIVE_EVENTS), target=target))
         if self.db.rowcount:
             self.invalidate()
@@ -155,13 +153,17 @@ class CommandTransaction:
         return f"RWD-{n:04d}"
 
     def record(self, event):
+        # SQL v2's default LPAD truncates five-digit sequence values.
+        n = self.db.execute("SELECT nextval('public.seq_audit_log_code') AS n").fetchone()["n"]
+        if n > 99999999:
+            raise ApiError(409, "Audit log code range exhausted.")
         self.db.execute("""
             INSERT INTO public.audit_logs
-                (actor_account_id,actor_role,event_type,target_entity_type,target_entity_id,
-                 before_data,after_data,reason,created_at)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-        """, (event["actor_account_id"],event["actor_role"],event["event_type"],
-              event["target_entity_type"],event["target_entity_id"],
+                (log_code,actor_account_id,actor_role,event_type,target_entity_type,target_entity_id,
+                 target_record_code,before_data,after_data,reason,created_at)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        """, (f"LOG-{n:04d}", event["actor_account_id"],event["actor_role"],event["event_type"],
+              event["target_entity_type"],event["target_entity_id"],event["target_record_code"],
               Jsonb(audit_snapshot(event["before_data"])),
               Jsonb(audit_snapshot(event["after_data"])),event.get("reason"),self.instant))
         self.invalidate()

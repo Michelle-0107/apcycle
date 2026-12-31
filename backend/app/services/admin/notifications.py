@@ -1,5 +1,4 @@
 """Recipient-scoped reads of durable notifications."""
-from hashlib import sha256
 from uuid import UUID, uuid4
 import json
 import re
@@ -89,10 +88,6 @@ def admin_metadata(row):
     return result
 
 
-def opaque(kind, key):
-    return kind + "-" + sha256(f"{kind}/{key}".encode()).hexdigest()[:32]
-
-
 def unique_fields(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
@@ -125,6 +120,12 @@ def mark_read(tx: UnitOfWork, actor: str, target: str | None):
     if not account or account["status"] != "ACTIVE":
         raise ApiError(403, "Active account required.")
     # Unknown IDs are no-ops. Never turn an invalid identifier into "read all".
-    if target is not None and not re.fullmatch(r"notice-[0-9a-f]{32}", target):
-        return
+    if target is not None:
+        try:
+            canonical = str(UUID(target))
+        except ValueError:
+            return
+        if canonical != target.lower():
+            return
+        target = canonical
     tx.mark_notifications_read(actor, target)

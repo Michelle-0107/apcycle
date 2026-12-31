@@ -63,7 +63,8 @@ def change_status(tx: UnitOfWork, actor: str, body: Deactivate | Reactivate,
     tx.staff.save(key, {**profile, "deactivated_at": tx.instant if disabling else None,
                         "updated_at": tx.instant})
     tx.record(dict(actor_account_id=actor, actor_role="ADMIN", target_entity_type="ACCOUNT",
-                   target_entity_id=key, reason=body.reason if disabling else None,
+                   target_entity_id=key,
+                   target_record_code=account["account_code"], reason=body.reason if disabling else None,
                    event_type="ACCOUNT_DEACTIVATED" if disabling else "ACCOUNT_REACTIVATED",
                    before_data={"status": expected, "role": role},
                    after_data={"status": status, "role": role}))

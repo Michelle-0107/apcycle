@@ -97,4 +97,5 @@ def save_settings(tx: UnitOfWork, actor: str, value: Settings):
     after["changedRecyclerCodes"] = ",".join(sorted(changed))
     tx.record(dict(actor_account_id=actor, actor_role="ADMIN", event_type="SETTINGS_UPDATED",
                    target_entity_type="SYSTEM_SETTINGS", target_entity_id=tx.settings["id"],
+                   target_record_code=None,
                    before_data=audit_values(before), after_data=after))

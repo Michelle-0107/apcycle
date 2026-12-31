@@ -11,7 +11,7 @@ from PIL import Image
 from app.services.admin.errors import ApiError
 from app.services.admin.environmental import environmental_report
 from app.services.admin.moderation import MYT
-from app.services.admin.notifications import LIVE_EVENTS, admin_metadata, opaque
+from app.services.admin.notifications import LIVE_EVENTS, admin_metadata
 from app.services.admin.recycling import MATERIALS, review_fields
 from app.services.admin.settings import project_settings
 
@@ -85,8 +85,8 @@ class Dashboard:
         for sid, strike in self.tx.strikes.matching(campus_user_id=key):
             ref = self.bookings.get(strike.get("priority_booking_id"), {}).get("booking_code")
             if not ref and strike.get("queue_ticket_id"):
-                ref = opaque("visit", strike["queue_ticket_id"])
-            strikes.append(dict(id=opaque("strike", sid), at=strike["issued_at"], reason=strike["reason"],
+                ref = str(strike["queue_ticket_id"])
+            strikes.append(dict(id=str(sid), at=strike["issued_at"], reason=strike["reason"],
                                 active=strike.get("expired_at") is None, **({"ref": ref} if ref else {})))
         return dict(id=code, accountCode=code, role=row["role"], status=row["status"],
                     name=row["full_name"], email=row["email"], createdAt=row["created_at"],
@@ -135,7 +135,7 @@ class Dashboard:
         resumed = row.get("skip_lock_resumed_at")
         left = max(0, 60000-row.get("skip_lock_accumulated_ms",0))
         booking = self.bookings.get(row.get("priority_booking_id"))
-        return dict(id=opaque("visit", key), ticketCode=code, number=code,
+        return dict(id=str(key), ticketCode=code, number=code,
                     slotId=self.slots[row["booth_slot_id"]]["slot_code"], visitor=user or "Guest",
                     donorUserId=user, visitorType=row["queue_type"],
                     entrySource=row.get("entry_source","UNKNOWN"), status=row["status"],
@@ -146,7 +146,7 @@ class Dashboard:
     def rejection(self, row):
         key = row["queue_ticket_id"]
         ticket = self.tickets[key]
-        return dict(id=row["rejection_code"], ticketId=opaque("visit", key),
+        return dict(id=row["rejection_code"], ticketId=str(key),
                     visitorType=ticket["queue_type"], entrySource=ticket.get("entry_source","UNKNOWN"),
                     collectorId=self.account_id(row["collector_id"]), donorUserId=self.account_id(row.get("donor_account_id")),
                     createdAt=row["rejected_at"], reason=row["rejection_reason"],
@@ -175,7 +175,8 @@ class Dashboard:
         tracks = row["tracks"] if frozen else [r for _,r in self.tx.repair_tracks.matching(ewaste_item_id=key)]
         parts = row["materials"] if frozen else self.tx.materials.get(key)
         batch = self.tx.batches.get(row.get("batch_id"))
-        visits = row.get("queue_ticket_id")
+        # Frozen batch evidence must not expose a live queue identifier.
+        visits = None if frozen else row.get("queue_ticket_id")
         links = [h for h in self.members[key] if h["origin"]=="COLLECTOR" and h["status"]!="CANCELLED"]
         handover = max(links, key=lambda h:(h["status"]=="AWAITING",h["submitted_at"]), default={})
         points = [p for _,p in self.tx.points.matching(ewaste_item_id=key)]
@@ -184,7 +185,7 @@ class Dashboard:
         return dict(**device(row), id=row["item_code"], status=row["status"],
                     donorUserId=self.account_id(row.get("donor_account_id")),
                     collectorId=self.account_id(row.get("collected_by_collector_id")),
-                    ticketId=opaque("visit",visits) if visits else "", createdAt=row.get("collected_at",row.get("disposed_at")),
+                    ticketId=str(visits) if visits else "", createdAt=row.get("collected_at",row.get("disposed_at")),
                     photo=self.photo(row.get("intake_photo_key")), isHazardous=row["is_hazardous"],
                     handoverId=handover.get("handover_code"), ownerTechId=self.account_id(row.get("owner_tech_id")),
                     initialWeightKg=number(row.get("initial_weight_kg")), actualWeightKg=number(row.get("actual_weight_kg")),
@@ -249,7 +250,7 @@ class Dashboard:
         debit, credit = row["debit_account"], row["credit_account"]
         ref = (self.items.get(row.get("ewaste_item_id"),{}).get("item_code") or
                self.slots.get(row.get("booth_slot_id"),{}).get("slot_code"))
-        return dict(id=opaque("ops",key),userId=self.account_id(row["staff_account_id"]),
+        return dict(id=str(key),userId=self.account_id(row["staff_account_id"]),
                     type=row["entry_type"],
                     dimension="COLLECTOR_DEPOSIT_STAKE" if "COLLECTOR_DEPOSIT_STAKE" in (credit,debit) else "STAFF_OPS_POINTS",
                     debitAccount=debit,creditAccount=credit,amount=float(row["amount"]),note=row.get("note") or "",
@@ -261,7 +262,7 @@ class Dashboard:
             kind = n["notification_type"]
             if kind in LIVE_EVENTS:
                 continue
-            rows.append(dict(id=opaque("notice",key),userId=self.account_id(actor),kind=kind,
+            rows.append(dict(id=str(key),userId=self.account_id(actor),kind=kind,
                              title=n["title"],message=n["message"],read=n["is_read"],at=n["created_at"],
                              **admin_metadata(n)))
         return sorted(rows,key=lambda r:r["at"],reverse=True)

@@ -181,11 +181,11 @@ class MemoryData:
             self.pending.setdefault(key, dict(kind=kind, payload=deepcopy(payload)))
 
     def mark_notifications_read(self, actor, target):
-        from app.services.admin.notifications import LIVE_EVENTS, opaque
+        from app.services.admin.notifications import LIVE_EVENTS
         for key, row in self.notifications.matching(recipient_account_id=actor, is_read=False):
             if row["notification_type"] in LIVE_EVENTS:
                 continue
-            if target is None or target == opaque("notice", key):
+            if target is None or target == str(key):
                 self.notifications.save(key, {**row, "is_read": True, "read_at": self.instant})
 
     def dashboard_scope(self, actor):
@@ -269,7 +269,7 @@ class MemoryData:
 
     def record(self, event: Row):
         entry = {k: event[k] for k in ("actor_account_id", "actor_role", "event_type",
-                                        "target_entity_type", "target_entity_id")}
+                                        "target_entity_type", "target_entity_id", "target_record_code")}
         entry["reason"] = event.get("reason")
         for key in ("before_data", "after_data"):
             entry[key] = audit_snapshot(event.get(key) or {})
