@@ -153,3 +153,38 @@ class EditItemRequest(StrictModel):
         if not trimmed:
             raise ValueError("Explain the edit.")
         return trimmed
+
+
+class SubmitHandoverRequest(StrictModel):
+    slotId: StrictStr = Field(..., min_length=1, max_length=64)
+    ids: list[StrictStr] = Field(..., min_length=1)
+    placementConfirmed: StrictBool
+    expectedRevision: StrictInt = Field(..., ge=0)
+
+    @field_validator("slotId")
+    @classmethod
+    def _non_blank_slot_id(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("slotId is required.")
+        return trimmed
+
+    @field_validator("ids")
+    @classmethod
+    def _clean_ids(cls, values: list[str]) -> list[str]:
+        cleaned = [v.strip() for v in values]
+        if any(not v for v in cleaned):
+            raise ValueError("Item IDs cannot be blank.")
+        return cleaned
+
+
+class HandoverIdRequest(StrictModel):
+    id: StrictStr = Field(..., min_length=1, max_length=64)
+
+    @field_validator("id")
+    @classmethod
+    def _non_blank_id(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Handover ID is required.")
+        return trimmed

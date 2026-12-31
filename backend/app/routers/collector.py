@@ -9,13 +9,16 @@ from app.schemas.collector import (
     DirectWalkInRequest,
     DropSlotRequest,
     EditItemRequest,
+    HandoverIdRequest,
     MissingDeclarationRequest,
     RejectItemRequest,
     SlotIdRequest,
+    SubmitHandoverRequest,
     TicketIdRequest,
     UploadPendingPhotoRequest,
 )
-from app.schemas.common import ItemOut, PendingPhotoOut
+from app.schemas.common import HandoverOut, ItemOut, PendingPhotoOut
+from app.services.collector.handover import cancel_handover, submit_handover
 from app.services.collector.intake import (
     accept_item,
     complete_visit_and_call_next,
@@ -342,4 +345,40 @@ def post_edit_received_item(
     commit_mem()
     publish_invalidation("dashboard")
     publish_invalidation("pending-photo", form_id=form_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: Shift-End 2-Box Handover & Cancel Handover
+# ---------------------------------------------------------------------------
+
+
+@router.post("/handover", response_model=HandoverOut)
+def post_submit_handover(
+    body: SubmitHandoverRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> HandoverOut:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        handover_out = submit_handover(
+            cur,
+            actor,
+            slot_identifier=body.slotId,
+            item_identifiers=body.ids,
+            placement_confirmed=body.placementConfirmed,
+            expected_revision=body.expectedRevision,
+        )
+    publish_invalidation("dashboard")
+    return handover_out
+
+
+@router.post("/cancelHandover", status_code=status.HTTP_204_NO_CONTENT)
+def post_cancel_handover(
+    body: HandoverIdRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> Response:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        cancel_handover(cur, actor, body.id)
+    publish_invalidation("dashboard")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -7,13 +7,15 @@ from app.core.auth import (
     SessionActor,
     get_optional_actor,
     require_evidence_uploader,
+    require_payout_staff,
 )
 from app.core.errors import ApiError
-from app.core.events import event_broker
+from app.core.events import event_broker, publish_invalidation
 from app.core.r2 import MAX_EVIDENCE_BYTES, upload_evidence_bytes
-from app.db.pool import db_readonly
-from app.schemas.common import EvidenceOut
+from app.db.pool import db_readonly, db_tx
+from app.schemas.common import EvidenceOut, PayoutOut
 from app.services.collector.photos import resolve_authorized_form
+from app.services.shared.payouts import StaffPayoutRequest, execute_staff_payout
 
 router = APIRouter(prefix="/api/v3", tags=["shared"])
 
@@ -63,3 +65,19 @@ async def get_realtime_events(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/staff/payout", response_model=PayoutOut)
+def post_staff_payout(
+    body: StaffPayoutRequest,
+    actor: SessionActor = Depends(require_payout_staff),
+) -> PayoutOut:
+    with db_tx() as cur:
+        payout = execute_staff_payout(
+            cur,
+            actor,
+            amount=body.amount,
+            idempotency_key=body.idempotencyKey,
+        )
+    publish_invalidation("dashboard")
+    return payout
