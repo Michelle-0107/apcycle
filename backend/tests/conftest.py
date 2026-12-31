@@ -1,14 +1,17 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta
+import math
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.auth import SessionActor, create_session_token
 from app.core.config import get_settings
-from app.db.pool import close_pool, get_pool, init_pool
+from app.db.clock import MYT, to_myt
+from app.db.pool import bind_test_connection, close_pool, get_pool, init_pool
 from app.main import create_app
 
 
@@ -40,6 +43,58 @@ def client() -> Iterator[TestClient]:
         yield tc
 
 
+@pytest.fixture()
+def isolated_api() -> Iterator[tuple[TestClient, Any]]:
+    """Yield (TestClient, cur) bound to ONE real Supabase connection that ALWAYS rolls back.
+
+    All route db_tx() calls run inside PostgreSQL SAVEPOINTs on this connection,
+    so deadline commits stay visible across 409 errors while ZERO rows ever persist
+    to live Supabase after the test exits.
+    """
+    pool = get_pool()
+    app = create_app()
+    with pool.connection() as conn:
+        try:
+            with bind_test_connection(conn):
+                with conn.cursor() as cur:
+                    with TestClient(app) as tc:
+                        yield tc, cur
+        finally:
+            conn.rollback()
+
+
+def set_test_clock(cur: Any, target_dt: datetime) -> datetime:
+    """Shift virtual_clock_state inside the current test transaction so public.app_now() >= target_dt."""
+    target_myt = to_myt(target_dt)
+    cur.execute("SELECT now() AS wall_now")
+    wall_now: datetime = cur.fetchone()["wall_now"].astimezone(MYT)
+    delta_ms = math.ceil((target_myt - wall_now).total_seconds() * 1000)
+    if delta_ms < 0:
+        raise ValueError(
+            f"target_dt ({target_myt.isoformat()}) must be >= real wall clock ({wall_now.isoformat()})"
+        )
+    cur.execute(
+        """
+        UPDATE public.virtual_clock_state
+        SET offset_ms = %s,
+            is_virtual = true
+        WHERE singleton_guard = true
+        """,
+        (delta_ms,),
+    )
+    return target_myt
+
+
+def future_monday_myt(cur: Any, weeks_ahead: int = 8) -> datetime:
+    """Return a future Monday 00:00 MYT guaranteed ahead of real server time."""
+    cur.execute("SELECT now() AS wall_now")
+    wall_myt = cur.fetchone()["wall_now"].astimezone(MYT)
+    this_monday = (wall_myt - timedelta(days=wall_myt.weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return this_monday + timedelta(days=7 * weeks_ahead)
+
+
 @contextmanager
 def temporary_auth_user(
     cur: Any,
@@ -50,15 +105,17 @@ def temporary_auth_user(
     status: str = "ACTIVE",
     deposit_stake_pts: int | None = None,
     ops_points_balance: float | None = None,
+    activated_at: datetime | None = None,
+    email_verified: bool = True,
 ) -> Iterator[SessionActor]:
     """Insert a temporary auth.users + public.accounts + subtype row inside a rollback transaction."""
     uid = uuid4()
     cur.execute(
         """
         INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-        VALUES (%s, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', %s, '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+        VALUES (%s, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', %s, '', %s, '{}'::jsonb, '{}'::jsonb, now(), now())
         """,
-        (uid, email.lower()),
+        (uid, email.lower(), datetime.now(MYT) if email_verified else None),
     )
     cur.execute(
         """
@@ -78,26 +135,26 @@ def temporary_auth_user(
         cur.execute(
             """
             INSERT INTO public.staff_profiles (account_id, activated_at, deposit_stake_pts, ops_points_balance)
-            VALUES (%s, public.app_now(), %s, %s)
+            VALUES (%s, COALESCE(%s, public.app_now()), %s, %s)
             """,
-            (uid, stake, ops),
+            (uid, activated_at, stake, ops),
         )
     elif role == "TECHNICIAN":
         ops = 0.0 if ops_points_balance is None else ops_points_balance
         cur.execute(
             """
             INSERT INTO public.staff_profiles (account_id, activated_at, ops_points_balance)
-            VALUES (%s, public.app_now(), %s)
+            VALUES (%s, COALESCE(%s, public.app_now()), %s)
             """,
-            (uid, ops),
+            (uid, activated_at, ops),
         )
     elif role == "ADMIN":
         cur.execute(
             """
             INSERT INTO public.staff_profiles (account_id, activated_at)
-            VALUES (%s, public.app_now())
+            VALUES (%s, COALESCE(%s, public.app_now()))
             """,
-            (uid,),
+            (uid, activated_at),
         )
 
     yield SessionActor(
@@ -110,6 +167,48 @@ def temporary_auth_user(
         deposit_stake_pts=deposit_stake_pts,
         ops_points_balance=ops_points_balance,  # type: ignore[arg-type]
     )
+
+
+def create_priority_booking(
+    cur: Any,
+    *,
+    campus_user_id: UUID,
+    booth_slot_id: UUID,
+    priority_ticket_code: str = "B001",
+    booked_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Insert a CONFIRMED priority_booking + 1 PENDING declared item for tests."""
+    cur.execute(
+        """
+        INSERT INTO public.priority_bookings (
+          campus_user_id,
+          booth_slot_id,
+          priority_ticket_code,
+          status,
+          ownership_transfer_accepted_at,
+          booked_at
+        )
+        VALUES (%s, %s, %s, 'CONFIRMED', COALESCE(%s, public.app_now()), COALESCE(%s, public.app_now()))
+        RETURNING id, booking_code, priority_ticket_code, status
+        """,
+        (campus_user_id, booth_slot_id, priority_ticket_code, booked_at, booked_at),
+    )
+    booking = cur.fetchone()
+    cur.execute(
+        """
+        INSERT INTO public.declared_booking_items (
+          priority_booking_id,
+          category,
+          size_tier,
+          model_description
+        )
+        VALUES (%s, 'LAPTOP', 'MEDIUM', 'Dell Latitude 5420')
+        RETURNING id, declared_code
+        """,
+        (booking["id"],),
+    )
+    booking["declared"] = cur.fetchone()
+    return booking
 
 
 def auth_cookies_for(account_id: Any, *, remember: bool = False) -> dict[str, str]:

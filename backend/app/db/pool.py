@@ -9,6 +9,7 @@ from psycopg_pool import ConnectionPool
 from app.core.config import get_settings
 
 _pool: ConnectionPool | None = None
+_test_connection: Any | None = None
 
 # Explicit table -> human-readable code column whitelist for safe ID-or-code lookups.
 _ALLOWED_CODE_LOOKUPS: dict[str, str] = {
@@ -57,6 +58,10 @@ def get_pool() -> ConnectionPool:
     return _pool
 
 
+def is_pool_initialized() -> bool:
+    return _pool is not None
+
+
 def close_pool() -> None:
     global _pool
     if _pool is not None:
@@ -65,8 +70,25 @@ def close_pool() -> None:
 
 
 @contextmanager
+def bind_test_connection(conn: Any) -> Iterator[None]:
+    """Bind a single rolled-back psycopg connection for isolated full-stack pytest runs."""
+    global _test_connection
+    prev = _test_connection
+    _test_connection = conn
+    try:
+        yield
+    finally:
+        _test_connection = prev
+
+
+@contextmanager
 def db_tx() -> Iterator[Any]:
     """Yield a dict_row cursor inside an atomic transaction (commits on exit, rolls back on error)."""
+    if _test_connection is not None:
+        with _test_connection.transaction():
+            with _test_connection.cursor() as cur:
+                yield cur
+        return
     pool = get_pool()
     with pool.connection() as conn:
         with conn.transaction():
@@ -77,6 +99,10 @@ def db_tx() -> Iterator[Any]:
 @contextmanager
 def db_readonly() -> Iterator[Any]:
     """Yield a dict_row cursor on a pooled connection without committing writes."""
+    if _test_connection is not None:
+        with _test_connection.cursor() as cur:
+            yield cur
+        return
     pool = get_pool()
     with pool.connection() as conn:
         try:

@@ -5,18 +5,22 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
-from app.db.pool import close_pool, init_pool
+from app.db.pool import close_pool, init_pool, is_pool_initialized
+from app.routers import collector
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
-    if settings.DATABASE_URL:
+    owned_pool = False
+    if settings.DATABASE_URL and not is_pool_initialized():
         init_pool()
+        owned_pool = True
     try:
         yield
     finally:
-        close_pool()
+        if owned_pool:
+            close_pool()
 
 
 def create_app() -> FastAPI:
@@ -39,6 +43,7 @@ def create_app() -> FastAPI:
     )
 
     register_exception_handlers(app)
+    app.include_router(collector.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
