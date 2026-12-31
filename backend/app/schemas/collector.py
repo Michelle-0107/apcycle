@@ -1,4 +1,4 @@
-from pydantic import Field, field_validator
+from pydantic import Field, StrictBool, StrictStr, field_validator
 
 from app.schemas.common import StrictModel
 
@@ -25,3 +25,20 @@ class DropSlotRequest(SlotIdRequest):
         if not trimmed:
             raise ValueError("Drop reason is required.")
         return trimmed
+
+
+class TicketIdRequest(StrictModel):
+    id: str = Field(..., min_length=1, max_length=64)
+
+    @field_validator("id")
+    @classmethod
+    def _non_blank_id(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Ticket ID is required.")
+        return trimmed
+
+
+class DirectWalkInRequest(StrictModel):
+    visitor: StrictStr = Field(..., max_length=255)
+    override: StrictBool
