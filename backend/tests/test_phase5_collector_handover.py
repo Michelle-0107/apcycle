@@ -22,6 +22,8 @@ def _owned_photo(actor_id: UUID) -> str:
 
 def test_handover_least_loaded_tech_tiebreaker_revision_and_cancel(isolated_api):
     client, cur = isolated_api
+    # Isolate tie-breaker assertions from any live seeded technicians inside this rolled-back transaction
+    cur.execute("UPDATE public.accounts SET status = 'DEACTIVATED' WHERE role = 'TECHNICIAN' AND status = 'ACTIVE'")
     week_mon = future_monday_myt(cur, weeks_ahead=38)
     t_now = week_mon + timedelta(hours=9, minutes=5)
     set_test_clock(cur, t_now)

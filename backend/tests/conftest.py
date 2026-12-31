@@ -59,6 +59,9 @@ def isolated_api() -> Iterator[tuple[TestClient, Any]]:
         try:
             with bind_test_connection(conn):
                 with conn.cursor() as cur:
+                    # Force outer transaction into INTRANS immediately so EVERY route db_tx()
+                    # uses a nested SAVEPOINT and NEVER issues a top-level COMMIT!
+                    cur.execute("SELECT 1")
                     with TestClient(app) as tc:
                         yield tc, cur
         finally:

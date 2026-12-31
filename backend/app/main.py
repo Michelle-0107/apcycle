@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.pool import close_pool, init_pool, is_pool_initialized
-from app.routers import collector, shared
+from app.routers import auth, clock, collector, shared
 
 
 @asynccontextmanager
@@ -43,6 +43,8 @@ def create_app() -> FastAPI:
     )
 
     register_exception_handlers(app)
+    app.include_router(clock.router)
+    app.include_router(auth.router)
     app.include_router(shared.router)
     app.include_router(collector.router)
 

@@ -1,23 +1,105 @@
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from app.core.auth import (
     SessionActor,
+    create_guest_token,
     get_optional_actor,
+    require_active_actor,
+    require_authenticated,
     require_evidence_uploader,
     require_payout_staff,
+    set_guest_cookie,
+    verify_guest_token,
 )
+from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.events import event_broker, publish_invalidation
 from app.core.r2 import MAX_EVIDENCE_BYTES, upload_evidence_bytes
 from app.db.pool import db_readonly, db_tx
 from app.schemas.common import EvidenceOut, PayoutOut
 from app.services.collector.photos import resolve_authorized_form
+from app.services.shared.dashboard import (
+    build_booth_status,
+    build_shared_dashboard,
+    parse_and_mark_notifications_read,
+)
+from app.services.shared.deadlines import run_deadlines_tx
+from app.services.shared.guest import (
+    GuestJoinRequest,
+    get_guest_ticket,
+    join_guest_queue,
+    leave_guest_queue,
+)
 from app.services.shared.payouts import StaffPayoutRequest, execute_staff_payout
 
 router = APIRouter(prefix="/api/v3", tags=["shared"])
+
+
+@router.get("/guest/booth")
+def get_public_guest_booth() -> dict[str, Any]:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        booth_status, _slot = build_booth_status(cur)
+    return booth_status
+
+
+@router.get("/guest/ticket")
+def get_public_guest_ticket(request: Request) -> dict[str, Any] | None:
+    run_deadlines_tx()
+    guest_sid = verify_guest_token(request.cookies.get(get_settings().GUEST_COOKIE_NAME))
+    with db_tx() as cur:
+        return get_guest_ticket(cur, guest_sid)
+
+
+@router.post("/guest/join")
+def post_public_guest_join(
+    body: GuestJoinRequest,
+    request: Request,
+    response: Response,
+) -> dict[str, Any]:
+    run_deadlines_tx()
+    guest_sid = verify_guest_token(request.cookies.get(get_settings().GUEST_COOKIE_NAME))
+    with db_tx() as cur:
+        session_id, dto = join_guest_queue(cur, guest_session_id=guest_sid, code=body.code)
+    set_guest_cookie(response, create_guest_token(session_id))
+    publish_invalidation("dashboard")
+    publish_invalidation("guest")
+    return dto
+
+
+@router.post("/guest/leave", status_code=status.HTTP_204_NO_CONTENT)
+def post_public_guest_leave(request: Request) -> Response:
+    run_deadlines_tx()
+    guest_sid = verify_guest_token(request.cookies.get(get_settings().GUEST_COOKIE_NAME))
+    with db_tx() as cur:
+        leave_guest_queue(cur, guest_sid)
+    publish_invalidation("dashboard")
+    publish_invalidation("guest")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/shared/dashboard")
+def get_shared_dashboard(
+    actor: SessionActor = Depends(require_authenticated),
+) -> dict[str, Any]:
+    run_deadlines_tx()
+    with db_tx() as cur:
+        return build_shared_dashboard(cur, actor)
+
+
+@router.post("/shared/read", status_code=status.HTTP_204_NO_CONTENT)
+async def post_shared_read(
+    request: Request,
+    actor: SessionActor = Depends(require_active_actor),
+) -> Response:
+    raw_body = await request.body()
+    with db_tx() as cur:
+        parse_and_mark_notifications_read(cur, actor, raw_body)
+    publish_invalidation("dashboard")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/uploads/evidence", response_model=EvidenceOut)

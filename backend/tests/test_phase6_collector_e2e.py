@@ -17,7 +17,29 @@ from tests.conftest import (
 
 EXPECTED_ROUTES: set[tuple[str, str]] = {
     ("GET", "/health"),
-    # Shared (3)
+    # Virtual Clock (5)
+    ("GET", "/api/v3/clock/status"),
+    ("POST", "/api/v3/clock/set"),
+    ("POST", "/api/v3/clock/shift"),
+    ("POST", "/api/v3/clock/jump"),
+    ("POST", "/api/v3/clock/reset"),
+    # Auth (9)
+    ("GET", "/api/v3/auth/session"),
+    ("POST", "/api/v3/auth/login"),
+    ("POST", "/api/v3/auth/logout"),
+    ("POST", "/api/v3/auth/register"),
+    ("POST", "/api/v3/auth/resendVerification"),
+    ("POST", "/api/v3/auth/verifyEmail"),
+    ("POST", "/api/v3/auth/activate"),
+    ("POST", "/api/v3/auth/recover"),
+    ("POST", "/api/v3/auth/resetPassword"),
+    # Shared & Guest Queue (9)
+    ("GET", "/api/v3/guest/booth"),
+    ("GET", "/api/v3/guest/ticket"),
+    ("POST", "/api/v3/guest/join"),
+    ("POST", "/api/v3/guest/leave"),
+    ("GET", "/api/v3/shared/dashboard"),
+    ("POST", "/api/v3/shared/read"),
     ("POST", "/api/v3/uploads/evidence"),
     ("GET", "/api/v3/events"),
     ("POST", "/api/v3/staff/payout"),
@@ -96,6 +118,8 @@ def test_all_21_collector_and_3_shared_routes_and_strict_cors(client):
 def test_full_collector_shift_lifecycle_end_to_end(isolated_api):
     """Single continuous lifecycle from next-week claim -> open -> queue -> intake -> edit -> handover -> payout."""
     client, cur = isolated_api
+    # Isolate from any live seeded technicians inside this rolled-back test transaction
+    cur.execute("UPDATE public.accounts SET status = 'DEACTIVATED' WHERE role = 'TECHNICIAN' AND status = 'ACTIVE'")
     cur_mon = future_monday_myt(cur, weeks_ahead=42)
     next_mon = cur_mon + timedelta(days=7)
 
