@@ -1,13 +1,21 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.core.auth import SessionActor, require_active_collector
 from app.core.events import publish_invalidation
 from app.db.pool import db_tx
 from app.schemas.collector import (
+    ClearPendingPhotoRequest,
     DirectWalkInRequest,
     DropSlotRequest,
     SlotIdRequest,
     TicketIdRequest,
+    UploadPendingPhotoRequest,
+)
+from app.schemas.common import PendingPhotoOut
+from app.services.collector.photos import (
+    clear_pending_photo,
+    get_pending_photo,
+    upload_pending_photo,
 )
 from app.services.collector.queue import (
     call_ticket,
@@ -158,3 +166,52 @@ def post_direct_walkin(
     publish_invalidation("dashboard")
     publish_invalidation("guest")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Same-Form Phone Photo Sync
+# ---------------------------------------------------------------------------
+
+
+@router.get("/getPendingPhoto", response_model=PendingPhotoOut)
+def get_collector_pending_photo(
+    formId: str = Query(..., min_length=1, max_length=64),
+    actor: SessionActor = Depends(require_active_collector),
+) -> PendingPhotoOut:
+    with db_tx() as cur:
+        return get_pending_photo(cur, actor, formId)
+
+
+@router.post("/uploadPendingPhoto", response_model=PendingPhotoOut)
+def post_upload_pending_photo(
+    body: UploadPendingPhotoRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> PendingPhotoOut:
+    with db_tx() as cur:
+        dto, commit_mem = upload_pending_photo(
+            cur,
+            actor,
+            form_id=body.formId,
+            photo_url=body.photo,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("pending-photo", form_id=dto.formId)
+    return dto
+
+
+@router.post("/clearPendingPhoto", response_model=PendingPhotoOut)
+def post_clear_pending_photo(
+    body: ClearPendingPhotoRequest,
+    actor: SessionActor = Depends(require_active_collector),
+) -> PendingPhotoOut:
+    with db_tx() as cur:
+        dto, commit_mem = clear_pending_photo(
+            cur,
+            actor,
+            form_id=body.formId,
+            expected_version=body.expectedVersion,
+        )
+    commit_mem()
+    publish_invalidation("pending-photo", form_id=dto.formId)
+    return dto

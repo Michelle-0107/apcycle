@@ -16,6 +16,7 @@ from app.db.clock import (
     to_myt,
 )
 from app.db.pool import db_tx
+from app.services.collector.photos import purge_expired_pending_photos
 from app.services.shared.strikes import (
     expire_all_due_strikes,
     issue_strike,
@@ -480,7 +481,7 @@ def process_myt_deadlines(cur: Any, now_dt: datetime | None = None) -> list[dict
         (now_myt,),
     )
     expire_all_due_strikes(cur, now_myt)
-    cur.execute("DELETE FROM public.pending_photos WHERE expires_at <= %s", (now_myt,))
+    purge_expired_pending_photos(cur, now_myt)
 
     # Release any CONFIRMED bookings or active tickets held by non-ACTIVE Campus Users
     cur.execute(

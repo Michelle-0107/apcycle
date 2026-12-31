@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.db.clock import MYT, to_myt
 from app.db.pool import bind_test_connection, close_pool, get_pool, init_pool
 from app.main import create_app
+from app.services.collector.photos import reset_photo_store
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -53,6 +54,7 @@ def isolated_api() -> Iterator[tuple[TestClient, Any]]:
     """
     pool = get_pool()
     app = create_app()
+    reset_photo_store()
     with pool.connection() as conn:
         try:
             with bind_test_connection(conn):
@@ -61,6 +63,7 @@ def isolated_api() -> Iterator[tuple[TestClient, Any]]:
                         yield tc, cur
         finally:
             conn.rollback()
+            reset_photo_store()
 
 
 def set_test_clock(cur: Any, target_dt: datetime) -> datetime:
