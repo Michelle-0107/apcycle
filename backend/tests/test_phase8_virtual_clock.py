@@ -14,6 +14,14 @@ from tests.conftest import (
 
 def test_virtual_clock_endpoints_guards_forward_only_and_jumps(isolated_api, monkeypatch):
     client, cur = isolated_api
+    # Isolate from any active virtual clock offset left in the shared dev DB (rolls back automatically)
+    cur.execute(
+        """
+        UPDATE public.virtual_clock_state
+        SET offset_ms = 0, is_virtual = false, updated_by_admin_id = NULL
+        WHERE singleton_guard = true
+        """
+    )
 
     with (
         temporary_auth_user(cur, role="COLLECTOR", full_name="Col Clock", email=f"cclk.{uuid4().hex[:6]}@gmail.com") as col,
@@ -114,3 +122,69 @@ def test_virtual_clock_endpoints_guards_forward_only_and_jumps(isolated_api, mon
         open_dt = datetime.fromisoformat(r_open.json()["now"]).astimezone(MYT)
         assert open_dt > sun_dt
         assert open_dt.hour in (9, 15) and open_dt.minute == 0
+
+
+def test_sun_lock_jump_auto_creates_and_locks_missing_weekly_slots(isolated_api):
+    """Regression test for teammate Bug #3:
+    Jumping to Sunday 00:00 MYT via SUN_LOCK must create missing current/next week rosters
+    BEFORE lock evaluation so unclaimed slots immediately transition to TEMPORARILY_CLOSED.
+    """
+    client, cur = isolated_api
+    # Jump far ahead to a week that has NOT been pre-created in weekly_rosters yet
+    target_mon = future_monday_myt(cur, weeks_ahead=60)
+    sat_before = target_mon - timedelta(days=1, minutes=5)  # Sat 23:55 MYT before Sun 00:00 lock
+
+    with temporary_auth_user(
+        cur,
+        role="CAMPUS_USER",
+        full_name="Sun Lock Watcher",
+        email=f"sunlock.{uuid4().hex[:6]}@mail.apu.edu.my",
+    ) as stu:
+        # Move clock to Sat 23:55 MYT via /clock/set, then ensure target_mon has no roster yet
+        r_set = client.post(
+            "/api/v3/clock/set",
+            json={"now": to_iso(sat_before)},
+            cookies=auth_cookies_for(stu.id),
+        )
+        assert r_set.status_code == 200
+
+        # Delete target_mon roster if /clock/set just created it as cur_week + 7 days so we test
+        # jumping directly onto Sunday 00:00 MYT when the roster does not exist yet!
+        cur.execute("DELETE FROM public.booth_slots WHERE weekly_roster_id IN (SELECT id FROM public.weekly_rosters WHERE week_start_date = %s)", (target_mon.date(),))
+        cur.execute("DELETE FROM public.weekly_rosters WHERE week_start_date = %s", (target_mon.date(),))
+
+        r_jump = client.post(
+            "/api/v3/clock/jump",
+            json={"target": "SUN_LOCK"},
+            cookies=auth_cookies_for(stu.id),
+        )
+        assert r_jump.status_code == 200
+        sun_dt = datetime.fromisoformat(r_jump.json()["now"]).astimezone(MYT)
+        assert sun_dt.weekday() == 6 and sun_dt.hour == 0 and sun_dt.minute == 0
+        assert (sun_dt + timedelta(days=1)).date() == target_mon.date()
+
+        # Verify roster & all 6 slots were created AND immediately locked to TEMPORARILY_CLOSED!
+        cur.execute(
+            "SELECT id, empty_slots_at_lock, locked_at FROM public.weekly_rosters WHERE week_start_date = %s",
+            (target_mon.date(),),
+        )
+        roster = cur.fetchone()
+        assert roster is not None
+        assert roster["empty_slots_at_lock"] == 6
+        assert roster["locked_at"] is not None
+
+        cur.execute(
+            "SELECT status::text AS status FROM public.booth_slots WHERE weekly_roster_id = %s",
+            (roster["id"],),
+        )
+        statuses = [row["status"] for row in cur.fetchall()]
+        assert len(statuses) == 6
+        assert all(s == "TEMPORARILY_CLOSED" for s in statuses)
+
+        # And GET /api/v3/shared/dashboard reflects those 6 slots as TEMPORARILY_CLOSED (never UNCLAIMED!)
+        d_stu = client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(stu.id))
+        assert d_stu.status_code == 200
+        target_week_iso = to_iso(target_mon)
+        dash_week_slots = [s for s in d_stu.json()["slots"] if s["week"] == target_week_iso]
+        assert len(dash_week_slots) == 6
+        assert all(s["status"] == "TEMPORARILY_CLOSED" for s in dash_week_slots)

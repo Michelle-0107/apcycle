@@ -12,6 +12,7 @@ from app.db.clock import (
     app_now,
     myt_empty_slot_snapshot_at,
     myt_roster_lock_at,
+    myt_week_start,
     myt_weekly_eval_at,
     to_myt,
 )
@@ -504,6 +505,11 @@ def process_myt_deadlines(cur: Any, now_dt: datetime | None = None) -> list[dict
     )
     for row in cur.fetchall():
         release_active_visits_and_bookings(cur, row["id"], now_myt, cancellation_type="ACCOUNT_MODERATION")
+
+    # Ensure current and next MYT week rosters + 6 standard slots exist BEFORE lock evaluation
+    cur_week = myt_week_start(now_myt)
+    ensure_weekly_roster_and_slots(cur, cur_week, created_at=now_myt)
+    ensure_weekly_roster_and_slots(cur, cur_week + timedelta(days=7), created_at=now_myt)
 
     # 2. Process weekly rosters strictly in chronological MYT order
     cur.execute(

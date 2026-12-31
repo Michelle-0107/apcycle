@@ -1,12 +1,12 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Request, Response, status
 
 from app.core.auth import (
-    SessionActor,
     clear_session_cookie,
     create_session_token,
-    get_optional_actor,
     set_session_cookie,
+    verify_session_token,
 )
+from app.core.config import get_settings
 from app.db.pool import db_readonly, db_tx
 from app.schemas.auth import (
     AccountOut,
@@ -36,13 +36,23 @@ router = APIRouter(prefix="/api/v3/auth", tags=["auth"])
 
 @router.get("/session", response_model=AccountOut | None)
 def get_auth_session(
-    actor: SessionActor | None = Depends(get_optional_actor),
+    request: Request,
+    response: Response,
 ) -> AccountOut | None:
-    if actor is None:
+    token = request.cookies.get(get_settings().SESSION_COOKIE_NAME)
+    if not token:
+        return None
+    account_id = verify_session_token(token)
+    if account_id is None:
+        clear_session_cookie(response)
         return None
     run_deadlines_tx()
     with db_readonly() as cur:
-        return build_account_out(cur, actor.id)
+        account_out = build_account_out(cur, account_id)
+    if account_out is None or account_out.status in ("INVITED", "BANNED"):
+        clear_session_cookie(response)
+        return None
+    return account_out
 
 
 @router.post("/login", response_model=AccountOut)

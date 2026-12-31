@@ -427,7 +427,7 @@ def _load_items_for_dashboard(
           ON tech_le.ewaste_item_id = ei.id
          AND tech_le.entry_type = 'TECH_DISPOSITION_REWARD'
         {where_sql}
-        ORDER BY ei.collected_at DESC, ei.item_code DESC
+        ORDER BY ei.collected_at ASC, ei.item_code ASC
         """,
         params,
     )
@@ -510,12 +510,14 @@ def build_shared_dashboard(cur: Any, actor: SessionActor) -> dict[str, Any]:
     """GET /api/v3/shared/dashboard — Role-scoped, strictly sanitized Dashboard snapshot."""
     now_dt = app_now(cur)
     me_out = build_account_out(cur, actor.id)
-    if me_out is None:
+    if me_out is None or me_out.status == "INVITED":
         raise ApiError(403, "Sign in to continue.")
+    if me_out.status == "BANNED":
+        raise ApiError(403, "This account has been permanently banned.", code="ACCOUNT_BANNED")
     me_dict = me_out.model_dump()
 
     # 1. DEACTIVATED Staff -> minimal payout-only view (zero settings/operational data)
-    if actor.role != "CAMPUS_USER" and actor.status == "DEACTIVATED":
+    if me_out.role != "CAMPUS_USER" and me_out.status == "DEACTIVATED":
         can_hold_ops = actor.role in ("COLLECTOR", "TECHNICIAN")
         return {
             "me": me_dict,
@@ -1068,24 +1070,34 @@ def build_shared_dashboard(cur: Any, actor: SessionActor) -> dict[str, Any]:
     elif is_campus:
         cur.execute(
             """
-            SELECT *
-            FROM public.audit_logs
-            WHERE event_type IN ('ECO_POINTS_AWARDED', 'REWARD_POINTS_REDEEMED')
-              AND (actor_account_id = %s OR target_entity_id = %s)
-            ORDER BY created_at DESC, id DESC
+            SELECT
+              upt.id,
+              upt.transaction_type::text AS transaction_type,
+              upt.reward_points_delta,
+              upt.created_at,
+              ei.item_code,
+              vr.voucher_code,
+              vr.reward_name_snapshot
+            FROM public.user_point_transactions upt
+            LEFT JOIN public.ewaste_items ei ON ei.id = upt.ewaste_item_id
+            LEFT JOIN public.voucher_redemptions vr ON vr.id = upt.voucher_redemption_id
+            WHERE upt.campus_user_id = %s
+            ORDER BY upt.created_at DESC, upt.id DESC
             LIMIT 200
             """,
-            (actor.id, actor.id),
+            (actor.id,),
         )
-        for l in cur.fetchall():
+        for tx in cur.fetchall():
+            is_award = tx["transaction_type"] == "ECO_POINTS_AWARDED"
             audit_out.append(
                 {
-                    "id": l["log_code"],
-                    "actor": str(actor.id) if l["actor_account_id"] == actor.id else "",
-                    "action": l["event_type"],
-                    "ref": l["target_record_code"] or "",
-                    "detail": (l["reason"] or "") if l["event_type"] == "REWARD_POINTS_REDEEMED" else "",
-                    "at": to_iso(l["created_at"]) or "",
+                    "id": str(tx["id"]),
+                    "actor": "" if is_award else str(actor.id),
+                    "action": "ECO_POINTS_AWARDED" if is_award else "REWARD_POINTS_REDEEMED",
+                    "ref": (tx["item_code"] or "") if is_award else (tx["voucher_code"] or ""),
+                    "detail": "" if is_award else (tx["reward_name_snapshot"] or ""),
+                    "at": to_iso(tx["created_at"]) or "",
+                    "delta": int(tx["reward_points_delta"]),
                     "beneficiary": str(actor.id),
                 }
             )
@@ -1182,6 +1194,7 @@ def build_shared_dashboard(cur: Any, actor: SessionActor) -> dict[str, Any]:
             JOIN auth.users u ON u.id = a.id
             JOIN public.campus_user_profiles cp ON cp.account_id = a.id
             WHERE a.role = 'CAMPUS_USER'
+              AND a.status <> 'BANNED'
               AND u.email_confirmed_at IS NOT NULL
             ORDER BY cp.eco_points_total DESC, a.full_name ASC
             """,

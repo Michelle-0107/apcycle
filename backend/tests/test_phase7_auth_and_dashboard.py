@@ -393,3 +393,226 @@ def test_shared_dashboard_all_roles_privacy_guest_booth_and_read_validation(isol
         assert gl.status_code == 204
         gt2 = client.get("/api/v3/guest/ticket", cookies=gj.cookies)
         assert gt2.status_code == 200 and gt2.json() is None
+
+
+def test_campus_points_history_items_asc_order_and_leaderboard_excludes_banned(isolated_api):
+    """Regression test for teammate Bugs #1 & #4:
+    1. Campus User auditLogs comes from user_point_transactions with delta, ref, detail, beneficiary.
+    2. Dashboard items are sorted ASC (matching mockApi.ts & frontend .reverse() calls).
+    3. Leaderboard excludes BANNED Campus Users (matching get_eco_leaderboard SQL RPC).
+    """
+    client, cur = isolated_api
+    week_mon = future_monday_myt(cur, weeks_ahead=48)
+    t_open = week_mon + timedelta(hours=9, minutes=5)
+    set_test_clock(cur, t_open)
+    _, slots = ensure_weekly_roster_and_slots(cur, week_mon.date())
+    slot = slots[0]
+
+    with (
+        temporary_auth_user(cur, role="ADMIN", full_name="Admin Reg", email=f"adm.reg.{uuid4().hex[:6]}@gmail.com") as admin,
+        temporary_auth_user(cur, role="COLLECTOR", full_name="Col Reg", email=f"col.reg.{uuid4().hex[:6]}@gmail.com") as col,
+        temporary_auth_user(cur, role="CAMPUS_USER", full_name="Active Student", email=f"act.reg.{uuid4().hex[:6]}@mail.apu.edu.my") as stu_active,
+        temporary_auth_user(cur, role="CAMPUS_USER", full_name="Banned HighScorer", email=f"ban.reg.{uuid4().hex[:6]}@mail.apu.edu.my", status="BANNED") as stu_banned,
+    ):
+        # Give banned user huge eco points and active user moderate points
+        cur.execute("UPDATE public.campus_user_profiles SET eco_points_total = 9999 WHERE account_id = %s", (stu_banned.id,))
+        cur.execute("UPDATE public.campus_user_profiles SET eco_points_total = 120, reward_points_balance = 100 WHERE account_id = %s", (stu_active.id,))
+
+        # Open booth and accept TWO items at different times for stu_active
+        cur.execute(
+            "UPDATE public.booth_slots SET collector_id = %s, status = 'CONFIRMED', confirmed_opening_at = public.app_now() WHERE id = %s",
+            (col.id, slot["id"]),
+        )
+        assert client.post("/api/v3/collector/open", json={"id": slot["slot_code"]}, cookies=auth_cookies_for(col.id)).status_code == 204
+        assert (
+            client.post(
+                "/api/v3/collector/direct",
+                json={"visitor": stu_active.account_code, "override": False},
+                cookies=auth_cookies_for(col.id),
+            ).status_code
+            == 204
+        )
+        cur.execute("SELECT id FROM public.queue_tickets WHERE booth_slot_id = %s AND campus_user_id = %s", (slot["id"], stu_active.id))
+        tid = str(cur.fetchone()["id"])
+
+        r_it1 = client.post(
+            "/api/v3/collector/accept",
+            json={
+                "id": tid,
+                "device": {"category": "LAPTOP", "sizeTier": "MEDIUM", "model": "Older Laptop", "isHazardous": False, "photo": _owned_photo(col.id)},
+                "expectedVersion": 0,
+            },
+            cookies=auth_cookies_for(col.id),
+        )
+        assert r_it1.status_code == 200
+        item1_code = r_it1.json()["id"]
+
+        # Advance 10 minutes and accept a second item
+        t_second = t_open + timedelta(minutes=10)
+        set_test_clock(cur, t_second)
+        r_it2 = client.post(
+            "/api/v3/collector/accept",
+            json={
+                "id": tid,
+                "device": {"category": "PHONE_TABLET", "sizeTier": "SMALL", "model": "Newer Phone", "isHazardous": False, "photo": _owned_photo(col.id)},
+                "expectedVersion": 1,
+            },
+            cookies=auth_cookies_for(col.id),
+        )
+        assert r_it2.status_code == 200
+        item2_code = r_it2.json()["id"]
+
+        # Insert 1 ECO_POINTS_AWARDED and 1 REWARD_REDEEMED transaction for stu_active
+        cur.execute("SELECT id FROM public.ewaste_items WHERE item_code = %s", (item1_code,))
+        item1_uuid = cur.fetchone()["id"]
+        cur.execute(
+            """
+            INSERT INTO public.user_point_transactions (
+              campus_user_id, transaction_type, eco_points_delta, reward_points_delta,
+              ewaste_item_id, rate_per_kg_snapshot, weight_kg_snapshot, created_at
+            )
+            VALUES (%s, 'ECO_POINTS_AWARDED', 45, 45, %s, 30, 1.50, %s)
+            """,
+            (stu_active.id, item1_uuid, t_second + timedelta(minutes=5)),
+        )
+
+        cur.execute(
+            """
+            INSERT INTO public.reward_catalog_items (
+              name, category, points_cost, stock_quantity, valid_days, is_active, created_by_admin_id
+            )
+            VALUES ('Campus Cafe RM5 Voucher', 'CAFETERIA_VOUCHER', 20, 10, 30, true, %s)
+            RETURNING id
+            """,
+            (admin.id,),
+        )
+        reward_uuid = cur.fetchone()["id"]
+        t_redeem = t_second + timedelta(minutes=10)
+        cur.execute(
+            """
+            INSERT INTO public.voucher_redemptions (
+              idempotency_key, campus_user_id, reward_item_id,
+              reward_name_snapshot, reward_category_snapshot, points_spent_snapshot,
+              status, redeemed_at, expires_at
+            )
+            VALUES (%s, %s, %s, 'Campus Cafe RM5 Voucher', 'CAFETERIA_VOUCHER', 20, 'ACTIVE', %s, %s)
+            RETURNING id, voucher_code
+            """,
+            (f"idem-{uuid4().hex}", stu_active.id, reward_uuid, t_redeem, t_redeem + timedelta(days=30)),
+        )
+        vr = cur.fetchone()
+        cur.execute(
+            """
+            INSERT INTO public.user_point_transactions (
+              campus_user_id, transaction_type, eco_points_delta, reward_points_delta,
+              voucher_redemption_id, created_at
+            )
+            VALUES (%s, 'REWARD_REDEEMED', 0, -20, %s, %s)
+            """,
+            (stu_active.id, vr["id"], t_redeem),
+        )
+
+        d_stu = client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(stu_active.id))
+        assert d_stu.status_code == 200
+        body = d_stu.json()
+
+        # Check Bug #4a: items sorted ASC (oldest -> newest)
+        assert [i["id"] for i in body["items"]] == [item1_code, item2_code]
+
+        # Check Bug #4b: leaderboard includes Active Student and excludes Banned HighScorer
+        lb_names = [row["name"] for row in body["leaderboard"]]
+        assert "Active Student" in lb_names
+        assert "Banned HighScorer" not in lb_names
+
+        # Check Bug #1: Campus User auditLogs built from user_point_transactions with delta, ref, detail, beneficiary
+        assert len(body["auditLogs"]) == 2
+        # Ordered newest first -> redemption first, award second
+        redeem_log, award_log = body["auditLogs"][0], body["auditLogs"][1]
+        assert redeem_log["action"] == "REWARD_POINTS_REDEEMED"
+        assert redeem_log["delta"] == -20
+        assert redeem_log["ref"] == vr["voucher_code"]
+        assert redeem_log["detail"] == "Campus Cafe RM5 Voucher"
+        assert redeem_log["actor"] == str(stu_active.id)
+        assert redeem_log["beneficiary"] == str(stu_active.id)
+
+        assert award_log["action"] == "ECO_POINTS_AWARDED"
+        assert award_log["delta"] == 45
+        assert award_log["ref"] == item1_code
+        assert award_log["detail"] == ""
+        assert award_log["actor"] == ""  # Technician identity never leaked!
+        assert award_log["beneficiary"] == str(stu_active.id)
+
+
+def test_banned_session_clears_cookie_and_deadline_strike5_ban_never_returns_502_shape(isolated_api):
+    """Regression test for teammate Bug #2:
+    1. Already-BANNED user hitting GET /api/v3/auth/session gets 200 null + Set-Cookie clear (never 403 trap).
+    2. User transitioning ACTIVE -> BANNED via deadline Strike 5 during GET /api/v3/auth/session gets 200 null + cookie clear.
+    3. User transitioning ACTIVE -> BANNED via deadline Strike 5 during GET /api/v3/shared/dashboard gets 403 ACCOUNT_BANNED (never 200 with status BANNED).
+    """
+    client, cur = isolated_api
+    cookie_name = get_settings().SESSION_COOKIE_NAME
+
+    week_mon = future_monday_myt(cur, weeks_ahead=50)
+    t_open = week_mon + timedelta(hours=9, minutes=5)
+    t_after_close = week_mon + timedelta(hours=11, minutes=5)
+    set_test_clock(cur, t_open)
+    _, slots = ensure_weekly_roster_and_slots(cur, week_mon.date())
+    slot_a, slot_b = slots[0], slots[1]  # Mon 09:00-11:00 and Mon 15:00-17:00
+
+    with (
+        temporary_auth_user(cur, role="COLLECTOR", full_name="Col BanTest", email=f"col.ban.{uuid4().hex[:6]}@gmail.com") as col,
+        temporary_auth_user(cur, role="CAMPUS_USER", full_name="Already Banned", email=f"ban0.{uuid4().hex[:6]}@mail.apu.edu.my", status="BANNED") as already_banned,
+        temporary_auth_user(cur, role="CAMPUS_USER", full_name="Strike4 Session", email=f"s4s.{uuid4().hex[:6]}@mail.apu.edu.my") as stu_sess,
+        temporary_auth_user(cur, role="CAMPUS_USER", full_name="Strike4 Dash", email=f"s4d.{uuid4().hex[:6]}@mail.apu.edu.my") as stu_dash,
+    ):
+        # 1. Already BANNED user -> GET /api/v3/auth/session returns 200 null and clears HttpOnly cookie
+        r_ban_sess = client.get("/api/v3/auth/session", cookies=auth_cookies_for(already_banned.id))
+        assert r_ban_sess.status_code == 200
+        assert r_ban_sess.json() is None
+        set_cookie_hdr = r_ban_sess.headers.get("set-cookie", "")
+        assert cookie_name in set_cookie_hdr and "Max-Age=0" in set_cookie_hdr
+
+        # Protected route STILL rejects already-BANNED user with 403 ACCOUNT_BANNED
+        r_ban_dash = client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(already_banned.id))
+        assert r_ban_dash.status_code == 403
+        assert r_ban_dash.json()["code"] == "ACCOUNT_BANNED"
+
+        # 2. Deadline-triggered Strike 5 during GET /api/v3/auth/session -> 200 null + clears cookie
+        cur.execute(
+            "UPDATE public.campus_user_profiles SET strike_count = 4, strikes_expire_at = %s WHERE account_id = %s",
+            (t_after_close + timedelta(days=90), stu_sess.id),
+        )
+        cur.execute(
+            "UPDATE public.booth_slots SET collector_id = %s, status = 'OPEN', opened_at = %s WHERE id = %s",
+            (col.id, t_open, slot_a["id"]),
+        )
+        create_priority_booking(cur, campus_user_id=stu_sess.id, booth_slot_id=slot_a["id"], priority_ticket_code="B001")
+
+        # Move past T+2h (11:05 MYT): slot_a auto-completes and marks B001 NO_SHOW -> Strike 5 -> BANNED!
+        set_test_clock(cur, t_after_close)
+        r_s5_sess = client.get("/api/v3/auth/session", cookies=auth_cookies_for(stu_sess.id))
+        assert r_s5_sess.status_code == 200
+        assert r_s5_sess.json() is None
+        assert cookie_name in r_s5_sess.headers.get("set-cookie", "")
+        cur.execute("SELECT status::text AS status FROM public.accounts WHERE id = %s", (stu_sess.id,))
+        assert cur.fetchone()["status"] == "BANNED"
+
+        # 3. Deadline-triggered Strike 5 during GET /api/v3/shared/dashboard -> 403 ACCOUNT_BANNED (NOT 200!)
+        t_slot_b_open = week_mon + timedelta(hours=15, minutes=5)
+        t_slot_b_after = week_mon + timedelta(hours=17, minutes=5)
+        cur.execute(
+            "UPDATE public.campus_user_profiles SET strike_count = 4, strikes_expire_at = %s WHERE account_id = %s",
+            (t_slot_b_after + timedelta(days=90), stu_dash.id),
+        )
+        cur.execute(
+            "UPDATE public.booth_slots SET collector_id = %s, status = 'OPEN', opened_at = %s WHERE id = %s",
+            (col.id, t_slot_b_open, slot_b["id"]),
+        )
+        create_priority_booking(cur, campus_user_id=stu_dash.id, booth_slot_id=slot_b["id"], priority_ticket_code="B002")
+
+        set_test_clock(cur, t_slot_b_after)
+        r_s5_dash = client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(stu_dash.id))
+        assert r_s5_dash.status_code == 403
+        assert r_s5_dash.json()["code"] == "ACCOUNT_BANNED"
+        cur.execute("SELECT status::text AS status FROM public.accounts WHERE id = %s", (stu_dash.id,))
+        assert cur.fetchone()["status"] == "BANNED"
