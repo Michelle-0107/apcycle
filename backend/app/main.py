@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.pool import close_pool, init_pool
+from app.services.admin.team import mount_admin
 
 
 @asynccontextmanager
@@ -44,6 +45,10 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    if settings.APP_ENV == "development":
+        mount_admin(app, admin_preview=True)
+    else:
+        mount_admin(app)
     return app
 
 
