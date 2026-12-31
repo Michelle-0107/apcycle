@@ -99,5 +99,6 @@ def moderate(tx: UnitOfWork, actor: str, body: Ban | Unsuspend | ResetStake, ver
     else:
         event, before, after = campus_action(tx, account, actor, body, verify)
     tx.record(dict(actor_account_id=actor, actor_role="ADMIN", target_entity_type="ACCOUNT",
-                   target_entity_id=body.id, reason=body.reason, event_type=event,
+                   target_entity_id=body.id,
+                   target_record_code=account["account_code"], reason=body.reason, event_type=event,
                    before_data=before, after_data=after))

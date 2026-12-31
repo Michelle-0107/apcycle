@@ -123,9 +123,10 @@ def reassign(tx: UnitOfWork, actor: str, body: Reassign):
             groups[source][key] = item
         seen.add(key)
 
-    def record(key, kind, h, source):
+    def record(key, kind, code, h, source):
         tx.record(dict(event_type="ITEM_REASSIGNED", actor_account_id=actor, actor_role="ADMIN",
-                       target_entity_type=kind, target_entity_id=key, reason=body.reason,
+                       target_entity_type=kind, target_entity_id=key,
+                       target_record_code=code, reason=body.reason,
                        before_data={"assignedTechAccountCode": tx.accounts.get(source)["account_code"]},
                        after_data={"assignedTechAccountCode": tech["account_code"],
                                    "handover_code": h["handover_code"]}))
@@ -143,7 +144,7 @@ def reassign(tx: UnitOfWork, actor: str, body: Reassign):
             for item_id, item in rows.items():
                 item.update(owner_tech_id=target, updated_at=tx.instant, version=item["version"]+1)
                 tx.inventory.save(item_id, item)
-        record(key, "HANDOVER", h, previous)
+        record(key, "HANDOVER", h["handover_code"], h, previous)
         alert(h)
 
     for source, rows in groups.items():
@@ -156,7 +157,7 @@ def reassign(tx: UnitOfWork, actor: str, body: Reassign):
             if item["status"] in UNSETTLED:
                 item["sla_due_at"] = None
             tx.inventory.save(item_id, item)
-            record(item_id, "EWASTE_ITEM", h, source)
+            record(item_id, "EWASTE_ITEM", item["item_code"], h, source)
         alert(h)
 
 

@@ -172,7 +172,8 @@ def complete_staff_activation(tx, *, account_id: UUID, verified_email: str, job_
                   WHERE account_id=%s""", (tx.instant, tx.instant, account_id))
     tx.record(dict(actor_account_id=str(account_id), actor_role=row["role"],
                    event_type="ACCOUNT_ACTIVATED", target_entity_type="ACCOUNT",
-                   target_entity_id=str(account_id), before_data={"status":"INVITED"},
+                   target_entity_id=str(account_id),
+                   target_record_code=row["account_code"], before_data={"status":"INVITED"},
                    after_data={"status":"ACTIVE","role":row["role"]}))
     return dict(id=row["account_code"], accountCode=row["account_code"], role=row["role"],
                 status="ACTIVE", name=row["full_name"], email=row["email"], createdAt=row["created_at"],

@@ -237,6 +237,7 @@ def confirm_batch(tx: UnitOfWork, actor: str, body: ConfirmBatch, images: ImageS
     tx.receipts.save(rid, receipt)
     tx.record(dict(event_type="BATCH_CONFIRMED", actor_account_id=actor, actor_role="ADMIN",
                    target_entity_type="RECYCLING_BATCH", target_entity_id=key,
+                   target_record_code=batch["batch_code"],
                    before_data=dict(status="PENDING_ADMIN",version=batch["version"]-1),
                    after_data=dict(status="CONFIRMED",version=batch["version"],
                                    batch_code=batch["batch_code"], receipt_code=receipt["receipt_code"],

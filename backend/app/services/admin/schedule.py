@@ -23,7 +23,8 @@ def pending_drop(tx, key, slot):
 
 def audit(tx, actor, key, event, old, new, reason=None):
     tx.record(dict(actor_account_id=actor, actor_role="ADMIN" if actor else "SYSTEM",
-                   target_entity_type="BOOTH_SLOT", target_entity_id=key, event_type=event,
+                   target_entity_type="BOOTH_SLOT", target_entity_id=key,
+                   target_record_code=new["slot_code"], event_type=event,
                    before_data=old, after_data=new, reason=reason))
 
 

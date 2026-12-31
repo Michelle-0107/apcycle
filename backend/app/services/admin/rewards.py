@@ -30,4 +30,5 @@ def save_reward(tx: UnitOfWork, actor: str, reward: CatalogReward):
                is_active=reward.isActive, updated_at=tx.instant)
     tx.rewards.save(key, row)
     tx.record(dict(event_type=event, actor_account_id=actor, actor_role="ADMIN",
-                   target_entity_type="REWARD", target_entity_id=key, before_data=previous, after_data=row))
+                   target_entity_type="REWARD", target_entity_id=key,
+                   target_record_code=row["reward_code"], before_data=previous, after_data=row))

@@ -37,7 +37,8 @@ def issue(tx, actor, key, account, profile, event):
     tx.staff.save(key, {**profile, "invite_sent_at":tx.instant,
                         "invite_expires_at":expiry, "updated_at":tx.instant})
     tx.record(dict(actor_account_id=actor, actor_role="ADMIN", target_entity_type="ACCOUNT",
-                   target_entity_id=key, event_type=event,
+                   target_entity_id=key,
+                   target_record_code=account["account_code"], event_type=event,
                    before_data={"invite_sent_at":previous.isoformat()} if previous else {},
                    after_data={"role":account["role"], "status":"INVITED",
                                "invite_binding":binding(key,message_id,account["role"],account["email"],expiry),
@@ -73,7 +74,8 @@ def invite(tx, actor, body, verify):
                                    credit_account="COLLECTOR_DEPOSIT_STAKE", amount=profile["deposit_stake_pts"],
                                    created_at=tx.instant))
         tx.record(dict(actor_account_id=actor, actor_role="ADMIN", target_entity_type="ACCOUNT",
-                       target_entity_id=key, event_type="INITIAL_STAKE",
+                       target_entity_id=key,
+                       target_record_code=account["account_code"], event_type="INITIAL_STAKE",
                        before_data={}, after_data={"deposit_stake_pts":profile["deposit_stake_pts"]}))
     return issue(tx, actor, key, account, profile, "ACCOUNT_INVITED")
 

@@ -147,5 +147,5 @@ class TransferScope:
 
     def allocate_handover_code(self):
         n = self.db.execute("SELECT nextval('public.seq_handover_code') AS n").fetchone()["n"]
-        check(n <= 9999999, "Handover code range exhausted.")
+        check(n <= 999999, "Handover code range exhausted.")
         return f"HND-{n:03d}"

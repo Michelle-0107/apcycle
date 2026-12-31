@@ -43,7 +43,8 @@ def delete_reward(tx: UnitOfWork, actor: str, body: DeleteReward):
     tx.rewards.save(body.id, updated)
     tx.record(dict(event_type="REWARD_DEACTIVATED", actor_account_id=actor,
                    actor_role="ADMIN", target_entity_type="REWARD",
-                   target_entity_id=body.id, before_data=reward, after_data=updated))
+                   target_entity_id=body.id,
+                   target_record_code=reward["reward_code"], before_data=reward, after_data=updated))
 
 
 def update_profile(tx: UnitOfWork, actor: str, body: Profile):
@@ -62,7 +63,8 @@ def update_profile(tx: UnitOfWork, actor: str, body: Profile):
     tx.accounts.save(body.id, {**target, "full_name": body.name, "updated_at": tx.instant})
     tx.record(dict(event_type="ADMIN_PROFILE_UPDATED", actor_account_id=actor,
                    actor_role="ADMIN", target_entity_type="ACCOUNT",
-                   target_entity_id=body.id, before_data={"full_name": old},
+                   target_entity_id=body.id,
+                   target_record_code=target["account_code"], before_data={"full_name": old},
                    after_data={"full_name": body.name}))
 
 
