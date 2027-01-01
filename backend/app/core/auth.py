@@ -174,6 +174,11 @@ def load_actor_by_id(cur: Any, account_id: UUID) -> SessionActor | None:
     )
 
 
+def is_deactivated_admin(role: str, status: str) -> bool:
+    # Deactivated operational staff retain access to their own payouts.
+    return role == "ADMIN" and status == "DEACTIVATED"
+
+
 def get_optional_actor(request: Request) -> SessionActor | None:
     settings = get_settings()
     token = request.cookies.get(settings.SESSION_COOKIE_NAME)
@@ -182,7 +187,7 @@ def get_optional_actor(request: Request) -> SessionActor | None:
         return None
     with db_readonly() as cur:
         actor = load_actor_by_id(cur, account_id)
-    if actor is None or actor.status == "INVITED":
+    if actor is None or actor.status == "INVITED" or is_deactivated_admin(actor.role, actor.status):
         return None
     if actor.status == "BANNED":
         raise ApiError(403, "This account has been permanently banned.", code="ACCOUNT_BANNED")
