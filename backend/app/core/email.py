@@ -1,5 +1,7 @@
 import logging
 from typing import Literal
+from uuid import uuid4
+
 import httpx
 
 from app.core.config import get_settings
@@ -31,32 +33,31 @@ def send_email(
 
     settings = get_settings()
     if not settings.RESEND_API_KEY.strip() or not settings.EMAIL_FROM.strip():
-        logger.warning(
-            "Skipping %s email to %s because RESEND_API_KEY or EMAIL_FROM is not configured.",
-            purpose,
-            to_email,
-        )
+        logger.warning("Skipping %s email because email delivery is not configured.", purpose)
         return False
 
-    try:
-        resp = httpx.post(
-            "https://api.resend.com/emails",
-            headers={
-                "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "from": settings.EMAIL_FROM.strip(),
-                "to": [to_email.strip().lower()],
-                "subject": subject,
-                "html": html_body,
-            },
-            timeout=10.0,
-        )
-        if resp.status_code >= 400:
-            logger.error("Resend %s email failed (%s): %s", purpose, resp.status_code, resp.text[:300])
-            return False
-        return True
-    except Exception as exc:
-        logger.error("Resend %s email exception: %s", purpose, exc)
-        return False
+    headers = {
+        "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+        "Content-Type": "application/json",
+        "Idempotency-Key": f"apcycle/{uuid4()}",
+    }
+    payload = {
+        "from": settings.EMAIL_FROM.strip(),
+        "to": [to_email.strip().lower()],
+        "subject": subject,
+        "html": html_body,
+    }
+    # Retry a transient recovery failure once, using the same code and delivery key.
+    attempts = 2 if purpose == "PASSWORD_RESET" else 1
+    for attempt in range(attempts):
+        try:
+            resp = httpx.post("https://api.resend.com/emails", headers=headers, json=payload, timeout=10.0)
+        except httpx.HTTPError:
+            logger.warning("Resend %s transport failure on attempt %d", purpose, attempt + 1)
+            continue
+        if resp.is_success:
+            return True
+        logger.warning("Resend %s failed with HTTP %d", purpose, resp.status_code)
+        if resp.status_code < 500:
+            break
+    return False
