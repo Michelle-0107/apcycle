@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
 from app.core.auth import (
     clear_session_cookie,
     create_session_token,
+    is_deactivated_admin,
     set_session_cookie,
     verify_session_token,
 )
@@ -55,7 +56,8 @@ def get_auth_session(
     run_deadlines_tx()
     with db_readonly() as cur:
         account_out = build_account_out(cur, account_id)
-    if account_out is None or account_out.status in ("INVITED", "BANNED"):
+    if (account_out is None or account_out.status in ("INVITED", "BANNED")
+            or is_deactivated_admin(account_out.role, account_out.status)):
         clear_session_cookie(response)
         return None
     return account_out
@@ -149,10 +151,11 @@ def post_auth_activate(body: ActivateStaffRequest, request: Request, response: R
 
 
 @router.post("/recover", response_model=ChallengeOut)
-def post_auth_recover(body: EmailOnlyRequest) -> ChallengeOut:
+def post_auth_recover(body: EmailOnlyRequest, background: BackgroundTasks) -> ChallengeOut:
     with db_tx() as cur:
         challenge, email_job = request_password_recovery(cur, email=body.email)
-    dispatch_email_if_present(email_job)
+    # Do not expose account existence through provider latency or delivery errors.
+    background.add_task(dispatch_email_if_present, email_job)
     return challenge
 
 

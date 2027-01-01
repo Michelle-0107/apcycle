@@ -7,6 +7,7 @@ from app.core.errors import ApiError
 from app.db.clock import app_now, to_iso
 from app.db.pool import fetch_by_id_or_code, parse_uuid
 from app.schemas.common import HandoverOut
+from app.services.collector.photos import clear_pending_photos_for_tickets
 
 
 def compute_slot_handover_revision(cur: Any, booth_slot_id: UUID) -> int:
@@ -117,7 +118,7 @@ def submit_handover(
     # 3. Lock all RECEIVED items for this shift owned by this Collector
     cur.execute(
         """
-        SELECT id, item_code, owner_tech_id, batch_id
+        SELECT id, item_code, queue_ticket_id, owner_tech_id, batch_id
         FROM public.ewaste_items
         WHERE booth_slot_id = %s
           AND collected_by_collector_id = %s
@@ -218,6 +219,10 @@ def submit_handover(
         """,
         (now_dt, ready_ids),
     )
+
+    # Clear any abandoned edit pending photos attached to handed-over items' tickets
+    ticket_ids = list({row["queue_ticket_id"] for row in ready_items if row["queue_ticket_id"] is not None})
+    clear_pending_photos_for_tickets(cur, actor.id, ticket_ids, now_dt)
 
     item_codes = [row["item_code"] for row in ready_items]
     create_notification(

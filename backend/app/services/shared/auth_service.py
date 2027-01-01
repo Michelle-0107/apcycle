@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 from typing import Any
@@ -9,6 +10,7 @@ from uuid import UUID
 import httpx
 
 from app.core.audit import log_audit
+from app.core.auth import is_deactivated_admin
 from app.core.config import get_settings
 from app.core.email import send_email
 from app.core.errors import ApiError
@@ -55,7 +57,13 @@ def supabase_verify_password(email: str, password: str) -> bool:
             json={"email": email, "password": password},
             timeout=10.0,
         )
-        return resp.status_code == 200
+        if resp.status_code == 200:
+            return True
+        if resp.status_code in (400, 422):
+            return False
+        if resp.status_code == 429:
+            raise ApiError(502, "Sign-in is temporarily rate limited. Please try again later.")
+        raise ApiError(502, "Authentication service temporarily unavailable.")
     except httpx.HTTPError:
         raise ApiError(502, "Authentication service temporarily unavailable.")
 
@@ -557,7 +565,7 @@ def login_with_email(
         (clean_email,),
     )
     row = cur.fetchone()
-    if row is None or row["status"] == "INVITED":
+    if row is None or row["status"] == "INVITED" or is_deactivated_admin(row["role"], row["status"]):
         raise ApiError(403, "Invalid credentials.")
 
     if row["role"] == "CAMPUS_USER" and row["email_confirmed_at"] is None:
@@ -573,7 +581,7 @@ def login_with_email(
         raise ApiError(403, "Account unavailable.")
 
     account_out = build_account_out(cur, row["id"])
-    if account_out is None:
+    if account_out is None or is_deactivated_admin(account_out.role, account_out.status):
         raise ApiError(403, "Invalid credentials.")
     return row["id"], account_out
 
@@ -692,8 +700,16 @@ def reset_password(cur: Any, *, email: str, token: str, password: str) -> None:
 
 
 def dispatch_email_if_present(job: dict[str, Any] | None) -> None:
-    if job is not None:
-        send_email(**job)
+    if job is None or send_email(**job):
+        return
+    if job["purpose"] == "PASSWORD_RESET":
+        logging.getLogger(__name__).error("Password recovery email delivery failed.")
+        return
+    raise ApiError(
+        502,
+        "Verification email delivery could not be confirmed. "
+        "Open /?view=verify-email and select Resend Verification Email.",
+    )
 
 
 def _json_dumps(obj: dict[str, Any]) -> str:

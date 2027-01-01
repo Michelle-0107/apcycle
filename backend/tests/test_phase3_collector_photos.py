@@ -372,6 +372,41 @@ def test_pending_photo_priority_declaration_isolation_and_edit_item_saved_url(is
         assert e2["savedUrl"] == expected_saved_url
         assert e2["version"] == 2
 
+        # Regression: an orphaned pending_photos row (e.g. after server restart / cross-host switch)
+        # must NOT lock the Collector out for 24h when uploading on a valid form!
+        url_orphan = _fake_owned_url(col.id)
+        assert (
+            client.post(
+                "/api/v3/collector/uploadPendingPhoto",
+                json={"formId": item_code, "photo": url_orphan, "expectedVersion": 2},
+                cookies=auth_cookies_for(col.id),
+            ).status_code
+            == 200
+        )
+        # Simulate process restart / switching hosts -> in-memory scope map cleared
+        from app.services.collector.photos import reset_photo_store
+
+        reset_photo_store()
+        # Re-read form -> version is 0 after restart; uploading a fresh photo cleans up the orphan!
+        r_after_restart = client.get(
+            "/api/v3/collector/getPendingPhoto",
+            params={"formId": item_code},
+            cookies=auth_cookies_for(col.id),
+        )
+        assert r_after_restart.status_code == 200
+        url_fresh = _fake_owned_url(col.id)
+        r_replace = client.post(
+            "/api/v3/collector/uploadPendingPhoto",
+            json={
+                "formId": item_code,
+                "photo": url_fresh,
+                "expectedVersion": r_after_restart.json()["version"],
+            },
+            cookies=auth_cookies_for(col.id),
+        )
+        assert r_replace.status_code == 200
+        assert r_replace.json()["url"] == url_fresh
+
 
 def test_sse_events_endpoint_authorization_rules(isolated_api):
     client, cur = isolated_api
