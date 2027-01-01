@@ -635,7 +635,7 @@ async function unavailable(): Promise<never> {
 }
 
 export const httpApi: ApcycleApi = {
-  clock: (import.meta.env.VITE_DATA_MODE === 'hybrid' ? false : import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true')
+  clock: import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true'
     ? clockRoutes
     : { status: unavailable, set: unavailable, shift: unavailable, jump: unavailable, reset: unavailable },
   auth: {

@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
   const dataMode = resolveDataMode(process.env.VITE_DATA_MODE ?? env.VITE_DATA_MODE)
 
   const clockFlag = process.env.VITE_ENABLE_VIRTUAL_CLOCK ?? env.VITE_ENABLE_VIRTUAL_CLOCK
-  const clockEnabled = dataMode !== 'api' || clockFlag === 'true'
+  const clockEnabled = dataMode === 'mock' || clockFlag === 'true'
 
   return {
     define: {

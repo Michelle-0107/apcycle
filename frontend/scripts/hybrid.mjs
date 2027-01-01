@@ -6,16 +6,24 @@ const origin = 'https://api.apcycle.tech'
 const root = origin + '/api/v3/'
 process.env.VITE_DATA_MODE = 'hybrid'
 process.env.VITE_API_BASE_URL = origin + '///'
-process.env.VITE_ENABLE_VIRTUAL_CLOCK = 'true'
-const server = await createServer({
-  cacheDir: 'node_modules/.vite-hybrid',
-  server: { host: '127.0.0.1', port: 5197, hmr: false },
-})
-let browser
-try {
-  await server.listen()
-  const base = server.resolvedUrls.local[0]
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
+for (const enabled of [true, false]) {
+  process.env.VITE_ENABLE_VIRTUAL_CLOCK = String(enabled)
+  const server = await createServer({
+    cacheDir: 'node_modules/.vite-hybrid',
+    server: { host: '127.0.0.1', port: 5197, hmr: false },
+  })
+  let browser
+  try {
+    await server.listen()
+    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
+    await checkHybrid(browser, server.resolvedUrls.local[0], enabled)
+  } finally {
+    await browser?.close()
+    await server.close()
+  }
+}
+
+async function checkHybrid(browser, base, enabled) {
   const context = await browser.newContext({ hasTouch: true })
   const errors = []
   const screens = [{ width: 375, height: 812 }, { width: 768, height: 1024 }]
@@ -53,6 +61,13 @@ try {
         return Response.json(dashboard?.me ?? null)
       }
       if (path === 'shared/dashboard' && state !== 'broken') return Response.json(dashboard)
+      if (path === 'clock/status' || path === 'clock/shift') {
+        const offsetMs = path === 'clock/shift' ? 60000 : 0
+        return Response.json({
+          now: new Date(Date.now() + offsetMs).toISOString(), isVirtual: offsetMs > 0,
+          offsetMs, allowRewind: false, canReseed: false,
+        })
+      }
       if (path === 'guest/ticket') return Response.json(null)
       if (path === 'guest/booth') return Response.json({
         status: 'CLOSED', slotId: null, checkInOpen: false, checkInUntil: null, codeExpiresAt: null,
@@ -230,7 +245,7 @@ try {
     const s = await import('/src/services/index.ts')
     const { simulateCameraPhoto } = await import('/src/lib/image.ts')
     const blocked = []
-    for (const fn of [() => s.api.auth.demo({ id: 'A01' }), () => s.api.clock.status(), () => simulateCameraPhoto('test')]) {
+    for (const fn of [() => s.api.auth.demo({ id: 'A01' }), () => simulateCameraPhoto('test')]) {
       try { await fn() } catch (e) { blocked.push(e.status ?? e.message) }
     }
     for (const scope of [{ topic: 'dashboard' }, { topic: 'pending-photo', formId: 'A B&1' }]) {
@@ -247,7 +262,7 @@ try {
       helpers: [s.mockMode, s.isDemoMode(), s.demoAccounts(), s.demoPasskeyHint ?? null, s.getDemoSeedExports()] }
   })
   assert.deepEqual(data.helpers, [false, false, [], null, []])
-  assert.deepEqual(data.blocked, [403, 403, 'Camera simulation is demo only.'])
+  assert.deepEqual(data.blocked, [403, 'Camera simulation is demo only.'])
   assert.equal(data.evidence.url, 'https://example.org/proof')
   assert.ok(data.calls.every(c => c.credentials === 'include' && c.url.startsWith(root) && !c.url.includes('/clock/')))
   assert.ok(data.calls.some(c => c.url === root + 'auth/session'))
@@ -424,7 +439,29 @@ try {
   await tab.keyboard.press('Escape')
   await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await tab.waitForFunction(() => window.calls.filter(c => c.url.endsWith('/shared/dashboard')).length >= 2)
-  assert.equal(await clock.count(), 0)
+  if (enabled) {
+    await clock.click()
+    const controls = tab.getByRole('region', { name: 'Virtual Clock controls' })
+    await controls.getByText(/advances time forward only/).waitFor()
+    assert.equal(await controls.getByRole('button', { name: /^-/ }).count(), 0)
+    await controls.getByRole('button', { name: '+1m', exact: true }).click()
+    await controls.getByText('MYT Clock (virtual)').waitFor()
+    await tab.keyboard.press('Escape')
+  } else {
+    assert.equal(await clock.count(), 0)
+    const blocked = await tab.evaluate(async () => {
+      const { api } = await import('/src/services/index.ts')
+      return Promise.all(Object.values(api.clock).map(fn => fn().then(() => null, e => e.status)))
+    })
+    assert.deepEqual(blocked, [403, 403, 403, 403, 403])
+  }
+  const calls = await tab.evaluate(() => window.calls.filter(c => c.url.includes('/clock/'))
+    .map(c => [c.method, c.url, c.credentials, c.body ?? null]))
+  assert.deepEqual(calls, enabled ? [
+    ['GET', root + 'clock/status', 'include', null],
+    ['POST', root + 'clock/shift', 'include', '{"deltaMs":60000}'],
+  ] : [])
+  console.log('PASS hybrid live clock flag=' + enabled)
   assert.equal(await tab.evaluate(() => Date.now === window.realTime), true)
   await tab.evaluate(() => sessionStorage.setItem('response', 'broken'))
   await tab.reload()
@@ -445,7 +482,4 @@ try {
   assert.equal(await tab.evaluate(() => window.calls.length), 0)
   assert.deepEqual(errors, [])
   console.log('PASS session failures, pending recovery, guest, dashboard, clock, mobile clearance and cross-tab reload')
-} finally {
-  await browser?.close()
-  await server.close()
 }
