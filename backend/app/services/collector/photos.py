@@ -278,6 +278,104 @@ def get_pending_photo(cur: Any, actor: SessionActor, form_id: str) -> PendingPho
     return _build_dto(form, version=version, url=url, updated_at=updated_at)
 
 
+def clear_pending_photos_for_tickets(
+    cur: Any,
+    collector_id: UUID,
+    ticket_ids: list[UUID],
+    now_dt: datetime,
+) -> list[dict[str, Any]]:
+    """Delete stale pending_photos owned by collector_id on finalized/handed-over tickets."""
+    if not ticket_ids:
+        return []
+    now_myt = to_myt(now_dt)
+    cur.execute(
+        """
+        DELETE FROM public.pending_photos
+        WHERE collector_id = %s
+          AND queue_ticket_id = ANY(%s)
+        RETURNING id, collector_id, queue_ticket_id, version
+        """,
+        (collector_id, ticket_ids),
+    )
+    deleted_rows = cur.fetchall()
+    for row in deleted_rows:
+        row_scope = _store.get_row_scope(row["id"])
+        _store.record_deleted_row(
+            row["id"],
+            row_scope,
+            next_version=int(row["version"]) + 1,
+            updated_at=now_myt,
+        )
+    return deleted_rows
+
+
+def _is_mapped_scope_still_active(cur: Any, scope_key: ScopeKey) -> bool:
+    """Return True iff the form identified by `scope_key` is still editable / actively serving."""
+    owner_id, kind, entity_id = scope_key
+    if kind == "EDIT_ITEM":
+        cur.execute(
+            """
+            SELECT 1
+            FROM public.ewaste_items
+            WHERE id = %s
+              AND collected_by_collector_id = %s
+              AND status = 'RECEIVED'
+            """,
+            (entity_id, owner_id),
+        )
+        return cur.fetchone() is not None
+    if kind == "PRIORITY_DECLARATION":
+        cur.execute(
+            """
+            SELECT 1
+            FROM public.declared_booking_items d
+            JOIN public.queue_tickets qt ON qt.priority_booking_id = d.priority_booking_id
+            WHERE d.id = %s
+              AND d.status = 'PENDING'
+              AND qt.status = 'SERVING'
+            """,
+            (entity_id,),
+        )
+        return cur.fetchone() is not None
+    if kind == "NORMAL_TICKET":
+        cur.execute(
+            """
+            SELECT 1
+            FROM public.queue_tickets
+            WHERE id = %s
+              AND status = 'SERVING'
+            """,
+            (entity_id,),
+        )
+        return cur.fetchone() is not None
+    return False
+
+
+def _partition_other_pending_rows(
+    cur: Any,
+    actor_id: UUID,
+    other_rows: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split other pending_photos rows into (genuinely_blocking, stale_or_orphaned).
+
+    Prevents permanent 24-hour self-lockout when a Collector's own pending photo row
+    loses in-memory scope after a server restart / cross-host switch, or when its
+    original item/declaration/visit is already completed or handed over.
+    """
+    blocking: list[dict[str, Any]] = []
+    stale: list[dict[str, Any]] = []
+    for row in other_rows:
+        if row["collector_id"] != actor_id:
+            blocking.append(row)
+            continue
+        mapped = _store.get_row_scope(row["id"])
+        if mapped is None or not _is_mapped_scope_still_active(cur, mapped):
+            stale.append(row)
+        else:
+            blocking.append(row)
+    return blocking, stale
+
+
 def upload_pending_photo(
     cur: Any,
     actor: SessionActor,
@@ -304,12 +402,21 @@ def upload_pending_photo(
     if version != expected_version:
         raise ApiError(409, "Refresh the form photo.", code="PHOTO_VERSION_CONFLICT")
 
-    # DB enforces 1 active pending photo per Collector & per Ticket — reject conflicting other forms cleanly
-    if other_rows:
+    blocking_rows, stale_rows = _partition_other_pending_rows(cur, actor.id, other_rows)
+
+    # DB enforces 1 active pending photo per Collector & per Ticket — reject genuinely active other forms cleanly
+    if blocking_rows:
         raise ApiError(
             409,
             "Another form currently has an active pending photo. Clear or submit it first.",
         )
+
+    stale_deleted: list[tuple[UUID, ScopeKey | None, int]] = []
+    if stale_rows:
+        stale_ids = [r["id"] for r in stale_rows]
+        for r in stale_rows:
+            stale_deleted.append((r["id"], _store.get_row_scope(r["id"]), int(r["version"]) + 1))
+        cur.execute("DELETE FROM public.pending_photos WHERE id = ANY(%s)", (stale_ids,))
 
     next_version = version + 1
     expires_at = now_dt + timedelta(hours=PENDING_PHOTO_TTL_HOURS)
@@ -355,6 +462,8 @@ def upload_pending_photo(
     canonical_url = storage_key_to_url(storage_key)
 
     def _commit_memory() -> None:
+        for del_id, del_scope, del_next_ver in stale_deleted:
+            _store.record_deleted_row(del_id, del_scope, next_version=del_next_ver, updated_at=now_dt)
         _store.record_active_row(saved_id, form.scope_key, saved_version, now_dt)
 
     return _build_dto(form, version=saved_version, url=canonical_url, updated_at=now_dt), _commit_memory

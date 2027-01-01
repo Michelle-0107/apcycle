@@ -13,6 +13,8 @@ from app.core.config import get_settings
 from app.db.clock import MYT, to_myt
 from app.db.pool import bind_test_connection, close_pool, get_pool, init_pool
 from app.main import create_app
+from app.services.collector import intake as collector_intake
+from app.services.collector import photos as collector_photos
 from app.services.collector.photos import reset_photo_store
 
 
@@ -45,13 +47,21 @@ def client() -> Iterator[TestClient]:
 
 
 @pytest.fixture()
-def isolated_api() -> Iterator[tuple[TestClient, Any]]:
+def isolated_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Any]]:
     """Yield (TestClient, cur) bound to ONE real Supabase connection that ALWAYS rolls back.
 
     All route db_tx() calls run inside PostgreSQL SAVEPOINTs on this connection,
     so deadline commits stay visible across 409 errors while ZERO rows ever persist
     to live Supabase after the test exits.
     """
+    # Keep PostgreSQL advisory lock behavior while letting offline test helpers use synthetic
+    # R2 keys (registered via r2.register_uploaded_object) without uploading junk to live R2.
+    def _test_lock_evidence(cur: Any, key: str) -> None:
+        cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0)) AS locked", ("photo:" + key,))
+
+    monkeypatch.setattr(collector_intake, "lock_evidence_for_attachment", _test_lock_evidence)
+    monkeypatch.setattr(collector_photos, "lock_evidence_for_attachment", _test_lock_evidence)
+
     pool = get_pool()
     app = create_app()
     reset_photo_store()

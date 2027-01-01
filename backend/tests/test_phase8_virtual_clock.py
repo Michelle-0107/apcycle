@@ -107,10 +107,19 @@ def test_virtual_clock_endpoints_guards_forward_only_and_jumps(isolated_api, mon
         assert sun_dt.weekday() == 6 and sun_dt.hour == 0 and sun_dt.minute == 0
 
         # Seed a future CONFIRMED slot and jump SHIFT_OPEN -> lands right at slot start!
-        fut_mon = future_monday_myt(cur, weeks_ahead=4)
+        fut_mon = future_monday_myt(cur, weeks_ahead=56)
         _, slots = ensure_weekly_roster_and_slots(cur, fut_mon.date())
         cur.execute(
-            "UPDATE public.booth_slots SET collector_id = %s, status = 'CONFIRMED', confirmed_opening_at = public.app_now() WHERE id = %s",
+            """
+            UPDATE public.booth_slots
+            SET collector_id = %s,
+                status = 'CONFIRMED',
+                confirmed_opening_at = public.app_now(),
+                completed_at = NULL,
+                paused_at = NULL,
+                closed_reason = NULL
+            WHERE id = %s
+            """,
             (col.id, slots[0]["id"]),
         )
         r_open = client.post(

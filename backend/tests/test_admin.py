@@ -15,6 +15,7 @@ from app.services.admin.postgres_dashboard import Rows
 @pytest.mark.parametrize("environment", ["development", "production"])
 def test_admin_route_ownership(monkeypatch, environment):
     monkeypatch.setattr(get_settings(), "APP_ENV", environment)
+    monkeypatch.setattr(get_settings(), "FRONTEND_URL", "https://frontend.example.org")
     monkeypatch.setattr(get_settings(), "CORS_ORIGINS", "https://frontend.example.org")
     paths = create_app().openapi()["paths"]
     assert len([p for p in paths if p.startswith("/api/v3/admin/")]) == 11
