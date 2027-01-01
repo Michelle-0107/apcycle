@@ -1,0 +1,144 @@
+from fastapi import APIRouter, Request, Response, status
+
+from app.core.auth import (
+    clear_session_cookie,
+    create_session_token,
+    set_session_cookie,
+    verify_session_token,
+)
+from app.core.config import get_settings
+from app.db.pool import db_readonly, db_tx
+from app.schemas.auth import (
+    AccountOut,
+    ActivateStaffRequest,
+    ChallengeOut,
+    EmailOnlyRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    VerifyEmailRequest,
+)
+from app.services.shared.auth_service import (
+    activate_staff_account,
+    build_account_out,
+    dispatch_email_if_present,
+    login_with_email,
+    register_campus_user,
+    request_password_recovery,
+    resend_verification,
+    reset_password,
+    verify_campus_email,
+)
+from app.services.shared.deadlines import run_deadlines_tx
+
+router = APIRouter(prefix="/api/v3/auth", tags=["auth"])
+
+
+@router.get("/session", response_model=AccountOut | None)
+def get_auth_session(
+    request: Request,
+    response: Response,
+) -> AccountOut | None:
+    token = request.cookies.get(get_settings().SESSION_COOKIE_NAME)
+    if not token:
+        return None
+    account_id = verify_session_token(token)
+    if account_id is None:
+        clear_session_cookie(response)
+        return None
+    run_deadlines_tx()
+    with db_readonly() as cur:
+        account_out = build_account_out(cur, account_id)
+    if account_out is None or account_out.status in ("INVITED", "BANNED"):
+        clear_session_cookie(response)
+        return None
+    return account_out
+
+
+@router.post("/login", response_model=AccountOut)
+def post_auth_login(body: LoginRequest, response: Response) -> AccountOut:
+    run_deadlines_tx()
+    with db_readonly() as cur:
+        account_id, account_out = login_with_email(
+            cur,
+            identity=body.identity,
+            password=body.password,
+        )
+    token = create_session_token(account_id, remember=body.remember)
+    set_session_cookie(response, token, remember=body.remember)
+    return account_out
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def post_auth_logout() -> Response:
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_session_cookie(resp)
+    return resp
+
+
+@router.post("/register", response_model=ChallengeOut)
+def post_auth_register(body: RegisterRequest) -> ChallengeOut:
+    with db_tx() as cur:
+        challenge, email_job = register_campus_user(
+            cur,
+            name=body.name,
+            email=body.email,
+            password=body.password,
+        )
+    dispatch_email_if_present(email_job)
+    return challenge
+
+
+@router.post("/resendVerification", response_model=ChallengeOut)
+def post_auth_resend_verification(body: EmailOnlyRequest) -> ChallengeOut:
+    with db_tx() as cur:
+        challenge, email_job = resend_verification(cur, email=body.email)
+    dispatch_email_if_present(email_job)
+    return challenge
+
+
+@router.post("/verifyEmail", response_model=AccountOut)
+def post_auth_verify_email(body: VerifyEmailRequest, response: Response) -> AccountOut:
+    with db_tx() as cur:
+        account_id, account_out = verify_campus_email(
+            cur,
+            email=body.email,
+            token=body.token,
+        )
+    token = create_session_token(account_id, remember=False)
+    set_session_cookie(response, token, remember=False)
+    return account_out
+
+
+@router.post("/activate", response_model=AccountOut)
+def post_auth_activate(body: ActivateStaffRequest, response: Response) -> AccountOut:
+    with db_tx() as cur:
+        account_id, account_out = activate_staff_account(
+            cur,
+            email=body.email,
+            token=body.token,
+            password=body.password,
+        )
+    token = create_session_token(account_id, remember=False)
+    set_session_cookie(response, token, remember=False)
+    return account_out
+
+
+@router.post("/recover", response_model=ChallengeOut)
+def post_auth_recover(body: EmailOnlyRequest) -> ChallengeOut:
+    with db_tx() as cur:
+        challenge, email_job = request_password_recovery(cur, email=body.email)
+    dispatch_email_if_present(email_job)
+    return challenge
+
+
+@router.post("/resetPassword", status_code=status.HTTP_204_NO_CONTENT)
+def post_auth_reset_password(body: ResetPasswordRequest) -> Response:
+    with db_tx() as cur:
+        reset_password(
+            cur,
+            email=body.email,
+            token=body.token,
+            password=body.password,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

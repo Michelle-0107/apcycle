@@ -18,9 +18,8 @@ def test_admin_route_ownership(monkeypatch, environment):
     monkeypatch.setattr(get_settings(), "CORS_ORIGINS", "https://frontend.example.org")
     paths = create_app().openapi()["paths"]
     assert len([p for p in paths if p.startswith("/api/v3/admin/")]) == 11
-    for path in ("auth/session", "shared/dashboard", "shared/read", "events"):
-        assert ("/api/v3/" + path in paths) == (environment == "development")
-    assert "/api/v3/auth/login" not in paths
+    for path in ("auth/session", "auth/login", "shared/dashboard", "shared/read", "events"):
+        assert "/api/v3/" + path in paths
 
 
 @pytest.mark.parametrize("code", ["REC-001", "REC-999", "REC-1000"])

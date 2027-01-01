@@ -1,5 +1,7 @@
 from functools import lru_cache
 from io import BytesIO
+import re
+import threading
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
@@ -19,6 +21,20 @@ _PIL_FORMAT_TO_MIME_EXT: dict[str, tuple[str, str]] = {
     "PNG": ("image/png", "png"),
     "WEBP": ("image/webp", "webp"),
 }
+_EXT_TO_MIME: dict[str, str] = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+}
+_OWNED_KEY_RE = re.compile(
+    r"^evidence/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([0-9a-f]+)\.(jpg|jpeg|png|webp)$",
+    re.IGNORECASE,
+)
+
+# Lightweight thread-safe cache of recently uploaded object metadata (mime_type, size_bytes, uploader_id)
+_meta_lock = threading.Lock()
+_uploaded_meta: dict[str, tuple[str, int, str]] = {}
 
 
 def validate_evidence_image(raw_bytes: bytes) -> tuple[str, str, int, int]:
@@ -54,7 +70,12 @@ def validate_evidence_image(raw_bytes: bytes) -> tuple[str, str, int, int]:
 @lru_cache(maxsize=1)
 def _get_r2_client():
     settings = get_settings()
-    if not (settings.R2_ENDPOINT and settings.R2_ACCESS_KEY_ID and settings.R2_SECRET_ACCESS_KEY and settings.R2_BUCKET):
+    if not (
+        settings.R2_ENDPOINT
+        and settings.R2_ACCESS_KEY_ID
+        and settings.R2_SECRET_ACCESS_KEY
+        and settings.R2_BUCKET
+    ):
         raise ApiError(502, "Cloudflare R2 storage is not configured on the server.")
     return boto3.client(
         "s3",
@@ -66,8 +87,20 @@ def _get_r2_client():
     )
 
 
-def upload_evidence_bytes(raw_bytes: bytes, *, uploader_id: UUID, folder: str = "evidence") -> dict[str, str]:
-    """Validate an uploaded image and store it in Cloudflare R2, returning { key, url }."""
+def register_uploaded_object(key: str, *, mime_type: str, size_bytes: int, uploader_id: UUID) -> None:
+    with _meta_lock:
+        if len(_uploaded_meta) > 5000:
+            _uploaded_meta.clear()
+        _uploaded_meta[key] = (mime_type, size_bytes, str(uploader_id))
+
+
+def upload_evidence_bytes(
+    raw_bytes: bytes,
+    *,
+    uploader_id: UUID,
+    folder: str = "evidence",
+) -> dict[str, object]:
+    """Validate an uploaded image and store it in Cloudflare R2, returning { key, url, mimeType, size }."""
     mime_type, ext, _w, _h = validate_evidence_image(raw_bytes)
     settings = get_settings()
     public_base = settings.r2_public_base
@@ -87,7 +120,15 @@ def upload_evidence_bytes(raw_bytes: bytes, *, uploader_id: UUID, folder: str = 
     except Exception as exc:
         raise ApiError(502, f"Failed to upload evidence image to R2: {type(exc).__name__}")
 
+    register_uploaded_object(key, mime_type=mime_type, size_bytes=len(raw_bytes), uploader_id=uploader_id)
     return {"key": key, "url": f"{public_base}/{key}", "mimeType": mime_type, "size": len(raw_bytes)}
+
+
+def delete_evidence_object(key: str) -> None:
+    """Best-effort object deletion in R2 (used by cleanup/tests)."""
+    settings = get_settings()
+    client = _get_r2_client()
+    client.delete_object(Bucket=settings.R2_BUCKET, Key=key)
 
 
 def is_valid_evidence_url(value: str | None) -> bool:
@@ -118,6 +159,49 @@ def extract_storage_key(url: str) -> str:
             return key
     parsed = urlparse(url)
     return parsed.path.lstrip("/")
+
+
+def verify_evidence_ownership(
+    url: str,
+    actor_id: UUID,
+    *,
+    allowed_existing_key: str | None = None,
+) -> tuple[str, str, int]:
+    """Verify URL shape, R2 key hygiene, and uploader ownership. Returns (storage_key, mime_type, size_bytes)."""
+    if not is_valid_evidence_url(url):
+        raise ApiError(422, "Upload evidence before submitting.")
+
+    settings = get_settings()
+    public_base = settings.r2_public_base
+    if public_base and not url.startswith(public_base + "/"):
+        raise ApiError(422, "Evidence photo must be uploaded via APCycle storage.")
+
+    key = extract_storage_key(url)
+    parts = key.split("/")
+    if not key or any(not part or part in (".", "..") for part in parts):
+        raise ApiError(422, "Invalid evidence object key.")
+
+    if allowed_existing_key is not None and key == allowed_existing_key:
+        ext = key.rsplit(".", 1)[-1].lower() if "." in key else "jpg"
+        mime = _EXT_TO_MIME.get(ext, "image/jpeg")
+        with _meta_lock:
+            cached = _uploaded_meta.get(key)
+        size = cached[1] if cached else 1
+        return key, mime, size
+
+    match = _OWNED_KEY_RE.match(key)
+    if not match:
+        raise ApiError(422, "Upload evidence before submitting.")
+
+    owner_str, _hex_id, ext = match.groups()
+    if owner_str.lower() != str(actor_id).lower():
+        raise ApiError(403, "You do not own this evidence photo.")
+
+    with _meta_lock:
+        cached = _uploaded_meta.get(key)
+    if cached is not None:
+        return key, cached[0], cached[1]
+    return key, _EXT_TO_MIME[ext.lower()], 1
 
 
 def storage_key_to_url(storage_key: str) -> str:
