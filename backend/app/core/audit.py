@@ -3,11 +3,21 @@ from typing import Any, Literal
 from uuid import UUID
 from psycopg.types.json import Jsonb
 
+from app.core.errors import ApiError
+
 NotificationCategory = Literal["OPERATIONS", "SCHEDULE_COMPLIANCE", "ACCOUNTS_REWARDS"]
 AuditActorRole = Literal["CAMPUS_USER", "COLLECTOR", "TECHNICIAN", "ADMIN", "SYSTEM"]
 
 _FORBIDDEN_NOTIFICATION_TYPES = frozenset({"CALLED", "SKIPPED", "EVICTED"})
 _VALID_CATEGORIES = frozenset({"OPERATIONS", "SCHEDULE_COMPLIANCE", "ACCOUNTS_REWARDS"})
+
+
+def next_log_code(cur: Any, error=ApiError) -> str:
+    """Avoid SQL v2 LPAD truncation while keeping the shared sequence and VARCHAR(12)."""
+    n = cur.execute("SELECT nextval('public.seq_audit_log_code') AS n").fetchone()["n"]
+    if n > 99999999:
+        raise error(409, "Audit log code range exhausted.")
+    return f"LOG-{n:04d}"
 
 
 def log_audit(
@@ -33,6 +43,7 @@ def log_audit(
     cur.execute(
         """
         INSERT INTO public.audit_logs (
+          log_code,
           actor_account_id,
           actor_role,
           event_type,
@@ -44,10 +55,11 @@ def log_audit(
           after_data,
           created_at
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s, public.app_now()))
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s, public.app_now()))
         RETURNING log_code
         """,
         (
+            next_log_code(cur),
             actor_account_id,
             actor_role,
             event_type.strip(),

@@ -9,6 +9,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.core.audit import next_log_code
 from app.services.admin.errors import ApiError
 from app.services.admin.passkeys import AttemptDenied
 from app.services.admin.notifications import LIVE_EVENTS
@@ -153,16 +154,12 @@ class CommandTransaction:
         return f"RWD-{n:04d}"
 
     def record(self, event):
-        # SQL v2's default LPAD truncates five-digit sequence values.
-        n = self.db.execute("SELECT nextval('public.seq_audit_log_code') AS n").fetchone()["n"]
-        if n > 99999999:
-            raise ApiError(409, "Audit log code range exhausted.")
         self.db.execute("""
             INSERT INTO public.audit_logs
                 (log_code,actor_account_id,actor_role,event_type,target_entity_type,target_entity_id,
                  target_record_code,before_data,after_data,reason,created_at)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-        """, (f"LOG-{n:04d}", event["actor_account_id"],event["actor_role"],event["event_type"],
+        """, (next_log_code(self.db, ApiError), event["actor_account_id"],event["actor_role"],event["event_type"],
               event["target_entity_type"],event["target_entity_id"],event["target_record_code"],
               Jsonb(audit_snapshot(event["before_data"])),
               Jsonb(audit_snapshot(event["after_data"])),event.get("reason"),self.instant))

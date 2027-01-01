@@ -158,7 +158,7 @@ def decide(tx: UnitOfWork, actor: str, body):
         tx.drops.save(rid, drop)
     if action == "CLOSE":
         if slot["status"] == "TEMPORARILY_CLOSED":
-            if slot.get("closed_reason") == "NO_SHOW" and tx.ledger.exists(
+            if tx.ledger.exists(
                     booth_slot_id=key, staff_account_id=previous, entry_type="NO_SHOW_PENALTY"):
                 return
             raise ApiError(409, "Slot already closed.")

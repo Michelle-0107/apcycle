@@ -573,6 +573,7 @@ def build_shared_dashboard(cur: Any, actor: SessionActor) -> dict[str, Any]:
             SELECT 1
             FROM public.staff_ops_ledger_entries le
             WHERE le.booth_slot_id = bs.id
+              AND le.staff_account_id = bs.collector_id
               AND le.entry_type = 'NO_SHOW_PENALTY'
           ) AS has_no_show
         FROM public.booth_slots bs
