@@ -29,12 +29,12 @@ export function LeaderboardPage() {
 
   return (
     <div className="max-w-[920px] mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex sm:justify-between sm:gap-4">
+        <div className="contents sm:flex sm:items-center sm:gap-3">
           <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             Leaderboard
           </h1>
-          <div className="inline-flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-semibold">
+          <div className="col-span-full row-start-2 grid grid-cols-2 sm:inline-flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-semibold">
             {(['This Month', 'All Time'] as const).map((tab) => (
               <button
                 key={tab}
@@ -51,7 +51,7 @@ export function LeaderboardPage() {
             ))}
           </div>
         </div>
-        <span className="text-[12.5px] font-semibold text-[#1D4ED8] tabular-nums">
+        <span className="col-start-2 row-start-1 text-[12.5px] font-semibold text-[#1D4ED8] tabular-nums">
           Your Rank: {rank ? `#${rank}` : '—'}
         </span>
       </div>

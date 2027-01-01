@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { REWARD_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -55,7 +56,7 @@ export function RewardsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
             Rewards
@@ -68,7 +69,7 @@ export function RewardsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+      <div className="grid grid-cols-[1fr_auto_1fr] sm:inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
         {(
           [
             { key: 'Catalogue', label: 'Digital Vouchers' },
@@ -79,23 +80,30 @@ export function RewardsPage() {
           <button
             key={t.key}
             type="button"
+            aria-pressed={view === t.key}
+            aria-label={t.label}
             onClick={() => setView(t.key)}
-            className={`px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+            className={`whitespace-nowrap px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-md text-xs sm:text-[12.5px] font-semibold transition-all ${
               view === t.key
                 ? 'bg-white text-[#1D4ED8] shadow-sm'
                 : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            {t.label}
+            {t.key === 'Vouchers' ? t.label : (
+              <>
+                <span className="sm:hidden">{t.key}</span>
+                <span className="hidden sm:inline">{t.label}</span>
+              </>
+            )}
           </button>
         ))}
       </div>
 
       {view === 'Catalogue' && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-col-reverse gap-2 max-sm:mb-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[12.5px] text-[#64748B] tabular-nums">
-              Showing {visible.length} digital voucher{visible.length === 1 ? '' : 's'} &amp; passes
+              {visible.length} voucher{visible.length === 1 ? '' : 's'} &amp; passes
             </span>
             <div className="flex items-center gap-2">
               <BoundedSelect
@@ -206,7 +214,7 @@ export function RewardsPage() {
       {view === 'Vouchers' && (
         <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-100">
-            <h2 className="text-[14.5px] font-bold text-[#0F172A]">My Vouchers</h2>
+            <h2 className="sr-only">My Vouchers</h2>
             <p className="text-[12px] text-[#64748B]">
               Show your voucher QR code at participating campus outlets before it expires.
             </p>
@@ -255,9 +263,7 @@ export function RewardsPage() {
 
       {view === 'History' && (
         <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-100">
-            <h2 className="text-[14.5px] font-bold text-[#0F172A]">Points History</h2>
-          </div>
+          <h2 className="sr-only">Points History</h2>
           {ecoLogs.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500">
               No points activity yet.
@@ -296,7 +302,7 @@ export function RewardsPage() {
           title="Confirm Digital Voucher Redemption"
           tone="primary"
           icon={Ticket}
-          description={`Spend ${redeemTarget.cost.toLocaleString()} Reward Points for "${redeemTarget.name}"? Your remaining Reward Points will be ${(data.me.rewardPoints - redeemTarget.cost).toLocaleString()} pts. Your Eco-Points (${data.me.ecoPoints.toLocaleString()} pts) and ${tierLabel} Tier stay unchanged.`}
+          description={`Redeem this voucher? Your Eco-Points (${data.me.ecoPoints.toLocaleString()} pts) and ${tierLabel} Tier stay unchanged.`}
           cancelLabel="Cancel"
           confirmLabel={`Redeem (${redeemTarget.cost.toLocaleString()} pts)`}
           confirmDisabled={pending}
@@ -314,7 +320,12 @@ export function RewardsPage() {
               setQrVoucherId(v.id)
             }, 'Digital voucher issued!')
           }}
-        />
+        >
+          <DialogSummaryCard title={redeemTarget.name}>
+            <DialogSummaryRow label="Reward Points cost" value={redeemTarget.cost.toLocaleString()} />
+            <DialogSummaryRow label="Remaining Reward Points" value={(data.me.rewardPoints - redeemTarget.cost).toLocaleString()} />
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
 
       {qrVoucher && (

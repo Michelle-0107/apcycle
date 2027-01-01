@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { authoritativeNow } from '@/lib/authoritativeClock'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -357,6 +358,7 @@ export function Schedule({
       {/* Slot inspection, drop review, management and closure log */}
       <AdminDrawer
         open={drawer !== null}
+        dismissOnBackdrop={drawer?.kind === 'view-slot' || (drawer?.kind === 'closure-log' && !showReassignment)}
         onClose={() => setDrawer(null)}
         title={
           drawer?.kind === 'review-drop'
@@ -778,7 +780,7 @@ export function Schedule({
         <ConfirmDialog
           title="Confirm Emergency Slot Closure"
           tone="danger"
-          description={`Close ${closeConfirmSlot.id} (${formatSlotWindow(closeConfirmSlot.start).dayDate} ${formatSlotWindow(closeConfirmSlot.start).time})? Affected priority bookings (${data.bookings.filter((b) => b.slotId === closeConfirmSlot.id && b.status === 'CONFIRMED').length}) will be notified and cancelled with zero strikes and zero Collector penalty. Reason: "${reason.trim()}"`}
+          description="Affected priority bookings will be cancelled and users notified. No strikes or Collector penalties apply."
           cancelLabel="Keep Slot Open"
           confirmLabel="Confirm Emergency Closure"
           confirmDisabled={pending}
@@ -797,7 +799,13 @@ export function Schedule({
               setReason('')
             }
           }}
-        />
+        >
+          <DialogSummaryCard title={closeConfirmSlot.id}
+            metadata={<>{formatSlotWindow(closeConfirmSlot.start).dayDate} {formatSlotWindow(closeConfirmSlot.start).time}</>}>
+            <DialogSummaryRow label="Affected bookings" value={data.bookings.filter((b) => b.slotId === closeConfirmSlot.id && b.status === 'CONFIRMED').length} />
+            <DialogSummaryRow label="Reason" value={reason.trim()} />
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
     </div>
   )

@@ -45,7 +45,9 @@ export function VirtualClockControl() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [jump, setJump] = useState('')
-  const wrap = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const editing = useRef(false)
+  const [showDraftHint, setShowDraftHint] = useState(false)
   const now = useAuthoritativeNow()
   const target = parseInput(jump)
   const forwardOnly = status?.allowRewind === false
@@ -54,6 +56,8 @@ export function VirtualClockControl() {
   const visibleShifts = forwardOnly ? shifts.filter(({ delta }) => delta > 0) : shifts
 
   function update(next: ClockStatus) {
+    editing.current = false
+    setShowDraftHint(false)
     setStatus(next)
     const ms = Date.parse(next.now)
     setJump(formatInput(next.allowRewind ? ms : ms + 60_000))
@@ -95,21 +99,30 @@ export function VirtualClockControl() {
 
   useEffect(() => {
     if (!open) return
-    const outside = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
+    const topbar = trigger.current?.closest('header')
+    // Switching tools is explicit. Ordinary page clicks never dismiss the clock.
+    const switchTool = (event: MouseEvent) => {
+      const button = event.target instanceof Element ? event.target.closest('button') : null
+      if (!button || trigger.current?.parentElement?.contains(button)) return
+      if (editing.current) {
+        event.stopPropagation()
+        setShowDraftHint(true)
+        return
+      }
+      setOpen(false)
     }
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) setOpen(false)
     }
     const stop =
       import.meta.env.VITE_DATA_MODE !== 'api' && mockMode
         ? mockClockTools.subscribeDemoClock(() => void api.clock.status().then(update))
         : undefined
-    document.addEventListener('mousedown', outside)
+    topbar?.addEventListener('click', switchTool, true)
     document.addEventListener('keydown', escape)
     return () => {
+      topbar?.removeEventListener('click', switchTool, true)
       stop?.()
-      document.removeEventListener('mousedown', outside)
       document.removeEventListener('keydown', escape)
     }
   }, [open])
@@ -125,9 +138,10 @@ export function VirtualClockControl() {
   }
 
   return (
-    <div ref={wrap} className="relative">
+    <div className="relative">
       <button
         type="button"
+        ref={trigger}
         aria-label="Virtual Clock"
         aria-expanded={open}
         onClick={() => {
@@ -144,8 +158,11 @@ export function VirtualClockControl() {
           aria-label="Virtual Clock controls"
           className="fixed inset-x-3 top-[60px] z-40 max-h-[calc(100dvh-72px)] overflow-auto rounded-xl border border-[#E2E8F0] bg-white text-slate-900 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[348px]"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
-            <strong className="text-sm">Virtual Clock</strong>
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
+            <div>
+              <strong className="text-sm">Virtual Clock</strong>
+              {showDraftHint && <p role="status" className="text-xs text-amber-800">Apply the time or close the clock before switching tools.</p>}
+            </div>
             <button
               type="button"
               aria-label="Close virtual clock"
@@ -222,7 +239,10 @@ export function VirtualClockControl() {
                       type="datetime-local"
                       value={jump}
                       min={forwardOnly ? formatInput(now) : undefined}
-                      onChange={(e) => setJump(e.target.value)}
+                      onChange={(e) => {
+                        editing.current = true
+                        setJump(e.target.value)
+                      }}
                       className="mt-1 block h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-xs"
                     />
                   </label>
@@ -267,6 +287,8 @@ export function VirtualClockControl() {
                           onClick={() => {
                             if (target === null || !isDemoMode()) return
                             mockClockTools.reseedDemoAt(target)
+                            editing.current = false
+                            setShowDraftHint(false)
                             window.dispatchEvent(new Event('apcycle-reseed'))
                           }}
                         >

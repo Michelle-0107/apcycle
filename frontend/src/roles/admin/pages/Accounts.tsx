@@ -5,10 +5,9 @@ import { ChevronRight, Plus, Search } from 'lucide-react'
 import { api, mockMode } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
-import { RoleLabel, StandingBadge } from '../components/AdminBadges'
+import { AdminBadge, RoleLabel, StandingBadge } from '../components/AdminBadges'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { AdminDrawer } from '../components/AdminDrawer'
-import { getTechCustodySummary } from '../components/adminMetrics'
 import { AccountDetailPage } from './AccountDetailPage'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -281,7 +280,7 @@ export function Accounts({
               <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
                 {filtered.map((u) => {
                   const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
-                  const isProtectedTech = getTechCustodySummary(u, data).isProtected
+                  const stakeLocked = u.role === 'COLLECTOR' && u.status === 'ACTIVE' && (u.depositStakePts ?? 0) < 25
                   const workload = workloadInfo(u.id, u.role, u.status)
                   return (
                     <tr
@@ -289,8 +288,15 @@ export function Accounts({
                       onClick={() => setSelectedId(u.id)}
                       className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-5 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] cursor-pointer transition"
                     >
-                      <td className="max-lg:contents py-3.5 pl-4 pr-3 max-w-[205px] xl:max-w-[245px]">
-                        <div className="max-lg:row-start-1 max-lg:col-span-2 max-lg:whitespace-normal max-lg:self-start font-semibold text-[#0F172A] truncate" title={u.name}>{u.name}</div>
+                      <td className="max-lg:contents py-3.5 pl-4 pr-3 max-w-[225px] xl:max-w-[245px]">
+                        <div className="flex min-w-0 items-center gap-1.5 max-lg:row-start-1 max-lg:col-span-2 max-lg:self-start">
+                          <span className="truncate font-semibold text-[#0F172A]" title={u.name}>{u.name}</span>
+                          {stakeLocked && (
+                            <span className="shrink-0 whitespace-nowrap rounded-[6px] bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
+                              Stake Locked
+                            </span>
+                          )}
+                        </div>
                         <div className="max-lg:row-start-2 max-lg:col-span-full max-lg:whitespace-normal text-[12px] text-[#64748B] mt-0.5 truncate" title={u.email}>{u.email}</div>
                       </td>
                       <td className="max-lg:col-span-full max-lg:row-start-3 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:text-xs py-3.5 px-3 whitespace-nowrap">
@@ -299,8 +305,8 @@ export function Accounts({
                           <span className="font-semibold text-[#334155] whitespace-nowrap">{u.accountCode}</span>
                         </div>
                       </td>
-                      <td className="max-lg:contents max-lg:[&>div]:contents max-lg:[&_span:first-child]:row-start-1 max-lg:[&_span:first-child]:col-start-3 max-lg:[&_span:first-child]:justify-self-end max-lg:[&_span:first-child]:self-start max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5 max-lg:[&_span+span]:row-start-4 max-lg:[&_span+span]:col-span-full max-lg:[&_span+span]:justify-self-start max-lg:[&_span+span]:mt-1 py-3.5 px-3 whitespace-nowrap">
-                        <StandingBadge account={u} isProtectedTech={isProtectedTech} />
+                      <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-lg:self-start max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5 py-3.5 px-3 whitespace-nowrap">
+                        {stakeLocked ? <AdminBadge value="ACTIVE" /> : <StandingBadge account={u} />}
                       </td>
                       <td className={`max-lg:row-start-6 max-lg:col-start-1 ${u.role !== 'CAMPUS_USER' ? 'max-lg:hidden' : ''} py-3.5 px-3 tabular-nums font-semibold whitespace-nowrap`}>
                         {u.role !== 'CAMPUS_USER' ? (

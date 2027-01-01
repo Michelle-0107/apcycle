@@ -34,7 +34,7 @@ export function OverlaySheet({
   confirmOverlay,
   headerLeftAction,
   children,
-  dismissOnBackdrop = true,
+  dismissOnBackdrop = false,
   wide = false,
 }: OverlaySheetProps) {
   const titleId = useId()
@@ -86,7 +86,7 @@ export function OverlaySheet({
         className={`relative w-full ${wide ? 'sm:max-w-[540px]' : 'sm:max-w-[460px]'} max-h-[90vh] sm:max-h-full sm:h-full bg-white rounded-t-xl sm:rounded-none shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200/90 overflow-hidden ap-sheet-or-drawer flex flex-col text-sm text-[#0F172A]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
+        {dismissOnBackdrop && <div
           className="flex sm:hidden pt-2.5 pb-1 justify-center shrink-0 bg-white touch-none cursor-grab select-none"
           onTouchStart={(e) => e.touches[0] && onDragStart(e.touches[0].clientY)}
           onTouchMove={(e) => e.touches[0] && onDragMove(e.touches[0].clientY)}
@@ -104,7 +104,7 @@ export function OverlaySheet({
           }}
         >
           <span className="w-10 h-1 rounded-full bg-slate-300" />
-        </div>
+        </div>}
 
         <div className="px-5 py-3.5 border-b border-slate-200/90 flex items-start justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">

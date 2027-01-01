@@ -98,9 +98,9 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
   return (
     <div className="space-y-4">
       {/* Page Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex max-lg:flex-col lg:items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-lg:justify-between items-center gap-2">
             <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
               Live Booth &amp; Queue
             </h1>
@@ -147,12 +147,12 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
         </div>
 
         {isLive && (
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="grid w-full grid-cols-2 gap-2.5 lg:flex lg:w-auto lg:shrink-0 max-lg:[&>button:only-child]:col-span-2 max-lg:[&>button:only-child]:justify-self-start">
             {code && (
               <button
                 type="button"
                 onClick={() => setQrOpen(true)}
-                className="flex-1 sm:flex-initial h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                className="min-w-0 h-11 px-1 sm:px-3 max-sm:text-xs max-sm:[&>svg]:hidden rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#1D4ED8]" />
                 Show Booth Code
@@ -171,7 +171,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                     paused ? 'Booth resumed' : 'Booth paused',
                   )
                 }
-                className={`flex-1 sm:flex-initial h-9 px-3 rounded-lg border text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                className={`min-w-0 h-11 px-1 sm:px-3 max-sm:text-xs max-sm:[&>svg]:hidden rounded-lg border text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                   paused
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
                     : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
@@ -248,7 +248,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
           {/* Now Calling Hero Card */}
           <div className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5">
             {current ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
@@ -282,7 +282,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="grid w-full grid-cols-2 gap-2.5 lg:flex lg:w-auto lg:shrink-0 max-lg:[&>button:only-child]:col-span-2">
                   {current.status === 'CALLED' ? (
                     <>
                       <button
@@ -293,10 +293,10 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             go('Counter Collection')
                           }
                         }}
-                        className="flex-1 sm:flex-initial h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="min-w-0 h-11 px-1 sm:px-4 max-sm:text-xs rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                       >
-                        Start Counter Collection
-                        <ChevronRight className="w-4 h-4" />
+                        Start Counter<span className="max-sm:sr-only"> Collection</span>
+                        <ChevronRight className="max-sm:hidden size-4" />
                       </button>
                       <button
                         type="button"
@@ -307,7 +307,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                             `${current.number} skipped (${current.skips + 1}/${skipLimitOf(current.visitorType)})`,
                           )
                         }
-                        className="h-10 px-3.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-800 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap tabular-nums"
+                        className="min-w-0 h-11 px-1 sm:px-4 max-sm:text-xs rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-800 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap tabular-nums"
                       >
                         {skipLeftSec > 0 ? `Skip (${skipLeftSec}s)` : 'Skip Visitor'}
                       </button>
@@ -316,7 +316,7 @@ export function LiveBooth({ go }: { go: (s: string) => void }) {
                     <button
                       type="button"
                       onClick={() => go('Counter Collection')}
-                      className="h-10 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="h-11 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       Continue Collection
                       <ChevronRight className="w-4 h-4" />

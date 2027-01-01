@@ -1,3 +1,4 @@
+import { DialogSummaryCard } from '@/shared/components/DialogSummaryCard'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -1018,6 +1019,7 @@ export function ItemDetailPage({
 
       {historyOpen && (
         <OverlaySheet
+          dismissOnBackdrop
           title="Activity History"
           subtitle={`${item.id} · ${itemLogs.length} events`}
           onRequestClose={() => setHistoryOpen(false)}
@@ -1066,6 +1068,7 @@ export function ItemDetailPage({
             back()
           }}
         >
+          <DialogSummaryCard title={item.model} metadata={item.id} />
           {weightDirty && (
             <button
               type="button"

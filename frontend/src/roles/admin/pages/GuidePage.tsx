@@ -156,9 +156,9 @@ export function GuidePage() {
   return (
     <div className="space-y-[20px] max-w-[1156px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-[10px]">
+        <div className="flex items-center gap-[10px] max-sm:w-full max-sm:justify-between">
           <h1 className="text-[20px] sm:text-[24px] font-bold text-[#0F172A] leading-[32px]">
-            Admin Governance &amp; Operations Guide
+            Admin Guide
           </h1>
           <span className="px-[10px] py-[4px] rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#334155]">
             v3 Policy
@@ -180,8 +180,8 @@ export function GuidePage() {
         {/* Left: Governance Handbook */}
         <section className="flex-1 min-w-0 w-full bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
           <div className="px-[20px] py-[12px] border-b border-[#E2E8F0]">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#64748B]">
-              GOVERNANCE HANDBOOK &amp; COMPLIANCE RULES
+            <h2 className="text-[13px] font-semibold text-[#64748B]">
+              Governance &amp; Operations
             </h2>
           </div>
           <div className="divide-y divide-[#E2E8F0]">

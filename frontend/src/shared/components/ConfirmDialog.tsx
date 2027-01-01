@@ -19,7 +19,7 @@ export function ConfirmDialog({
   confirm,
   onCancel,
   onConfirm,
-  dismissOnBackdrop = true,
+  dismissOnBackdrop = false,
   wide = false,
   maxWidthCls,
 }: {
@@ -62,11 +62,11 @@ export function ConfirmDialog({
     danger: 'bg-[#B91C1C] hover:bg-red-800 text-white',
   }[tone]
 
-  const desktopWidth = maxWidthCls || (wide ? 'sm:max-w-[660px]' : 'sm:max-w-[440px]')
+  const desktopWidth = maxWidthCls || (wide ? 'lg:max-w-[660px]' : 'lg:max-w-[480px]')
 
   return createPortal(
     <div
-      className="apcycle-app fixed inset-0 z-[65] bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 ap-fade-in"
+      className="apcycle-app fixed inset-0 z-[65] bg-slate-900/45 backdrop-blur-[2px] flex items-end lg:items-center justify-center p-0 lg:p-4 ap-fade-in"
       onClick={(e) => {
         if (dismissOnBackdrop && e.target === e.currentTarget) handleCancel()
       }}
@@ -77,30 +77,32 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         role="alertdialog"
         aria-modal="true"
-        className={`w-full ${desktopWidth} max-h-[90vh] flex flex-col bg-white rounded-t-xl sm:rounded-xl border border-slate-200/90 shadow-2xl p-5 space-y-4 ap-pop-in overflow-y-auto ap-scroll text-sm text-[#0F172A]`}
+        className={`w-full ${desktopWidth} max-h-[92dvh] flex flex-col bg-white rounded-t-xl lg:rounded-xl border border-slate-200/90 shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-5 gap-4 ap-pop-in overflow-hidden text-sm text-[#0F172A]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start gap-3 shrink-0">
-          {Icon && (
-            <div className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 ${toneIcon}`}>
-              <Icon className="w-5 h-5" />
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 id={titleId} className="text-[15.5px] font-bold text-[#0F172A]">
-              {title}
-            </h3>
-            {bodyText && (
-              <p className="text-[13px] text-[#475569] mt-1 leading-relaxed">{bodyText}</p>
+        <div className="min-h-0 overflow-y-auto overscroll-contain ap-scroll space-y-4">
+          <div className="flex items-start gap-3">
+            {Icon && (
+              <div className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 ${toneIcon}`}>
+                <Icon className="w-5 h-5" />
+              </div>
             )}
+            <div className="min-w-0 flex-1">
+              <h3 id={titleId} className="text-[15.5px] font-bold text-[#0F172A]">
+                {title}
+              </h3>
+              {bodyText && (
+                <p className="text-[13px] text-[#475569] mt-1 leading-relaxed">{bodyText}</p>
+              )}
+            </div>
           </div>
+          {children}
         </div>
-        {children}
-        <div className="grid grid-cols-2 gap-2.5 pt-1 shrink-0">
+        <div className="grid grid-cols-2 max-[360px]:grid-cols-1 gap-2.5 shrink-0">
           <button
             type="button"
             onClick={handleCancel}
-            className="h-10 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors"
+            className="min-h-11 px-2 py-2 leading-snug rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors"
           >
             {cancelLabel}
           </button>

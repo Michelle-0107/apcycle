@@ -1,3 +1,4 @@
+import { strikeReference } from '@/shared/components/referenceLabels'
 import { campusUserLabel } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { activeStrikeIds } from '@/lib/timeDisplay'
@@ -23,10 +24,11 @@ export function ProfilePage({
   go: (v: string) => void
 }) {
   const {
-    data: { me },
+    data,
     run,
     pending,
   } = useWorkspace()
+  const { me } = data
   const [name, setName] = useState(me.name)
 
   const activeIds = activeStrikeIds(me, useAuthoritativeNow())
@@ -69,26 +71,22 @@ export function ProfilePage({
 
         {/* 5-Node Strike Escalation Track */}
         <section className="bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-[12.5px] font-bold text-[#0F172A]">
-                Strike Escalation Track (Rolling 6-Month Expiry)
-              </div>
-              <p className="text-[12px] text-[#64748B] mt-0.5">
-                Each strike rolls forward the 6-month expiry clock. Strike 3 freezes account access
-                until Admin unsuspends (strikes remain on record).
-              </p>
+          <div className="space-y-2 tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="min-w-0 text-sm font-bold text-slate-900">
+                Strike Escalation<span className="max-sm:hidden"> Track (Rolling 6-Month Expiry)</span>
+              </h2>
+              {!isSuspended && (
+                <strong className="shrink-0 whitespace-nowrap text-xs text-slate-900">
+                  {strikeCount > 0 && me.strikesExpireAt ? formatDate(me.strikesExpireAt) : 'No active strikes'}
+                </strong>
+              )}
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px]">
-              <span className="text-slate-500">Rolling Expiry: </span>
-              <strong className={isSuspended ? 'text-amber-700' : 'text-[#0F172A]'}>
-                {isSuspended
-                  ? 'Clock Paused'
-                  : strikeCount > 0 && me.strikesExpireAt
-                    ? formatDate(me.strikesExpireAt)
-                    : 'No active strikes'}
-              </strong>
-            </div>
+            <p className="sm:hidden text-xs text-slate-600">Rolling 6-month expiry</p>
+            <p className="text-xs text-slate-600">
+              Each strike rolls forward the 6-month expiry clock. Strike 3 freezes account access
+              until Admin unsuspends (strikes remain on record).
+            </p>
           </div>
 
           <div className="relative pt-1 pb-2">
@@ -148,7 +146,7 @@ export function ProfilePage({
                           Strike #{idx + 1} · {STRKE_LABEL(s.reason)}
                         </strong>
                         <div className="text-[11.5px] text-slate-500 tabular-nums">
-                          Issued {myt(s.at)} MYT{s.ref ? ` · Ref ${s.ref}` : ''}
+                          Issued {myt(s.at)} MYT{strikeReference(s.ref, data)}
                         </div>
                       </div>
                     </div>

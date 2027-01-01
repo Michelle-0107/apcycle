@@ -96,7 +96,7 @@ export function DashboardPage({
       sevCls: 'bg-[#FEE2E2] text-[#DC2626]',
       icoCls: 'text-[#DC2626]',
       icon: 'hazard',
-      cta: 'Inspect →',
+      cta: 'View Workload →',
       ctaPrimary: true,
       onAction: () => go('Operations & Audits', { opsTab: 'Tech Workload' }),
     })
@@ -240,7 +240,7 @@ export function DashboardPage({
   }
 
   return (
-    <div className="max-lg:pb-14 space-y-[14px] max-w-[1156px]">
+    <div className="max-lg:pb-14 space-y-4 max-w-[1156px]">
       {/* PageHeader */}
       <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <div className="min-w-0">

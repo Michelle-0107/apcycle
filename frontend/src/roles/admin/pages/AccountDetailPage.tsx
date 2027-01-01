@@ -1,4 +1,6 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
+import { displayText, strikeReference } from '@/shared/components/referenceLabels'
 import { publicReference } from '@/lib/accountIdentity'
 import { activeStrikeIds } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -8,7 +10,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  History,
   Info,
   Lock,
   RotateCcw,
@@ -26,7 +27,7 @@ import { AdminDrawer } from '../components/AdminDrawer'
 import { PasskeyGateModal } from '../components/PasskeyGateModal'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Button } from '@/shared/components/Button'
-import { formatEventLabel, formatStrikeReason, humanizeUiEnums } from '@/shared/components/formatLabels'
+import { formatEventLabel, formatStrikeReason } from '@/shared/components/formatLabels'
 import { formatSlotWindow, formatWeekRange, MONTH_SHORT } from '../components/adminMetrics'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -216,19 +217,30 @@ export function AccountDetailPage({
 
   const stageItems = (status: string) => techOpenItems.filter((i) => i.status === status)
 
+  const auditFooter = (
+    <button
+      type="button"
+      onClick={() => setAuditOpen(true)}
+      className="flex min-h-11 w-full items-center justify-between border-t border-slate-100 text-[13px] font-semibold text-blue-700 hover:underline tabular-nums"
+    >
+      Audit History ({auditTrail.length})
+      <ChevronRight className="size-4" />
+    </button>
+  )
+
   return (
-    <div className="space-y-6 max-w-[1156px]">
+    <div className="space-y-4 lg:space-y-6 max-w-[1156px]">
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+        className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Accounts &amp; Moderation
       </button>
 
       {/* Header */}
-      <section className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+      <section className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
         <div className="space-y-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em] [overflow-wrap:anywhere]">
@@ -248,13 +260,7 @@ export function AccountDetailPage({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {canEdit && (
-            <Button type="button" variant="secondary" disabled={pending}
-              onClick={() => setProfile({ id: account.id, name: account.name, expectedName: account.name })}>
-              Edit Profile
-            </Button>
-          )}
+        <div className="grid w-full grid-cols-2 gap-2.5 lg:flex lg:w-auto lg:justify-end lg:shrink-0 [&>button]:h-11 [&>button]:whitespace-nowrap [&>button]:min-w-0 max-sm:[&>button]:text-xs max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden max-lg:[&>button:only-child]:col-span-2 max-lg:[&>button:only-child]:justify-self-start max-lg:[&>button:only-child]:px-4">
           {isCollector && account.status === 'ACTIVE' && stakePts < 25 && (
             <button
               type="button"
@@ -263,11 +269,32 @@ export function AccountDetailPage({
                 setResetReason('')
                 setResetStakeOpen(true)
               }}
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              className="col-span-2 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold disabled:opacity-50"
             >
               <RotateCcw className="w-4 h-4" />
               Reset Deposit Stake to 75
             </button>
+          )}
+          {account.role === 'CAMPUS_USER' && isSuspended && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setUnsuspendNote('')
+                setUnsuspendOpen(true)
+              }}
+              className="col-span-2 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold disabled:opacity-50"
+            >
+              <Unlock className="w-4 h-4" />
+              Unsuspend Account
+            </button>
+          )}
+          {canEdit && (
+            <Button type="button" variant="secondary" disabled={pending}
+              className="[&.button]:border-slate-300 [&.button]:bg-white text-slate-800 [&.button]:hover:bg-slate-50 [&.button]:hover:border-slate-400"
+              onClick={() => setProfile({ id: account.id, name: account.name, expectedName: account.name })}>
+              Edit Profile
+            </Button>
           )}
 
           {(isOps || account.role === 'ADMIN') && isInvited && (
@@ -285,7 +312,7 @@ export function AccountDetailPage({
                   }
                 }, `Invitation resent to ${account.email}`)
               }
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold disabled:opacity-50"
             >
               <RotateCcw className="w-4 h-4" />
               Resend Invite
@@ -302,7 +329,7 @@ export function AccountDetailPage({
                   `${account.name} reactivated`,
                 )
               }
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold disabled:opacity-50"
             >
               <UserCheck className="w-4 h-4" />
               Reactivate Account
@@ -314,9 +341,9 @@ export function AccountDetailPage({
               type="button"
               disabled={pending || !(isAdmin ? adminHasBackup : isTech ? techCanDeactivate : collectorCanDeactivate)}
               onClick={() => setPasskeyAction('DEACTIVATE')}
-              className={`inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] text-[13.5px] font-semibold ${
+              className={`inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] text-sm font-semibold ${
                 (isAdmin ? adminHasBackup : isTech ? techCanDeactivate : collectorCanDeactivate)
-                  ? 'bg-[#B91C1C] hover:bg-[#991B1B] text-white'
+                  ? 'border border-red-200 bg-white text-red-700 hover:bg-red-50'
                   : 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] cursor-not-allowed'
               }`}
             >
@@ -328,28 +355,12 @@ export function AccountDetailPage({
               Deactivate Account
             </button>
           )}
-
-          {account.role === 'CAMPUS_USER' && isSuspended && (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setUnsuspendNote('')
-                setUnsuspendOpen(true)
-              }}
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold disabled:opacity-50"
-            >
-              <Unlock className="w-4 h-4" />
-              Unsuspend Account
-            </button>
-          )}
-
           {account.role === 'CAMPUS_USER' && !isBanned && (
             <button
               type="button"
               disabled={pending}
               onClick={() => setPasskeyAction('BAN')}
-              className="inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[13.5px] font-semibold disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[8px] border border-red-200 bg-white text-red-700 hover:bg-red-50 text-sm font-semibold disabled:opacity-50"
             >
               <UserX className="w-4 h-4" />
               Permanent Ban
@@ -360,7 +371,7 @@ export function AccountDetailPage({
             <button
               type="button"
               disabled
-              className="h-[42px] px-4 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-[13.5px] font-semibold cursor-not-allowed"
+              className="h-11 px-4 rounded-[8px] bg-[#F1F5F9] border border-[#E2E8F0] text-[#475569] text-sm font-semibold cursor-not-allowed"
             >
               Permanently Banned
             </button>
@@ -395,48 +406,38 @@ export function AccountDetailPage({
         </div>
       )}
       {!isAdmin && (
-      <div className="max-lg:gap-2.5 max-lg:[overflow-wrap:anywhere] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+      <div className="max-lg:gap-3 tabular-nums max-lg:[overflow-wrap:anywhere] grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-5 min-w-0">
           {isCollector && (
-            <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[18px] font-bold text-[#0F172A]">
-                    Booth Attendance &amp; Deposit Stake
-                  </h2>
-                  <p className="text-[13px] text-[#64748B] mt-0.5">
-                    Claimed upcoming shifts, stake lock status, and pending handovers
-                  </p>
-                </div>
+            <section className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 aria-label="Booth Attendance & Deposit Stake" className="min-w-0 text-[15px] sm:text-lg font-bold text-slate-900">
+                  <span className="max-sm:hidden">Booth </span>Attendance &amp; <span className="max-sm:hidden">Deposit </span>Stake
+                </h2>
                 <AdminBadge
                   value={stakePts < 25 ? 'BANNED' : 'ACTIVE'}
-                  label={
-                    stakePts < 25
-                      ? `Stake Locked (${stakePts}/75)`
-                      : `Stake Healthy (${stakePts}/75)`
-                  }
-                  className="tabular-nums"
+                  label={`${stakePts} / 75 pts`}
+                  className="shrink-0 whitespace-nowrap tabular-nums"
                 />
               </div>
 
-              <div className="grid grid-cols-2 max-lg:gap-1 max-lg:border-b max-lg:border-slate-200 gap-3">
+              <div className="grid grid-cols-2 divide-x divide-slate-100 border-y border-slate-100">
 
                 <button
                   type="button"
                   onClick={() => setCollectorTab(collectorTab === 'slots' ? null : 'slots')}
-                  className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                  className={`min-w-0 py-3 px-1 text-left sm:px-4 transition-colors ${
                     collectorTab === 'slots'
-                      ? 'border-[#2563EB] bg-[#EFF6FF]'
-                      : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
+                      ? 'bg-blue-50 shadow-[inset_0_-2px_#2563EB]'
+                      : 'bg-white hover:bg-slate-50'
                   }`}
                 >
                   <div>
                     <div className="text-[12.5px] font-medium text-[#64748B]">Upcoming Slots</div>
-                    <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
                       {collectorSlots.length}
                     </div>
                   </div>
-                  <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                 </button>
 
                 <button
@@ -444,19 +445,18 @@ export function AccountDetailPage({
                   onClick={() =>
                     setCollectorTab(collectorTab === 'handovers' ? null : 'handovers')
                   }
-                  className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                  className={`min-w-0 py-3 px-1 text-left sm:px-4 transition-colors ${
                     collectorTab === 'handovers'
-                      ? 'border-[#2563EB] bg-[#EFF6FF]'
-                      : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
+                      ? 'bg-blue-50 shadow-[inset_0_-2px_#2563EB]'
+                      : 'bg-white hover:bg-slate-50'
                   }`}
                 >
                   <div>
                     <div className="text-[12.5px] font-medium text-[#64748B]">Open Handovers</div>
-                    <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
+                    <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
                       {collectorHandovers.length}
                     </div>
                   </div>
-                  <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                 </button>
               </div>
 
@@ -764,46 +764,32 @@ export function AccountDetailPage({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-[#E2E8F0] space-y-2 text-[13px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[#64748B]">
-                    Collector deactivation requires: 0 active/upcoming slots ({collectorSlots.length}), 0 awaiting handovers ({collectorHandovers.length}), 0 unhanded RECEIVED items ({collectorReceivedItems.length}).
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAuditOpen(true)}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
-                  >
-                    <History className="w-4 h-4" />
-                    Audit History ({auditTrail.length})
-                  </button>
-                </div>
+              <div className="border-t border-slate-100 pt-3 text-[13px] text-slate-600">
+                <div className="font-semibold text-slate-900">Deactivation requires zero outstanding items</div>
+                {collectorSlots.length} active/upcoming slots · {collectorHandovers.length} awaiting handovers · {collectorReceivedItems.length} unhanded received items
               </div>
+              {auditFooter}
             </section>
           )}
 
           {isTech && (
             <>
-              <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] font-bold text-[#0F172A]">
-                      Workbench Custody Summary
-                    </h2>
-                    <p className="text-[13px] text-[#64748B] mt-0.5">
-                      Open items held across active inspection and repair stages
-                    </p>
-                  </div>
+              <section className="rounded-xl border border-slate-200/80 bg-white px-4 py-2 sm:px-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="min-w-0 text-[15px] sm:text-lg font-bold text-slate-900">
+                    Workbench Custody<span className="max-sm:hidden"> Summary</span>
+                  </h2>
                   <button
                     type="button"
+                    aria-label="Inspect Workload →"
                     onClick={() => go?.('Operations & Audits', { opsTab: 'Tech Workload' })}
-                    className="text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                    className="min-h-11 shrink-0 whitespace-nowrap text-[13px] font-semibold text-blue-700 hover:underline"
                   >
-                    Inspect Workload →
+                    Workload →
                   </button>
                 </div>
 
-                <div className="max-lg:flex max-lg:gap-0 max-lg:justify-between max-lg:border-b max-lg:border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100">
                   {(
                     [
                       ['INSPECTING', 'Inspecting'],
@@ -813,37 +799,41 @@ export function AccountDetailPage({
                   ).map(([key, label]) => {
                     const count = stageItems(key).length
                     const active = techStageTab === key
+                    const Indicator = active ? ChevronDown : ChevronRight
                     return (
                       <button
                         key={key}
                         type="button"
                         onClick={() => setTechStageTab(active ? null : key)}
-                        className={`max-lg:rounded-none max-lg:border-0 max-lg:border-b-2 max-lg:p-1 max-lg:justify-center max-lg:grow max-lg:text-center text-left rounded-[10px] border p-4 flex items-center justify-between gap-2 transition ${
+                        aria-expanded={active}
+                        className={`min-w-0 cursor-pointer py-2 px-1 text-center transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
                           active
-                            ? 'border-[#2563EB] bg-[#EFF6FF]'
-                            : 'max-lg:border-transparent border-[#E2E8F0] bg-white hover:border-slate-300'
+                            ? 'bg-blue-50 shadow-[inset_0_-2px_#2563EB]'
+                            : 'bg-white hover:bg-slate-100'
                         }`}
                       >
                         <div>
                           <div
-                            className={`whitespace-nowrap max-sm:text-[11.5px] text-[12.5px] font-medium ${
+                            className={`flex items-center justify-center min-h-8 sm:min-h-4 max-sm:text-[11.5px] leading-4 text-[12.5px] font-medium ${
                               active ? 'text-[#1D4ED8]' : 'text-[#64748B]'
                             }`}
                           >
                             {label}
                           </div>
-                          <div className="max-lg:text-sm text-[26px] font-bold text-[#0F172A] tabular-nums mt-1">
-                            {count}
+                          <div className="text-xl sm:text-2xl font-bold text-[#0F172A] tabular-nums mt-1">
+                            <span className="relative inline-block">
+                              {count}
+                              <Indicator aria-hidden="true" className="absolute left-full top-1/2 ml-1 size-4 -translate-y-1/2 text-blue-600" />
+                            </span>
                           </div>
                         </div>
-                        <ChevronDown className="max-lg:hidden w-4 h-4 text-[#475569]" />
                       </button>
                     )
                   })}
                 </div>
 
                 {techStageTab && (
-                  <div className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                  <div className="my-3 max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
                     <div className="text-[13.5px] font-bold text-[#0F172A]">
                       {formatEventLabel(techStageTab)} ({stageItems(techStageTab).length})
                     </div>
@@ -873,30 +863,19 @@ export function AccountDetailPage({
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-[#E2E8F0] flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setAuditOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline tabular-nums"
-                  >
-                    <History className="w-4 h-4" />
-                    Audit History ({auditTrail.length})
-                  </button>
-                </div>
+                {auditFooter}
               </section>
 
               {account.status === 'ACTIVE' && (
-                <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-4">
-                  <div className="space-y-2.5">
-                    <div>
-                      <h2 className="text-[18px] font-bold text-[#0F172A]">
-                        4-Guard Removal Checklist
+                <section className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-[15px] sm:text-lg font-bold text-slate-900">
+                        <span className="max-sm:hidden">4-Guard </span>Removal Checklist
                       </h2>
-                      <p className="text-[13px] text-[#64748B] mt-0.5 tabular-nums">
-                        {techGuardsDone} / 4 guards passed
-                      </p>
+                      <span className="shrink-0 text-xs text-slate-600">{techGuardsDone} / 4 passed</span>
                     </div>
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <div className="grid grid-cols-4 gap-2">
                       {[
                         techHasBackup,
                         techOpenItems.length === 0,
@@ -958,18 +937,19 @@ export function AccountDetailPage({
           )}
 
           {!isOps && (
-            <section className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[18px] font-bold text-[#0F172A]">
-                    Rolling 6-Month Strike Ledger
-                  </h2>
-                  <span title="Strikes auto-expire after 6 months" className="text-[#64748B]">
-                    <Info className="w-4 h-4" />
-                  </span>
-                </div>
+            <section className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-3">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[14px] tabular-nums">
+                  <h2 className="min-w-0 text-[15px] sm:text-lg font-bold text-slate-900">
+                    <span className="max-sm:hidden">Rolling </span>6-Month Strike Ledger
+                  </h2>
+                  <AdminBadge
+                    value={isBanned ? 'BANNED' : isSuspended ? 'SUSPENDED' : 'ACTIVE'}
+                    label={isBanned ? 'Permanent Ban' : isSuspended ? 'Frozen' : currentStrikes ? 'Running' : 'Clear'}
+                  />
+                </div>
+                <div className="inline-flex items-center gap-1 text-sm tabular-nums">
+                  <span>
                     <strong
                       className={
                         isBanned || isSuspended
@@ -982,11 +962,10 @@ export function AccountDetailPage({
                       {currentStrikes}
                     </strong>{' '}
                     <span className="text-[#64748B]">/ 5 active</span>
-                  </div>
-                  <AdminBadge
-                    value={isBanned ? 'BANNED' : isSuspended ? 'SUSPENDED' : 'ACTIVE'}
-                    label={isBanned ? 'Permanent Ban' : isSuspended ? 'Frozen' : currentStrikes ? 'Running' : 'Clear'}
-                  />
+                  </span>
+                  <span title="Strikes auto-expire after 6 months" className="text-[#64748B]">
+                    <Info className="w-4 h-4" />
+                  </span>
                 </div>
                 <StrikeTrack strikeCount={currentStrikes} isBanned={isBanned} />
                 {account.strikes.length === 0 ? (
@@ -1007,7 +986,7 @@ export function AccountDetailPage({
                             Strike {i + 1} · {formatStrikeReason(s.reason)}
                           </div>
                           <div className="text-[12.5px] text-[#64748B] tabular-nums mt-0.5">
-                            {myt(s.at)}{s.ref ? ` · Ref ${s.ref}` : ''}
+                            {myt(s.at)}{strikeReference(s.ref, data)}
                           </div>
                         </div>
                         <span
@@ -1022,78 +1001,48 @@ export function AccountDetailPage({
                   </div>
                 )}
               </div>
-              <div className="px-6 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 text-[13px]">
-                <button
-                  type="button"
-                  onClick={() => setAuditOpen(true)}
-                  className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline tabular-nums"
-                >
-                  Audit History ({auditTrail.length})
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+              {auditFooter}
             </section>
           )}
         </div>
 
         {/* Right Summary Rail */}
-        <section className="max-lg:p-3.5 bg-white border border-[#E2E8F0] rounded-[12px] p-5 sm:p-6 space-y-3">
-          <h2 className="m-0 text-[17px] font-bold text-[#0F172A]">
-            Points &amp; Rewards
-          </h2>
+        <section className="rounded-xl border border-slate-200/80 bg-white px-4 py-2 tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="min-w-0 text-base font-bold text-slate-900">Points &amp; Rewards</h2>
+            <button
+              type="button"
+              aria-label="View Rewards Ledger"
+              onClick={() =>
+                go?.('Rewards & Ledger', {
+                  rewardsTab: 'ledger',
+                  ledgerRole: isOps ? 'STAFF' : 'CAMPUS_USER',
+                  ledgerUserId: account.id,
+                })
+              }
+              className="min-h-11 shrink-0 whitespace-nowrap text-[13px] font-semibold text-blue-700 hover:underline"
+            >
+              Ledger →
+            </button>
+          </div>
           {isOps ? (
-            <>
-              <div>
-                <div className="text-[12.5px] font-medium text-[#64748B]">Ops Points Balance</div>
-                <div className="text-[28px] font-bold tabular-nums mt-0.5 text-[#0F172A]">
-                  {account.opsPointsBalance ?? 0} pts
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  go?.('Rewards & Ledger', {
-                    rewardsTab: 'ledger',
-                    ledgerRole: 'STAFF',
-                    ledgerUserId: account.id,
-                  })
-                }
-                className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
-              >
-                View Rewards Ledger
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 py-3">
+              <span className="text-[13px] font-medium text-slate-600">Ops Points Balance</span>
+              <strong className="text-2xl text-slate-900">{account.opsPointsBalance ?? 0} pts</strong>
+            </div>
           ) : (
-            <>
-              <div>
-                <div className="text-[12.5px] font-medium text-[#64748B]">Current Balance</div>
-                <div
-                  className={`text-[28px] font-bold tabular-nums mt-0.5 ${
-                    isBanned ? 'text-[#64748B] line-through decoration-2' : 'text-[#0F172A]'
-                  }`}
-                >
+            <div className="grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 py-3 text-xs text-slate-600">
+              <div className="pr-3">
+                Eco-Points
+                <div className={`mt-1 text-xl font-bold ${isBanned ? 'text-slate-500 line-through decoration-2' : 'text-slate-900'}`}>
                   {account.ecoPoints} pts
                 </div>
-                <div className="text-[12px] text-[#64748B] mt-1 tabular-nums">
-                  Spendable Reward Points: {account.rewardPoints} pts
-                </div>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  go?.('Rewards & Ledger', {
-                    rewardsTab: 'ledger',
-                    ledgerRole: 'CAMPUS_USER',
-                    ledgerUserId: account.id,
-                  })
-                }
-                className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
-              >
-                View Rewards Ledger
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </>
+              <div className="pl-3">
+                <span className="sr-only">Spendable </span>Reward Points
+                <div className="mt-1 text-xl font-bold text-slate-900">{account.rewardPoints} pts</div>
+              </div>
+            </div>
           )}
         </section>
       </div>
@@ -1101,6 +1050,7 @@ export function AccountDetailPage({
 
       {/* Vertical Timeline Audit History Drawer */}
       <AdminDrawer
+        dismissOnBackdrop
         open={auditOpen}
         onClose={() => setAuditOpen(false)}
         title="Account Audit History"
@@ -1133,7 +1083,7 @@ export function AccountDetailPage({
                     {formatEventLabel(log.action)}
                   </div>
                   <p className="text-[13px] text-[#475569] leading-relaxed">
-                    {humanizeUiEnums(publicReference(log.detail || log.ref, data.accounts))}
+                    {displayText(publicReference(log.detail || log.ref, data.accounts), data)}
                   </p>
                 </div>
               ))}
@@ -1143,7 +1093,7 @@ export function AccountDetailPage({
       </AdminDrawer>
 
       {canEdit && profile?.id === account.id && (
-        <CenteredModal title="Edit Profile" subtitle="Update this account’s full name."
+        <CenteredModal dismissOnBackdrop={false} title="Edit Profile" subtitle="Update this account’s full name."
           close={() => { if (!pending) setProfile(null) }}>
           <form className="space-y-4" onSubmit={async (event) => {
             event.preventDefault()
@@ -1182,11 +1132,12 @@ export function AccountDetailPage({
               ? `Permanent Ban · ${account.name}`
               : `Deactivate Staff · ${account.name}`
           }
-          subtitle={
+          summary={<DialogSummaryCard title={account.name} metadata={account.accountCode} />}
+          subtitle={(
             passkeyAction === 'BAN'
               ? 'This permanently bans the campus user account and cannot be undone.'
-              : isAdmin ? 'Another active Admin will retain access. Enter your passkey and reason.' : 'All 4 role-specific guards passed. Enter your Admin passkey and reason to deactivate.'
-          }
+              : isAdmin ? 'Another active Admin will retain access. Enter your passkey and reason.' : 'All four checks passed. Enter your Admin passkey and reason to deactivate.'
+          )}
           actionLabel={passkeyAction === 'BAN' ? 'Confirm Permanent Ban' : 'Confirm Deactivate'}
           onCancel={() => setPasskeyAction(null)}
           onSubmit={async ({ reason, passkey }) => {
@@ -1207,12 +1158,14 @@ export function AccountDetailPage({
       )}
 
       {resetStakeOpen && (
-        <CenteredModal
+        <CenteredModal dismissOnBackdrop={false}
           title="Reset Deposit Stake to 75"
-          subtitle={`Restore ${account.name}'s deposit stake from ${stakePts} to 75 pts.`}
           onRequestClose={() => setResetStakeOpen(false)}
         >
           <div className="space-y-4">
+            <DialogSummaryCard title={account.name} metadata={account.accountCode}>
+              <DialogSummaryRow label="Deposit stake" value={<>{stakePts} → 75 pts</>} />
+            </DialogSummaryCard>
             <label className="block space-y-1">
               <span className="text-[12.5px] font-semibold text-[#0F172A]">
                 Mandatory Reason <span className="text-red-600">*</span>
@@ -1256,12 +1209,13 @@ export function AccountDetailPage({
       )}
 
       {unsuspendOpen && (
-        <CenteredModal
+        <CenteredModal dismissOnBackdrop={false}
           title="Unsuspend Account"
-          subtitle={`Restore access for ${account.name}. Existing strikes remain, and the 6-month expiry period restarts.`}
+          subtitle="Restoring access keeps existing strikes and restarts the 6-month expiry period."
           onRequestClose={() => setUnsuspendOpen(false)}
         >
           <div className="space-y-4">
+            <DialogSummaryCard title={account.name} metadata={account.accountCode} />
             <label className="block space-y-1">
               <span className="text-[12.5px] font-semibold text-[#0F172A]">
                 Mandatory Note <span className="text-red-600">*</span>

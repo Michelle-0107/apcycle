@@ -98,7 +98,7 @@ Only CAMPUS_USER self-registration requires an official APU email. Trim and lowe
 
 auth.register accepts only name, email and password. Generate an internal UUID and allocate a unique ACC-YYYY-XXXXXX accountCode at verification or staff invitation using the MYT year and a six-digit sequence. Keep internal IDs for joins and mutations only. Omit deprecated campusId. Sign-in requires registered email and password only, including personal email for activated staff. For auth.login, normalize identity with trim().toLowerCase(), validate email syntax before lookup and match only account.email. Reject invalid identifiers with 403. ACC-YYYY-XXXXXX remains the canonical display code and a collector.direct lookup identifier, never a sign-in credential. Never use internal IDs or institutional IDs for public display, login or lookup.
 
-collector.direct accepts an active verified Campus User’s accountCode or official email when the queue is empty. Only the empty string selects a guest. Resolve to the internal donor key. Supply visitorAccountCode to authorized collectors for registered tickets and collectorAccountCode and assignedTechAccountCode for authorized handovers. Keep these optional fields out of guest data and keep operational identities out of campus data. Do not widen account-directory access.
+collector.direct accepts an active verified Campus User’s accountCode or official email when the queue is empty. Only the empty string selects a guest. Resolve to the internal donor key. Supply visitorAccountCode to authorized collectors for registered tickets and collectorAccountCode and assignedTechAccountCode for authorized handovers. Collector handovers may include assignedTechName for the assigned technician. Fall back to assignedTechAccountCode when omitted. Keep these optional fields out of guest data and keep operational identities out of campus data. Do not widen account-directory access.
 
 Validate invite name, email, role and uniqueness before passkey verification. Only ADMIN invitations require a passkey (422 if missing). They share the inviting Admin’s attempt counter and lockout with BAN and DEACTIVATE. No reason is required for invitations.
 
@@ -458,6 +458,7 @@ export interface Handover {
   reassignmentReason?: string
   collectorAccountCode?: string
   assignedTechAccountCode?: string
+  assignedTechName?: string
   slotId: string | null
   id: string
   collectorId: string | null

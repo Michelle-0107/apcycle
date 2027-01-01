@@ -1,8 +1,10 @@
-import { useEffect, type ReactNode } from 'react'
+import { useDialogFocus } from '@/shared/components/uiHelpers'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function AdminDrawer({
   open,
+  dismissOnBackdrop = false,
   onClose,
   title,
   subtitle,
@@ -12,6 +14,7 @@ export function AdminDrawer({
   width = 'max-w-[480px]',
 }: {
   open: boolean
+  dismissOnBackdrop?: boolean
   onClose: () => void
   title: string
   subtitle?: string
@@ -20,19 +23,17 @@ export function AdminDrawer({
   footer?: ReactNode
   width?: string
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useDialogFocus(ref, onClose, open)
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prev
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -40,10 +41,12 @@ export function AdminDrawer({
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-[#0F172A]/45 ap-fade-in"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (dismissOnBackdrop && e.target === e.currentTarget) onClose()
       }}
     >
       <div
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         className={`w-full ${width} max-h-[90vh] sm:max-h-full sm:h-full bg-white rounded-t-2xl sm:rounded-none sm:border-l border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden ap-sheet-or-drawer`}

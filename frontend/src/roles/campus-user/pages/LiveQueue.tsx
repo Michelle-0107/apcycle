@@ -1,3 +1,5 @@
+import { DialogSummaryCard } from '@/shared/components/DialogSummaryCard'
+import { shiftWindow } from '@/shared/components/referenceLabels'
 import { formatQueueCooldown, queueCooldownMs } from '@/lib/queueCooldown'
 import { acceptsCheckIn } from '@/lib/timeDisplay'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -29,6 +31,7 @@ export function LiveQueue() {
   const cooldownTicket = data.tickets.find(t => queueCooldownMs(t.cooldownUntil, now) !== 0)
   const cooldownMs = queueCooldownMs(cooldownTicket?.cooldownUntil, now)
   const inCooldown = cooldownMs !== 0
+  const ticketSlot = data.slots.find(s => s.id === myTicket?.slotId)
   const miss = data.bookings.find(
     (b) =>
       b.status === 'NO_SHOW' &&
@@ -366,8 +369,8 @@ export function LiveQueue() {
           tone="danger"
           description={
             myTicket.bookingId
-              ? `Leaving priority ticket ${myTicket.number} will cancel your booking and record +1 Strike (Late Cancellation).`
-              : `Leaving ticket ${myTicket.number} won’t add a strike.`
+              ? `Leaving will cancel your booking and record +1 Strike (Late Cancellation).`
+              : `Leaving this queue won’t add a strike.`
           }
           cancelLabel="Stay in Queue"
           confirmLabel={myTicket.bookingId ? 'Leave (+1 Strike)' : 'Leave Queue'}
@@ -380,14 +383,17 @@ export function LiveQueue() {
             )
             if (ok) setLeaveConfirm(false)
           }}
-        />
+        >
+          <DialogSummaryCard title={<>Ticket {myTicket.ticketCode || myTicket.number}</>}
+            metadata={myTicket.bookingId && <>{myTicket.bookingId}{ticketSlot && <> · {shiftWindow(ticketSlot.start)}</>}</>} />
+        </ConfirmDialog>
       )}
 
       {optInOpen && miss && (
         <ConfirmDialog
           title="Opt-In to Normal Queue"
           tone="primary"
-          description={`Your priority booking ${miss.number} was marked NO_SHOW (+1 Strike). Join the back of the Normal Queue for this live session?`}
+          description="Your missed booking resulted in +1 Strike. Join the back of the Normal Queue for this live session?"
           cancelLabel="Not Now"
           confirmLabel="Join Normal Queue"
           confirmDisabled={pending}
@@ -399,7 +405,9 @@ export function LiveQueue() {
             )
             if (ok) setOptInOpen(false)
           }}
-        />
+        >
+          <DialogSummaryCard title={miss.id} metadata={<>Ticket {miss.number}{openSlot && <> · {shiftWindow(openSlot.start)}</>}</>} />
+        </ConfirmDialog>
       )}
     </div>
   )

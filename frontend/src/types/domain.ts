@@ -226,6 +226,7 @@ export interface Handover {
   reassignmentReason?: string
   collectorAccountCode?: string
   assignedTechAccountCode?: string
+  assignedTechName?: string
   slotId: string | null
   id: string
   collectorId: string | null

@@ -1,3 +1,4 @@
+import { displayText } from './referenceLabels'
 import { publicReference } from '@/lib/accountIdentity'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
@@ -20,7 +21,7 @@ import { OverlaySheet } from './OverlaySheet'
 import { CopyIdButton } from './CopyIdButton'
 import { Pill } from './Pill'
 import { ItemPhoto, TONE_CLASSES } from './uiHelpers'
-import { formatEventLabel, humanizeUiEnums } from './formatLabels'
+import { formatEventLabel } from './formatLabels'
 
 export const MATERIAL_FIELDS = [
   { key: 'metalsKg', label: 'Metals (kg)', shortLabel: 'Metals' },
@@ -440,7 +441,7 @@ export function ActivityTimeline({
                   {formatEventLabel(log.action)}
                 </div>
                 <p className="text-[12px] text-[#475569] leading-relaxed break-words">
-                  {humanizeUiEnums(publicReference(log.detail, accounts ?? []))}
+                  {log.action !== 'COL-16' && displayText(publicReference(log.detail, accounts ?? []))}
                 </p>
                 {log.delta !== undefined && log.delta !== 0 && (
                   <span
@@ -516,6 +517,7 @@ export function BatchDetailDrawer({
 
   return (
     <OverlaySheet
+      dismissOnBackdrop
       title={batch.id}
       idCopyValue={batch.id}
       idCopyLabel="Batch ID"
@@ -791,6 +793,7 @@ export function LedgerDetailDrawer({
 
   return (
     <OverlaySheet
+      dismissOnBackdrop
       title={entry.id}
       idCopyValue={entry.id}
       idCopyLabel="Entry ID"

@@ -1,3 +1,4 @@
+import { shiftWindow } from '@/shared/components/referenceLabels'
 import { CATEGORY_LABELS, REJECTION_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useState } from 'react'
@@ -52,6 +53,11 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
   const rejections = stage === 'All' || stage === 'Rejected' ? searchedRejections : []
   const totalDisplayed = visible.length + rejections.length
   const selectedItem = data.items.find((i) => i.id === selectedId)
+  const visit = selectedItem && data.tickets.find(t => t.id === selectedItem.ticketId)
+  const booking = selectedItem && data.bookings.find(b =>
+    b.id === visit?.bookingId || b.items.some(d => d.itemId === selectedItem.id),
+  )
+  const slot = data.slots.find(s => s.id === (booking?.slotId ?? visit?.slotId))
 
   const filters: StageFilter[] = ['All', 'At Booth', 'In Lab', 'Completed', 'Rejected']
   const stageCount = (f: StageFilter) =>
@@ -315,6 +321,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
       {/* Item Detail Drawer (Clickable Intake Photo -> Lightbox, Zero Item QR) */}
       {selectedItem && (
         <OverlaySheet
+          dismissOnBackdrop
           title={selectedItem.model}
           idCopyValue={selectedItem.id}
           idCopyLabel="Item ID"
@@ -331,6 +338,12 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
             </button>
           }
         >
+          {(booking || visit) && (
+            <div className="text-sm text-slate-600">
+              <strong>{booking ? `Priority booking · ${booking.id}` : `Ticket ${visit?.ticketCode || visit?.number}`}</strong>
+              {slot && <div>{shiftWindow(slot.start)}</div>}
+            </div>
+          )}
           {selectedItem.photo && (
             <button
               type="button"

@@ -21,7 +21,7 @@ import { VirtualClockControl } from './VirtualClockControl'
 import { DemoControl, demoAccounts, mockMode } from '@/services'
 import { LiveQueueBanner } from './LiveQueueBanner'
 import { APCycleLogo } from './uiHelpers'
-import { humanizeUiEnums } from './formatLabels'
+import { displayText, notificationMessage } from './referenceLabels'
 import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
 
 function NotificationPopover({
@@ -112,7 +112,7 @@ function NotificationPopover({
                         !n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'
                       }`}
                     >
-                      {humanizeUiEnums(n.title)}
+                      {displayText(n.title, data)}
                     </span>
                     {!n.read && (
                       <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
@@ -120,7 +120,7 @@ function NotificationPopover({
                   </div>
                   {n.message !== n.title && (
                     <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                      {humanizeUiEnums(n.message)}
+                      {notificationMessage(n, data)}
                     </p>
                   )}
                   <span className="text-[11px] text-slate-500 mt-1 block tabular-nums">

@@ -13,7 +13,7 @@ import { api } from '@/services'
 import { useWorkspace } from '@/state/AppContext'
 import { isQueueNotification, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
-import { humanizeUiEnums } from '@/shared/components/formatLabels'
+import { displayText, notificationMessage } from '@/shared/components/referenceLabels'
 import type { Dashboard } from '@/types'
 import type { AdminNavPayload } from './DashboardPage'
 
@@ -47,7 +47,7 @@ function resolveAdminNotificationRoute(
   const review = schedule || n.kind === 'BATCH_PENDING_ADMIN'
   return {
     category: schedule ? 'Schedule & Compliance' : n.category === 'ACCOUNTS_REWARDS' ? 'Accounts & Rewards' : 'Operations',
-    badge: urgent || review ? 'Action Needed' : n.title,
+    badge: urgent || review ? 'Action Needed' : displayText(n.title),
     tone: urgent ? 'error' : review ? 'warning' : 'info',
     icon: urgent ? 'hazard' : schedule ? 'drop' : 'batch',
     targetPage: route?.page ?? 'Notifications',
@@ -73,8 +73,8 @@ export function NotificationsPage({
 
       return {
         id: n.id,
-        title: humanizeUiEnums(n.title),
-        message: humanizeUiEnums(n.message),
+        title: displayText(n.title, data),
+        message: notificationMessage(n, data),
         at: n.at,
         unread: !n.read,
         ...route,

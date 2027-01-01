@@ -416,21 +416,16 @@ export function EnvironmentalImpactPage({
 
   return (
     <div className="space-y-[16px] max-w-[1156px]">
-      <div className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-2 max-lg:gap-y-1.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="max-lg:contents flex flex-wrap items-center gap-3 min-w-0">
-          <h1 className="text-[19px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
-            Environmental Impact
-          </h1>
-          <span className="max-lg:row-start-2 max-lg:col-span-full max-lg:justify-self-start max-lg:text-[11px] max-lg:px-2 max-lg:py-[3px] px-[9px] py-[4px] rounded-[5px] bg-[#E8EEF5] text-[#475569] text-[12px] font-semibold whitespace-nowrap">
-            CO₂ Factor · {CO2_FACTOR} kg CO₂/kg
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[19px] sm:text-[24px] font-bold text-[#0F172A] tracking-tight">
+          Environmental Impact
+        </h1>
         {go && (
           <button
             type="button"
             disabled={Boolean(customError)}
             onClick={() => openReportsWithPeriod(false)}
-            className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end max-lg:h-8 max-lg:px-2.5 max-lg:text-xs h-[34px] px-[12px] rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-50 text-[#0F172A] text-[13px] font-semibold transition whitespace-nowrap"
+            className="shrink-0 max-lg:h-8 max-lg:px-2.5 max-lg:text-xs h-[34px] px-[12px] rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] disabled:opacity-50 text-[#0F172A] text-[13px] font-semibold transition whitespace-nowrap"
           >
             Open Reports &amp; PDF
           </button>
@@ -631,7 +626,7 @@ export function EnvironmentalImpactPage({
           <div>
             <h2 className="text-[17px] font-bold text-[#0F172A]">{periodLabel} · Live Totals</h2>
             <p className="text-[13px] font-medium text-[#475569] mt-0.5">
-              {rangeText} · {summary.trendGranularityLabel}
+              {period === 'Custom' && `${rangeText} · `}{summary.trendGranularityLabel}
             </p>
           </div>
           <div className="flex items-center gap-4 text-[12px] font-medium text-[#0F172A]">
@@ -662,7 +657,7 @@ export function EnvironmentalImpactPage({
               {co2Kg.toFixed(2)} kg
             </div>
             <div className="text-[12px] font-medium text-[#475569]">
-              1.39 kg CO₂ / kg
+              {CO2_FACTOR} kg CO₂ / kg
             </div>
           </div>
           <div className="p-[14px_16px] space-y-1">
@@ -693,14 +688,13 @@ export function EnvironmentalImpactPage({
 
       {/* Two Canonical Outcomes & 5 Materials */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px]">
-        <section className="bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm p-[17px] space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-[16px] font-bold text-[#0F172A]">
-              5 Recyclable Materials ({periodLabel})
-            </h3>
-            <span className="text-[11.5px] font-medium text-[#475569] tabular-nums">
-              % of Recycled kg ({summary.recycled.kg.toFixed(2)} kg)
-            </span>
+        <section className="bg-white border border-slate-200/80 rounded-xl tabular-nums p-[17px] space-y-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-900">5 <span className="max-sm:hidden">Recyclable </span>Materials</h3>
+              <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-700">{summary.recycled.kg.toFixed(2)} kg</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-600">% of Recycled kg · {periodLabel}</p>
           </div>
           <div className="space-y-4 pt-1">
             {summary.materials.map((m) => {
@@ -778,19 +772,17 @@ export function EnvironmentalImpactPage({
 
       {/* 9 Categories & 3 Size Tiers */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-[18px] items-stretch">
-        <section className="lg:col-span-7 bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm flex flex-col overflow-hidden">
-          <div className="px-[17px] py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-[16px] font-bold text-[#0F172A]">
-                Breakdown by 9 Canonical Categories
+        <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-xl tabular-nums flex flex-col overflow-hidden">
+          <div className="border-b border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="min-w-0 text-base font-bold text-slate-900">
+                <span className="max-sm:hidden">Breakdown by 9 Canonical </span>Categories
               </h3>
-              <p className="text-[12px] font-medium text-[#64748B] mt-0.5 tabular-nums">
-                {activeCategoryCount} of {summary.categories.length} categories active in {periodLabel}
-              </p>
+              <span className="shrink-0 whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                {totalItems} item{totalItems === 1 ? '' : 's'} · {totalKg.toFixed(2)} kg
+              </span>
             </div>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#F1F5F9] border border-[#E2E8F0] text-[12px] font-semibold text-[#334155] tabular-nums">
-              {totalItems} item{totalItems === 1 ? '' : 's'} · {totalKg.toFixed(2)} kg
-            </span>
+            <p className="mt-1 text-xs text-slate-600">{activeCategoryCount} of {summary.categories.length} active · {periodLabel}</p>
           </div>
 
           <div className="max-sm:hidden px-[17px] py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-[minmax(120px,1.2fr)_54px_124px] sm:grid-cols-[minmax(120px,1.2fr)_minmax(80px,1fr)_54px_124px] items-center gap-3 text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
@@ -858,22 +850,14 @@ export function EnvironmentalImpactPage({
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white border border-[#DCE3EC] rounded-[9px] shadow-sm flex flex-col overflow-hidden">
-          <div className="px-[17px] py-3.5 border-b border-[#E2E8F0]">
-            <h3 className="text-[16px] font-bold text-[#0F172A]">
-              Breakdown by 3 Size Tiers
-            </h3>
-            <p className="text-[12px] font-medium text-[#64748B] mt-0.5">
-              Weight distribution by size tier
-            </p>
+        <section className="lg:col-span-5 bg-white border border-slate-200/80 rounded-xl tabular-nums flex flex-col overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <h3 className="text-base font-bold text-slate-900"><span className="max-sm:hidden">Breakdown by 3 </span>Size Tiers</h3>
+            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-700">{totalKg.toFixed(2)} kg total</span>
           </div>
 
-          <div className="flex-1 p-[17px] flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#64748B] tabular-nums">
-                <span>Mass Proportion</span>
-                <span>{totalKg.toFixed(2)} kg total</span>
-              </div>
+          <div className="flex-1 p-4 flex flex-col gap-4">
+            <div className="space-y-2">
               <div className="h-[12px] rounded-[6px] bg-[#EEF2F7] overflow-hidden flex gap-px">
                 {summary.sizes.map((tier) => {
                   if (tier.pctOfTotalKg <= 0) return null

@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { CATEGORY_LABELS, REJECTION_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -247,6 +248,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
   const [finishConfirm, setFinishConfirm] = useState(false)
   const [missing, setMissing] = useState<{ declaration: string; expectedVersion: number } | null>(null)
   const missingDecId = missing?.declaration
+  const missingDevice = booking?.items.find(d => d.id === missingDecId)
   const activeDecPending = Boolean(activeDec && pendingDecs.some((d) => d.id === activeDec))
   const firstPendingDecId = pendingDecs[0]?.id
   const formId = ticket ? (booking ? (activeDecPending ? activeDec! : '') : ticket.id) : ''
@@ -423,12 +425,10 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
 
           {/* Priority Declared Items List */}
           {booking && (
-            <section className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden">
-              <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-                <h2 className="text-[14.5px] font-bold text-[#0F172A]">
-                  Declared Items ({booking.id})
-                </h2>
-                <span className="text-[12px] text-[#64748B]">Verify each pre-declared item</span>
+            <section className="overflow-hidden rounded-lg border border-slate-200/80 bg-white tabular-nums">
+              <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h2 className="text-[14.5px] font-bold text-slate-900">Declared Items</h2>
+                <span className="shrink-0 whitespace-nowrap text-xs text-slate-600">{booking.id}</span>
               </div>
               <div className="divide-y divide-slate-100">
                 {booking.items.map((d) => {
@@ -436,12 +436,12 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                   return (
                     <div
                       key={d.id}
-                      className={`px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                      className={`px-4 sm:px-5 py-4 flex max-lg:flex-col lg:items-center justify-between gap-3 transition-colors ${
                         verifying ? 'bg-blue-50/60 shadow-[inset_3px_0_0_#1D4ED8]' : ''
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center max-lg:justify-between gap-2">
                           <strong className="text-[13.5px] font-bold text-[#0F172A]">
                             {d.model}
                           </strong>
@@ -470,21 +470,14 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                                 : d.status}
                         </Pill>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="grid w-full grid-cols-2 gap-2.5 lg:flex lg:w-auto lg:shrink-0">
                           <button
                             type="button"
                             disabled={atCap}
                             onClick={() => loadDeclared(d, 'accept')}
-                            className="h-8 px-3 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold"
+                            className="min-w-0 h-11 px-1 sm:px-3 whitespace-nowrap col-span-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs sm:text-sm font-semibold"
                           >
                             Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => loadDeclared(d, 'reject')}
-                            className="h-8 px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#B91C1C] text-[12px] font-semibold"
-                          >
-                            Reject
                           </button>
                           <button
                             type="button"
@@ -498,9 +491,16 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                                 if (current()) setPhotoNotice((error as Error).message)
                               }
                             }}
-                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] text-[12px] font-semibold"
+                            className="min-w-0 h-11 px-1 sm:px-3 whitespace-nowrap rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] text-xs sm:text-sm font-semibold"
                           >
                             Mark Not Brought
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadDeclared(d, 'reject')}
+                            className="min-w-0 h-11 px-1 sm:px-3 whitespace-nowrap rounded-lg border border-red-200 bg-white hover:bg-red-50 text-[#B91C1C] text-xs sm:text-sm font-semibold"
+                          >
+                            Reject
                           </button>
                         </div>
                       )}
@@ -607,7 +607,9 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                   Reject Non-E-Waste (COL-15)
                 </button>
               </div>
-              {activeDec && booking && <Pill tone="blue">Verifying {activeDec}</Pill>}
+              {activeDec && booking && <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                <Pill tone="blue">Verifying {activeDec}</Pill> {booking.items.find(d => d.id === activeDec)?.model}
+              </div>}
             </div>
 
             {mode === 'accept' ? (
@@ -831,7 +833,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
           title="Complete Visit?"
           tone="emerald"
           icon={CheckCircle2}
-          description={`Finish serving ${ticket.number} with ${accepted.length} accepted item${accepted.length === 1 ? '' : 's'}?`}
+          description="Finish serving this ticket?"
           cancelLabel="Keep serving"
           confirmLabel="Complete Visit"
           confirmDisabled={pending}
@@ -846,7 +848,12 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
               back()
             }
           }}
-        />
+        >
+          <DialogSummaryCard title={<>Ticket {ticket.ticketCode || ticket.number}</>}>
+            <DialogSummaryRow label="Accepted" value={accepted.length} />
+            <DialogSummaryRow label="Rejected" value={rejected.length} />
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
 
       {missing && ticket && (
@@ -854,7 +861,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
           title="Mark Not Brought?"
           tone="amber"
           icon={ShieldAlert}
-          description={`Mark pre-declared item ${missingDecId} as not brought by the visitor?`}
+          description="Mark this item as not brought?"
           cancelLabel="Cancel"
           confirmLabel="Mark Not Brought"
           confirmDisabled={pending}
@@ -876,7 +883,13 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             )
             if (ok) setMissing(null)
           }}
-        />
+        >
+          <DialogSummaryCard title={missingDecId} metadata={<>Ticket {ticket.ticketCode || ticket.number}{booking && <> · {booking.id}</>}</>}>
+            {missingDevice && (
+              <DialogSummaryRow label={missingDevice.model} value={<>{CATEGORY_LABELS[missingDevice.category]} · {SIZE_TIER_SHORT_LABELS[missingDevice.sizeTier]}</>} />
+            )}
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
     </div>
   )

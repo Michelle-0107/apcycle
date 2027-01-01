@@ -176,11 +176,13 @@ export function Login({
           </div>
         </>
       )}
-      <p className="auth-switch">
-        <button onClick={() => onNavigate('verify-email')}>Verify campus email</button>
-        {' · '}
-        <button onClick={() => onNavigate('activate')}>Activate staff account</button>
-      </p>
+      {import.meta.env.VITE_DATA_MODE !== 'api' && mockMode && (
+        <p className="auth-switch">
+          <button onClick={() => onNavigate('verify-email')}>Verify campus email</button>
+          {' · '}
+          <button onClick={() => onNavigate('activate')}>Activate staff account</button>
+        </p>
+      )}
       <p className="auth-switch">
         New to APCycle? <button onClick={() => onNavigate('register')}>Create an account</button>
       </p>

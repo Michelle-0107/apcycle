@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from './DialogSummaryCard'
 import { LEDGER_LABELS, ledgerReference, humanizeUiEnums, formatEventLabel } from './formatLabels'
 import { BoundedSelect } from './BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
@@ -590,6 +591,7 @@ export function OpsPoints() {
 
       {redeemModalOpen && (
         <CenteredModal
+          dismissOnBackdrop={false}
           title="Redeem Payout"
           subtitle="Convert earned Ops Points to cash (1 pt = RM 1.00)"
           maxWidthCls="sm:max-w-[440px]"
@@ -683,7 +685,7 @@ export function OpsPoints() {
           title="Confirm Payout Redemption"
           tone="emerald"
           icon={Coins}
-          description={`Redeem ${confirmAmount.toFixed(2)} earned Ops Points for ${rm(confirmAmount)}? This deducts immediately from your available balance.`}
+          description="This payout deducts points immediately from your available balance."
           cancelLabel="Cancel"
           confirmLabel={`Confirm ${rm(confirmAmount)}`}
           confirmDisabled={pending}
@@ -698,7 +700,12 @@ export function OpsPoints() {
               setPayoutIntent(null)
             }
           }}
-        />
+        >
+          <DialogSummaryCard title="Payout">
+            <DialogSummaryRow label="Earned Ops Points" value={confirmAmount.toFixed(2)} />
+            <DialogSummaryRow label="Cash amount" value={rm(confirmAmount)} />
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
 
       {selectedEntry && (

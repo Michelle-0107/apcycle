@@ -41,7 +41,7 @@ export function APCycleLogo({ size = 36 }: { size?: number }) {
 
 const focusLayers: HTMLElement[] = []
 
-export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: () => void) {
+export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: () => void, active = true) {
   const onEscapeRef = useRef(onEscape)
   useLayoutEffect(() => {
     onEscapeRef.current = onEscape
@@ -49,7 +49,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: ()
 
   useLayoutEffect(() => {
     const dialog = ref.current
-    if (!dialog) return undefined
+    if (!active || !dialog) return undefined
     focusLayers.push(dialog)
     const trigger = document.activeElement as HTMLElement | null
     const controls = () =>
@@ -90,7 +90,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: ()
       document.removeEventListener('keydown', onKeyDown)
       if (trigger?.isConnected) focus(trigger)
     }
-  }, [ref])
+  }, [ref, active])
 }
 
 export function guardNumberKey(e: ReactKeyboardEvent<HTMLInputElement>) {
@@ -245,9 +245,6 @@ export function DrawerConfirmLayer({
       aria-label={title}
       tabIndex={-1}
       className="absolute inset-0 z-30 bg-slate-900/40 backdrop-blur-[1.5px] flex items-center justify-center p-4 ap-fade-in"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel()
-      }}
     >
       <div className="w-full max-w-[400px] max-h-[92%] overflow-y-auto ap-scroll bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-5 space-y-3.5 ap-pop-in">
         <div className="flex flex-col items-center text-center gap-1.5">

@@ -1201,6 +1201,7 @@ function service(db: Database, now: number) {
             .map((h) => ({
               ...h,
               collectorAccountCode: accounts.find((a) => a.id === h.collectorId)?.accountCode,
+              ...(col ? { assignedTechName: accounts.find((a) => a.id === h.assignedTechId)?.name } : {}),
               assignedTechAccountCode: accounts.find((a) => a.id === h.assignedTechId)?.accountCode,
             }))
             .map((h) =>

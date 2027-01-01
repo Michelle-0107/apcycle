@@ -638,6 +638,7 @@ export function RewardsLedger({
 
       {/* Ledger Detail Drawer */}
       <AdminDrawer
+        dismissOnBackdrop
         open={ledgerDrawer !== null}
         onClose={() => setLedgerDrawer(null)}
         title="Ledger Entry Detail"

@@ -191,7 +191,7 @@ export function DashboardPage({ go, onOpenItem }: {
     <div className="space-y-5">
       {/* Contextual Left-Accent Banner */}
       <section
-        className={`flex flex-wrap items-center gap-3.5 rounded-xl border border-slate-200/90 border-l-[3px] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(15,30,54,0.05)] ${
+        className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 lg:flex rounded-xl border border-slate-200/90 border-l-[3px] bg-white px-4 py-4 sm:px-5 ${
           activeTicket
             ? 'border-l-emerald-500'
             : activeBooking
@@ -230,18 +230,18 @@ export function DashboardPage({ go, onOpenItem }: {
                 : 'Mon, Wed & Fri · 09:00–11:00 and 15:00–17:00 MYT'}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="col-span-full grid grid-cols-2 gap-2.5 w-full lg:flex lg:w-auto lg:shrink-0">
           <button
             type="button"
             onClick={() => go('Live Queue')}
-            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#334155] transition-colors"
+            className="min-w-0 whitespace-nowrap h-11 px-2 lg:px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-[#334155] transition-colors"
           >
             Live Queue
           </button>
           <button
             type="button"
             onClick={() => go('Book Slot')}
-            className="flex-1 sm:flex-initial h-9 px-3.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold transition-colors"
+            className="min-w-0 whitespace-nowrap h-11 px-2 lg:px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[12.5px] font-semibold transition-colors"
           >
             {activeBooking ? 'View Booking' : 'Book Slot'}
           </button>
@@ -490,12 +490,12 @@ export function DashboardPage({ go, onOpenItem }: {
 
             {/* Footer - See Rewards */}
             <div
-              className={`border-t border-solid pt-[13px] flex items-center justify-end w-full ${t.dividerClass}`}
+              className={`border-t border-solid w-full ${t.dividerClass}`}
             >
               <button
                 type="button"
                 onClick={() => go('Rewards')}
-                className={`text-[14px] leading-[20px] font-medium hover:underline inline-flex items-center gap-[4px] whitespace-nowrap ${t.linkClass}`}
+                className={`text-[14px] leading-[20px] font-medium hover:underline flex w-full min-h-11 items-center justify-between gap-[4px] whitespace-nowrap ${t.linkClass}`}
               >
                 <span>See Rewards</span>
                 <img
@@ -515,9 +515,9 @@ export function DashboardPage({ go, onOpenItem }: {
               <h2 className="text-[14.5px] font-bold text-[#0F172A]">Your Recycling Impact</h2>
               <Pill tone="emerald">{divertedPct}% diverted</Pill>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-6">
-              <div className="flex flex-col items-center shrink-0">
-                <div className="relative w-[108px] h-[108px] grid place-items-center">
+            <div className="mt-4 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:gap-x-6 tabular-nums">
+              <div className="flex flex-col items-center text-center">
+                <div className="relative size-20 sm:size-[108px] grid place-items-center">
                   <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                     <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="10" />
                     <circle
@@ -534,7 +534,7 @@ export function DashboardPage({ go, onOpenItem }: {
                   </svg>
                   <Leaf className="w-7 h-7 text-emerald-700 absolute" />
                 </div>
-                <span className="mt-2 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#14532D] text-[12px] font-bold tabular-nums">
+                <span className="mt-2 px-1 sm:px-3 py-1 rounded-full bg-[#DCFCE7] text-[#14532D] text-[12px] font-bold tabular-nums">
                   {co2Saved} kg CO₂
                 </span>
                 <span className="mt-1 text-[11.5px] font-medium text-[#059669]">
@@ -542,7 +542,7 @@ export function DashboardPage({ go, onOpenItem }: {
                 </span>
               </div>
 
-              <div className="flex-1 min-w-[180px] space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div>
                   <div className="text-[12px] text-[#64748B]">E-waste diverted</div>
                   <div className="text-[15px] font-extrabold text-[#0F172A] mt-0.5 tabular-nums">
@@ -568,14 +568,14 @@ export function DashboardPage({ go, onOpenItem }: {
                       ))}
                     </div>
                   )}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <Pill tone="amber">{inspectingCount} in progress</Pill>
-                    <Pill tone="emerald">
-                      {reusedCount} reused{repairedCount > 0 ? ` (${repairedCount} repaired)` : ''}
-                    </Pill>
-                    <Pill tone="blue">{recycledCount} recycled</Pill>
-                  </div>
                 </div>
+              </div>
+              <div className="col-span-full flex flex-wrap items-center gap-2">
+              <Pill tone="amber">{inspectingCount} in progress</Pill>
+              <Pill tone="emerald">
+                {reusedCount} reused{repairedCount > 0 ? ` (${repairedCount} repaired)` : ''}
+              </Pill>
+              <Pill tone="blue">{recycledCount} recycled</Pill>
               </div>
             </div>
           </section>

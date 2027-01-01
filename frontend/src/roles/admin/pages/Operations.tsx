@@ -1,5 +1,6 @@
 import { SearchBox } from '@/shared/components/SearchBox'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
+import { displayText, shiftWindow } from '@/shared/components/referenceLabels'
 import { campusUserLabel, publicReference } from '@/lib/accountIdentity'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -297,6 +298,12 @@ export function Operations({
     )
   }, [reassignTargetType, reassignIds, data.handovers, data.items])
 
+  const selectedHandover = reassignTargetType === 'HANDOVER'
+    ? data.handovers.find(h => h.id === reassignIds[0]) : undefined
+  const shiftLabel = (slotId: string) => {
+    const slot = data.slots.find(s => s.id === slotId)
+    return slot ? `${slotId} · ${shiftWindow(slot.start)}` : slotId
+  }
   const reassignCandidates = activeTechs.filter((t) => !reassignCurrentOwners.has(t.id))
   const reassignHasTier2 =
     reassignTargetType === 'ITEM' &&
@@ -351,7 +358,11 @@ export function Operations({
       g = { label: d, rows: [] }
       groupedAudit.push(g)
     }
-    g.rows.push(row)
+    g.rows.push({
+      ...row,
+      ref: displayText(row.ref, data),
+      detail: displayText(row.detail, data),
+    })
   }
 
   const exportCsv = () => {
@@ -1166,16 +1177,29 @@ export function Operations({
             <div className="text-[13px] font-bold text-[#0F172A] mb-1.5 tabular-nums">
               {reassignTargetType === 'HANDOVER' ? 'Handover' : `Eligible Items (${reassignIds.length})`}
             </div>
-            <div className="flex flex-wrap gap-1.5 p-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
-              {reassignIds.map((id) => (
-                <span
-                  key={id}
-                  className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] text-[12px] font-semibold text-[#0F172A] tabular-nums"
-                >
-                  {id}
-                </span>
-              ))}
-            </div>
+            {selectedHandover && (
+              <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
+                <strong>{selectedHandover.items.length} item{selectedHandover.items.length === 1 ? '' : 's'}</strong>
+                {selectedHandover.slotId && <div>{shiftLabel(selectedHandover.slotId)}</div>}
+                <div>From {selectedHandover.sourceDisplayName || accName(selectedHandover.collectorId)}</div>
+                <div>Assigned to {accName(selectedHandover.assignedTechId)} · {selectedHandover.assignedTechAccountCode || accById(selectedHandover.assignedTechId)?.accountCode}</div>
+              </div>
+            )}
+            <ul className="m-0 list-none divide-y divide-slate-100 p-0 text-sm">
+              {(selectedHandover?.items ?? reassignIds).map(id => {
+                const item = data.items.find(i => i.id === id)
+                const holder = item && accById(item.ownerTechId)
+                return (
+                  <li key={id} className="py-2 [overflow-wrap:anywhere]">
+                    <strong>{id}</strong> · {item?.model || 'Details unavailable'}
+                    {item && <div className="text-xs text-slate-600">
+                      {!selectedHandover && holder && <span>{holder.name} · {holder.accountCode} · </span>}
+                      <StageBadge status={item.status} />
+                    </div>}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
           <div>
             <label className="block text-[13px] font-bold text-[#0F172A] mb-1.5">
@@ -1212,6 +1236,7 @@ export function Operations({
       <AdminDrawer
         open={batchDrawer !== null}
         onClose={() => setBatchDrawer(null)}
+        dismissOnBackdrop={batchDrawer?.status === 'CONFIRMED'}
         title="3rd-Party Batch Confirmation"
         subtitle={batchDrawer?.id}
         badge={batchDrawer ? <AdminBadge value={batchDrawer.status} /> : undefined}
@@ -1421,6 +1446,7 @@ export function Operations({
         const summaryLine = formatAuditActivity(auditDrawer, accById, accName)
         return (
           <OverlaySheet
+            dismissOnBackdrop
             title="Audit Log Detail"
             subtitle={auditDrawer.id}
             headerBadge={
@@ -1468,7 +1494,7 @@ export function Operations({
                 <dt className="text-[#64748B] font-medium shrink-0">Record ID</dt>
                 <dd className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] tabular-nums whitespace-nowrap">
                   <span>{auditDrawer.ref}</span>
-                  <CopyIdButton value={auditDrawer.ref} label="Record ID" />
+                  {auditDrawer.ref !== 'Unavailable' && <CopyIdButton value={auditDrawer.ref} label="Record ID" />}
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-4 py-3">
@@ -1532,17 +1558,19 @@ export function Operations({
       })()}
       {itemDrawer && (() => {
         const sla = getLiveSlaMeta(itemDrawer, now)
-        const itemHandover = itemDrawer.handoverId
-          ? data.handovers.find((h) => h.id === itemDrawer.handoverId)
-          : data.handovers.find((h) => h.items.includes(itemDrawer.id))
-        const handoverId = itemHandover?.id ?? itemDrawer.handoverId
+        const handoverId = itemDrawer.handoverId
+        const receipts = data.handovers.filter(h => h.items.includes(itemDrawer.id))
+        const transfer = receipts.find(h => h.status === 'AWAITING' && h.origin === 'ADMIN_REASSIGN')
+        const itemHandover = receipts.filter(h => h.status === 'CONFIRMED' && h.confirmedAt)
+          .sort((a, b) => Date.parse(b.confirmedAt!) - Date.parse(a.confirmedAt!))[0]
+        const latestTransfer = itemHandover?.id !== handoverId ? itemHandover : undefined
         const donorAccount = itemDrawer.donorUserId ? accById(itemDrawer.donorUserId) : undefined
         const donorName = itemDrawer.donorUserId === null
           ? 'Anonymous Guest (0 pts)'
           : donorAccount?.name ?? itemDrawer.donorName ?? 'Campus User'
         const donorCode = itemDrawer.donorUserId ? donorAccount?.accountCode : undefined
         const techAccount = accById(itemDrawer.ownerTechId)
-        const custodyName = techAccount?.name ?? '—'
+        const custodyName = transfer ? 'Pending receipt' : techAccount?.name ?? '—'
         const custodyCode = techAccount?.accountCode
         const wipeText = itemDrawer.isHazardous
           ? 'Not required'
@@ -1584,7 +1612,7 @@ export function Operations({
           ],
           ['Received (MYT)', itemHandover?.confirmedAt ? formatMYTShort(itemHandover.confirmedAt) : '—'],
           [
-            'Handover ID',
+            transfer || latestTransfer ? 'Original handover' : 'Handover ID',
             handoverId ? (
               <span className="inline-flex items-center gap-1 tabular-nums">
                 {handoverId}
@@ -1594,6 +1622,11 @@ export function Operations({
               '—'
             ),
           ],
+          ...(latestTransfer ? [['Latest receipt', latestTransfer.id] as [string, string]] : []),
+          ...(transfer ? [[
+            'Current transfer',
+            `${transfer.id} · Awaiting receipt · ${accName(transfer.assignedTechId)}`,
+          ] as [string, string]] : []),
           [
             'Donor',
             <div>
@@ -1619,6 +1652,7 @@ export function Operations({
         ]
         return (
           <OverlaySheet
+            dismissOnBackdrop
             title="Item Details"
             subtitle="Read-only custody snapshot"
             headerLeftAction={
@@ -1777,6 +1811,7 @@ export function Operations({
         const canReassign = activeTechs.some((t) => t.id !== handoverDrawer.assignedTechId)
         return (
           <OverlaySheet
+            dismissOnBackdrop
             title={handoverDrawer.id}
             idCopyValue={handoverDrawer.id}
             idCopyLabel="Handover ID"
@@ -1785,7 +1820,7 @@ export function Operations({
                 Awaiting Tech
               </span>
             }
-            subtitle="Read-only handover summary"
+            subtitle={handoverDrawer.slotId ? shiftLabel(handoverDrawer.slotId) : 'Admin reassignment'}
             close={() => setHandoverDrawerId(null)}
             footer={
               <div className="flex items-center justify-end gap-2">

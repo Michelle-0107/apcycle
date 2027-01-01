@@ -1,7 +1,8 @@
+import { DialogSummaryCard } from '@/shared/components/DialogSummaryCard'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
-import { Calendar, CheckCircle2, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
+import { Calendar, ChevronRight, Clock, ShieldAlert } from 'lucide-react'
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { claimLimit, day, hour, monday, myt } from '@/lib/format'
@@ -162,38 +163,13 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
 
   return (
     <div className="space-y-4">
-      {/* Header + Inline Metric Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
-            Duty Schedule
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[12.5px] bg-white border border-slate-200/90 rounded-lg px-3.5 py-2 shadow-[0_1px_2px_rgba(15,30,54,0.03)] tabular-nums">
-          <span className="text-[#475569]">
-            Claimed:{' '}
-            <strong className="text-[#0F172A]">
-              {mySlots.length} / {cap} slots
-            </strong>
-          </span>
-          <span className="text-slate-200 hidden sm:inline">|</span>
-          <span className="inline-flex items-center gap-1.5 text-[#475569]">
-            Stake:
-            <Pill tone={stakeTone}>{stakePts} / 75 pts</Pill>
-          </span>
-          <span className="text-slate-200 hidden sm:inline">|</span>
-          <Pill
-            tone={myCompletedCount >= 1 ? 'emerald' : mySlots.length >= 1 ? 'blue' : 'amber'}
-            icon={myCompletedCount >= 1 ? CheckCircle2 : Clock}
-          >
-            {myCompletedCount >= 1
-              ? `Completed: ${myCompletedCount} this wk`
-              : mySlots.length >= 1
-                ? '0 completed · Evaluated Sun 23:59'
-                : 'None claimed · Evaluated Sun 23:59'}
-          </Pill>
-        </div>
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+        <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+          Duty Schedule
+        </h1>
+        <Pill tone={stakeTone}>
+          {stakePts < 25 ? 'Stake locked' : <>Stake {stakePts}/75 pts</>}
+        </Pill>
       </div>
 
       {locked && (
@@ -210,8 +186,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-900 flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 shrink-0 text-[#B91C1C]" />
           <span>
-            Your deposit stake is below 25 pts. You can claim slots again when Admin resets it
-            to 75 pts.
+            Your stake is {stakePts} pts. Claiming is locked below 25 pts until Admin resets your stake to 75 pts.
           </span>
         </div>
       )}
@@ -220,23 +195,30 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
         {/* Toolbar */}
         <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2.5">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
-            <BoundedSelect
-              ariaLabel="Select week"
-              value={nextWeek ? '1' : '0'}
-              onChange={(value) => {
-                if (value === (nextWeek ? '1' : '0')) return
-                setNextWeek(value === '1')
-                setFilter('All')
-              }}
-              options={[
-                { value: '0', label: `This Week · ${fmtDate(monday(now))}–${fmtDate(monday(now) + 6 * day)}` },
-                { value: '1', label: `Next Week · ${fmtDate(monday(now) + 7 * day)}–${fmtDate(monday(now) + 13 * day)}` },
-              ]}
-              leadingIcon={<Calendar className="w-3.5 h-3.5" />}
-              minMenuWidth={250}
-              compact
-              triggerClassName="max-sm:w-full sm:w-auto max-lg:h-10 max-lg:rounded-xl max-lg:bg-white max-lg:border-slate-200 lg:border-slate-200/90 lg:bg-[#F8FAFC] font-semibold text-[#0F172A]"
-            />
+            <div className="flex items-center gap-2">
+              <BoundedSelect
+                ariaLabel="Select week"
+                value={nextWeek ? '1' : '0'}
+                onChange={(value) => {
+                  if (value === (nextWeek ? '1' : '0')) return
+                  setNextWeek(value === '1')
+                  setFilter('All')
+                }}
+                options={[
+                  { value: '0', label: `This Week · ${fmtDate(monday(now))}–${fmtDate(monday(now) + 6 * day)}` },
+                  { value: '1', label: `Next Week · ${fmtDate(monday(now) + 7 * day)}–${fmtDate(monday(now) + 13 * day)}` },
+                ]}
+                leadingIcon={<Calendar className="w-3.5 h-3.5" />}
+                minMenuWidth={250}
+                compact
+                triggerClassName="min-w-0 max-sm:flex-1 sm:w-auto max-lg:h-10 max-lg:rounded-xl max-lg:bg-white max-lg:border-slate-200 lg:border-slate-200/90 lg:bg-[#F8FAFC] font-semibold text-[#0F172A]"
+              />
+              {myCompletedCount === 0 && (
+                <span className="shrink-0 text-right text-xs leading-4 text-slate-600">
+                  Evaluation<br />Sun 23:59 MYT
+                </span>
+              )}
+            </div>
 
             <div className="grid grid-cols-3 w-full sm:inline-flex sm:w-auto items-center gap-1 bg-slate-200/70 lg:bg-slate-100/90 p-1 rounded-xl lg:rounded-lg">
               {tabs.map((t) => {
@@ -245,6 +227,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                   <button
                     key={t.key}
                     type="button"
+                    aria-label={t.key === 'Mine' && cap > 0 ? `Mine: ${t.count} of ${cap} weekly slots claimed` : undefined}
                     onClick={() => setFilter(t.key)}
                     className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 lg:py-1 rounded-lg lg:rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
                       active
@@ -258,7 +241,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
                         active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
                       }`}
                     >
-                      {t.count}
+                      {t.count}{t.key === 'Mine' && cap > 0 && `/${cap}`}
                     </span>
                   </button>
                 )
@@ -409,7 +392,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
           title="Request Shift Drop?"
           tone="amber"
           icon={ShieldAlert}
-          description={`Submit a drop request for ${fmtRange(dropSlot.start)} (${dropSlot.id})? Available Mon–Sat before Sunday 00:00 MYT lock.`}
+          description="Submit a drop request for this shift? Available Mon–Sat before Sunday 00:00 MYT lock."
           cancelLabel="Keep Shift"
           confirmLabel="Submit Drop Request"
           confirmDisabled={pending || !dropReason.trim()}
@@ -428,6 +411,7 @@ export function DutySchedule({ go }: { go: (s: string) => void }) {
             }
           }}
         >
+          <DialogSummaryCard title={dropSlot.id} metadata={fmtRange(dropSlot.start)} />
           <label className="block space-y-1 text-left">
             <span className="text-[12px] font-semibold text-[#334155]">
               Mandatory Reason <span className="text-red-500">*</span>

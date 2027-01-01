@@ -167,6 +167,7 @@ function validHandover(h: Row) {
         h.sourceAccountCode === undefined && h.sourceDisplayName === undefined && h.reassignmentReason === undefined) &&
     str(h.assignedTechId) &&
     (h.collectorAccountCode === undefined || (str(h.collectorAccountCode) && isAccountCode(h.collectorAccountCode))) &&
+    (h.assignedTechName === undefined || str(h.assignedTechName)) &&
     (h.assignedTechAccountCode === undefined || (str(h.assignedTechAccountCode) && isAccountCode(h.assignedTechAccountCode))) &&
     Array.isArray(h.items) &&
     h.items.every(str) &&

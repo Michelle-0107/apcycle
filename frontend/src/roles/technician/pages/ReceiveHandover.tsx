@@ -1,3 +1,5 @@
+import { DialogSummaryCard } from '@/shared/components/DialogSummaryCard'
+import { shiftWindow } from '@/shared/components/referenceLabels'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useMemo, useState } from 'react'
 import { CheckCircle2, ChevronRight, X } from 'lucide-react'
@@ -52,24 +54,27 @@ export function ReceiveHandover() {
   const allMapped = useMemo(
     () =>
       data.handovers.map((h) => {
+        const slot = data.slots.find(s => s.id === h.slotId)
+        const collectorName = slot && slot.collectorId === h.collectorId ? slot.collectorName : undefined
         const items = data.items.filter((i) => h.items.includes(i.id))
         return {
           h,
           items,
+          shift: h.slotId && (slot ? `${h.slotId} · ${shiftWindow(slot.start)}` : h.slotId),
           originalCount: h.itemCount ?? h.items.length ?? items.length,
           collector: h.origin === 'ADMIN_REASSIGN'
             ? [h.sourceDisplayName, h.sourceAccountCode].filter(Boolean).join(' · ') || 'Technician'
-            : h.collectorAccountCode ?? 'Collector',
+            : [collectorName, h.collectorAccountCode].filter(Boolean).join(' · ') || 'Collector',
         }
       }),
-    [data.handovers, data.items],
+    [data.handovers, data.items, data.slots],
   )
 
   const tabRows = allMapped.filter((x) => x.h.status === tab)
   const q = search.trim().toLowerCase()
-  const filtered = tabRows.filter(({ h, items, collector }) => {
+  const filtered = tabRows.filter(({ h, items, collector, shift }) => {
     if (!q) return true
-    const hay = `${h.id} ${originLabel(h)} ${collector} ${items.map((i) => `${i.id} ${i.model} ${CATEGORY_LABELS[i.category]} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
+    const hay = `${h.id} ${shift ?? ''} ${originLabel(h)} ${collector} ${items.map((i) => `${i.id} ${i.model} ${CATEGORY_LABELS[i.category]} ${i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')}`).join(' ')}`.toLowerCase()
     return hay.includes(q)
   })
   const totalItemCount = tabRows.reduce((s, r) => s + r.originalCount, 0)
@@ -206,8 +211,9 @@ export function ReceiveHandover() {
             />
             <div className="flex flex-wrap items-center justify-between max-lg:px-0.5 lg:ml-auto lg:justify-end gap-3 text-xs font-medium lg:font-normal">
               <span className="text-slate-500 lg:text-[#64748B] tabular-nums">
-                Showing {filtered.length} of {tabRows.length} handover checklists ({totalItemCount}{' '}
-                item{totalItemCount === 1 ? '' : 's'})
+                {hasFilters
+                  ? `${filtered.length} of ${tabRows.length} handovers`
+                  : `${totalItemCount} item${totalItemCount === 1 ? '' : 's'}`}
               </span>
               {hasFilters && (
                 <button
@@ -230,7 +236,7 @@ export function ReceiveHandover() {
           <>
             {/* Mobile Cards */}
             <div className="lg:hidden space-y-2.5">
-              {filtered.map(({ h, items, originalCount, collector }) => {
+              {filtered.map(({ h, items, originalCount, collector, shift }) => {
                 const isOver24h = h.status === 'AWAITING' && now - Date.parse(h.submittedAt) > day
                 return (
                   <div
@@ -283,13 +289,14 @@ export function ReceiveHandover() {
 
                     <div className="border-t border-slate-100 pt-2 space-y-1.5">
                       <div className="flex items-start justify-between gap-2 text-[12px]">
-                        <span className="font-medium text-slate-700 tabular-nums truncate min-w-0">
+                        <span className="font-medium text-slate-700 tabular-nums [overflow-wrap:anywhere] min-w-0">
                           {collector}
                         </span>
                         <div className="shrink-0 text-right text-[11.5px] tabular-nums">
                           {renderSafety(items)}
                         </div>
                       </div>
+                      {shift && <div className="text-xs text-slate-600">{shift}</div>}
                       <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
                         <span className="text-[#64748B] tabular-nums">
                           {formatMYTShort(h.submittedAt)} MYT
@@ -321,7 +328,7 @@ export function ReceiveHandover() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filtered.map(({ h, items, originalCount, collector }) => (
+                  {filtered.map(({ h, items, originalCount, collector, shift }) => (
                     <tr
                       key={h.id}
                       onClick={(e) => openFromRow(e, () => setReviewId(h.id))}
@@ -359,7 +366,7 @@ export function ReceiveHandover() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-slate-700">{renderSource(h, collector)}</td>
+                      <td className="px-4 py-4 text-slate-700">{renderSource(h, collector)}{shift && <div className="mt-1 text-xs text-slate-500">{shift}</div>}</td>
                       <td className="px-4 py-4">{renderSafety(items)}</td>
                       <td className="px-4 py-4 whitespace-nowrap text-slate-600 tabular-nums text-[12.5px]">
                         {formatMYTShort(h.submittedAt)}
@@ -391,7 +398,7 @@ export function ReceiveHandover() {
           handover={reviewRow.h}
           items={reviewRow.items}
           originalCount={reviewRow.originalCount}
-          collector={reviewRow.collector}
+          collector={[reviewRow.collector, reviewRow.shift].filter(Boolean).join(' · ')}
           normalHours={data.settings.normalHours}
           hazardHours={data.settings.hazardHours}
           now={now}
@@ -460,6 +467,7 @@ function HandoverReviewDrawer({
 
   return (
     <OverlaySheet
+      dismissOnBackdrop={!isAwaiting}
       title={h.id}
       idCopyValue={h.id}
       idCopyLabel="Handover ID"
@@ -476,6 +484,7 @@ function HandoverReviewDrawer({
           <DrawerConfirmLayer
             tone="danger"
             title="Discard verification progress?"
+            body={<DialogSummaryCard title={h.id} count={<>{checked.length} of {items.length} checked</>} />}
             subtitle="Closing clears your checkmarks."
             cancelLabel="Keep checking"
             confirmLabel="Discard & close"

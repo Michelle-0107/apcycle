@@ -1,3 +1,5 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
+import { shiftWindow } from '@/shared/components/referenceLabels'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { useAuthoritativeNow } from '@/shared/components/useAuthoritativeNow'
 import { useState } from 'react'
@@ -161,7 +163,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                   )}
                 </div>
                 <div className="text-[20px] font-extrabold text-[#0F172A] mt-1 tabular-nums">
-                  {b.number}{' '}
+                  {b.id} · Ticket {b.number}{' '}
                   {s && (
                     <span className="text-[14px] font-semibold text-[#475569]">
                       · {myt(s.start)}–{myt(Date.parse(s.start) + 2 * hour).slice(-5)} MYT
@@ -514,7 +516,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
       )}
 
       {historyOpen && (
-        <OverlaySheet title="Booking History" onRequestClose={() => setHistoryOpen(false)}>
+        <OverlaySheet dismissOnBackdrop title="Booking History" onRequestClose={() => setHistoryOpen(false)}>
           {pastBookings.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">No past bookings yet.</p>
           ) : (
@@ -556,7 +558,11 @@ export function BookSlot({go}: {go: (page: string) => void}) {
             setOwnershipAccepted(false)
             setSlotId('')
           }}
-        />
+        >
+          <DialogSummaryCard title={selectedBookableSlot.id} metadata={shiftWindow(selectedBookableSlot.start)}>
+            {drafts.map((d, i) => <DialogSummaryRow key={i} label={d.model.trim() || 'Unfinished item'} />)}
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
 
       {confirmOpen && selectedSlot && (
@@ -564,7 +570,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
           title="Confirm Priority Booking"
           tone="primary"
           icon={CheckCircle2}
-          description={`Reserve ${myt(selectedSlot.start)}–${myt(Date.parse(selectedSlot.start) + 2 * hour).slice(-5)} MYT at Atrium Booth A with ${drafts.length} declared item${drafts.length === 1 ? '' : 's'}?`}
+          description="Reserve this slot for the declared items?"
           cancelLabel="Back to edit"
           confirmLabel="Confirm Booking"
           confirmDisabled={pending || !canConfirm}
@@ -588,7 +594,12 @@ export function BookSlot({go}: {go: (page: string) => void}) {
               window.scrollTo({ top: 0 })
             }
           }}
-        />
+        >
+          <DialogSummaryCard title="Atrium Booth A" metadata={shiftWindow(selectedSlot.start)}
+            count={<>{drafts.length} item{drafts.length === 1 ? '' : 's'}</>}>
+            {drafts.map((d, i) => <DialogSummaryRow key={i} label={d.model.trim()} />)}
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
 
       {cancelTarget && (() => {
@@ -603,10 +614,10 @@ export function BookSlot({go}: {go: (page: string) => void}) {
             tone="danger"
             description={
               actualLate && (flippedToLate || cutoffChangedNotice)
-                ? `The 23:59 MYT cutoff just passed while this dialog was open. Cancelling booking ${cancelTarget.id} now carries +1 Strike (Late Cancellation). Please review and confirm the updated penalty.`
+                ? `The 23:59 MYT cutoff just passed while this dialog was open. Cancelling this booking now carries +1 Strike (Late Cancellation). Please review and confirm the updated penalty.`
                 : actualLate
-                  ? `It is past 23:59 MYT the night before your slot. Cancelling booking ${cancelTarget.id} now will add +1 Strike (Late Cancellation) to your account.`
-                  : `Cancel priority booking ${cancelTarget.id} without receiving a strike?`
+                  ? `It is past 23:59 MYT the night before your slot. Cancelling this booking now will add +1 Strike (Late Cancellation) to your account.`
+                  : `Cancel this priority booking without receiving a strike?`
             }
             cancelLabel="Keep Booking"
             confirmLabel={
@@ -647,7 +658,15 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 setCancelTarget(null)
               }
             }}
-          />
+          >
+            <DialogSummaryCard
+              title={target.id}
+              count={<>{target.items.length} item{target.items.length === 1 ? '' : 's'}</>}
+              metadata={<>Ticket {target.number} · {shiftWindow(liveSlot.start)} · Atrium Booth A</>}
+            >
+              {target.items.map(d => <DialogSummaryRow key={d.id} label={d.model} reference={d.id} />)}
+            </DialogSummaryCard>
+          </ConfirmDialog>
         )
       })()}
 
@@ -668,11 +687,18 @@ export function BookSlot({go}: {go: (page: string) => void}) {
           : []
         return (
           <CenteredModal
+            dismissOnBackdrop={false}
             title="Reschedule Slot"
             subtitle={`Move ${rescheduleId} to another available slot in the same week (0 strikes).`}
             onRequestClose={() => setRescheduleId(null)}
           >
             <div className="space-y-4">
+              {current && currentSlot && (
+                <div className="text-sm">
+                  <strong>Current slot · Ticket {current.number}</strong>
+                  <div>{shiftWindow(currentSlot.start)} · {current.items.length} item{current.items.length === 1 ? '' : 's'}</div>
+                </div>
+              )}
               {!sourceOpen ? (
                 <p className="text-sm font-medium text-[#B91C1C]">
                   The 23:59 MYT cutoff for this booking has passed. Rescheduling is no longer available.

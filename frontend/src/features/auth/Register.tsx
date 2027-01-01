@@ -89,7 +89,6 @@ export function Register({
             label="APU email"
             type="email"
             placeholder="Enter APU email"
-            hint="Students use @mail.apu.edu.my. Campus staff use @apu.edu.my."
             name="email"
             required
             onChange={() => {
@@ -139,16 +138,16 @@ export function Register({
           />
           <PasswordFeedback password={password} confirm={confirm} fieldError={confirmError} />
         </div>
-        <div className="col-span-full">
+        <div className="col-span-full [&_.checkbox]:items-center [&_.checkbox>span:first-child]:mt-0">
           <Checkbox
             checked={terms}
             onChange={() => setTerms(!terms)}
             label={
-              <>
-                I agree to APCycle’s{' '}
+              <span className="block whitespace-nowrap text-xs sm:text-sm leading-[18px]">
+                I agree to the{' '}
                 <button
                   type="button"
-                  className="inline-link"
+                  className="inline-link text-[length:inherit] leading-[inherit]"
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
@@ -157,10 +156,10 @@ export function Register({
                 >
                   Terms of Use
                 </button>{' '}
-                and{' '}
+                &amp;{' '}
                 <button
                   type="button"
-                  className="inline-link"
+                  className="inline-link text-[length:inherit] leading-[inherit]"
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
@@ -169,8 +168,7 @@ export function Register({
                 >
                   Privacy Policy
                 </button>
-                .
-              </>
+              </span>
             }
           />
           {submitted && !terms && (

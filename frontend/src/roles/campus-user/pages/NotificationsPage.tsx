@@ -7,7 +7,7 @@ import { api } from '@/services'
 import { isQueueNotification, midnight, myt } from '@/lib/format'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { Pill } from '@/shared/components/Pill'
-import { humanizeUiEnums } from '@/shared/components/formatLabels'
+import { displayText, notificationMessage } from '@/shared/components/referenceLabels'
 
 export function NotificationsPage({go}: {go: (page: string) => void}) {
   const { data, run, unread, pending } = useWorkspace()
@@ -98,7 +98,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
                               !n.read ? 'font-bold text-[#0F172A]' : 'font-semibold text-slate-700'
                             }`}
                           >
-                            {humanizeUiEnums(n.title)}
+                            {displayText(n.title, data)}
                           </span>
                           <span className="text-[11.5px] text-slate-500 tabular-nums">
                             {myt(n.at)}
@@ -106,7 +106,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
                         </div>
                         {n.message !== n.title && (
                           <p className="mt-0.5 text-[12.5px] text-[#64748B] truncate">
-                            {humanizeUiEnums(n.message)}
+                            {notificationMessage(n, data)}
                           </p>
                         )}
                       </div>
@@ -121,7 +121,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
 
       {selected && (
         <CenteredModal
-          title={humanizeUiEnums(selected.title)}
+          title={displayText(selected.title, data)}
           subtitle={`${myt(selected.at)} MYT`}
           headerBadge={<Pill tone={selected.read ? 'slate' : 'blue'}>{selected.read ? 'Read' : 'New'}</Pill>}
           onRequestClose={() => setSelectedId(null)}
@@ -135,7 +135,7 @@ export function NotificationsPage({go}: {go: (page: string) => void}) {
             </button>
           }
         >
-          <p className="text-[13.5px] text-[#334155] leading-relaxed">{humanizeUiEnums(selected.message)}</p>
+          <p className="text-[13.5px] text-[#334155] leading-relaxed">{notificationMessage(selected, data)}</p>
           {target && <button type="button" className="text-blue-700 underline" onClick={() => go(target.page)}>Open {target.page}</button>}
         </CenteredModal>
       )}

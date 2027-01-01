@@ -41,6 +41,7 @@ function writeLockState(storageKey: string, state: LockState) {
 export function PasskeyGateModal({
   title,
   subtitle,
+  summary,
   actionLabel,
   requireReason = true,
   reasonLabel = 'Mandatory Reason',
@@ -50,6 +51,7 @@ export function PasskeyGateModal({
 }: {
   title: string
   subtitle: string
+  summary?: React.ReactNode
   actionLabel: string
   requireReason?: boolean
   reasonLabel?: string
@@ -119,10 +121,12 @@ export function PasskeyGateModal({
 
   return (
     <CenteredModal
+      dismissOnBackdrop={false}
       title={title}
       subtitle={subtitle}
       onRequestClose={onCancel}
     >
+      {summary}
       <form className="space-y-4" onSubmit={handleSubmit}>
 
         {isLocked && (

@@ -215,7 +215,7 @@ function PublicTopbar({
                 onLogin()
               }}
             >
-              {landing ? 'Track Item' : 'Sign in'}
+              {landing ? 'Sign in' : 'Sign in'}
             </button>
           )}
         </nav>

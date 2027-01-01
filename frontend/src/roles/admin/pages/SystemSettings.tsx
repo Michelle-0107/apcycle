@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { useEffect, useState } from 'react'
 import { ArrowRight, CalendarCheck, Lock, User, Wrench } from 'lucide-react'
 import { api } from '@/services'
@@ -163,7 +164,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
       {/* Header */}
       <div className="max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-2 flex items-center justify-between gap-4">
         <div className="max-lg:contents flex items-center gap-2.5 flex-wrap min-w-0">
-          <h1 className="max-sm:text-[20px] text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
+          <h1 className="max-sm:text-[19px] text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0F172A] leading-tight">
             System Settings &amp; Rates
           </h1>
           {diffs.length > 0 && (
@@ -193,7 +194,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                 : 'bg-[#E2E8F0]/80 text-[#94A3B8] cursor-not-allowed'
             }`}
           >
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="hidden sm:block w-4 h-4" />
             Publish Rates
           </button>
         </div>
@@ -220,28 +221,16 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
       )}
 
       {/* CO2 Factor Reference Strip */}
-      <aside className="rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9]/70 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#475569]">
-            <Lock className="w-3.5 h-3.5 text-[#94A3B8]" />
-            CO₂ factor
-          </span>
-          <span className="inline-flex items-baseline gap-1 tabular-nums">
-            <span className="text-[15px] font-semibold text-[#0F172A]">{CO2_FACTOR}</span>
-            <span className="text-[12px] text-[#64748B]">kg CO₂/kg</span>
-          </span>
-          <span className="hidden sm:inline text-slate-300">|</span>
-          <span className="text-[12px] text-[#64748B] tabular-nums">
-            5 kg ={' '}
-            <span className="font-semibold text-[#047857]">
-              {(5 * CO2_FACTOR).toFixed(2)} kg CO₂
-            </span>
-          </span>
-        </div>
+      <aside className="flex items-center justify-between gap-2 text-xs whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 font-medium text-[#475569] tabular-nums">
+          <Lock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+          <span className="max-sm:sr-only">Locked CO₂ factor</span>
+          <strong className="text-[#0F172A]">{CO2_FACTOR} kg CO₂/kg</strong>
+        </span>
         <button
           type="button"
           onClick={() => go?.('Environmental Impact')}
-          className="self-start sm:self-auto inline-flex items-center gap-1 text-[12px] font-medium text-[#1D4ED8] hover:underline shrink-0"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#1D4ED8] hover:underline shrink-0"
         >
           <span>Environmental Impact</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -628,7 +617,8 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
       {/* Publish Diff Confirmation Modal */}
       {confirmOpen && (
         <CenteredModal
-          title={`Publish System Settings (${diffs.length} change${diffs.length === 1 ? '' : 's'})`}
+          dismissOnBackdrop={false}
+          title="Publish System Settings"
           maxWidthCls="sm:max-w-[520px]"
           onRequestClose={() => setConfirmOpen(false)}
           footer={
@@ -667,20 +657,31 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
           <p className="text-[13px] text-[#475569]">
             New rates apply only to future outcomes. Historical ledger entries stay unchanged.
           </p>
-          <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
-            {diffs.map((d) => (
-              <div
-                key={d.label}
-                className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]"
-              >
-                <span className="font-medium text-[#0F172A]">{d.label}</span>
-                <span className="tabular-nums whitespace-nowrap">
-                  <span className="text-[#64748B] line-through mr-1.5">{d.before}</span>
-                  <span className="font-bold text-[#1D4ED8]">→ {d.after}</span>
-                </span>
+          <DialogSummaryCard title="Changes to publish" count={<>{diffs.length} change{diffs.length === 1 ? '' : 's'}</>}>
+            {diffs.map((d) => d.label === 'Authorized Recyclers' ? (
+              <div key={d.label} className="divide-y divide-slate-100 px-4 text-sm">
+                {draft.recyclers.map(recycler => {
+                  const before = syncedBaseline.recyclers.find(r => r.id === recycler.id)
+                  const changes = [
+                    !before && 'New recycler',
+                    before && before.name !== recycler.name && `Name · ${before.name} → ${recycler.name}`,
+                    before?.contact !== recycler.contact && `Contact · ${before ? before.contact + ' → ' : ''}${recycler.contact}`,
+                    before?.isActive !== recycler.isActive && (before
+                      ? recycler.isActive ? 'Inactive → Active' : 'Active → Inactive'
+                      : recycler.isActive ? 'Active' : 'Inactive'),
+                  ].filter(Boolean)
+                  return changes.length > 0 && (
+                    <div key={recycler.id} className="py-2 [overflow-wrap:anywhere]">
+                      <strong>{recycler.name}</strong> <span className="font-mono text-xs text-slate-500">{recycler.id}</span>
+                      {changes.map(change => <div key={String(change)}>{change}</div>)}
+                    </div>
+                  )
+                })}
               </div>
+            ) : (
+              <DialogSummaryRow key={d.label} label={d.label} value={<>{d.before} → {d.after}</>} />
             ))}
-          </div>
+          </DialogSummaryCard>
         </CenteredModal>
       )}
     </div>

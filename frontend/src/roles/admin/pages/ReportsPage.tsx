@@ -1037,14 +1037,9 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
 
       {!historyOpen && (
       <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:p-0 max-lg:shadow-none bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5">
-        <div className="max-lg:flex-wrap flex items-center justify-between mb-3.5 gap-2">
-          <h2 className="text-[14px] font-semibold text-[#0F172A]">
-            Environmental Sustainability PDF Report
-          </h2>
-          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-            {isCustom ? 'Custom MYT range · Editable' : 'Auto MYT range · Read-only'}
-          </span>
-        </div>
+        <h2 className="max-sm:sr-only mb-3.5 text-[14px] font-semibold text-[#0F172A]">
+          Environmental Sustainability PDF Report
+        </h2>
 
         <div
           ref={genRef}
@@ -1333,14 +1328,12 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
 
           {/* Date Range (MYT) */}
           <div className="col-span-2 relative flex-1 min-w-0">
-            <div className="hidden sm:flex items-center justify-between mb-1.5">
-              <label className="text-[11.5px] font-medium text-slate-600">Date Range (MYT)</label>
-              {!isCustom && (
-                <span className="text-[10.5px] font-medium text-slate-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                  {period === 'All-Time' ? 'Derived from finalized records' : 'Read-only'}
-                </span>
-              )}
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <span className="text-[11.5px] font-medium text-slate-600">Date Range (MYT)</span>
+              <span className="text-[11px] font-medium text-slate-600 flex items-center gap-1">
+                {!isCustom && <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                {isCustom ? 'Editable' : period === 'All-Time' ? 'Derived from finalized records' : 'Read-only'}
+              </span>
             </div>
 
             {!isCustom ? (
@@ -1574,20 +1567,20 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
       ) : summary ? (
         <div className="space-y-4">
           {/* KPI Summary Card */}
-          <section className="bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-bold text-[#0F172A]">
+          <section className="bg-white rounded-xl border border-slate-200/80 p-4 sm:p-5 space-y-4 tabular-nums">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="min-w-0 text-[15px] sm:text-base font-bold text-slate-900">
                   {summary.periodLabel} · {historical ? 'Saved Summary' : 'Live Summary'}
                 </h2>
-                <p className="text-[12.5px] text-slate-500 mt-0.5">
+                <span className="whitespace-nowrap shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                  {CO2_FACTOR} kg CO₂/kg
+                </span>
+              </div>
+                <p className="text-[12.5px] text-slate-500 mt-1">
                   {summary.dateDisplay} (MYT) · Prepared by {preparedBy} · Generated{' '}
                   {summary.generatedAtMyt}
                 </p>
-              </div>
-              <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold tabular-nums">
-                CO₂ Factor · {CO2_FACTOR} kg CO₂/kg
-              </span>
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1605,7 +1598,6 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
                 <div className="text-[20px] font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                   {summary.co2Kg.toFixed(2)} kg CO₂
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">1.39 kg CO₂/kg factor</div>
               </div>
               <div className="max-lg:bg-transparent max-lg:border-0 max-lg:p-0 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                 <div className="text-[11.5px] font-semibold text-slate-500">Finalized Items</div>
@@ -1718,12 +1710,12 @@ export function ReportsPage({ initialSelection }: { initialSelection?: ReportPer
               </div>
             </section>
 
-            <section className="bg-white rounded-xl border border-slate-200/80 shadow-card p-4 sm:p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3.5">
-                <h3 className="text-[14.5px] font-bold text-[#0F172A]">
-                  5 Recyclable Materials
+            <section className="bg-white rounded-xl border border-slate-200/80 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2 mb-3 tabular-nums">
+                <h3 className="text-[14.5px] font-bold text-slate-900">
+                  5 <span className="max-sm:hidden">Recyclable </span>Materials
                 </h3>
-                <span className="text-[11.5px] font-medium text-slate-500 tabular-nums">
+                <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-600">
                   % of Recycled kg ({summary.recycled.kg.toFixed(2)} kg)
                 </span>
               </div>

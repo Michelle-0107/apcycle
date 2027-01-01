@@ -1,7 +1,8 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { usePendingPhoto } from '../usePendingPhoto'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   Boxes,
   ChevronRight,
@@ -12,8 +13,9 @@ import {
 import { useStaffWorkspace } from '@/state/AppContext'
 import { api } from '@/services'
 import { ApiError } from '@/services/contract'
-import { hour, myt } from '@/lib/format'
-import { categories, type Category, type Item, type SizeTier } from '@/types'
+import { shiftWindow } from '@/shared/components/referenceLabels'
+import { myt } from '@/lib/format'
+import { categories, type Category, type Handover, type Item, type SizeTier } from '@/types'
 import { SIZE_TIER_LABELS, SIZE_TIER_OPTIONS, SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { SearchBox } from '@/shared/components/SearchBox'
 import { Pill } from '@/shared/components/Pill'
@@ -22,6 +24,26 @@ import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
 import { EvidencePhotoPanel, ItemTagLabelModal } from './CounterCollection'
+
+function technician(h: Handover) {
+  return [h.assignedTechName?.trim(), h.assignedTechAccountCode].filter(Boolean).join(' · ') || 'Assigned technician'
+}
+
+function itemCount(count: number) {
+  return `${count} item${count === 1 ? '' : 's'}`
+}
+
+type ItemGroup = {
+  slotId: string
+  stage: 'shift' | 'awaiting' | 'confirmed'
+  handover?: Handover
+  items: Item[]
+}
+
+function canCancel(h: Handover, collectorId: string) {
+  return h.status === 'AWAITING' && h.origin !== 'ADMIN_REASSIGN' && h.collectorId === collectorId
+}
+
 
 type FilterTab = 'All' | 'In Active Shift' | 'Pending Handover' | 'Awaiting Tech' | 'Handed Over'
 
@@ -32,16 +54,20 @@ export function CollectedItems() {
   const [editItem, setEditItem] = useState<Item | null>(null)
   const [printItem, setPrintItem] = useState<Item | null>(null)
   const [handoverGroup, setHandoverGroup] = useState<{ slotId: string; items: Item[]; expectedRevision: number } | null>(null)
-  const [cancelHandoverId, setCancelHandoverId] = useState<string | null>(null)
+  const [cancelId, setCancelId] = useState<string | null>(null)
 
   const donorOf = (i: Item) => i.donorName ?? (i.donorUserId ? 'Campus User' : 'Anonymous Guest')
-  const slotOf = (i: Item) => data.tickets.find((t) => t.id === i.ticketId)?.slotId ?? 'UNASSIGNED'
+  const byId = new Map(data.items.map(item => [item.id, item]))
+  const handovers = new Map(data.handovers.map(h => [h.id, h]))
+  const ticketSlots = new Map(data.tickets.map(t => [t.id, t.slotId]))
+  const slotOf = (i: Item) =>
+    (i.handoverId && handovers.get(i.handoverId)?.slotId) || ticketSlots.get(i.ticketId) || 'UNASSIGNED'
 
   const q = search.trim().toLowerCase()
   const matchesTab = (i: Item, t: FilterTab) => {
     if (t === 'All') return true
     if (t === 'In Active Shift') {
-      return data.slots.some((x) => x.status === 'OPEN' && x.id === slotOf(i))
+      return i.status === 'RECEIVED' && data.slots.some((x) => x.status === 'OPEN' && x.id === slotOf(i))
     }
     if (t === 'Pending Handover') return i.status === 'RECEIVED'
     if (t === 'Awaiting Tech') return i.status === 'HANDOVER_SUBMITTED'
@@ -51,7 +77,7 @@ export function CollectedItems() {
   const scoped = data.items.filter((i) => {
     if (
       q &&
-      !`${i.id} ${i.model} ${donorOf(i)} ${CATEGORY_LABELS[i.category]} ${i.isHazardous ? 'fireproof hazardous' : 'normal'}`
+      !`${i.id} ${slotOf(i)} ${i.handoverId ?? ''} ${i.model} ${donorOf(i)} ${CATEGORY_LABELS[i.category]} ${i.isHazardous ? 'fireproof box hazardous' : 'normal box'}`
         .toLowerCase()
         .includes(q)
     ) {
@@ -62,8 +88,35 @@ export function CollectedItems() {
 
   const visible = scoped.filter((i) => matchesTab(i, tab))
 
-  const groups = useMemo(() => Array.from(new Set(visible.map(slotOf))).reverse(), [visible])
-  const awaitingHandovers = data.handovers.filter((h) => h.status === 'AWAITING')
+  const groups = new Map<string, ItemGroup>()
+  const shiftOrder = new Map<string, number>()
+  for (const item of visible) {
+    const slotId = slotOf(item)
+    if (!shiftOrder.has(slotId)) shiftOrder.set(slotId, shiftOrder.size)
+    const stage = item.status === 'RECEIVED' ? 'shift'
+      : item.status === 'HANDOVER_SUBMITTED' ? 'awaiting' : 'confirmed'
+    const id = stage === 'shift' ? slotId : item.handoverId
+    const key = `${stage}:${id || 'missing:' + slotId}`
+    const group = groups.get(key)
+    if (group) {
+      group.items.push(item)
+    } else {
+      const linked = id && stage !== 'shift' ? handovers.get(id) : undefined
+      const handover = linked?.status === (stage === 'awaiting' ? 'AWAITING' : 'CONFIRMED') ? linked : undefined
+      groups.set(key, { slotId, stage, handover, items: [item] })
+    }
+  }
+
+  const rank = { shift: 0, awaiting: 1, confirmed: 2 }
+  const ordered = [...groups.entries()].sort(([, a], [, b]) =>
+    (shiftOrder.get(b.slotId) ?? 0) - (shiftOrder.get(a.slotId) ?? 0) ||
+    rank[a.stage] - rank[b.stage] ||
+    Date.parse(b.handover?.submittedAt ?? '1970-01-01') - Date.parse(a.handover?.submittedAt ?? '1970-01-01'),
+  )
+
+  const cancelling = data.handovers.find(h => h.id === cancelId && canCancel(h, data.me.id))
+  if (cancelId && !cancelling) setCancelId(null)
+
 
   const tabs: { key: FilterTab; count: number }[] = (
     ['All', 'In Active Shift', 'Pending Handover', 'Awaiting Tech', 'Handed Over'] as FilterTab[]
@@ -80,38 +133,13 @@ export function CollectedItems() {
         </h1>
       </div>
 
-      {/* Cancel Handover Banner if any AWAITING */}
-      {awaitingHandovers.map((h) => (
-        <div
-          key={h.id}
-          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px] text-amber-900"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Info className="w-4 h-4 shrink-0 text-amber-700" />
-            <span>
-              Handover <strong className="tabular-nums">{h.id}</strong> ({h.items.length} item
-              {h.items.length === 1 ? '' : 's'}) is awaiting confirmation by{' '}
-              <strong>{h.assignedTechAccountCode ?? 'assigned technician'}</strong>. You may cancel before receipt.
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => setCancelHandoverId(h.id)}
-            className="h-8 px-3 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-[12px] font-semibold shrink-0"
-          >
-            Cancel Handover
-          </button>
-        </div>
-      ))}
-
       {/* Filter Bar */}
       <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:p-4 space-y-2.5 lg:space-y-3">
         <div className="flex flex-col sm:flex-row lg:flex-wrap sm:items-center lg:justify-between gap-2.5">
           <SearchBox
             value={search}
             onChange={setSearch}
-            placeholder="Search item ID, model, category, or box"
+            placeholder="Search item, model, shift or handover"
             className="w-full sm:flex-1 lg:min-w-[240px] lg:max-w-[420px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200 max-lg:[&_input]:shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
           />
           <div className="lg:hidden w-full sm:w-[220px] sm:shrink-0">
@@ -176,89 +204,83 @@ export function CollectedItems() {
         </div>
       </div>
 
-      {/* Shift-Grouped Cards */}
-      {groups.length === 0 ? (
+      {ordered.length === 0 ? (
         <div className="bg-white rounded-xl lg:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
           No items match your search or filter.
         </div>
       ) : (
-        groups.map((slotId) => {
-          const slot = data.slots.find((x) => x.id === slotId)
-          const groupItems = visible.filter((i) => slotOf(i) === slotId)
-          const readyItems = data.items.filter(
-            (i) => slotOf(i) === slotId && i.status === 'RECEIVED',
-          )
-          const awaitingItems = data.items.filter(
-            (i) => slotOf(i) === slotId && i.status === 'HANDOVER_SUBMITTED',
-          )
-          const groupTone =
-            slot?.status === 'OPEN'
-              ? 'blue'
-              : readyItems.length || awaitingItems.length
-                ? 'amber'
-                : 'emerald'
-          const groupLabel =
-            slot?.status === 'OPEN'
-              ? 'In Active Shift'
-              : readyItems.length
-                ? 'Pending Handover'
-                : awaitingItems.length
-                  ? 'Awaiting Tech'
-                  : 'Handed Over'
+        ordered.map(([key, { slotId, stage, handover, items: groupItems }]) => {
+          const slot = data.slots.find(x => x.id === slotId)
+          const isShift = stage === 'shift'
+          const awaiting = stage === 'awaiting'
+          const active = isShift && slot?.status === 'OPEN'
+          const readyItems = isShift
+            ? data.items.filter(i => slotOf(i) === slotId && i.status === 'RECEIVED')
+            : []
+          const total = isShift ? readyItems.length : handover?.items.length ?? groupItems.length
+          const showCancel = awaiting && handover && canCancel(handover, data.me.id) &&
+            handover.slotId === slotId && groupItems.some(i => handover.items.includes(i.id))
+          const showSubmit = slot && readyItems.length > 0
+          const timestamp = awaiting ? handover?.submittedAt : handover?.confirmedAt
+          const label = isShift ? (active ? 'In Active Shift' : 'Pending Handover')
+            : awaiting ? 'Awaiting Tech' : 'Handed Over'
+          const subtitle = isShift
+            ? slot ? `${shiftWindow(slot.start)} · Atrium Booth A` : 'Shift details unavailable'
+            : handover
+              ? `${technician(handover)} · ${awaiting ? 'Submitted' : 'Confirmed'} ${timestamp ? myt(timestamp) + ' MYT' : 'time unavailable'}`
+              : 'Handover details unavailable'
 
           return (
             <section
-              key={slotId}
+              key={key}
               className="bg-white rounded-xl lg:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden"
             >
-              <div className="max-lg:bg-slate-50/80 px-3.5 py-2 lg:px-5 lg:py-3.5 border-b border-slate-100 flex lg:flex-wrap items-center justify-between gap-2 lg:gap-3">
-                <h2 className={`lg:hidden flex min-w-0 whitespace-nowrap text-[12px] font-semibold text-slate-700 tabular-nums ${
-                  readyItems.length ? 'flex-col leading-tight gap-0.5' : 'items-center gap-1'
-                }`}>
-                  {slot && (
-                    <span>
-                      {myt(slot.start)}–{myt(Date.parse(slot.start) + 2 * hour).slice(-5)}
-                    </span>
-                  )}
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {slot && !readyItems.length && '· '}{slotId}
-                  </span>
-                </h2>
-                {!readyItems.length && (
-                  <span className="lg:hidden shrink-0 text-[11px] font-medium text-slate-500 tabular-nums">
-                    {groupItems.length} item{groupItems.length === 1 ? '' : 's'}
-                  </span>
-                )}
-                <div className="hidden lg:block">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-[15px] font-bold text-[#0F172A] tabular-nums">{slotId}</h2>
-                    <Pill tone={groupTone}>{groupLabel}</Pill>
-                    <span className="text-[12px] text-[#64748B] tabular-nums">
-                      {groupItems.length} item{groupItems.length === 1 ? '' : 's'}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-slate-100 px-3.5 py-2.5 lg:items-start lg:gap-3 lg:px-5 lg:py-3">
+                <div className="contents min-w-0 lg:block">
+                  <div className="contents flex-wrap items-center gap-2 lg:flex">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 [overflow-wrap:anywhere] lg:contents">
+                      <h2 className="text-sm font-bold tabular-nums text-slate-900 lg:text-[15px]">
+                        {isShift ? slotId : groupItems[0].handoverId || 'Handover ID unavailable'}
+                      </h2>
+                      <span className="text-xs tabular-nums text-slate-500 lg:order-last">
+                        {groupItems.length < total
+                          ? `${groupItems.length} of ${total} items shown`
+                          : itemCount(groupItems.length)}
+                      </span>
+                    </div>
+                    <span className={showCancel || showSubmit ? 'hidden lg:contents' : 'inline-flex justify-self-end lg:contents'}>
+                      <Pill tone={active ? 'blue' : stage === 'confirmed' ? 'emerald' : 'amber'}>{label}</Pill>
                     </span>
                   </div>
-                  {slot && (
-                    <div className="text-[12px] text-[#64748B] mt-0.5 tabular-nums">
-                      {myt(slot.start)}–{myt(Date.parse(slot.start) + 2 * hour).slice(-5)} MYT ·
-                      Atrium Booth A
-                    </div>
-                  )}
+                  <div className="col-span-full row-start-2 mt-1 text-xs leading-5 tabular-nums text-slate-600 [overflow-wrap:anywhere]">
+                    {subtitle}
+                  </div>
                 </div>
-
-                {readyItems.length > 0 && (
+                {showCancel && (
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => slot && setHandoverGroup({
+                    onClick={() => setCancelId(handover.id)}
+                    className="inline-flex h-8 shrink-0 items-center justify-self-end whitespace-nowrap rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 lg:h-auto lg:min-h-10"
+                  >
+                    Cancel Handover
+                  </button>
+                )}
+                {showSubmit && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => setHandoverGroup({
                       slotId, items: readyItems, expectedRevision: slot.handoverRevision,
                     })}
-                    className="h-9 px-2 lg:px-4 max-lg:shrink-0 max-lg:whitespace-nowrap rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] lg:text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    className="inline-flex h-8 shrink-0 items-center justify-self-end gap-1.5 whitespace-nowrap rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF] lg:h-10 lg:px-4 lg:text-[12.5px]"
                   >
                     <Boxes className="hidden lg:block w-4 h-4" />
                     Submit Handover ({readyItems.length})
                   </button>
                 )}
               </div>
+
 
               <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_128px_140px_124px] lg:items-center lg:gap-4 px-5 py-2 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <span>Item</span>
@@ -349,6 +371,7 @@ export function CollectedItems() {
       {handoverGroup && (
         <HandoverModal
           slotId={handoverGroup.slotId}
+          start={data.slots.find(s => s.id === handoverGroup.slotId)?.start}
           items={handoverGroup.items}
           pending={pending}
           onClose={() => setHandoverGroup(null)}
@@ -398,37 +421,49 @@ export function CollectedItems() {
 
       {printItem && <ItemTagLabelModal item={printItem} onClose={() => setPrintItem(null)} />}
 
-      {cancelHandoverId && (
+      {cancelling && (
         <ConfirmDialog
           title="Cancel Handover?"
           tone="danger"
           icon={ShieldAlert}
-          description={`Return items in handover ${cancelHandoverId} to Pending Handover? Available only before the Technician confirms receipt.`}
+          description="All items will return to Pending Handover. You can cancel only before the technician confirms receipt."
           cancelLabel="Keep Submitted"
           confirmLabel="Cancel Handover"
           confirmDisabled={pending}
-          onCancel={() => setCancelHandoverId(null)}
+          onCancel={() => { if (!pending) setCancelId(null) }}
           onConfirm={async () => {
-            const ok = await run(
-              () => api.collector.cancelHandover({ id: cancelHandoverId }),
-              `Cancelled handover ${cancelHandoverId}`,
-            )
-            if (ok) setCancelHandoverId(null)
+            if (pending) return
+            const { id } = cancelling
+            const ok = await run(() => api.collector.cancelHandover({ id }), `Cancelled handover ${id}`)
+            if (ok) setCancelId(null)
           }}
-        />
+        >
+          <DialogSummaryCard
+            title={cancelling.id}
+            count={itemCount(cancelling.items.length)}
+            metadata={technician(cancelling)}
+          >
+            {cancelling.items.map(id => (
+              <DialogSummaryRow key={id} label={byId.get(id)?.model || 'Model unavailable'} reference={id} />
+            ))}
+          </DialogSummaryCard>
+        </ConfirmDialog>
       )}
     </div>
   )
 }
 
+
 function HandoverModal({
   slotId,
+  start,
   items,
   pending,
   onClose,
   onConfirm,
 }: {
   slotId: string
+  start?: string
   items: Item[]
   pending: boolean
   onClose: () => void
@@ -446,11 +481,11 @@ function HandoverModal({
   return (
     <CenteredModal
       alert
-      dismissOnBackdrop
+      dismissOnBackdrop={false}
       maxWidthCls="sm:max-w-[640px]"
       maxHeightCls="h-[640px] max-h-[88vh] sm:max-h-[85vh]"
       title={`Submit Handover · ${slotId}`}
-      subtitle="Verify both segregated boxes before submitting the shift batch. Zero weights are passed to Technicians."
+      subtitle={`${start ? shiftWindow(start) + ' · ' : ''}Check both boxes. The technician records weights.`}
       headerBadge={
         <div className="basis-full flex flex-wrap items-center gap-1.5 pt-1">
           <Pill tone="red" icon={ShieldAlert}>
@@ -593,11 +628,15 @@ function ItemDetailModal({
   const [isHazardous, setIsHazardous] = useState(item.isHazardous)
   const [reason, setReason] = useState('')
   const { data } = useStaffWorkspace()
+  const linked = data.handovers.find(h => h.id === item.handoverId && h.status !== 'CANCELLED')
+  const shiftId = linked?.slotId ?? data.tickets.find(t => t.id === item.ticketId)?.slotId
+  const shift = data.slots.find(s => s.id === shiftId)
   const {photo, photoName, photoNotice, handlePhotoChange, expectedVersion, photoBusy, resync} =
     usePendingPhoto(data.me.id, editable ? item.id : '', true)
 
   return (
     <CenteredModal
+      dismissOnBackdrop={!editable}
       title={item.id}
       idCopyValue={item.id}
       idCopyLabel="Item ID"
@@ -675,10 +714,27 @@ function ItemDetailModal({
                 {item.donorName ?? (item.donorUserId ? 'Campus User' : 'Anonymous Guest')}
               </dd>
             </div>
+            {shiftId && (
+              <div className="col-span-2">
+                <dt className="text-xs text-slate-500">Shift</dt>
+                <dd className="font-semibold">{shiftId}{shift && ` · ${shiftWindow(shift.start)}`}</dd>
+              </div>
+            )}
+            {item.handoverId && (
+              <div className="col-span-2">
+                <dt className="text-xs text-slate-500">Handover ID</dt>
+                <dd className="flex items-center gap-2 font-semibold">
+                  {item.handoverId}<CopyIdButton value={item.handoverId} label="Handover ID" />
+                </dd>
+                {linked && <dd className="[overflow-wrap:anywhere]">{technician(linked)}</dd>}
+                {linked?.confirmedAt && <dd>Received {myt(linked.confirmedAt)} MYT</dd>}
+              </div>
+            )}
           </dl>
         </div>
       ) : (
         <div className="space-y-3.5">
+          {shiftId && <div className="text-sm text-slate-600">{shiftId}{shift && ` · ${shiftWindow(shift.start)}`}</div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="block text-[12px] font-semibold text-[#334155] mb-1">Category</span>

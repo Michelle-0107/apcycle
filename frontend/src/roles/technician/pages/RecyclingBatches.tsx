@@ -1,3 +1,4 @@
+import { DialogSummaryCard, DialogSummaryRow } from '@/shared/components/DialogSummaryCard'
 import { CATEGORY_LABELS } from '@/shared/components/formatLabels'
 import { BoundedSelect } from '@/shared/components/BoundedSelect'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
@@ -791,7 +792,7 @@ export function RecyclingBatches() {
           title="Lock Recycling Batch & Generate Receipt?"
           tone="amber"
           icon={ShieldAlert}
-          description={`Permanently lock ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'} (${kg(totalBatchWeight)}) for handover to ${recyclerName} (${recyclerId})?`}
+          description="Permanently lock these items for handover to the selected recycler?"
           cancelLabel="Keep reviewing"
           confirmLabel="Lock Batch & Generate Receipt"
           confirmDisabled={pending || !lockConfirmed || !canSubmit}
@@ -802,12 +803,19 @@ export function RecyclingBatches() {
           onConfirm={submitBatch}
         >
           <div className="space-y-3 text-left">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[12px]">
-              <div className="font-bold text-[#0F172A] mb-1">
-                Items ({selectedIds.length}) · Recycler: {recyclerName}
-              </div>
-              <div className="font-mono text-slate-600">{selectedIds.join(', ')}</div>
-            </div>
+            <DialogSummaryCard
+              title={recyclerName}
+              count={<>{selectedIds.length} item{selectedIds.length === 1 ? '' : 's'}</>}
+              metadata={<>{recyclerId} · {kg(totalBatchWeight)}</>}
+            >
+              {selectedIds.map(id => {
+                const item = selectedItems.find(i => i.id === id)
+                return (
+                  <DialogSummaryRow key={id} label={item?.model || 'Model unavailable'} reference={id}
+                    value={item?.actualWeightKg != null ? kg(item.actualWeightKg) : undefined} />
+                )
+              })}
+            </DialogSummaryCard>
             <SortedWeights weights={materialTotals} total={totalBatchWeight} />
             {photoUrl && (
               <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 h-28">
