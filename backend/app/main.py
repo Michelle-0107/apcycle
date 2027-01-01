@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.pool import close_pool, init_pool, is_pool_initialized
-from app.routers import auth, clock, collector, shared
+from app.routers import auth, campus, clock, collector, shared
 from app.services.admin.team import mount_admin
 
 
@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(clock.router)
     app.include_router(auth.router)
     app.include_router(shared.router)
+    app.include_router(campus.router)
     app.include_router(collector.router)
     mail_ready = bool(settings.EMAIL_FROM.strip() and settings.RESEND_API_KEY.strip()
                       and settings.SUPABASE_SERVICE_ROLE_KEY.strip() and settings.SUPABASE_URL.strip())
