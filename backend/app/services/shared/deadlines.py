@@ -72,28 +72,49 @@ def ensure_weekly_roster_and_slots(
     *,
     created_at: datetime | None = None,
 ) -> tuple[UUID, list[dict[str, Any]]]:
-    """Idempotently create a Monday weekly_roster and its 6 standard MYT booth_slots."""
+    """Idempotently create a Monday weekly_roster and its 6 standard MYT booth_slots.
+
+    Checks existing rows before inserting so repeated calls never evaluate
+    `nextval('public.seq_booth_slot_code')` on ON CONFLICT conflicts.
+    """
     if week_start.weekday() != 0:
         raise ValueError("week_start must be a Monday (ISO weekday 1)")
 
     ts = to_myt(created_at) if created_at is not None else app_now(cur)
     cur.execute(
-        """
-        INSERT INTO public.weekly_rosters (week_start_date, created_at)
-        VALUES (%s, %s)
-        ON CONFLICT (week_start_date) DO NOTHING
-        """,
-        (week_start, ts),
-    )
-    cur.execute(
         "SELECT id FROM public.weekly_rosters WHERE week_start_date = %s",
         (week_start,),
     )
-    roster_id: UUID = cur.fetchone()["id"]
+    roster_row = cur.fetchone()
+    if roster_row is None:
+        cur.execute(
+            """
+            INSERT INTO public.weekly_rosters (week_start_date, created_at)
+            VALUES (%s, %s)
+            ON CONFLICT (week_start_date) DO NOTHING
+            """,
+            (week_start, ts),
+        )
+        cur.execute(
+            "SELECT id FROM public.weekly_rosters WHERE week_start_date = %s",
+            (week_start,),
+        )
+        roster_row = cur.fetchone()
+    roster_id: UUID = roster_row["id"]
+
+    cur.execute(
+        "SELECT * FROM public.booth_slots WHERE weekly_roster_id = %s ORDER BY starts_at ASC",
+        (roster_id,),
+    )
+    existing_slots = cur.fetchall()
+    existing_starts = {to_myt(s["starts_at"]) for s in existing_slots}
 
     monday_midnight = datetime.combine(week_start, time(0, 0, 0), tzinfo=MYT)
+    inserted_any = False
     for offset_h in WEEKLY_SLOT_OFFSETS_HOURS:
         starts_at = monday_midnight + timedelta(hours=offset_h)
+        if starts_at in existing_starts:
+            continue
         ends_at = starts_at + timedelta(hours=2)
         cur.execute(
             """
@@ -103,6 +124,10 @@ def ensure_weekly_roster_and_slots(
             """,
             (roster_id, starts_at, ends_at, ts, ts),
         )
+        inserted_any = True
+
+    if not inserted_any:
+        return roster_id, existing_slots
 
     cur.execute(
         "SELECT * FROM public.booth_slots WHERE weekly_roster_id = %s ORDER BY starts_at ASC",

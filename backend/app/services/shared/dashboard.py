@@ -7,13 +7,12 @@ from uuid import UUID
 from app.core.auth import SessionActor
 from app.core.errors import ApiError
 from app.core.r2 import storage_key_to_url
-from app.db.clock import MYT, SKIP_LOCK_MS, app_now, myt_week_start, to_iso, to_myt
+from app.db.clock import MYT, SKIP_LOCK_MS, app_now, to_iso, to_myt
 from app.db.pool import parse_uuid
 from app.services.collector.handover import compute_slot_handover_revision
 from app.services.collector.intake import _ticket_has_cap_override
 from app.services.shared.auth_service import build_account_out, project_account_row
 from app.services.shared.deadlines import (
-    ensure_weekly_roster_and_slots,
     is_emergency_backup_slot,
     rotate_checkin_code_if_expired,
 )
@@ -539,11 +538,6 @@ def build_shared_dashboard(cur: Any, actor: SessionActor) -> dict[str, Any]:
             "leaderboard": [],
             "code": "",
         }
-
-    # Ensure current and next MYT week rosters + 6 standard slots exist
-    cur_week = myt_week_start(now_dt)
-    ensure_weekly_roster_and_slots(cur, cur_week, created_at=now_dt)
-    ensure_weekly_roster_and_slots(cur, cur_week + timedelta(days=7), created_at=now_dt)
 
     role = actor.role
     is_admin = role == "ADMIN"

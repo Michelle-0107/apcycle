@@ -188,3 +188,39 @@ def test_sun_lock_jump_auto_creates_and_locks_missing_weekly_slots(isolated_api)
         dash_week_slots = [s for s in d_stu.json()["slots"] if s["week"] == target_week_iso]
         assert len(dash_week_slots) == 6
         assert all(s["status"] == "TEMPORARILY_CLOSED" for s in dash_week_slots)
+
+
+def test_ensure_weekly_roster_and_slots_burns_zero_sequence_numbers_on_existing_weeks(isolated_api):
+    """Repeated ensure_weekly_roster_and_slots / dashboard calls must not burn seq_booth_slot_code."""
+    client, cur = isolated_api
+    target_mon = future_monday_myt(cur, weeks_ahead=64)
+    set_time = target_mon + timedelta(hours=10)
+
+    with temporary_auth_user(
+        cur,
+        role="CAMPUS_USER",
+        full_name="Seq Check Student",
+        email=f"seqchk.{uuid4().hex[:6]}@mail.apu.edu.my",
+    ) as stu:
+        # First call advances clock & ensures cur_week + next_week slots exist
+        assert (
+            client.post(
+                "/api/v3/clock/set",
+                json={"now": to_iso(set_time)},
+                cookies=auth_cookies_for(stu.id),
+            ).status_code
+            == 200
+        )
+
+        cur.execute("SELECT last_value FROM public.seq_booth_slot_code")
+        seq_before = cur.fetchone()["last_value"]
+
+        # Repeated calls on already-existing weeks must burn ZERO sequence numbers!
+        ensure_weekly_roster_and_slots(cur, target_mon.date())
+        ensure_weekly_roster_and_slots(cur, (target_mon + timedelta(days=7)).date())
+        assert client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(stu.id)).status_code == 200
+        assert client.get("/api/v3/shared/dashboard", cookies=auth_cookies_for(stu.id)).status_code == 200
+
+        cur.execute("SELECT last_value FROM public.seq_booth_slot_code")
+        seq_after = cur.fetchone()["last_value"]
+        assert seq_after == seq_before
