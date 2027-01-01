@@ -233,7 +233,7 @@ def project_account_row(cur: Any, row: dict[str, Any]) -> AccountOut:
         stake_val = int(row["deposit_stake_pts"])
 
     return AccountOut(
-        id=str(row["id"]),
+        id=row["account_code"] if role == "ADMIN" else str(row["id"]),
         accountCode=row["account_code"],
         name=row["full_name"],
         email=row["email"],
@@ -453,6 +453,11 @@ def activate_staff_account(
     if row is None or row["role"] == "CAMPUS_USER" or row["status"] != "INVITED":
         raise ApiError(409, "No pending staff invitation found for this email.")
 
+    # Once a signed Admin invitation has been issued, older codes cannot activate it.
+    if cur.execute("""SELECT 1 FROM public.audit_logs WHERE target_entity_id=%s
+                      AND event_type IN ('ACCOUNT_INVITED','ACCOUNT_RESEND_INVITE')
+                      AND after_data ? 'invite_binding' LIMIT 1""", (row["id"],)).fetchone():
+        raise ApiError(403, "Invalid or expired code.")
     app_meta = dict(row.get("raw_app_meta_data") or {})
     expected_hash = app_meta.get("invite_token_hash")
     now_dt = app_now(cur)

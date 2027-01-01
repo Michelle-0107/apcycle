@@ -161,6 +161,23 @@ def extract_storage_key(url: str) -> str:
     return parsed.path.lstrip("/")
 
 
+def lock_evidence_for_attachment(cur, key: str) -> None:
+    """Serialize new references with Admin cleanup and reject already-deleted uploads."""
+    settings = get_settings()
+    if not settings.admin_cleanup_ready:
+        return
+    cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS locked",
+                ("photo:" + key,))
+    if not cur.fetchone()["locked"]:
+        raise ApiError(409, "Evidence is being updated. Retry the upload.")
+    try:
+        _get_r2_client().head_object(Bucket=settings.R2_BUCKET, Key=key)
+    except Exception as exc:
+        if getattr(exc, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode") == 404:
+            raise ApiError(409, "Evidence expired. Upload it again.") from None
+        raise ApiError(502, "Could not verify evidence.") from None
+
+
 def verify_evidence_ownership(
     url: str,
     actor_id: UUID,

@@ -64,12 +64,28 @@ def main():
             # Keep the proposed defaults and sequence probes isolated from the team suite.
             with psycopg.connect(dbname="postgres", **params) as db:
                 db.execute(f"CREATE DATABASE {name}_proposal TEMPLATE {name}")
+                db.execute(f"CREATE DATABASE {name}_shared TEMPLATE {name}")
+            # Explicit overrides prevent backend/.env from enabling external effects.
             env.update(APCYCLE_DISPOSABLE_DB=name, APP_ENV="development",
+                       ENABLE_VIRTUAL_CLOCK="true", FRONTEND_URL="http://localhost:5173",
+                       SUPABASE_SERVICE_ROLE_KEY="", SUPABASE_ANON_KEY="", ADMIN_PASSKEY="",
+                       R2_ENDPOINT="", R2_BUCKET="fixture", R2_ACCESS_KEY_ID="", R2_SECRET_ACCESS_KEY="",
+                       R2_PUBLIC_URL="https://assets.apcycle.tech", RESEND_API_KEY="", EMAIL_FROM="",
+                       COOKIE_SECURE="false", COOKIE_DOMAIN="",
                        DATABASE_URL=f"postgresql://fixture:{password}@127.0.0.1:{port}/{name}",
                        SESSION_SECRET=secrets.token_hex(32), SUPABASE_URL="https://fixture.invalid",
                        CORS_ORIGINS="http://localhost:5173")
-            return subprocess.call([sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
-                                    "-p", "no:cacheprovider", "tests"], cwd=backend, env=env)
+            pytest = [sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
+                      "--disable-warnings", "-p", "no:cacheprovider"]
+            admin = sorted(str(p.relative_to(backend)) for p in (backend / "tests").glob("test_admin*.py"))
+            result = subprocess.call(pytest + admin, cwd=backend, env=env)
+            # Admin tests commit isolated records and advance sequences. Never reuse them for Shared.
+            env["DATABASE_URL"] += "_shared"
+            env.pop("APCYCLE_DISPOSABLE_DB")
+            shared = subprocess.call(pytest + ["tests", "--ignore-glob=*test_admin*.py", "-k",
+                "not live_supabase_auth_gotrue_password_roundtrip and not live_r2_roundtrip"],
+                cwd=backend, env=env)
+            return result or shared
         finally:
             run("pg_ctl", "-m", "fast", "-w", "stop")
 

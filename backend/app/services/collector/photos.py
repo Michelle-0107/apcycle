@@ -7,7 +7,7 @@ from uuid import UUID
 
 from app.core.auth import SessionActor
 from app.core.errors import ApiError
-from app.core.r2 import storage_key_to_url, verify_evidence_ownership
+from app.core.r2 import lock_evidence_for_attachment, storage_key_to_url, verify_evidence_ownership
 from app.db.clock import PENDING_PHOTO_TTL_HOURS, app_now, to_iso, to_myt
 from app.db.pool import fetch_by_id_or_code, parse_uuid
 from app.schemas.common import PendingPhotoOut
@@ -296,6 +296,7 @@ def upload_pending_photo(
         actor.id,
         allowed_existing_key=form.existing_storage_key,
     )
+    lock_evidence_for_attachment(cur, storage_key)
 
     version, _url, _updated_at, own_row, other_rows = _current_form_photo_state(
         cur, actor, form, for_update=True

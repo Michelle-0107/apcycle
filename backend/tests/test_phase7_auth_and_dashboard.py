@@ -227,7 +227,15 @@ def test_auth_full_lifecycle_register_verify_login_recover_activate_and_guards(i
         assert get_settings().SESSION_COOKIE_NAME in r_act.cookies
 
 
-def test_shared_dashboard_all_roles_privacy_guest_booth_and_read_validation(isolated_api):
+def test_shared_dashboard_all_roles_privacy_guest_booth_and_read_validation(isolated_api, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    from app.services.admin.team import EvidenceReader
+
+    # Collector's synthetic object key has no backing cloud object in this fixture.
+    image = BytesIO()
+    Image.new("RGB", (1280, 320)).save(image, format="PNG")
+    monkeypatch.setattr(EvidenceReader, "read", lambda self, key: image.getvalue())
     client, cur = isolated_api
     week_mon = future_monday_myt(cur, weeks_ahead=46)
     t_now = week_mon + timedelta(hours=9, minutes=5)
@@ -327,6 +335,9 @@ def test_shared_dashboard_all_roles_privacy_guest_booth_and_read_validation(isol
         assert d_adm.status_code == 200
         adm_json = d_adm.json()
         assert adm_json["me"]["role"] == "ADMIN"
+        assert adm_json["me"]["id"] == admin.account_code
+        assert any(i["ticketId"] == tid and i["collectorId"] == col.account_code
+                   for i in adm_json["items"])
         assert len(adm_json["accounts"]) >= 5
         assert adm_json["report"]["totalItems"] == 0
 

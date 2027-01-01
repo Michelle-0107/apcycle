@@ -235,6 +235,8 @@ class CommandStore:
                     yield conn
 
     def run_invite(self, operation, clock, actor):
+        if self.staff_auth is None or self.delivery is None or not self.delivery.allow_mail:
+            raise ApiError(502, "Staff invitations require configured identity and email services.")
         from app.services.admin.postgres_invitations import Reservation
         reservation = Reservation(self.transaction, self.staff_auth)
 

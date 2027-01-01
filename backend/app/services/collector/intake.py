@@ -5,7 +5,7 @@ from uuid import UUID
 from app.core.audit import create_notification, log_audit
 from app.core.auth import SessionActor
 from app.core.errors import ApiError
-from app.core.r2 import storage_key_to_url, verify_evidence_ownership
+from app.core.r2 import lock_evidence_for_attachment, storage_key_to_url, verify_evidence_ownership
 from app.db.clock import app_now, to_iso
 from app.db.pool import fetch_by_id_or_code
 from app.schemas.common import IntakeIn, ItemOut
@@ -145,6 +145,7 @@ def accept_item(
     _check_visit_item_cap(cur, ticket)
 
     storage_key, _mime, _size = verify_evidence_ownership(device.photo, actor.id)
+    lock_evidence_for_attachment(cur, storage_key)
     decl = _resolve_declaration(cur, ticket, declaration)
 
     form_id = declaration if declaration is not None else str(ticket["id"])
@@ -266,6 +267,7 @@ def reject_item(
     _check_visit_item_cap(cur, ticket)
 
     storage_key, _mime, _size = verify_evidence_ownership(photo, actor.id)
+    lock_evidence_for_attachment(cur, storage_key)
     decl = _resolve_declaration(cur, ticket, declaration)
 
     form_id = declaration if declaration is not None else str(ticket["id"])
@@ -500,6 +502,7 @@ def edit_received_item(
         actor.id,
         allowed_existing_key=item["intake_photo_key"],
     )
+    lock_evidence_for_attachment(cur, storage_key)
 
     consumed_form_id, commit_photo_mem = consume_pending_photo(
         cur,

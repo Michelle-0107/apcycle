@@ -112,6 +112,15 @@ def db_readonly() -> Iterator[Any]:
             conn.rollback()
 
 
+@contextmanager
+def db_snapshot() -> Iterator[Any]:
+    """One consistent read snapshot. Bound integration tests own their outer transaction."""
+    with db_readonly() as cur:
+        if _test_connection is None:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        yield cur
+
+
 def parse_uuid(value: str | UUID | None) -> UUID | None:
     if value is None:
         return None

@@ -18,7 +18,12 @@ from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.events import event_broker, publish_invalidation
 from app.core.r2 import MAX_EVIDENCE_BYTES, upload_evidence_bytes
-from app.db.pool import db_readonly, db_tx
+from app.db.pool import db_readonly, db_snapshot, db_tx
+from app.services.admin.commands import require_admin
+from app.services.admin.dashboard import admin_dashboard
+from app.services.admin.host import check_write_request
+from app.services.admin.postgres_commands import CommandStore, ReadTransaction
+from app.services.admin.notifications import mark_read, read_target
 from app.schemas.common import EvidenceOut, PayoutOut
 from app.services.collector.photos import resolve_authorized_form
 from app.services.shared.dashboard import (
@@ -83,9 +88,21 @@ def post_public_guest_leave(request: Request) -> Response:
 
 @router.get("/shared/dashboard")
 def get_shared_dashboard(
+    request: Request,
+    response: Response,
     actor: SessionActor = Depends(require_authenticated),
 ) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
+    if actor.role == "ADMIN" and actor.status != "ACTIVE":
+        raise ApiError(403, "Active admin required.")
     run_deadlines_tx()
+    if actor.role == "ADMIN":
+        # Authorize and materialize against the same snapshot, then release it before R2 I/O.
+        with db_snapshot() as cur:
+            tx = ReadTransaction(cur)
+            uid = require_admin(tx, str(actor.id))
+            snapshot = tx.dashboard_scope(uid)
+        return admin_dashboard(snapshot, uid, request.app.state.admin_images)
     with db_tx() as cur:
         return build_shared_dashboard(cur, actor)
 
@@ -95,6 +112,12 @@ async def post_shared_read(
     request: Request,
     actor: SessionActor = Depends(require_active_actor),
 ) -> Response:
+    if actor.role == "ADMIN":
+        check_write_request(request, get_settings().cors_origin_list)
+        target = await read_target(request)
+        store = CommandStore(db_tx=db_tx, publish=publish_invalidation)
+        store.run(lambda tx: mark_read(tx, str(actor.id), target), None)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     raw_body = await request.body()
     with db_tx() as cur:
         parse_and_mark_notifications_read(cur, actor, raw_body)

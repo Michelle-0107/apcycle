@@ -80,8 +80,6 @@ def mount_admin(app, *, staff_auth=None, provider=None, verify_passkey=None, ima
         from app.services.admin.mail import ResendDelivery
         if provider is not None or staff_auth is not None:
             raise ValueError("Choose one staff delivery configuration")
-        if _registered(app, "/api/v3/auth/activate", "POST"):
-            raise ValueError("Auth activation route already registered")
         provider = ResendDelivery(settings,delete_pending=delete_pending)
         supabase_staff = True
     if supabase_staff:
@@ -133,7 +131,9 @@ def mount_admin(app, *, staff_auth=None, provider=None, verify_passkey=None, ima
     if any(_registered(app, r.path, m) for r in admin.routes for m in r.methods):
         raise ValueError("Admin endpoints already registered")
     router.include_router(admin)
-    if resend_staff:
+    app.state.admin_images = images
+    app.state.admin_identity = staff_auth
+    if resend_staff and not _registered(app, "/api/v3/auth/activate", "POST"):
         from app.core.auth import create_session_token, set_session_cookie
         from app.services.admin.activation import activation_router
         from app.services.admin.postgres_commands import CommandStore
