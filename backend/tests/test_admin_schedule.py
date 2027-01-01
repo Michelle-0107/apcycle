@@ -117,3 +117,97 @@ def test_shared_log_code_width(disposable_db):
         with pytest.raises(ApiError) as failure:
             record()
         assert failure.value.status_code == 409
+
+
+@pytest.fixture
+def deliveries(disposable_db, monkeypatch):
+    """Use the real queue, but drain it against the rollback fixture instead of a worker."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app import main
+    from app.services.admin import team
+    from app.services.admin.pending_r2 import PendingCleanup
+
+    store = Mock()
+    store.delete_object.return_value = {"ResponseMetadata": {"HTTPStatusCode": 204}}
+    provider = SimpleNamespace(invite=Mock(), closure=Mock(),
+                               delete_pending=PendingCleanup(lambda: store, "fixture"))
+    effects = SimpleNamespace(provider=provider, store=store, topics=[])
+    monkeypatch.setattr("app.core.events.publish_invalidation", effects.topics.append)
+
+    def mount(app, **kwargs):
+        effects.queue = team.mount_admin(app, provider=provider)
+        return effects.queue
+
+    monkeypatch.setattr(main, "mount_admin", mount)
+    monkeypatch.setattr(team, "serve_outbox", lambda *args, **kwargs: None)
+    return effects
+
+
+@pytest.mark.parametrize("failure", [None, "mail_disabled", "wrong_owner"])
+def test_emergency_closure(deliveries, roster, failure):
+    from uuid import uuid4
+    from app.services.admin.postgres_outbox import _dispatch
+    from tests.conftest import create_priority_booking
+
+    cur, slot, admin, owner, backup, post, view = roster
+    sid = slot["id"]
+    other = cur.execute("""SELECT id FROM booth_slots WHERE weekly_roster_id=%s AND id<>%s
+                           ORDER BY starts_at LIMIT 1""", (slot["weekly_roster_id"], sid)).fetchone()["id"]
+    # Keep the other slot staffed so the independent Sunday lock does not close it.
+    cur.execute("UPDATE booth_slots SET status='CLAIMED',collector_id=%s WHERE id=%s", (backup.id, other))
+    set_test_clock(cur, slot["starts_at"] - timedelta(hours=1))
+    assert view(admin)["status"] == "CLAIMED"
+    with temporary_auth_user(cur, role="CAMPUS_USER", full_name="Campus",
+                             email="campus@mail.apu.edu.my") as campus:
+        booking = create_priority_booking(cur, campus_user_id=campus.id, booth_slot_id=sid)
+    with temporary_auth_user(cur, role="CAMPUS_USER", full_name="Other",
+                             email="other@mail.apu.edu.my") as neighbour:
+        unaffected = create_priority_booking(cur, campus_user_id=neighbour.id, booth_slot_id=other)
+    states = ["WAITING", "CALLED", "SKIPPED", "SERVING", "COMPLETED", "LEFT", "EVICTED", "NO_SHOW"]
+    tickets = {}
+    for pos, state in enumerate(states, 1):
+        tickets[state] = cur.execute("""INSERT INTO queue_tickets
+            (booth_slot_id,ticket_code,queue_type,entry_source,status,queue_position,skip_lock_accumulated_ms)
+            VALUES (%s,%s,'NORMAL_GUEST','DIRECT_WALK_IN',%s,%s,120) RETURNING id""",
+            (sid, f"Q{pos:03}", state, pos)).fetchone()["id"]
+    key = f"evidence/{backup.id if failure == 'wrong_owner' else owner.id}/{uuid4().hex}.png"
+    cur.execute("""INSERT INTO pending_photos(collector_id,queue_ticket_id,storage_key,mime_type,file_size_bytes,expires_at)
+                   VALUES (%s,%s,%s,'image/png',100,public.app_now()+interval '24 hours')""", (owner.id, tickets["SERVING"], key))
+    queue = deliveries.queue
+    queue.allow_mail = failure != "mail_disabled"
+    deliveries.topics.clear()
+    post(admin, "admin/schedule", 422, action="CLOSE", reason=" ")
+    post(admin, "admin/schedule", {None: 204, "mail_disabled": 502, "wrong_owner": 409}[failure],
+         action="CLOSE", reason="Venue unavailable")
+    if not failure:
+        post(admin, "admin/schedule", 409, action="CLOSE", reason="Duplicate request")
+    assert deliveries.topics == ([] if failure else ["dashboard", "guest"])
+    assert view(admin)["status"] == ("CLAIMED" if failure else "TEMPORARILY_CLOSED")
+    row = cur.execute("SELECT * FROM priority_bookings WHERE id=%s", (booking["id"],)).fetchone()
+    assert row["status"] == ("CONFIRMED" if failure else "CANCELLED")
+    assert row["cancellation_type"] == (None if failure else "BOOTH_CLOSURE")
+    assert cur.execute("SELECT status FROM priority_bookings WHERE id=%s",
+                       (unaffected["id"],)).fetchone()["status"] == "CONFIRMED"
+    assert not cur.execute("SELECT 1 FROM user_strikes WHERE campus_user_id=%s", (campus.id,)).fetchone()
+    assert not cur.execute("SELECT 1 FROM staff_ops_ledger_entries WHERE booth_slot_id=%s", (sid,)).fetchone()
+    for state, uid in tickets.items():
+        ticket = cur.execute("SELECT * FROM queue_tickets WHERE id=%s", (uid,)).fetchone()
+        removed = not failure and state in states[:4]
+        assert ticket["status"] == ("LEFT" if removed else state)
+        assert ticket["version"] == (2 if removed else 1)
+        assert ticket["skip_lock_accumulated_ms"] == (0 if removed else 120)
+    assert bool(cur.execute("SELECT 1 FROM pending_photos WHERE storage_key=%s", (key,)).fetchone()) == bool(failure)
+    notices = cur.execute("""SELECT ref_id FROM notifications WHERE recipient_account_id=%s
+                             AND notification_type='URGENT_BOOTH_CLOSURE'""", (campus.id,)).fetchall()
+    assert notices == ([] if failure else [{"ref_id": booking["booking_code"]}])
+    logs = cur.execute("""SELECT reason FROM audit_logs WHERE target_record_code=%s
+                          AND event_type='BOOTH_EMERGENCY_CLOSED'""", (slot["slot_code"],)).fetchall()
+    assert logs == ([] if failure else [{"reason": "Venue unavailable"}])
+    assert len(queue.jobs) == (0 if failure else 2)
+    if not failure:
+        for job in queue.jobs.values():
+            assert _dispatch(cur, job, deliveries.provider) is None
+        deliveries.provider.closure.assert_called_once_with(
+            f"closure:{booking['id']}", campus.email, booking["booking_code"], slot["slot_code"], slot["starts_at"])
+        deliveries.store.delete_object.assert_called_once_with(Bucket="fixture", Key=key)

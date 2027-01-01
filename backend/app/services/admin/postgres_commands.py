@@ -92,6 +92,7 @@ class CommandTransaction:
 
     def __init__(self, db, delivery=None):
         self.invalidated = False
+        self.guest_invalidated = False
         self.jobs = {}
         self.delivery = delivery
         self.db = db
@@ -164,6 +165,8 @@ class CommandTransaction:
               Jsonb(audit_snapshot(event["before_data"])),
               Jsonb(audit_snapshot(event["after_data"])),event.get("reason"),self.instant))
         self.invalidate()
+        if event["event_type"] in {"BOOTH_EMERGENCY_CLOSED", "BOOTH_AUTO_CLOSED"}:
+            self.guest_invalidated = True
 
     def enqueue(self, key, kind, payload):
         if (self.delivery is None or (kind == "mail" and not self.delivery.allow_mail)
@@ -285,7 +288,7 @@ class CommandStore:
                 else:
                     prepare(tx)
                     prepared = tx.jobs.copy()
-                    prepared_event = tx.invalidated
+                    prepared_events = tx.invalidated, tx.guest_invalidated
                     try:
                         with conn.transaction():
                             result = operation(tx)
@@ -296,16 +299,18 @@ class CommandStore:
                         error = rejected
                     if error:
                         tx.jobs = prepared
-                        tx.invalidated = prepared_event
+                        tx.invalidated, tx.guest_invalidated = prepared_events
             # The outer context has committed, including any successful clock tick.
             if tx.jobs:
                 self.delivery.publish(tx.jobs)
             if tx.invalidated and self.publish is not None:
                 # The DB has committed. A broker failure must not trigger a write retry.
-                try:
-                    self.publish("dashboard")
-                except Exception:
-                    logging.getLogger(__name__).warning("Dashboard invalidation failed after commit")
+                topics = ("dashboard", "guest") if tx.guest_invalidated else ("dashboard",)
+                for topic in topics:
+                    try:
+                        self.publish(topic)
+                    except Exception:
+                        logging.getLogger(__name__).warning("%s invalidation failed after commit", topic)
             if error:
                 raise error
             return result

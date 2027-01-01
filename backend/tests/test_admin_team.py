@@ -53,6 +53,16 @@ def test_admin_invite_through_shared_auth(disposable_db, monkeypatch):
         assert address == email and job.startswith("invite:")
         inbox.put(parse_qs(urlsplit(text.splitlines()[0].split()[-1]).query)["token"][0])
 
+    def received_token():
+        token = inbox.get(timeout=6)
+        # The fake sender enqueues before the worker releases its FOR SHARE locks.
+        # Wait for that transaction before issuing NOWAIT resend or activation.
+        with db_tx() as cur:
+            cur.execute("SET LOCAL lock_timeout = '5s'")
+            cur.execute("SELECT id FROM accounts WHERE email=%s FOR UPDATE", (email,))
+            assert cur.fetchone()
+        return token
+
     monkeypatch.setattr(staff_auth, "SupabaseStaffAuth", Identity)
     monkeypatch.setattr(ResendDelivery, "_send", deliver)
     monkeypatch.setattr(auth_service, "supabase_verify_password",
@@ -69,12 +79,12 @@ def test_admin_invite_through_shared_auth(disposable_db, monkeypatch):
         assert client.get("/api/v3/clock/status").status_code == 200
         result = client.post("/api/v3/admin/invite", json=dict(email=email, name="Agent", role="COLLECTOR"))
         assert result.status_code == 200 and result.json()["email"] == email
-        original = inbox.get(timeout=6)
+        original = received_token()
         accounts = client.get("/api/v3/shared/dashboard").json()["accounts"]
         code = next(a["id"] for a in accounts if a["email"] == email)
         result = client.post("/api/v3/admin/account", json=dict(action="RESEND_INVITE", id=code))
         assert result.status_code == 200
-        latest = inbox.get(timeout=6)
+        latest = received_token()
         assert original != latest
         assert client.post("/api/v3/auth/logout").status_code == 204
         password = "FixtureAccount123!"
