@@ -61,10 +61,12 @@ def main():
             with psycopg.connect(dbname=name, **params) as db:
                 db.execute(AUTH)
                 db.execute(schema.read_text(encoding="utf-8-sig"))
-            # Keep the proposed defaults and sequence probes isolated from the team suite.
+            # Cross-role tests commit through independent connections. Give them a fresh clone.
+            integration_db = "admin_test_" + uuid4().hex
             with psycopg.connect(dbname="postgres", **params) as db:
                 db.execute(f"CREATE DATABASE {name}_proposal TEMPLATE {name}")
                 db.execute(f"CREATE DATABASE {name}_shared TEMPLATE {name}")
+                db.execute(f"CREATE DATABASE {integration_db} TEMPLATE {name}")
             # Explicit overrides prevent backend/.env from enabling external effects.
             env.update(APCYCLE_DISPOSABLE_DB=name, APP_ENV="development",
                        ENABLE_VIRTUAL_CLOCK="true", FRONTEND_URL="http://localhost:5173",
@@ -78,14 +80,19 @@ def main():
             pytest = [sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
                       "--disable-warnings", "-p", "no:cacheprovider"]
             admin = sorted(str(p.relative_to(backend)) for p in (backend / "tests").glob("test_admin*.py"))
+            integration = str(Path("tests") / "test_admin_campus_integration.py")
+            admin.remove(integration)
             result = subprocess.call(pytest + admin, cwd=backend, env=env)
+            integration_env = dict(env, APCYCLE_DISPOSABLE_DB=integration_db,
+                                   DATABASE_URL=env["DATABASE_URL"].rsplit("/", 1)[0] + "/" + integration_db)
+            cross_role = subprocess.call(pytest + [integration], cwd=backend, env=integration_env)
             # Admin tests commit isolated records and advance sequences. Never reuse them for Shared.
             env["DATABASE_URL"] += "_shared"
             env.pop("APCYCLE_DISPOSABLE_DB")
             shared = subprocess.call(pytest + ["tests", "--ignore-glob=*test_admin*.py", "-k",
                 "not live_supabase_auth_gotrue_password_roundtrip and not live_r2_roundtrip"],
                 cwd=backend, env=env)
-            return result or shared
+            return result or cross_role or shared
         finally:
             run("pg_ctl", "-m", "fast", "-w", "stop")
 
