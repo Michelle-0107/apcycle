@@ -41,6 +41,8 @@ class Dashboard:
         self.cache = {}
         self.accounts = dict(tx.accounts.matching())
         self.slots = dict(tx.roster.matching())
+        self.no_shows = {(row["booth_slot_id"], row["staff_account_id"])
+                         for _, row in tx.ledger.matching(entry_type="NO_SHOW_PENALTY")}
         self.tickets = dict(tx.tickets.matching())
         self.bookings = dict(tx.bookings.matching())
         self.items = dict(tx.inventory.matching())
@@ -107,7 +109,7 @@ class Dashboard:
         result = dict(id=row["slot_code"], week=start, start=row["starts_at"], status=row["status"],
                       handoverRevision=row.get("handover_revision", 0), collectorId=self.account_id(owner),
                       availablePlaces=max(0,5-used), emergencyReady=key in self.tx.emergency_ready,
-                      missed=row.get("closed_reason")=="NO_SHOW")
+                      missed=(key, owner) in self.no_shows)
         if owner:
             result["collectorName"] = self.accounts[owner]["full_name"]
         if drops:
