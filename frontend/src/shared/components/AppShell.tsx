@@ -497,7 +497,7 @@ export function AppShell({
           <div className="flex items-center gap-2 max-[460px]:gap-1 sm:gap-3 shrink-0">
             {import.meta.env.VITE_DATA_MODE === 'mock' && mockMode && <DemoControl />}
             {import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true' &&
-              (import.meta.env.VITE_DATA_MODE === 'api' ? !restricted : mockMode) && <VirtualClockControl />}
+              (!restricted || mockMode) && <VirtualClockControl />}
             {!restricted && (
               <div className="relative">
                 <button
