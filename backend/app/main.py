@@ -48,7 +48,9 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(shared.router)
     app.include_router(collector.router)
-    mount_admin(app)
+    mail_ready = bool(settings.EMAIL_FROM.strip() and settings.RESEND_API_KEY.strip()
+                      and settings.SUPABASE_SERVICE_ROLE_KEY.strip() and settings.SUPABASE_URL.strip())
+    mount_admin(app, resend_staff=mail_ready, r2_cleanup=settings.admin_cleanup_ready)
 
     @app.get("/health")
     def health() -> dict[str, str]:

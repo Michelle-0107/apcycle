@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     ENABLE_VIRTUAL_CLOCK: bool = False
 
     @property
+    def admin_cleanup_ready(self) -> bool:
+        return bool(self.R2_ENDPOINT and self.R2_ACCESS_KEY_ID and self.R2_SECRET_ACCESS_KEY and self.R2_BUCKET)
+
+    @property
     def cors_origin_list(self) -> list[str]:
         origins = [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
         if not origins and self.FRONTEND_URL:

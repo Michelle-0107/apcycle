@@ -8,6 +8,12 @@ from app.core.auth import (
 )
 from app.core.config import get_settings
 from app.db.pool import db_readonly, db_tx
+from app.core.errors import ApiError
+from app.core.events import publish_invalidation
+from app.services.admin.activation import activate
+from app.services.admin.host import check_write_request
+from app.services.admin.mail import InvitationLinks
+from app.services.admin.postgres_commands import CommandStore
 from app.schemas.auth import (
     AccountOut,
     ActivateStaffRequest,
@@ -111,14 +117,32 @@ def post_auth_verify_email(body: VerifyEmailRequest, response: Response) -> Acco
 
 
 @router.post("/activate", response_model=AccountOut)
-def post_auth_activate(body: ActivateStaffRequest, response: Response) -> AccountOut:
-    with db_tx() as cur:
-        account_id, account_out = activate_staff_account(
-            cur,
-            email=body.email,
-            token=body.token,
-            password=body.password,
-        )
+def post_auth_activate(body: ActivateStaffRequest, request: Request, response: Response) -> AccountOut:
+    if "." in body.token:
+        settings = get_settings()
+        check_write_request(request, settings.cors_origin_list)
+        email = body.email.strip().lower()
+        job = InvitationLinks(settings).resolve(body.token.strip(), email)
+        auth = request.app.state.admin_identity
+        if auth is None:
+            raise ApiError(502, "Staff identity service unavailable.")
+        store = CommandStore(db_tx=db_tx, publish=publish_invalidation)
+
+        def finish(tx):
+            uid, _ = activate(tx, email, job, body.password, auth)
+            account = build_account_out(tx.db, uid)
+            if account is None or account.status != "ACTIVE":
+                raise ApiError(409, "Staff activation could not be confirmed.")
+            return uid, account
+
+        account_id, account_out = store.run(finish, None)
+    else:
+        with db_tx() as cur:
+            account_id, account_out = activate_staff_account(
+                cur, email=body.email, token=body.token, password=body.password,
+            )
+        publish_invalidation("dashboard")
+    response.headers["Cache-Control"] = "private, no-store"
     token = create_session_token(account_id, remember=False)
     set_session_cookie(response, token, remember=False)
     return account_out

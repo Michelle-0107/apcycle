@@ -137,6 +137,7 @@ def test_uuid_read_and_persisted_codes(client, disposable_db):
         body = client.get("/api/v3/shared/dashboard").json()
         assert_public_dashboard(body)
         assert {n["id"] for n in body["notifications"]} == set(map(str, ids))
+        assert client.post("/api/v3/shared/read", headers={"Origin": "https://other.invalid"}).status_code == 403
         for key in ("notice-" + "a"*32, "bad-id", str(ids[0])):
             assert client.post("/api/v3/shared/read", json={"id": key}).status_code == 204
         assert [r["id"] for r in cur.execute("SELECT id FROM notifications WHERE is_read")] == ids[:1]

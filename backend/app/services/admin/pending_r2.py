@@ -17,7 +17,14 @@ class PendingCleanup:
         if not isinstance(key, str):
             return False
         try:
-            folder, owner, uploader, file = key.split("/")
+            parts = key.split("/")
+            if len(parts) == 3:
+                # Collector uploads use evidence/<collector UUID>/<random filename>.
+                folder, uploader, file = parts
+                return (folder == "evidence" and str(UUID(uploader)) == uploader
+                        and (collector is None or uploader == str(collector))
+                        and bool(re.fullmatch(r"[a-f0-9]{32}[.](?:png|jpe?g|webp)", file)))
+            folder, owner, uploader, file = parts
             return (folder == "pending" and owner == str(UUID(str(ticket)))
                     and str(UUID(uploader)) == uploader
                     and (collector is None or uploader == str(collector))
