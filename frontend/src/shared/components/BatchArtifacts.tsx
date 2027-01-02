@@ -49,12 +49,7 @@ const STAGE_DOTS: Record<string, string> = {
   RECYCLED: 'bg-slate-500',
 }
 
-export const DISPOSITION_LABELS: Record<string, string> = {
-  DIRECT_REUSE: 'Direct Reuse',
-  REPAIRED_TO_REUSE: 'Repaired to Reuse',
-  DIRECT_RECYCLE: 'Direct Recycle',
-  BER_RECYCLE: 'BER Recycle',
-}
+export { DISPOSITION_LABELS } from './formatLabels'
 
 export const DATA_WIPE_LABELS: Record<DataWipeStatus, string> = {
   PENDING: 'Pending',

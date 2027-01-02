@@ -601,7 +601,7 @@ export function OpsPoints() {
               <button
                 type="button"
                 onClick={() => setRedeemModalOpen(false)}
-                className="h-10 px-4 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors w-full sm:w-auto"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] transition-colors w-full sm:w-auto"
               >
                 Cancel
               </button>
@@ -612,7 +612,7 @@ export function OpsPoints() {
                   setRedeemModalOpen(false)
                   setPayoutIntent({ amount, idempotencyKey: crypto.randomUUID() })
                 }}
-                className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap tabular-nums w-full sm:w-auto"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors tabular-nums w-full sm:w-auto"
               >
                 {canRedeem ? `Redeem ${rm(amount)}` : 'Redeem'}
               </button>

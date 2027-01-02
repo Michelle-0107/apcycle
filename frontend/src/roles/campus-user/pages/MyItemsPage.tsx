@@ -10,7 +10,7 @@ import { SearchBox } from '@/shared/components/SearchBox'
 import { OverlaySheet } from '@/shared/components/OverlaySheet'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { Pill } from '@/shared/components/Pill'
-import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
+import { ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
 import { StageBadge } from '@/shared/components/BatchArtifacts'
 import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { formatTrackLabel } from '@/shared/components/formatLabels'
@@ -85,14 +85,14 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
       </div>
 
-      <div className="lg:bg-white lg:rounded-xl lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
-        <div className="max-lg:mb-3 lg:p-4 lg:border-b lg:border-slate-100 space-y-2.5 lg:space-y-3">
-          <div className="flex flex-col sm:flex-row lg:flex-wrap sm:items-center lg:justify-between gap-2.5">
+      <div className="min-w-0 lg:bg-white lg:rounded-xl lg:border lg:border-slate-200 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+        <div className="grid min-w-0 gap-2.5 max-lg:mb-3 lg:items-center lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:px-4 lg:py-3 xl:px-5 lg:gap-2 xl:gap-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:contents">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search item ID, model, or category"
-              className="w-full sm:flex-1 lg:max-w-[380px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200"
+              className="w-full sm:flex-1 lg:[&_input:placeholder-shown]:pr-2 lg:max-xl:[&_input]:text-[13px] [&_input]:bg-white max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:border-slate-200"
             />
             <div className="lg:hidden w-full sm:w-[220px] sm:shrink-0">
               <BoundedSelect
@@ -105,7 +105,7 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                 triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800"
               />
             </div>
-            <span className="hidden lg:inline text-[12px] text-[#64748B] tabular-nums">
+            <span className="hidden lg:order-last lg:inline text-xs font-medium text-slate-500 tabular-nums">
               Showing {totalDisplayed} item{totalDisplayed === 1 ? '' : 's'}
             </span>
           </div>
@@ -123,14 +123,14 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
               </button>
             </div>
           )}
-          <div className="hidden lg:block overflow-x-auto ap-no-scrollbar">
-            <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+          <div className="hidden lg:flex">
+            <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
               {filters.map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setStage(f)}
-                  className={`px-3 py-1.5 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
+                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap px-1.5 xl:px-3 ${
                     stage === f
                       ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -158,40 +158,33 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                     key={i.id}
                     type="button"
                     onClick={() => setSelectedId(i.id)}
-                    className="w-full text-left bg-white active:bg-slate-50 rounded-xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5"
+                    className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(15,30,54,0.04)] active:bg-slate-50 md:px-5 md:py-4"
                   >
-                    <div className="flex items-center gap-3">
-                      {i.photo ? (
-                        <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                      ) : (
-                        <ItemThumbnail item={i} size="sm" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
-                          {i.model}
-                        </div>
-                        <div className="text-[12px] text-[#64748B] tabular-nums">
-                          {i.id} · {CATEGORY_LABELS[i.category]}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <div className="row-span-2 self-start">
+                      <ItemThumbnail item={i} size="sm" />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px]">
-                      <div className="flex items-center gap-1.5">
-                        <StageBadge status={i.status} />
-                        {i.status === 'RECYCLED' && (
-                          <span className="text-[11px] font-medium text-emerald-700">
-                            Confirmed recycled
-                          </span>
-                        )}
-                      </div>
-                      <span className="font-bold tabular-nums text-right">
+                    <div className="min-w-0 truncate text-sm font-bold leading-5 text-slate-900">
+                      {i.model}
+                    </div>
+                    <StageBadge status={i.status} />
+                    <div className="col-span-2 flex min-w-0 items-center gap-1 text-xs font-medium text-slate-500 tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap">{i.id}</span>
+                      <span className="truncate">· {CATEGORY_LABELS[i.category]}</span>
+                    </div>
+                    {i.status === 'RECYCLED' && (
+                      <span className="col-start-2 col-span-2 text-[11px] font-medium text-emerald-700">
+                        Confirmed recycled
+                      </span>
+                    )}
+                    <div className="col-span-full mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[13px]">
+                      <span className="font-semibold tabular-nums">
                         {rewPts > 0 ? (
                           <span className="text-emerald-700">+{rewPts} Reward pts</span>
                         ) : (
                           <span className="text-slate-500 font-medium">Pending</span>
                         )}
                       </span>
+                      <ChevronRight className="size-4 shrink-0 text-slate-400" />
                     </div>
                   </button>
                 )
@@ -199,14 +192,14 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
               {rejections.map((r) => (
                 <div
                   key={r.id}
-                  className="w-full rounded-xl border border-red-200 bg-red-50/40 shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-1.5"
+                  className="w-full rounded-xl border border-red-200 bg-white shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 md:px-5 md:py-4 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[13px] text-[#0F172A]">{REJECTION_LABELS[r.reason]}</span>
+                    <span className="min-w-0 text-sm font-bold text-slate-900">{REJECTION_LABELS[r.reason]}</span>
                     <Pill tone="red">Rejected</Pill>
                   </div>
-                  <div className="text-[12px] text-[#64748B] tabular-nums">
-                    {r.id} · {r.notes}
+                  <div className="text-xs font-medium text-slate-500 tabular-nums [overflow-wrap:anywhere]">
+                    <span className="whitespace-nowrap">{r.id}</span> · {r.notes}
                   </div>
                 </div>
               ))}
@@ -215,17 +208,26 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-2.5 whitespace-nowrap">Item</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Stage</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Data Wipe</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Weight</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Reward Points</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Updated (MYT)</th>
-                <th className="px-3 py-2.5 w-9" />
+        <div className="hidden min-w-0 lg:block">
+          <table className="w-full table-fixed text-left border-collapse">
+            <colgroup>
+              <col />
+              <col className="w-[126px] xl:w-[155px]" />
+              <col className="w-[76px] xl:w-[118px]" />
+              <col className="w-[70px] xl:w-[90px]" />
+              <col className="w-[118px] xl:w-[160px]" />
+              <col className="w-[100px] xl:w-[195px]" />
+              <col className="w-[30px] xl:w-10" />
+            </colgroup>
+            <thead className="bg-slate-50/80 border-y border-slate-200/80">
+              <tr className="[&>th]:h-10 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:normal-case [&>th]:tracking-normal [&>th]:text-slate-600">
+                <th className="pl-3 pr-1 xl:pl-5 xl:pr-3 text-left">Item</th>
+                <th className="px-1.5 xl:px-3 text-left">Stage</th>
+                <th className="px-1 xl:px-3 text-left">Data Wipe</th>
+                <th className="px-2 xl:px-3 text-right">Weight</th>
+                <th className="pl-2 pr-3 xl:pl-3 xl:pr-4 text-right">Reward Points</th>
+                <th className="pl-3 pr-2 xl:pl-4 xl:pr-3 text-left">Updated (MYT)</th>
+                <th className="pr-3 xl:pr-5 text-right" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -246,46 +248,46 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                         onClick={() => setSelectedId(i.id)}
                         className="group cursor-pointer hover:bg-slate-50 active:bg-slate-100 transition-colors"
                       >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3 min-w-0 max-w-[240px] xl:max-w-[300px]">
-                            {i.photo ? (
-                              <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                            ) : (
-                              <ItemThumbnail item={i} size="sm" />
-                            )}
+                        <td className="pl-3 pr-1 xl:pl-5 xl:pr-3 py-3">
+                          <div className="flex items-center gap-2 xl:gap-3 min-w-0">
+                            <ItemThumbnail item={i} size="sm" />
                             <div className="min-w-0 flex-1">
-                              <div className="font-bold text-[#0F172A] group-hover:text-[#1D4ED8] truncate" title={i.model}>
+                              <div className="font-semibold text-slate-900 group-hover:text-[#1D4ED8] truncate" title={i.model}>
                                 {i.model}
                               </div>
-                              <div className="flex items-center gap-1 text-[12px] text-[#64748B] tabular-nums min-w-0">
-                                <span className="whitespace-nowrap">{i.id}</span>
+                              <div className="grid min-w-0 grid-cols-[auto_1fr] items-center gap-x-1 text-xs font-medium text-slate-500 tabular-nums xl:flex">
+                                <span className="whitespace-nowrap shrink-0">{i.id}</span>
                                 <CopyIdButton value={i.id} label="Item ID" />
-                                <span className="truncate">· {CATEGORY_LABELS[i.category]}</span>
+                                <span className="col-span-full truncate"><span className="hidden xl:inline">· </span>{CATEGORY_LABELS[i.category]}</span>
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="px-1.5 xl:px-3 py-3 lg:max-xl:[&>span]:px-1.5">
                           <StageBadge status={i.status} />
                           {i.status === 'RECYCLED' && (
-                            <div className="mt-1 text-[11px] font-medium text-emerald-700 whitespace-nowrap">
+                            <div className="mt-1 text-[11px] font-medium text-emerald-700">
                               Confirmed recycled
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-[12.5px] text-slate-600 capitalize whitespace-nowrap">
+                        <td className="px-1 xl:px-3 py-3 text-[12.5px] text-slate-600 capitalize">
                           {i.isHazardous ? 'Exempt' : i.dataWipeStatus.toLowerCase().replaceAll('_', ' ')}
                         </td>
-                        <td className="px-3 py-3 tabular-nums text-slate-700 whitespace-nowrap">
-                          {i.actualWeightKg !== null ? kg(i.actualWeightKg) : 'Pending'}
+                        <td className="px-2 xl:px-3 text-right py-3 tabular-nums text-slate-700 font-medium whitespace-nowrap">
+                          {i.actualWeightKg !== null ? kg(i.actualWeightKg) : <span className="text-slate-500 font-medium">Pending</span>}
                         </td>
-                        <td className="px-3 py-3 font-bold text-emerald-700 tabular-nums whitespace-nowrap">
-                          {rewPts > 0 ? `+${rewPts} Reward pts` : 'Pending'}
+                        <td className="pl-2 pr-3 xl:pl-3 xl:pr-4 text-right py-3 tabular-nums">
+                          {rewPts > 0 ? (
+                            <span className="font-semibold text-emerald-700">+{rewPts} Reward pts</span>
+                          ) : (
+                            <span className="text-slate-500 font-medium">Pending</span>
+                          )}
                         </td>
-                        <td className="px-3 py-3 text-[12px] text-[#64748B] tabular-nums whitespace-nowrap">
+                        <td className="pl-3 pr-2 xl:pl-4 xl:pr-3 py-3 text-xs text-slate-500 tabular-nums">
                           {myt(log?.at ?? i.createdAt)}
                         </td>
-                        <td className="px-3 py-3 text-right text-slate-400 group-hover:text-[#1D4ED8]">
+                        <td className="pr-3 xl:pr-5 text-right py-3 text-slate-400 group-hover:text-[#1D4ED8]">
                           <ChevronRight className="w-4 h-4 ml-auto" />
                         </td>
                       </tr>
@@ -293,19 +295,19 @@ export function MyItemsPage({ initialItemId, onItemConsumed }: {
                   })}
                   {rejections.map((r) => (
                     <tr key={r.id} className="bg-red-50/25">
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-[#0F172A] max-w-[240px] xl:max-w-[300px] truncate">{REJECTION_LABELS[r.reason]}</div>
-                        <div className="text-[12px] text-[#64748B] tabular-nums max-w-[240px] xl:max-w-[300px] truncate">
-                          <span className="whitespace-nowrap">{r.id}</span> · {r.notes}
+                      <td className="pl-3 pr-1 xl:pl-5 xl:pr-3 py-3">
+                        <div className="font-bold text-slate-900 truncate">{REJECTION_LABELS[r.reason]}</div>
+                        <div className="flex min-w-0 gap-1 text-xs text-slate-500 tabular-nums">
+                          <span className="whitespace-nowrap shrink-0">{r.id}</span><span className="truncate">· {r.notes}</span>
                         </div>
                       </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      <td className="px-1.5 xl:px-3 py-3">
                         <Pill tone="red">Rejected</Pill>
                       </td>
-                      <td className="px-3 py-3 text-slate-400 whitespace-nowrap">—</td>
-                      <td className="px-3 py-3 text-slate-400 whitespace-nowrap">—</td>
-                      <td className="px-3 py-3 text-slate-400 tabular-nums whitespace-nowrap">0 pts</td>
-                      <td className="px-3 py-3 text-slate-400 tabular-nums whitespace-nowrap">
+                      <td className="px-1 xl:px-3 py-3 text-slate-400">—</td>
+                      <td className="px-2 xl:px-3 text-right py-3 text-slate-400">—</td>
+                      <td className="pl-2 pr-3 xl:pl-3 xl:pr-4 text-right py-3 text-slate-400 tabular-nums">0 pts</td>
+                      <td className="pl-3 pr-2 xl:pl-4 xl:pr-3 py-3 text-xs text-slate-400 tabular-nums">
                         {myt(r.createdAt)}
                       </td>
                       <td className="px-3 py-3" />

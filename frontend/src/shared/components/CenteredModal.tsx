@@ -47,7 +47,7 @@ export function CenteredModal({
 
   return createPortal(
     <div
-      className="apcycle-app fixed inset-0 z-[60] bg-slate-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 ap-fade-in"
+      className="apcycle-app fixed inset-0 z-[60] bg-slate-900/45 flex items-end sm:items-center justify-center p-0 sm:p-4 ap-fade-in"
       onClick={(e) => {
         if (dismissOnBackdrop && e.target === e.currentTarget) handleClose()
       }}

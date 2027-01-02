@@ -185,12 +185,12 @@ export function PasskeyGateModal({
           </p>
         )}
 
-        <div className="flex items-center justify-between pt-1 text-[11.5px] text-slate-500">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-1 text-[11.5px] text-slate-500">
           <span className="inline-flex items-center gap-1">
             <KeyRound className="h-3.5 w-3.5" />
             Attempts used: {!isLocked && lockState.lockedUntil ? 0 : lockState.failures}/{MAX_ATTEMPTS}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
               Cancel
             </Button>

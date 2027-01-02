@@ -37,7 +37,7 @@ import { OverlaySheet } from '@/shared/components/OverlaySheet'
 import { Pill } from '@/shared/components/Pill'
 import { ItemPhoto, ItemThumbnail, LightboxModal } from '@/shared/components/uiHelpers'
 import { SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
-import { CATEGORY_LABELS, VISITOR_LABELS, REJECTION_LABELS, humanizeUiEnums } from '@/shared/components/formatLabels'
+import { EVENT_LABELS, CATEGORY_LABELS, VISITOR_LABELS, REJECTION_LABELS, humanizeUiEnums } from '@/shared/components/formatLabels'
 import type { AdminNavPayload } from './DashboardPage'
 
 type OpsTab = 'Tech Workload' | 'Recycling Batches' | 'Audit Logs'
@@ -436,112 +436,111 @@ export function Operations({
       {/* TAB 1: TECH WORKLOAD */}
       {tab === 'Tech Workload' && (
         <div className="space-y-4">
-          <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
-          <div className="grid grid-cols-2 gap-2 lg:block lg:p-4 lg:px-5 lg:space-y-3 lg:border-b lg:border-[#E2E8F0]">
-            <SearchBox
-              value={itemSearch}
-              onChange={setItemSearch}
-              placeholder="Search by ID, model or technician"
-              className="lg:hidden col-span-full [&_input]:rounded-xl [&_input]:bg-white [&_input]:h-10"
-            />
-            <div className="max-lg:contents flex flex-wrap items-center justify-between gap-3">
-              <div className="max-lg:contents flex flex-wrap items-center gap-2.5 text-[13px]">
-                <span className="max-lg:hidden text-[#64748B] font-medium">Holder:</span>
-                <BoundedSelect
-                  ariaLabel="Holder"
-                  value={holderFilter}
-                  onChange={setHolderFilter}
-                  options={[
-                    { value: 'ALL', label: `All Technicians · ${workloadCount}` },
-                    ...allTechs.map((t) => ({
-                      value: t.id,
-                      label: `${t.name} · ${
-                        awaitingHandovers.filter((h) => h.assignedTechId === t.id).length +
-                        pendingBatchRows.filter((r) => r.holderTechId === t.id).length +
-                        unlockedTechItems.filter((i) => i.ownerTechId === t.id).length
-                      }`,
-                    })),
-                  ]}
-                  minMenuWidth={250}
-                  compact
-                  triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl font-semibold tabular-nums bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-                />
-                <BoundedSelect
-                  ariaLabel="Status"
-                  value={stageFilter}
-                  onChange={setStageFilter}
-                  options={['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((value) => ({
-                    value, label: value === 'All' ? 'Status: All' : value,
-                  }))}
-                  minMenuWidth={210}
-                  compact
-                  triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-                />
-                <span className={`${activeTechs.length > 1 ? 'max-lg:row-start-3' : 'max-lg:row-start-4 max-lg:col-span-full'} max-lg:self-center max-lg:text-xs max-lg:font-medium max-lg:text-slate-500 text-[#64748B] tabular-nums`}>
+          <section className="max-lg:space-y-2.5 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+            <div className="grid grid-cols-2 gap-2 md:gap-2.5 lg:block lg:space-y-2.5 lg:p-3 xl:px-5 xl:py-4">
+              <SearchBox
+                value={itemSearch}
+                onChange={setItemSearch}
+                placeholder="Search by ID, model or technician"
+                className="lg:hidden col-span-full [&_input]:rounded-xl [&_input]:bg-white [&_input]:h-10"
+              />
+              <div className="max-lg:contents lg:grid lg:grid-cols-[212px_minmax(0,1fr)_auto] lg:items-center lg:gap-2 xl:grid-cols-[260px_minmax(0,1fr)_auto] xl:gap-3">
+                <div className="max-lg:contents lg:flex lg:items-center lg:gap-2 text-[13px]">
+                  <span className="max-lg:hidden text-[#64748B] font-medium">Holder:</span>
+                  <BoundedSelect
+                    ariaLabel="Holder"
+                    value={holderFilter}
+                    onChange={setHolderFilter}
+                    options={[
+                      { value: 'ALL', label: `All Technicians · ${workloadCount}` },
+                      ...allTechs.map((t) => ({
+                        value: t.id,
+                        label: `${t.name} · ${
+                          awaitingHandovers.filter((h) => h.assignedTechId === t.id).length +
+                          pendingBatchRows.filter((r) => r.holderTechId === t.id).length +
+                          unlockedTechItems.filter((i) => i.ownerTechId === t.id).length
+                        }`,
+                      })),
+                    ]}
+                    minMenuWidth={250}
+                    compact
+                    triggerClassName="w-full max-lg:h-10 max-lg:rounded-xl font-semibold tabular-nums bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                  />
+                  <BoundedSelect
+                    ariaLabel="Status"
+                    value={stageFilter}
+                    onChange={setStageFilter}
+                    options={['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((value) => ({
+                      value, label: value === 'All' ? 'Status: All' : value,
+                    }))}
+                    minMenuWidth={210}
+                    compact
+                    triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+                  />
+                </div>
+                <div className="relative hidden lg:block min-w-0">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+                  <input
+                    type="text"
+                    value={itemSearch}
+                    onChange={(e) => setItemSearch(e.target.value)}
+                    placeholder="Search ID, model, or tech..."
+                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-[13px] text-[#0F172A] outline-none"
+                  />
+                </div>
+                <div className={`${activeTechs.length > 1 ? 'max-lg:col-start-2' : 'max-lg:col-span-full'} max-lg:row-start-3 max-lg:justify-end max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs flex items-center`}>
+                  {activeTechs.length > 1 ? (
+                    <button
+                      type="button"
+                      disabled={eligibleSelected.length === 0}
+                      onClick={() => openReassign(eligibleSelected)}
+                      className="h-10 lg:h-9 lg:whitespace-nowrap px-3.5 rounded-[8px] bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center gap-1.5 tabular-nums disabled:opacity-45"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      <span>Reassign<span className="max-lg:hidden"> Selected</span> ({eligibleSelected.length})</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => go?.('Accounts & Moderation')}
+                      className="max-lg:w-full max-lg:justify-center max-lg:whitespace-nowrap h-10 lg:h-9 lg:whitespace-nowrap px-3.5 rounded-[8px] bg-[#FEF9C3] border border-[#FACC15] text-[#854D0E] text-[13px] font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Activate 2nd Tech to Reassign</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="max-lg:contents lg:flex lg:items-center lg:justify-between lg:gap-2">
+                <div className="hidden lg:flex items-center gap-1 xl:gap-1.5">
+                  {['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStageFilter(st)}
+                      className={`h-9 px-2 xl:px-3 rounded-lg whitespace-nowrap text-xs xl:text-[13px] font-semibold transition ${
+                        stageFilter === st
+                          ? 'bg-[#DBEAFE] text-[#1D4ED8]'
+                          : 'bg-[#F1F5F9] text-[#334155] hover:bg-slate-200'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+                <span className={`${activeTechs.length > 1 ? 'max-lg:row-start-3' : 'max-lg:row-start-4 max-lg:col-span-full'} max-lg:self-center text-xs font-medium text-slate-500 lg:text-right lg:leading-4 lg:whitespace-nowrap tabular-nums`}>
                   {visibleCount} of {workloadCount} rows<span className="max-lg:hidden"> · Active techs: <strong className="text-[#0F172A]">{activeTechs.length}</strong></span>
                 </span>
               </div>
-              <div className={`${activeTechs.length > 1 ? 'max-lg:col-start-2' : 'max-lg:col-span-full'} max-lg:row-start-3 max-lg:justify-end max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs flex flex-wrap items-center gap-2`}>
-                {activeTechs.length > 1 ? (
-                  <button
-                    type="button"
-                    disabled={eligibleSelected.length === 0}
-                    onClick={() => openReassign(eligibleSelected)}
-                    className="h-9 px-3.5 rounded-[8px] bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center gap-1.5 tabular-nums disabled:opacity-45"
-                  >
-                    <ArrowRightLeft className="w-3.5 h-3.5" />
-                    <span>Reassign<span className="max-lg:hidden"> Selected</span> ({eligibleSelected.length})</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => go?.('Accounts & Moderation')}
-                    className="max-lg:w-full max-lg:justify-center max-lg:whitespace-nowrap h-9 px-3.5 rounded-[8px] bg-[#FEF9C3] border border-[#FACC15] text-[#854D0E] text-[13px] font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Activate 2nd Tech to Reassign</span>
-                  </button>
-                )}
-              </div>
             </div>
-            <div className="max-lg:hidden flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {['All', 'Awaiting Handover', 'Inspecting', 'Under Repair', 'Awaiting Batch'].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStageFilter(st)}
-                    className={`px-3 py-1.5 rounded-[8px] text-[12.5px] font-semibold transition ${
-                      stageFilter === st
-                        ? 'bg-[#DBEAFE] text-[#1D4ED8]'
-                        : 'bg-[#F1F5F9] text-[#334155] hover:bg-slate-200'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-              <div className="relative w-full sm:w-72 sm:min-w-[260px] shrink-0">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
-                <input
-                  type="text"
-                  value={itemSearch}
-                  onChange={(e) => setItemSearch(e.target.value)}
-                  placeholder="Search ID, model, or tech..."
-                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] outline-none"
-                />
-              </div>
-            </div>
-          </div>
 
           {visibleCount === 0 ? (
             <div className="p-10 text-center text-[14px] text-[#64748B]">
               No workload rows match this filter.
             </div>
           ) : (
-            <div className="lg:overflow-x-auto">
-              <div className="lg:min-w-[1040px]">
-                <div className="max-lg:hidden grid grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">
+              <div className="min-w-0">
+                <div className="hidden lg:grid lg:grid-cols-[20px_88px_minmax(0,1fr)_146px_78px_100px_128px] lg:gap-x-1.5 lg:px-3 xl:grid-cols-[32px_108px_minmax(0,1fr)_164px_126px_132px_156px] xl:gap-x-3 xl:px-5 h-10 items-center bg-slate-50/80 border-y border-slate-200/80 text-xs font-semibold normal-case tracking-normal text-slate-600">
                   <div aria-hidden="true" />
                   <div>ID</div>
                   <div>Item / Record</div>
@@ -550,11 +549,11 @@ export function Operations({
                   <div>SLA</div>
                   <div className="text-right">Action</div>
                 </div>
-                <div className="max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0]">
+                <div className="max-lg:space-y-2.5 lg:divide-y lg:divide-slate-100">
                   {filteredHandovers.map(({ h, summary, effects, hasHazardous }) => (
                     <div
                       key={h.id}
-                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] hover:bg-[#F8FAFC] transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[20px_88px_minmax(0,1fr)_146px_78px_100px_128px] lg:gap-x-1.5 lg:px-3 xl:grid-cols-[32px_108px_minmax(0,1fr)_164px_126px_132px_156px] xl:gap-x-3 xl:px-5 items-center lg:py-3 text-[13px] transition-colors lg:hover:bg-slate-50"
                     >
                       <div className="max-lg:hidden flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
                         <ArrowRightLeft className="w-4 h-4" />
@@ -562,12 +561,12 @@ export function Operations({
                       <button
                         type="button"
                         onClick={() => setHandoverDrawerId(h.id)}
-                        className="max-lg:row-start-2 max-lg:col-start-1 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                        className="max-lg:row-start-2 max-lg:col-start-1 max-lg:justify-self-start lg:justify-self-start lg:max-xl:text-xs p-0 text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                       >
                         {h.id}
                       </button>
-                      <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                        <span className="max-lg:contents lg:truncate">
+                      <div className="max-lg:contents min-w-0 font-semibold text-slate-900 flex flex-wrap items-center gap-1.5 leading-snug [overflow-wrap:anywhere]">
+                        <span className="max-lg:contents min-w-0">
                           <span className="max-lg:row-start-1 max-lg:col-span-2 block lg:hidden">{h.origin === 'ADMIN_REASSIGN' ? 'Admin Reassigned' : 'Collector Handover'}</span>
                           <span className="max-lg:row-start-2 max-lg:col-start-2 max-lg:col-end-4 max-lg:text-slate-500 max-lg:font-medium"><span className="lg:hidden">· </span>{h.items.length} item{h.items.length === 1 ? '' : 's'} · {summary}</span>
                         </span>
@@ -577,19 +576,19 @@ export function Operations({
                           </span>
                         )}
                       </div>
-                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0">
+                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-xl:[&>span]:px-1.5 min-w-0">
                         <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FEF3C7] text-[#92400E] text-[12px] font-semibold whitespace-nowrap">
                           <span className="max-lg:hidden">Awaiting Tech</span>
                           <span className="lg:hidden">Awaiting Handover</span>
                         </span>
                       </div>
-                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
-                        <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
-                          <div className={`${accName(h.assignedTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
-                            {accName(h.assignedTechId)}<span className="lg:hidden"> ·</span>
+                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-2.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                        <div className="lg:contents max-lg:min-w-0 max-lg:flex max-md:flex-col max-md:items-start md:max-lg:items-center max-lg:flex-wrap max-lg:gap-1 max-lg:[&>div]:text-xs">
+                          <div className={`${accName(h.assignedTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] min-w-0 [overflow-wrap:anywhere] lg:max-xl:text-xs lg:pr-1`}>
+                            {accName(h.assignedTechId)}<span className="hidden md:max-lg:inline"> ·</span>
                           </div>
                           <div className="min-w-0 text-[12px] leading-snug">
-                            <div className={`${now - Date.parse(h.submittedAt) > day ? 'max-lg:hidden' : ''} font-medium text-[#475569] lg:truncate`} title={effects}>
+                            <div className={`${now - Date.parse(h.submittedAt) > day ? 'max-lg:hidden' : ''} font-medium text-[#475569] [overflow-wrap:anywhere]`} title={effects}>
                               {effects}
                             </div>
                             {now - Date.parse(h.submittedAt) > day && (
@@ -603,7 +602,7 @@ export function Operations({
                           <button
                             type="button"
                             disabled={!activeTechs.some((t) => t.id !== h.assignedTechId)}
-                            className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
+                            className="max-xl:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
                             onClick={() => openHandoverReassign(h.id, h.assignedTechId)}
                           >
                             Reassign Handover
@@ -615,7 +614,7 @@ export function Operations({
                   {filteredBatchRows.map((row) => (
                     <div
                       key={row.batch.id}
-                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] bg-[#F8FAFC] hover:bg-[#F1F5F9]/70 transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[20px_88px_minmax(0,1fr)_146px_78px_100px_128px] lg:gap-x-1.5 lg:px-3 xl:grid-cols-[32px_108px_minmax(0,1fr)_164px_126px_132px_156px] xl:gap-x-3 xl:px-5 items-center lg:py-3 text-[13px] transition-colors lg:bg-slate-50/60 lg:hover:bg-slate-100/70"
                     >
                       <div className="max-lg:hidden flex items-center justify-center text-[#94A3B8]" aria-hidden="true">
                         <Lock className="w-4 h-4" />
@@ -623,12 +622,12 @@ export function Operations({
                       <button
                         type="button"
                         onClick={() => openBatchReview(row.batch)}
-                        className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                        className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start lg:justify-self-start lg:max-xl:text-xs p-0 text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                       >
                         {row.batch.id}
                       </button>
-                      <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                        <span className="max-lg:contents lg:truncate">
+                      <div className="max-lg:contents min-w-0 font-semibold text-slate-900 flex flex-wrap items-center gap-1.5 leading-snug [overflow-wrap:anywhere]">
+                        <span className="max-lg:contents min-w-0">
                       <span className="max-lg:row-start-1 max-lg:col-start-2"><span className="lg:hidden">· </span>{row.count} item{row.count === 1 ? '' : 's'}</span>
                       {row.categorySummary && <span className="max-lg:row-start-2 max-lg:col-span-full max-lg:text-slate-500 max-lg:font-medium"><span className="max-lg:hidden"> · </span>{row.categorySummary}</span>}
                         </span>
@@ -638,15 +637,15 @@ export function Operations({
                           </span>
                         )}
                       </div>
-                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0">
+                      <div className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-xl:[&>span]:px-1.5 min-w-0">
                         <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#EEF2FF] text-[#3730A3] text-[12px] font-semibold whitespace-nowrap">
                           Pending Confirmation
                         </span>
                       </div>
-                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
-                        <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
-                          <div className={`${accName(row.holderTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
-                            {accName(row.holderTechId)}<span className="lg:hidden"> ·</span>
+                      <div className="lg:contents max-lg:col-span-full max-lg:row-start-4 max-lg:mt-2.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                        <div className="lg:contents max-lg:min-w-0 max-lg:flex max-md:flex-col max-md:items-start md:max-lg:items-center max-lg:flex-wrap max-lg:gap-1 max-lg:[&>div]:text-xs">
+                          <div className={`${accName(row.holderTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] min-w-0 [overflow-wrap:anywhere] lg:max-xl:text-xs lg:pr-1`}>
+                            {accName(row.holderTechId)}<span className="hidden md:max-lg:inline"> ·</span>
                           </div>
                           <div className="min-w-0 text-[12.5px] font-medium text-[#64748B] tabular-nums">
                             <div className="whitespace-nowrap">SLA Settled</div>
@@ -656,7 +655,7 @@ export function Operations({
                           <button
                             type="button"
                             onClick={() => openBatchReview(row.batch)}
-                            className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                            className="max-xl:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
                           >
                             Review Batch ›
                           </button>
@@ -670,16 +669,16 @@ export function Operations({
                     return (
                       <div
                         key={item.id}
-                        className={`max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[36px_108px_minmax(240px,1fr)_178px_114px_124px_140px] items-center gap-x-2.5 px-4 sm:px-5 py-3 text-[13px] transition ${
-                          checked ? 'bg-[#EFF6FF] max-lg:ring-2 max-lg:ring-blue-500' : 'hover:bg-[#F8FAFC]'
+                        className={`max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:[overflow-wrap:anywhere] grid max-lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:gap-x-1.5 max-lg:items-start lg:grid-cols-[20px_88px_minmax(0,1fr)_146px_78px_100px_128px] lg:gap-x-1.5 lg:px-3 xl:grid-cols-[32px_108px_minmax(0,1fr)_164px_126px_132px_156px] xl:gap-x-3 xl:px-5 items-center lg:py-3 text-[13px] transition-colors ${
+                          checked ? 'bg-[#EFF6FF] max-lg:ring-2 max-lg:ring-blue-500' : 'lg:hover:bg-slate-50'
                         }`}
                       >
-                        <div className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start max-lg:self-start max-lg:z-10 flex items-center justify-center">
+                        <div className="max-lg:row-start-1 max-lg:col-start-1 max-lg:justify-self-start max-lg:self-start max-lg:z-10 max-lg:-m-2 flex items-center justify-center">
                           <button
                             type="button"
                             aria-pressed={checked}
                             onClick={() => toggleItem(item.id)}
-                            className={`max-lg:p-2 max-lg:-m-2 inline-flex items-center justify-center ${
+                            className={`max-lg:p-2 inline-flex items-center justify-center ${
                               checked
                                 ? 'text-[#1D4ED8]'
                                 : 'text-[#94A3B8] hover:text-[#0F172A]'
@@ -699,19 +698,19 @@ export function Operations({
                             setItemReturnHandoverId(null)
                             setItemDrawerId(item.id)
                           }}
-                          className="max-lg:row-start-2 max-lg:col-start-2 max-lg:justify-self-start text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
+                          className="max-lg:row-start-2 max-lg:col-start-2 max-lg:justify-self-start lg:justify-self-start lg:max-xl:text-xs p-0 text-left font-semibold text-[#1D4ED8] hover:underline tabular-nums whitespace-nowrap"
                         >
                           {item.id}
                         </button>
-                        <div className="max-lg:contents min-w-0 font-semibold text-[#0F172A] flex items-center gap-1.5">
-                          <span className="max-lg:row-start-1 max-lg:col-start-2 max-lg:col-end-4 lg:truncate">{item.model}</span>
+                        <div className="max-lg:contents min-w-0 font-semibold text-slate-900 flex flex-wrap items-center gap-1.5 leading-snug [overflow-wrap:anywhere]">
+                          <span className="max-lg:row-start-1 max-lg:col-start-2 max-lg:col-end-4 min-w-0">{item.model}</span>
                           {item.isHazardous && (
                             <span className="max-lg:row-start-2 max-lg:col-start-3 max-lg:col-end-5 max-lg:justify-self-start inline-flex items-center rounded-[5px] px-1.5 py-0.5 bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold whitespace-nowrap shrink-0">
                               Hazardous
                             </span>
                           )}
                         </div>
-                        <div className="max-lg:row-start-1 max-lg:col-start-4 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 min-w-0 flex flex-col items-start gap-1">
+                        <div className="max-lg:row-start-1 max-lg:col-start-4 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-xl:[&>span]:px-1.5 min-w-0 flex flex-col items-start gap-1">
                           {item.status === 'AWAITING_BATCH' ? (
                             <span className="inline-flex items-center rounded-[6px] px-2.5 py-0.5 bg-[#FFF7ED] text-[#C2410C] text-[12px] font-semibold whitespace-nowrap">
                               Awaiting Batch
@@ -720,12 +719,12 @@ export function Operations({
                             <AdminBadge value={item.status} />
                           )}
                         </div>
-                        <div className="lg:contents max-lg:col-span-full max-lg:row-start-3 max-lg:mt-1.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
-                          <div className="lg:contents max-lg:flex max-lg:items-center max-lg:flex-wrap max-lg:gap-x-1 max-lg:[&>div]:text-xs">
-                            <div className={`${accName(item.ownerTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] lg:truncate`}>
-                              {accName(item.ownerTechId)}{activeTechs.length > 1 && <span className="lg:hidden"> ·</span>}
+                        <div className="lg:contents max-lg:col-span-full max-lg:row-start-3 max-lg:mt-2.5 max-lg:border-t max-lg:border-slate-100 max-lg:pt-2.5 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2">
+                          <div className="lg:contents max-lg:min-w-0 max-lg:flex max-md:flex-col max-md:items-start md:max-lg:items-center max-lg:flex-wrap max-lg:gap-1 max-lg:[&>div]:text-xs">
+                            <div className={`${accName(item.ownerTechId) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-medium text-[#334155] min-w-0 [overflow-wrap:anywhere] lg:max-xl:text-xs lg:pr-1`}>
+                              {accName(item.ownerTechId)}{activeTechs.length > 1 && <span className="hidden md:max-lg:inline"> ·</span>}
                             </div>
-                            <div className={`${activeTechs.length > 1 ? '' : 'max-lg:ml-auto'} min-w-0`}>
+                            <div className={`${activeTechs.length > 1 ? '' : 'md:max-lg:ml-auto'} min-w-0 [&>span]:whitespace-normal [&>span]:leading-snug [overflow-wrap:anywhere]`}>
                               {item.status === 'AWAITING_BATCH' ? (
                                 <span className="text-[12.5px] font-medium text-[#64748B] whitespace-nowrap">
                                   SLA Settled
@@ -740,7 +739,7 @@ export function Operations({
                               <button
                                 type="button"
                                 onClick={() => openReassign([item.id])}
-                                className="max-lg:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+                                className="max-xl:text-xs text-[13px] font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
                               >
                                 Reassign ›
                               </button>
@@ -754,7 +753,6 @@ export function Operations({
                   })}
                 </div>
               </div>
-            </div>
           )}
         </section>
         </div>
@@ -772,7 +770,7 @@ export function Operations({
         ]
         return (
           <div className="space-y-4">
-            <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+            <section className="max-lg:space-y-2.5 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
               <div className="lg:hidden space-y-2.5">
                 <BoundedSelect
                   ariaLabel="Batch status"
@@ -790,7 +788,7 @@ export function Operations({
                   {filteredBatches.length} of {data.batches.length} batches · {pendingBatchesCount} pending
                 </p>
               </div>
-              <div className="max-lg:hidden px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center gap-1.5">
+              <div className="hidden lg:flex items-center gap-1.5 p-3 xl:px-5 xl:py-4">
                 {batchTabs.map((bt) => {
                   const active = batchFilter === bt.key
                   return (
@@ -798,7 +796,7 @@ export function Operations({
                       key={bt.key}
                       type="button"
                       onClick={() => setBatchFilter(bt.key)}
-                      className={`px-3 py-1.5 rounded-[8px] text-[12.5px] font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
+                      className={`h-9 px-3 rounded-lg text-xs xl:text-[13px] font-semibold transition inline-flex items-center gap-1.5 tabular-nums ${
                         active
                           ? 'bg-[#DBEAFE] text-[#1D4ED8]'
                           : 'bg-[#F1F5F9] text-[#334155] hover:bg-slate-200'
@@ -816,51 +814,51 @@ export function Operations({
                   )
                 })}
               </div>
-              <div className="lg:overflow-x-auto">
-                <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
+              <div className="min-w-0">
+                <table className="w-full min-w-0 text-left border-collapse lg:table-fixed max-lg:block [&_td]:h-auto [&_td]:text-[13px] max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 lg:[&_td]:border-slate-100">
                   <thead className="max-lg:sr-only">
-                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
-                      <th className="py-3 px-6">Batch ID</th>
-                      <th className="py-3 px-4">Recycler</th>
-                      <th className="py-3 px-4">Items</th>
-                      <th className="py-3 px-4">Auto Weight</th>
-                      <th className="py-3 px-4">E-Receipt</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-6 text-right">Action</th>
+                    <tr className="[&_th]:h-10 [&_th]:py-0 [&_th]:bg-slate-50/80 [&_th]:border-y [&_th]:border-slate-200/80 [&_th]:text-xs [&_th]:font-semibold [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-slate-600">
+                      <th className="lg:w-[84px] xl:w-[110px] pl-3 pr-1.5 xl:pl-5 xl:pr-3">Batch ID</th>
+                      <th className="px-1.5 xl:px-3">Recycler</th>
+                      <th className="lg:w-[56px] xl:w-[76px] px-1.5 xl:px-3 text-right tabular-nums">Items</th>
+                      <th className="lg:w-[102px] xl:w-[128px] pl-1.5 pr-3 xl:pl-3 xl:pr-5 text-right tabular-nums">Auto Weight</th>
+                      <th className="lg:w-[106px] xl:w-[146px] px-1.5 xl:px-3">E-Receipt</th>
+                      <th className="lg:w-[120px] xl:w-[156px] px-1.5 xl:px-3">Status</th>
+                      <th className="lg:w-[126px] xl:w-[168px] pl-1.5 pr-3 xl:pl-3 xl:pr-5 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
+                  <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y lg:divide-slate-100">
                     {filteredBatches.length === 0 ? (
-                      <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
+                      <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:wrap-break-word">
                         <td colSpan={7} className="py-10 px-6 text-center text-[13.5px] text-[#64748B]">
                           No recycling batches match this filter.
                         </td>
                       </tr>
                     ) : (
                       filteredBatches.map((b) => (
-                        <tr key={b.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] transition">
-                          <td className="max-lg:row-start-1 max-lg:col-span-2 py-4 px-6 font-bold text-[#0F172A] tabular-nums">{b.id}</td>
-                          <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-4 px-4 text-[#334155]">
+                        <tr key={b.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:wrap-break-word max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 lg:hover:bg-slate-50 transition">
+                          <td className="max-lg:row-start-1 max-lg:col-span-2 py-3 pl-3 pr-1.5 xl:pl-5 xl:pr-3 font-semibold text-[#0F172A] tabular-nums">{b.id}</td>
+                          <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-3 px-1.5 xl:px-3 text-slate-700 wrap-break-word">
                             {batchRecyclerName(b)}
                           </td>
-                          <td className="max-lg:row-start-5 max-lg:col-start-1 py-4 px-4 tabular-nums">{b.items.length}<span className="lg:hidden">{b.items.length === 1 ? ' item' : ' items'}</span></td>
-                          <td className="max-lg:row-start-5 max-lg:col-start-2 py-4 px-4 font-semibold text-[#0F172A] tabular-nums">
+                          <td className="max-lg:row-start-5 max-lg:col-start-1 py-3 px-1.5 xl:px-3 lg:text-right tabular-nums">{b.items.length}<span className="lg:hidden">{b.items.length === 1 ? ' item' : ' items'}</span></td>
+                          <td className="max-lg:row-start-5 max-lg:col-start-2 py-3 lg:text-right pl-1.5 pr-3 xl:pl-3 xl:pr-5 font-semibold text-[#0F172A] tabular-nums">
                             <span className="lg:hidden">· </span>{batchWeight(b).toFixed(2)} kg
                           </td>
-                          <td className="max-lg:row-start-3 max-lg:col-span-full max-lg:text-slate-500 py-4 px-4 font-medium text-[#1D4ED8] tabular-nums">
+                          <td className="max-lg:row-start-3 max-lg:col-span-full max-lg:text-slate-500 py-3 px-1.5 xl:px-3 lg:max-xl:text-xs font-medium text-[#1D4ED8] tabular-nums">
                             {b.receipt.id}
                           </td>
-                          <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 py-4 px-4">
+                          <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-xl:[&>span]:px-1.5 py-3 px-1.5 xl:px-3">
                             <AdminBadge value={b.status} />
                           </td>
-                          <td className="max-lg:row-start-5 max-lg:col-start-3 max-lg:justify-self-end max-lg:whitespace-nowrap py-4 px-6 text-right whitespace-nowrap">
+                          <td className="max-lg:row-start-5 max-lg:col-start-3 max-lg:justify-self-end max-lg:whitespace-nowrap py-3 pl-1.5 pr-3 xl:pl-3 xl:pr-5 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => {
                                 setBatchDrawer(b)
                                 setVerifiedCheck(false)
                               }}
-                              className={`max-lg:h-auto max-lg:px-0 max-lg:bg-transparent max-lg:border-0 max-lg:text-blue-700 h-9 px-3.5 rounded-[8px] text-[13px] font-semibold ${
+                              className={`max-lg:h-auto max-lg:px-0 max-lg:bg-transparent max-lg:border-0 max-lg:text-blue-700 h-9 lg:max-xl:px-2 lg:max-xl:text-xs px-3.5 rounded-[8px] text-[13px] font-semibold ${
                                 b.status === 'PENDING_ADMIN'
                                   ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white'
                                   : 'border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A]'
@@ -891,9 +889,9 @@ export function Operations({
         )
         return (
         <div className="space-y-5">
-        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[14px] overflow-hidden">
-          <div className="max-lg:p-0 max-lg:border-0 max-lg:space-y-0 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 p-4 sm:px-5 sm:py-4 border-b border-[#E2E8F0] space-y-3">
-            <div className="max-lg:contents flex flex-wrap items-center justify-between gap-2.5">
+        <section className="max-lg:space-y-2.5 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+          <div className="grid grid-cols-2 items-center gap-2 md:max-lg:gap-2.5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-y-2.5 lg:p-3 xl:block xl:space-y-2.5 xl:px-5 xl:py-4">
+            <div className="contents xl:flex xl:items-center xl:justify-between">
               <div className="max-lg:contents flex items-baseline gap-2.5">
                 <h2 className="max-lg:hidden text-[16px] font-bold text-[#0F172A]">Audit Logs</h2>
                 <span className="max-lg:row-start-4 max-lg:col-start-1 max-lg:self-center max-lg:text-xs max-lg:text-slate-500 text-[12.5px] font-medium text-[#64748B] tabular-nums">
@@ -905,100 +903,102 @@ export function Operations({
               <button
                 type="button"
                 onClick={exportCsv}
-                className="max-lg:row-start-4 max-lg:col-start-2 max-lg:justify-self-end max-lg:justify-center h-9 px-3.5 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="max-lg:row-start-4 max-lg:col-start-2 max-lg:justify-self-end max-lg:justify-center lg:max-xl:col-start-3 lg:max-xl:row-start-1 h-10 lg:h-9 px-3.5 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[13px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#475569]" />
                 Export CSV
               </button>
             </div>
-            <div className="max-lg:contents flex flex-wrap items-center gap-2">
-              <div className="max-lg:col-span-full relative flex-1 min-w-[260px] max-[640px]:min-w-full">
+            <div className="contents xl:flex xl:items-center xl:gap-2">
+              <div className="relative min-w-0 max-lg:col-span-full lg:max-xl:col-start-2 lg:max-xl:row-start-1 xl:flex-1">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
                 <input
                   type="text"
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder="Search log ID, record ID, or activity..."
-                  className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] outline-none focus:border-[#93C5FD]"
+                  className="w-full h-10 lg:h-9 max-lg:rounded-xl pl-9 pr-3 rounded-[8px] border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] outline-none focus:border-[#93C5FD]"
                 />
               </div>
-              <BoundedSelect
-                ariaLabel="Filter audit logs by actor role"
-                value={auditActorRole}
-                onChange={setAuditActorRole}
-                options={[
-                  { value: 'ALL', label: 'Actor: All' },
-                  { value: 'ADMIN', label: 'Admin' },
-                  { value: 'TECHNICIAN', label: 'Technician' },
-                  { value: 'COLLECTOR', label: 'Collector' },
-                  { value: 'SYSTEM', label: 'Automated' },
-                ]}
-                minMenuWidth={165}
-                compact
-                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[118px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
-              />
-              <BoundedSelect
-                ariaLabel="Filter audit logs by event"
-                value={auditEvent}
-                onChange={setAuditEvent}
-                options={[
-                  { value: 'ALL', label: 'Event: All' },
-                  ...uniqueEvents.map((ev) => ({ value: ev, label: formatAuditEventLabel(ev) })),
-                ]}
-                minMenuWidth={260}
-                compact
-                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[162px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
-              />
-              <BoundedSelect
-                ariaLabel="Filter audit logs by account"
-                value={auditAccount}
-                onChange={setAuditAccount}
-                options={[
-                  { value: 'ALL', label: 'Account: All' },
-                  ...data.accounts.map((a) => ({ value: a.id, label: `${a.name} (${a.accountCode})` })),
-                ]}
-                minMenuWidth={300}
-                compact
-                triggerClassName="max-lg:w-full max-lg:rounded-xl lg:w-[172px] shrink-0 bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
-              />
-              <input
-                type="date"
-                aria-label="Filter audit logs by date"
-                value={auditDate}
-                onChange={(e) => setAuditDate(e.target.value)}
-                className="max-lg:w-full max-lg:min-w-0 max-lg:rounded-xl h-9 w-[140px] px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] shrink-0"
-              />
-              <button
-                type="button"
-                disabled={!hasAuditFilters}
-                onClick={() => {
-                  setAuditSearch('')
-                  setAuditActorRole('ALL')
-                  setAuditEvent('ALL')
-                  setAuditAccount('ALL')
-                  setAuditDate('')
-                }}
-                className="max-lg:justify-self-start max-lg:row-start-5 max-lg:col-span-full max-lg:h-auto max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:disabled:hidden h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-45 disabled:text-[#64748B] disabled:cursor-not-allowed disabled:hover:bg-white"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset<span className="lg:hidden"> filters</span></span>
-              </button>
+              <div className="contents lg:max-xl:col-span-full lg:max-xl:flex lg:max-xl:items-center lg:max-xl:gap-2">
+                <BoundedSelect
+                  ariaLabel="Filter audit logs by actor role"
+                  value={auditActorRole}
+                  onChange={setAuditActorRole}
+                  options={[
+                    { value: 'ALL', label: 'Actor: All' },
+                    { value: 'ADMIN', label: 'Admin' },
+                    { value: 'TECHNICIAN', label: 'Technician' },
+                    { value: 'COLLECTOR', label: 'Collector' },
+                    { value: 'SYSTEM', label: 'Automated' },
+                  ]}
+                  minMenuWidth={165}
+                  compact
+                  triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl lg:w-[118px] bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
+                />
+                <BoundedSelect
+                  ariaLabel="Filter audit logs by event"
+                  value={auditEvent}
+                  onChange={setAuditEvent}
+                  options={[
+                    { value: 'ALL', label: 'Event: All' },
+                    ...uniqueEvents.map((ev) => ({ value: ev, label: formatAuditEventLabel(ev) })),
+                  ]}
+                  minMenuWidth={260}
+                  compact
+                  triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl lg:w-[162px] bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
+                />
+                <BoundedSelect
+                  ariaLabel="Filter audit logs by account"
+                  value={auditAccount}
+                  onChange={setAuditAccount}
+                  options={[
+                    { value: 'ALL', label: 'Account: All' },
+                    ...data.accounts.map((a) => ({ value: a.id, label: `${a.name} (${a.accountCode})` })),
+                  ]}
+                  minMenuWidth={300}
+                  compact
+                  triggerClassName="max-lg:w-full max-lg:h-10 max-lg:rounded-xl lg:max-xl:flex-1 xl:w-[172px] bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)] font-medium"
+                />
+                <input
+                  type="date"
+                  aria-label="Filter audit logs by date"
+                  value={auditDate}
+                  onChange={(e) => setAuditDate(e.target.value)}
+                  className="max-lg:w-full max-lg:min-w-0 max-lg:rounded-xl h-10 lg:h-9 lg:w-[140px] px-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-[12.5px] font-medium text-[#0F172A] outline-none focus:border-[#93C5FD] shrink-0"
+                />
+                <button
+                  type="button"
+                  disabled={!hasAuditFilters}
+                  onClick={() => {
+                    setAuditSearch('')
+                    setAuditActorRole('ALL')
+                    setAuditEvent('ALL')
+                    setAuditAccount('ALL')
+                    setAuditDate('')
+                  }}
+                  className="max-lg:justify-self-start max-lg:row-start-5 max-lg:col-span-full max-lg:h-10 max-lg:border-0 max-lg:bg-transparent max-lg:px-0 disabled:hidden h-9 px-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[12.5px] font-semibold text-[#0F172A] inline-flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-45 disabled:text-[#64748B] disabled:cursor-not-allowed disabled:hover:bg-white"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset<span className="lg:hidden"> filters</span></span>
+                </button>
+              </div>
             </div>
           </div>
-          <div className="lg:overflow-x-auto">
-            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full min-w-[820px] text-left border-collapse">
+          <div className="min-w-0">
+            <table className="w-full min-w-0 text-left border-collapse lg:table-fixed max-lg:block [&_td]:h-auto [&_td]:text-[13px] max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 lg:[&_td]:border-slate-100">
               <thead className="max-lg:sr-only">
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11.5px] font-semibold text-[#64748B] uppercase tracking-[0.04em]">
-                  <th className="py-2.5 pl-5 pr-4 whitespace-nowrap w-[124px]">Time (MYT)</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap w-[168px]">Actor</th>
-                  <th className="py-2.5 px-4 whitespace-nowrap w-[184px]">Event</th>
-                  <th className="py-2.5 px-4">Activity</th>
-                  <th className="py-2.5 pl-4 pr-5 text-right whitespace-nowrap w-[176px]">Record ID</th>
+                <tr className="[&_th]:h-10 [&_th]:py-0 [&_th]:bg-slate-50/80 [&_th]:border-y [&_th]:border-slate-200/80 [&_th]:text-xs [&_th]:font-semibold [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-slate-600">
+                  <th className="lg:w-[98px] xl:w-[118px] pl-3 pr-1.5 xl:pl-5 xl:pr-3">Time (MYT)</th>
+                  <th className="lg:w-[126px] xl:w-[170px] px-1.5 xl:px-3">Actor</th>
+                  <th className="lg:w-[152px] xl:w-[198px] px-1.5 xl:px-3">Event</th>
+                  <th className="px-1.5 xl:px-3">Activity</th>
+                  <th className="lg:w-[158px] xl:w-[210px] pl-1.5 pr-3 xl:pl-3 xl:pr-5 text-right">Record ID</th>
                 </tr>
               </thead>
               <tbody className="max-lg:block max-lg:space-y-2.5 text-[13px]">
                 {groupedAudit.length === 0 ? (
-                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere]">
+                  <tr className="max-lg:block max-lg:text-center max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:wrap-break-word">
                     <td colSpan={5} className="py-10 px-5 text-center text-[14px] text-[#64748B]">
                       No audit logs match these filters.
                     </td>
@@ -1021,15 +1021,15 @@ export function Operations({
         </section>
 
         {/* COL-15 Non-E-Waste Rejection Evidence Viewer */}
-        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible max-lg:space-y-2.5 bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-          <div className="max-lg:p-0 max-lg:border-0 px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+        <section className="max-lg:space-y-2.5 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:p-3 xl:px-5 xl:py-4">
             <div>
               <h2 className="text-[16px] font-bold text-[#0F172A]">COL-15 Rejections</h2>
-              <p className="text-[12.5px] text-[#64748B]">
+              <p className="text-xs text-slate-500">
                 Non-e-waste counter rejections with evidence photos (0 points, 0 strikes).
               </p>
             </div>
-            <span className="text-[12.5px] font-semibold text-[#64748B] tabular-nums">
+            <span className="text-xs font-medium text-slate-500 tabular-nums">
               {data.rejections.length} record{data.rejections.length === 1 ? '' : 's'}
             </span>
           </div>
@@ -1038,21 +1038,21 @@ export function Operations({
               No COL-15 rejections recorded.
             </div>
           ) : (
-            <div className="lg:overflow-x-auto">
-              <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse min-w-[680px]">
+            <div className="min-w-0">
+              <table className="w-full min-w-0 text-left border-collapse lg:table-fixed max-lg:block [&_td]:h-auto [&_td]:text-[13px] max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 lg:[&_td]:border-slate-100">
                 <thead className="max-lg:sr-only">
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
-                    <th className="py-3 px-5">Photo</th>
-                    <th className="py-3 px-4">ID &amp; Time (MYT)</th>
-                    <th className="py-3 px-4">Reason &amp; Notes</th>
-                    <th className="py-3 px-4">Visitor</th>
-                    <th className="py-3 px-5">Collector</th>
+                  <tr className="[&_th]:h-10 [&_th]:py-0 [&_th]:bg-slate-50/80 [&_th]:border-y [&_th]:border-slate-200/80 [&_th]:text-xs [&_th]:font-semibold [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-slate-600">
+                    <th className="lg:w-[80px] xl:w-[96px] pl-3 pr-1.5 xl:pl-5 xl:pr-3">Photo</th>
+                    <th className="lg:w-[134px] xl:w-[170px] px-1.5 xl:px-3">ID &amp; Time (MYT)</th>
+                    <th className="px-1.5 xl:px-3">Reason &amp; Notes</th>
+                    <th className="lg:w-[146px] xl:w-[208px] px-1.5 xl:px-3">Visitor</th>
+                    <th className="lg:w-[122px] xl:w-[180px] pl-1.5 pr-3 xl:pl-3 xl:pr-5">Collector</th>
                   </tr>
                 </thead>
-                <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13px]">
+                <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y lg:divide-slate-100">
                   {data.rejections.map((r) => (
-                    <tr key={r.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC]">
-                      <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:w-auto max-lg:justify-self-end py-3 px-5 w-20">
+                    <tr key={r.id} className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:wrap-break-word max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 lg:hover:bg-slate-50">
+                      <td className="max-lg:row-start-5 max-lg:col-start-2 max-lg:w-auto max-lg:justify-self-end py-3 pl-3 pr-1.5 xl:pl-5 xl:pr-3 w-20">
                         <button
                           type="button"
                           onClick={() =>
@@ -1071,26 +1071,26 @@ export function Operations({
                           />
                         </button>
                       </td>
-                      <td className="max-lg:row-start-1 max-lg:col-start-1 py-3 px-4 tabular-nums">
-                        <div className="font-bold text-[#B91C1C]">{r.id}</div>
-                        <div className="text-[12px] text-[#64748B]">{myt(r.createdAt)}</div>
+                      <td className="max-lg:row-start-1 max-lg:col-start-1 py-3 px-1.5 xl:px-3 tabular-nums">
+                        <div className="font-semibold text-[#B91C1C]">{r.id}</div>
+                        <div className="text-xs font-medium text-slate-500">{myt(r.createdAt)}</div>
                       </td>
                       <td className="lg:hidden row-start-1 col-start-2 self-start justify-self-end">
                         <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">Rejected</span>
                       </td>
-                      <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-3 px-4">
+                      <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-3 px-1.5 xl:px-3">
                         <div className="font-semibold text-[#0F172A]">{REJECTION_LABELS[r.reason]}</div>
-                        <div className="text-[12px] text-[#475569] mt-0.5">{r.notes}</div>
+                        <div className="mt-0.5 text-xs leading-snug text-slate-600 wrap-break-word">{r.notes}</div>
                       </td>
-                      <td className="max-lg:row-start-3 max-lg:mt-1 max-lg:col-span-full py-3 px-4">
+                      <td className="max-lg:row-start-3 max-lg:mt-1 max-lg:col-span-full wrap-break-word py-3 px-1.5 xl:px-3">
                         <div className={`${r.donorUserId && accName(r.donorUserId) === '—' ? 'max-lg:hidden' : ''} font-medium text-[#0F172A]`}>
                           {r.donorUserId ? accName(r.donorUserId) : 'Anonymous Guest'}
                         </div>
-                        <div className="text-[11.5px] text-[#64748B]">
+                        <div className="text-xs text-slate-500">
                           {VISITOR_LABELS[r.visitorType]} · {humanizeUiEnums(r.entrySource)}
                         </div>
                       </td>
-                      <td className={`${accName(r.collectorId) === '—' ? 'max-lg:hidden' : ''} max-lg:row-start-5 max-lg:col-start-1 py-3 px-5 font-medium text-[#334155]`}>
+                      <td className={`${accName(r.collectorId) === '—' ? 'max-lg:hidden' : ''} max-lg:row-start-5 max-lg:col-start-1 wrap-break-word py-3 pl-1.5 pr-3 xl:pl-3 xl:pr-5 font-medium text-[#334155]`}>
                         <span className="lg:hidden text-slate-500">Collector · </span>{accName(r.collectorId)}
                       </td>
                     </tr>
@@ -1963,60 +1963,22 @@ export function Operations({
   )
 }
 
-const AUDIT_EVENT_LABELS: Record<string, string> = {
-  OPS_POINTS_AWARDED: 'Ops Points Awarded',
-  OPS_POINTS_REDEEMED: 'Ops Points Redeemed',
-  ECO_POINTS_AWARDED: 'Eco Points Awarded',
-  REWARD_POINTS_REDEEMED: 'Reward Redeemed',
-  VOUCHER_REDEEMED: 'Voucher Redeemed',
-  REWARD_CREATED: 'Reward Created',
-  REWARD_UPDATED: 'Reward Updated',
-  REWARD_DEACTIVATED: 'Reward Deactivated',
-  STAKE_RESET: 'Stake Reset',
-  STAKE_TOP_UP: 'Stake Top-Up',
-  SLOT_CLAIMED: 'Slot Claimed',
-  SLOT_REASSIGNED: 'Slot Reassigned',
-  DROP_REQUESTED: 'Drop Requested',
-  DROP_APPROVED: 'Drop Approved',
-  DROP_REJECTED: 'Drop Rejected',
-  BOOTH_AUTO_CLOSED: 'Booth Auto-Closed',
-  BOOTH_EMERGENCY_CLOSED: 'Booth Closed',
-  WEEKLY_MISS: 'Weekly Miss',
-  NO_SHOW: 'No-Show',
-  NO_SHOW_PENALTY: 'No-Show Penalty',
-  BOOKING_NO_SHOW: 'Priority Booking No-Show',
-  NORMAL_QUEUE_NO_SHOW: 'Normal Queue No-Show',
-  LATE_CANCELLATION: 'Late Cancellation',
-  HANDOVER_SUBMITTED: 'Handover Submitted',
-  HANDOVER_CONFIRMED: 'Handover Confirmed',
-  HANDOVER_CANCELLED: 'Handover Cancelled',
-  WEIGHT_RECORDED: 'Weight Recorded',
-  WEIGHT_EDITED: 'Weight Edited',
-  REPAIR_STARTED: 'Repair Started',
-  COMPLIANCE_UPDATED: 'Compliance Updated',
-  SLA_EVALUATED: 'SLA Evaluated',
-  SLA_OVERDUE: 'SLA Overdue',
-  ITEM_REASSIGNED: 'Item Reassigned',
-  BATCH_SUBMITTED: 'Batch Submitted',
-  BATCH_CONFIRMED: 'Batch Confirmed',
-  DIRECT_REUSE: 'Direct Reuse',
-  REPAIRED_TO_REUSE: 'Repaired to Reuse',
-  RECYCLED: 'Recycled',
-  INTAKE_EDITED: 'Intake Edited',
-  'COL-15': 'Item Rejected',
-  'COL-16': 'Walk-In Logged',
-  MISSING: 'Item Missing',
-  PROFILE_UPDATED: 'Profile Updated',
-  ADMIN_PROFILE_UPDATED: 'Profile Updated',
-  ACCOUNT_INVITED: 'Account Invited',
-  ACCOUNT_RESEND_INVITE: 'Invite Resent',
-  ACCOUNT_DEACTIVATED: 'Account Deactivated',
-  ACCOUNT_REACTIVATED: 'Account Reactivated',
-  ACCOUNT_UNSUSPENDED: 'Account Unsuspended',
-  ACCOUNT_SUSPENDED: 'Account Suspended',
-  ACCOUNT_BANNED: 'Account Banned',
-  SETTINGS_UPDATED: 'Settings Updated',
-}
+// Keep audit search and CSV labels limited to the original audit events.
+const AUDIT_EVENT_LABELS: Record<string, string> = Object.fromEntries([
+  'OPS_POINTS_AWARDED', 'OPS_POINTS_REDEEMED', 'ECO_POINTS_AWARDED', 'REWARD_POINTS_REDEEMED',
+  'VOUCHER_REDEEMED', 'REWARD_CREATED', 'REWARD_UPDATED', 'REWARD_DEACTIVATED',
+  'STAKE_RESET', 'STAKE_TOP_UP', 'SLOT_CLAIMED', 'SLOT_REASSIGNED',
+  'DROP_REQUESTED', 'DROP_APPROVED', 'DROP_REJECTED', 'BOOTH_AUTO_CLOSED',
+  'BOOTH_EMERGENCY_CLOSED', 'WEEKLY_MISS', 'NO_SHOW', 'NO_SHOW_PENALTY',
+  'BOOKING_NO_SHOW', 'NORMAL_QUEUE_NO_SHOW', 'LATE_CANCELLATION', 'HANDOVER_SUBMITTED',
+  'HANDOVER_CONFIRMED', 'HANDOVER_CANCELLED', 'WEIGHT_RECORDED', 'WEIGHT_EDITED',
+  'REPAIR_STARTED', 'COMPLIANCE_UPDATED', 'SLA_EVALUATED', 'SLA_OVERDUE',
+  'ITEM_REASSIGNED', 'BATCH_SUBMITTED', 'BATCH_CONFIRMED', 'DIRECT_REUSE',
+  'REPAIRED_TO_REUSE', 'RECYCLED', 'INTAKE_EDITED', 'COL-15',
+  'COL-16', 'MISSING', 'PROFILE_UPDATED', 'ADMIN_PROFILE_UPDATED',
+  'ACCOUNT_INVITED', 'ACCOUNT_RESEND_INVITE', 'ACCOUNT_DEACTIVATED', 'ACCOUNT_REACTIVATED',
+  'ACCOUNT_UNSUSPENDED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_BANNED', 'SETTINGS_UPDATED',
+].map((key) => [key, key === 'ECO_POINTS_AWARDED' ? 'Eco Points Awarded' : EVENT_LABELS[key]]))
 
 const AUDIT_ENUM_PHRASES: Record<string, string> = {
   SHIFT_REWARD: 'Shift reward',
@@ -2321,9 +2283,9 @@ function GroupRows({
 }) {
   return (
     <>
-      <tr className="max-lg:block max-lg:border-0 max-lg:bg-transparent bg-[#F8FAFC] border-y border-[#E2E8F0]">
-        <td colSpan={5} className="py-2 px-5 text-[11.5px] font-semibold text-[#64748B]">
-          {label}
+      <tr className="max-lg:block lg:bg-slate-50/80 lg:border-y lg:border-slate-200/80">
+        <td colSpan={5} className="py-2 px-3 xl:px-5 font-semibold text-slate-500">
+          <span className="text-xs">{label}</span>
         </td>
       </tr>
       {rows.map((r, i) => {
@@ -2340,27 +2302,27 @@ function GroupRows({
                 onSelect(r)
               }
             }}
-            className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 border-b border-[#E2E8F0] lg:last:border-b-0 hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:bg-[#EFF6FF] cursor-pointer transition-colors"
+            className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:wrap-break-word max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-4 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 lg:border-b lg:border-slate-100 lg:last:border-b-0 lg:hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-[#EFF6FF] cursor-pointer transition-colors"
           >
-            <td className="max-lg:row-start-5 max-lg:col-start-1 max-lg:flex max-lg:items-baseline max-lg:gap-2 py-3 pl-5 pr-4 tabular-nums whitespace-nowrap align-middle">
+            <td className="max-lg:row-start-5 max-lg:col-start-1 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:gap-x-2 py-3 pl-3 pr-1.5 xl:pl-5 xl:pr-3 tabular-nums align-middle">
               <div className="text-[13px] font-medium text-[#0F172A]">{myt(r.at).slice(-5)}</div>
-              <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">{r.id}</div>
+              <div className="mt-0.5 text-xs font-medium text-slate-500">{r.id}</div>
             </td>
-            <td className="max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start max-lg:flex max-lg:flex-wrap max-lg:gap-x-2 max-lg:whitespace-normal py-3 px-4 whitespace-nowrap align-middle">
+            <td className="max-lg:row-start-1 max-lg:col-start-1 max-lg:self-start min-w-0 wrap-break-word py-3 px-1.5 xl:px-3 align-middle">
               <div className={`${accName(r.actor) === '—' ? 'max-lg:hidden' : ''} text-[13px] font-semibold text-[#0F172A]`}>{accName(r.actor)}</div>
-              <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
+              <div className="mt-0.5 text-xs font-medium text-slate-500">
                 {formatAuditRole(r.actor, actorObj)}
               </div>
             </td>
-            <td className="max-lg:col-start-2 max-lg:max-w-36 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-lg:[&>span]:px-1.5 max-lg:row-start-1 max-lg:whitespace-normal max-lg:[&>span]:whitespace-normal py-3 px-4 whitespace-nowrap align-middle">
+            <td className="max-lg:row-start-1 max-lg:col-start-2 max-lg:max-w-36 md:max-lg:max-w-56 max-lg:self-start max-lg:justify-self-end max-lg:[&>span]:text-[11px] max-xl:[&>span]:px-1.5 [&>span]:max-w-full [&>span]:whitespace-normal [&>span]:wrap-break-word [&>span]:leading-snug py-3 px-1.5 xl:px-3 align-middle">
               <AuditEventPill action={r.action} />
             </td>
-            <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full max-lg:max-w-none py-3 px-4 text-[13px] text-[#334155] leading-snug align-middle max-w-[420px]">
-              <div className="line-clamp-2">{activity}</div>
+            <td className="max-lg:row-start-2 max-lg:mt-1 max-lg:col-span-full py-3 px-1.5 xl:px-3 text-slate-700 leading-snug align-middle wrap-break-word">
+              {activity}
             </td>
-            <td className="max-lg:contents py-3 pl-4 pr-5 text-right whitespace-nowrap align-middle">
-              <span className="max-lg:contents inline-flex items-center justify-end gap-1 text-[13px] font-semibold text-[#1D4ED8] tabular-nums">
-                <span className={`max-lg:row-start-3 max-lg:col-span-full max-lg:text-left max-lg:text-slate-500 ${r.ref === '—' ? 'max-lg:hidden' : ''}`}>{r.ref}</span>
+            <td className="max-lg:contents py-3 pl-1.5 pr-3 xl:pl-3 xl:pr-5 text-right align-middle">
+              <span className="max-lg:contents lg:flex items-center justify-end gap-1 text-[13px] font-semibold text-[#1D4ED8] tabular-nums">
+                <span className={`min-w-0 [overflow-wrap:anywhere] max-lg:row-start-3 max-lg:col-span-full max-lg:text-left max-lg:text-slate-500 ${r.ref === '—' ? 'max-lg:hidden' : ''}`}>{r.ref}</span>
                 <span className="lg:contents max-lg:row-start-5 max-lg:col-start-2 max-lg:justify-self-end max-lg:flex max-lg:items-center"><span className="lg:hidden">Details</span><ChevronRight className="w-4 h-4 text-[#94A3B8] shrink-0" aria-hidden="true" /></span>
               </span>
             </td>

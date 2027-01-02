@@ -131,8 +131,46 @@ export function NotificationsPage({
     )
   }
 
+  const categories: [NotifCategory, number | null][] = [
+    ['All', decorated.length],
+    ['Unread', unread],
+    ['Operations', null],
+    ['Schedule & Compliance', null],
+    ['Accounts & Rewards', null],
+  ]
+
+  const renderCategory = ([label, count]: [NotifCategory, number | null]) => {
+    const active = tab === label
+    return (
+      <button
+        key={label}
+        type="button"
+        onClick={() => {
+          setTab(label)
+          setPage(1)
+        }}
+        className={`inline-flex h-8 lg:h-7 items-center gap-1 px-1.5 xl:px-2 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+          active
+            ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+            : 'text-slate-500 hover:text-slate-900'
+        }`}
+      >
+        <span>{label}</span>
+        {count !== null && (
+          <span
+            className={`px-1.5 rounded-full text-[11px] font-semibold tabular-nums ${
+              active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
+            }`}
+          >
+            {count}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   return (
-    <div className="space-y-[20px] max-w-[1156px]">
+    <div className="space-y-4 max-w-[1156px]">
       <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <h1 className="text-[22px] sm:text-[26px] font-bold text-[#0F172A] leading-tight">
           Notifications
@@ -147,46 +185,15 @@ export function NotificationsPage({
         </button>
       </div>
 
-      {/* Category Underline Tabs + Search */}
-      <div className="max-lg:gap-2 max-lg:border-0 border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="flex items-center gap-[20px] lg:overflow-x-auto max-lg:gap-3 no-scrollbar">
-          {(
-            [
-              ['All', decorated.length],
-              ['Unread', unread],
-              ['Operations', null],
-              ['Schedule & Compliance', null],
-              ['Accounts & Rewards', null],
-            ] as [NotifCategory, number | null][]
-          ).map(([label, count]) => {
-            const active = tab === label
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setTab(label)
-                  setPage(1)
-                }}
-                className={`${count === null ? 'max-lg:hidden' : 'max-lg:text-xs max-lg:gap-1'} inline-flex items-center gap-[6px] pb-[12px] pt-[8px] border-b-2 text-[14px] whitespace-nowrap transition ${
-                  active
-                    ? 'border-[#1D4ED8] text-[#0F172A] font-semibold'
-                    : 'border-transparent text-[#475569] font-medium hover:text-[#0F172A]'
-                }`}
-              >
-                <span>{label}</span>
-                {count !== null && (
-                  <span
-                    className={`px-[8px] py-[2px] rounded-full text-[11px] font-semibold tabular-nums ${
-                      active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#475569]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            )
-          })}
+      {/* Search and category filters */}
+      <div className="grid min-w-0 gap-2.5 md:max-lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-3">
+        <div className="hidden lg:inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1">
+          {categories.map(renderCategory)}
+        </div>
+        <div className="flex min-w-0 items-center gap-2 lg:hidden">
+          <div className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
+            {categories.slice(0, 2).map(renderCategory)}
+          </div>
           <BoundedSelect
             ariaLabel="Notification category"
             value={tab === 'Unread' ? 'All' : tab}
@@ -204,11 +211,11 @@ export function NotificationsPage({
             }}
             compact
             minMenuWidth={230}
-            triggerClassName="lg:hidden ml-auto flex-1 max-w-[240px] rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+            triggerClassName="h-10 flex-1 md:w-[230px] md:flex-none rounded-xl font-medium bg-white border-slate-200 text-slate-800 max-md:[&>span]:whitespace-normal max-md:[&>span]:leading-4"
           />
         </div>
-        <div className="max-lg:order-first max-lg:pb-0 pb-[8px] shrink-0">
-          <div className="h-[38px] w-full lg:w-[280px] rounded-[8px] bg-white border border-[#E2E8F0] px-[12px] flex items-center gap-[8px]">
+        <div className="order-first min-w-0">
+          <div className="h-10 lg:h-9 w-full rounded-xl lg:rounded-lg bg-white border border-slate-200 px-3 flex items-center gap-2 focus-within:border-blue-700 focus-within:ring-2 focus-within:ring-blue-700/20">
             <Search className="w-4 h-4 text-[#64748B] shrink-0" />
             <input
               type="text"
@@ -218,14 +225,14 @@ export function NotificationsPage({
                 setPage(1)
               }}
               placeholder="Search ID, ticket, or staff..."
-              className="w-full text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none bg-transparent"
+              className="w-full min-w-0 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none bg-transparent"
             />
           </div>
         </div>
       </div>
 
       {/* List */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[12px] divide-y divide-[#E2E8F0] overflow-hidden">
+      <section className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 shadow-[0_1px_2px_rgba(15,30,54,0.04)] lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
         {pageRows.length === 0 ? (
           <div className="px-6 py-12 text-center space-y-2">
             <div className="text-[15px] font-bold text-[#0F172A]">No matching notifications</div>
@@ -253,7 +260,7 @@ export function NotificationsPage({
                 setDetail(n)
                 if (n.unread) void run(() => api.shared.read({ id: n.id }), '')
               }}
-              className="max-sm:p-3 max-lg:grid max-lg:grid-cols-[8px_minmax(0,1fr)_auto] max-lg:gap-x-2 max-lg:gap-y-0 max-lg:items-start w-full text-left px-[20px] py-[16px] flex items-center gap-[14px] hover:bg-[#F8FAFC] transition"
+              className="w-full text-left max-lg:grid max-lg:grid-cols-[8px_minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-2 lg:flex lg:items-center lg:gap-3 p-3.5 md:px-5 md:py-4 lg:py-3 first:rounded-t-xl last:rounded-b-xl hover:bg-slate-50 transition-colors"
             >
               <span
                 className={`max-lg:mt-1.5 max-lg:row-start-1 max-lg:col-start-1 w-[8px] h-[8px] rounded-full shrink-0 ${
@@ -265,13 +272,13 @@ export function NotificationsPage({
               <span className="hidden lg:contents">{iconBox(n)}</span>
               <div className="max-lg:contents flex-1 min-w-0 flex flex-wrap items-center gap-[10px]">
                 <span
-                  className={`max-lg:row-start-1 max-lg:col-start-2 text-[14px] max-lg:[overflow-wrap:anywhere] lg:truncate max-w-full ${
+                  className={`max-lg:row-start-1 max-lg:col-start-2 text-[14px] [overflow-wrap:anywhere] min-w-0 lg:text-[13px] ${
                     n.unread ? 'font-semibold text-[#0F172A]' : 'font-medium text-[#334155]'
                   }`}
                 >
                   {n.title}
                 </span>
-                <span className="lg:contents max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5">
+                <span className="lg:contents max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-md:max-w-[118px] max-md:[&_span]:whitespace-normal max-md:[&_span]:leading-4 max-md:[&_span]:max-w-full max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5">
                   {n.badge === n.title ? (
                     <>
                       <span className="hidden lg:contents">{badgePill(n.badge, n.tone)}</span>
@@ -281,7 +288,7 @@ export function NotificationsPage({
                 </span>
               </div>
               <div className="max-lg:row-start-2 max-lg:col-start-2 max-lg:col-end-4 max-lg:justify-between max-lg:mt-1.5 flex items-center gap-[12px] shrink-0">
-                <span className="text-[12px] text-[#64748B] whitespace-nowrap tabular-nums">
+                <span className="text-xs font-medium text-slate-500 whitespace-nowrap tabular-nums">
                   {myt(n.at)}
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
@@ -292,8 +299,8 @@ export function NotificationsPage({
       </section>
 
       {/* Pagination */}
-      <div className="max-lg:justify-start max-lg:pr-14 flex flex-wrap items-center justify-between gap-3 pt-[4px]">
-        <span className="text-[13px] text-[#64748B] tabular-nums">
+      <div className="max-lg:justify-start max-sm:pr-14 flex flex-wrap items-center justify-between gap-3 pt-[4px]">
+        <span className="text-xs font-medium text-slate-500 tabular-nums">
           Showing {filtered.length === 0 ? 0 : start + 1}–{start + pageRows.length} of{' '}
           {filtered.length} notifications
         </span>

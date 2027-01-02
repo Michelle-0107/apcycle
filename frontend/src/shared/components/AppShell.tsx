@@ -20,7 +20,7 @@ import { StaffUserMenu } from './StaffUserMenu'
 import { VirtualClockControl } from './VirtualClockControl'
 import { DemoControl, demoAccounts, mockMode } from '@/services'
 import { LiveQueueBanner } from './LiveQueueBanner'
-import { APCycleLogo } from './uiHelpers'
+import { APCycleLogo, useDocumentScrollLock } from './uiHelpers'
 import { displayText, notificationMessage } from './referenceLabels'
 import { WorkspaceContentSkeleton, useSkeletonPreview } from './skeletons'
 
@@ -208,6 +208,7 @@ export function AppShell({
     : null
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  useDocumentScrollLock(drawerOpen, '(width < 64rem)')
   const [notifOpen, setNotifOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const previewSkeleton = useSkeletonPreview()
@@ -433,7 +434,7 @@ export function AppShell({
       {/* Mobile Navigation Drawer */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/50 backdrop-blur-[1.5px] ap-fade-in"
+          className="fixed inset-0 z-50 lg:hidden flex bg-slate-900/50 ap-fade-in"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDrawerOpen(false)
           }}
@@ -496,7 +497,8 @@ export function AppShell({
 
           <div className="flex items-center gap-2 max-[460px]:gap-1 sm:gap-3 shrink-0">
             {import.meta.env.VITE_DATA_MODE === 'mock' && mockMode && <DemoControl />}
-            {import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true' &&
+            {(import.meta.env.VITE_ENABLE_VIRTUAL_CLOCK === 'true' ||
+              (import.meta.env.VITE_DATA_MODE === 'hybrid' && mockMode)) &&
               (!restricted || mockMode) && <VirtualClockControl />}
             {!restricted && (
               <div className="relative">

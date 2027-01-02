@@ -66,7 +66,7 @@ export function ConfirmDialog({
 
   return createPortal(
     <div
-      className="apcycle-app fixed inset-0 z-[65] bg-slate-900/45 backdrop-blur-[2px] flex items-end lg:items-center justify-center p-0 lg:p-4 ap-fade-in"
+      className="apcycle-app fixed inset-0 z-[65] bg-slate-900/45 flex items-end lg:items-center justify-center p-0 lg:p-4 ap-fade-in"
       onClick={(e) => {
         if (dismissOnBackdrop && e.target === e.currentTarget) handleCancel()
       }}
@@ -98,11 +98,11 @@ export function ConfirmDialog({
           </div>
           {children}
         </div>
-        <div className="grid grid-cols-2 max-[360px]:grid-cols-1 gap-2.5 shrink-0">
+        <div className="flex flex-col-reverse sm:grid sm:grid-cols-[auto_minmax(0,1fr)] gap-2.5 shrink-0">
           <button
             type="button"
             onClick={handleCancel}
-            className="min-h-11 px-2 py-2 leading-snug rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors"
+            className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] transition-colors"
           >
             {cancelLabel}
           </button>
@@ -110,7 +110,7 @@ export function ConfirmDialog({
             type="button"
             disabled={confirmDisabled}
             onClick={handleConfirm}
-            className={`h-10 rounded-lg text-[13.5px] font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${toneBtn}`}
+            className={`min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg text-[13px] font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${toneBtn}`}
           >
             {actionText}
           </button>

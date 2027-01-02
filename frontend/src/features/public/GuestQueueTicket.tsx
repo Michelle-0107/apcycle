@@ -268,11 +268,11 @@ export function QueueTicket({
           subtitle="Create an APU account for Priority slots & Eco-Points"
           onRequestClose={() => setRegisterPopupOpen(false)}
           footer={
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse sm:grid sm:grid-cols-[auto_minmax(0,1fr)] gap-2">
               <button
                 type="button"
                 onClick={() => setRegisterPopupOpen(false)}
-                className="flex-1 h-10 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155]"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155]"
               >
                 Dismiss
               </button>
@@ -282,9 +282,9 @@ export function QueueTicket({
                   setRegisterPopupOpen(false)
                   onRegister()
                 }}
-                className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
               >
-                <UserPlus className="w-4 h-4" />
+                <UserPlus className="w-4 h-4 shrink-0" />
                 Register with APU Email
               </button>
             </div>

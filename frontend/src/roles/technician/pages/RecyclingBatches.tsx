@@ -213,44 +213,37 @@ export function RecyclingBatches() {
   ]
 
   const batchHeader = (
-    <div className="max-lg:pb-2.5 lg:px-3 lg:py-3 lg:border-b lg:border-slate-100 flex flex-wrap items-center justify-between gap-2">
-      <div
-        role="tablist"
-        aria-label="Batch filter condition"
-        className="flex w-full sm:w-auto sm:inline-flex items-center gap-0.5 lg:gap-1 bg-slate-200/70 lg:bg-[#F1F5F9] p-1 rounded-xl lg:rounded-lg lg:border lg:border-slate-200/80"
-      >
-        {tabs.map((t) => {
-          const active = tab === t.key
-          return (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(t.key)}
-              className={`flex-auto sm:flex-initial inline-flex items-center justify-center gap-1 lg:gap-1.5 px-1.5 min-[400px]:px-2 sm:px-3 lg:px-2.5 py-1.5 rounded-lg text-[11.5px] min-[400px]:text-[12px] font-semibold transition-all whitespace-nowrap ${
-                active
-                  ? 'bg-white text-[#1D4ED8] shadow-sm lg:shadow-none lg:bg-blue-50/80 lg:ring-1 lg:ring-blue-200'
-                  : 'text-[#475569] hover:text-[#0F172A]'
+    <div
+      role="tablist"
+      aria-label="Batch filter condition"
+      className="flex w-full sm:w-auto sm:inline-flex items-center gap-0.5 lg:gap-1 bg-slate-200/70 lg:bg-[#F1F5F9] p-1 rounded-xl lg:rounded-lg lg:border lg:border-slate-200/80"
+    >
+      {tabs.map((t) => {
+        const active = tab === t.key
+        return (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => setTab(t.key)}
+            className={`flex-auto sm:flex-initial inline-flex items-center justify-center gap-1 lg:gap-1.5 px-0.5 min-[400px]:px-1 sm:px-3 lg:px-2.5 h-10 lg:h-9 rounded-lg text-[11px] min-[400px]:text-[12px] font-semibold transition-colors whitespace-nowrap ${
+              active
+                ? 'bg-white text-[#1D4ED8] shadow-sm lg:shadow-none lg:bg-blue-50/80 lg:ring-1 lg:ring-blue-200'
+                : 'text-[#475569] hover:text-[#0F172A]'
+            }`}
+          >
+            <span>{t.label}</span>
+            <span
+              className={`px-1 lg:px-1.5 py-[1px] rounded-full text-[10.5px] lg:text-[11px] font-bold tabular-nums ${
+                active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
               }`}
             >
-              <span>{t.label}</span>
-              <span
-                className={`px-1 lg:px-1.5 py-[1px] rounded-full text-[10.5px] lg:text-[11px] font-bold tabular-nums ${
-                  active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
-                }`}
-              >
-                {t.count}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-      {tab === 'AWAITING' && !selectedIds.length && (
-        <span className="hidden lg:inline-block ml-auto rounded-md bg-slate-50 text-slate-600 text-[12px] py-1.5 px-2">
-          Select items to start a batch.
-        </span>
-      )}
+              {t.count}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 
@@ -268,12 +261,14 @@ export function RecyclingBatches() {
       className={
         inDrawer
           ? 'space-y-4'
-          : 'hidden lg:block min-w-0 lg:col-span-5 lg:sticky lg:top-[76px] bg-white rounded-lg border border-slate-200/90 shadow-sm p-4 space-y-3'
+          : 'hidden lg:block min-w-0 xl:sticky xl:top-[76px] bg-white rounded-xl lg:[&_[role=combobox]]:h-9 [&_dd]:text-right border border-slate-200/90 shadow-sm p-4 space-y-3'
       }
     >
       <div className="flex items-center justify-between gap-2">
         {!inDrawer && <h2 className="text-[14.5px] font-bold text-[#0F172A]">Create Recycling Batch</h2>}
-        <Pill tone="blue">{selectedIds.length} selected</Pill>
+        <Pill tone={selectedIds.length ? 'blue' : 'slate'}>
+          <span className="tabular-nums">{selectedIds.length} selected</span>
+        </Pill>
       </div>
 
       <PackagingAlert items={selectedItems} />
@@ -405,9 +400,9 @@ export function RecyclingBatches() {
       <button
         type="submit"
         disabled={!canSubmit || pending}
-        className="w-full disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold shadow-sm transition-colors"
+        className="w-full disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed h-10 lg:h-9 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13.5px] font-semibold shadow-sm transition-colors"
       >
-        {selectedIds.length ? `Review Batch (${selectedIds.length})` : 'Select items to continue'}
+        {selectedIds.length ? `Review Batch (${selectedIds.length})` : 'Review Batch'}
       </button>
     </form>
   )
@@ -420,15 +415,12 @@ export function RecyclingBatches() {
         Recycling Batches
       </h1>
 
+      {batchHeader}
+
       {tab === 'AWAITING' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pb-16 lg:pb-0">
-          <div
-            className={`${
-              selectedIds.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
-            } lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden`}
-          >
-            {batchHeader}
-            <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
+        <div className="grid min-w-0 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_384px] gap-4 items-start pb-16 lg:pb-0">
+          <div className="min-w-0 lg:bg-white lg:rounded-xl lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+            <div className="max-lg:mb-3 lg:px-4 lg:py-3 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
               <SearchBox
                 value={packSearch}
                 onChange={setPackSearch}
@@ -443,7 +435,7 @@ export function RecyclingBatches() {
                   <button
                     type="button"
                     onClick={toggleAllPack}
-                    className="text-[#1D4ED8] font-semibold hover:underline"
+                    className="h-10 lg:h-9 min-w-[72px] text-right text-[#1D4ED8] font-semibold hover:underline"
                   >
                     {allPackSelected ? 'Deselect all' : 'Select all'}
                   </button>
@@ -487,26 +479,19 @@ export function RecyclingBatches() {
                           className="w-4 h-4 shrink-0 rounded border-slate-300"
                         />
                         <ItemThumbnail item={item} size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <div className="text-[13.5px] font-bold text-[#0F172A] truncate">
-                              {item.model}
-                            </div>
-                            <span className="text-[12.5px] font-bold text-[#0F172A] tabular-nums shrink-0">
-                              {kg(sumMaterialWeights(mw))}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[#64748B] tabular-nums min-w-0">
-                            <span className="truncate">
-                              <span className="whitespace-nowrap">{item.id}</span> ·{' '}
-                              {item.outcome === 'BER_RECYCLE' ? 'BER Recycle' : 'Direct Recycle'}
-                            </span>
+                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
+                          <strong className="text-[13.5px] text-[#0F172A] [overflow-wrap:anywhere]">{item.model}</strong>
+                          <span className="text-right text-[12.5px] font-bold text-[#0F172A] tabular-nums">
+                            {kg(sumMaterialWeights(mw))}
+                          </span>
+                          <div className="col-span-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                            <span>{item.id} · {item.outcome === 'BER_RECYCLE' ? 'BER Recycle' : 'Direct Recycle'}</span>
                             {item.isHazardous && <Pill tone="red">Hazardous</Pill>}
                           </div>
                         </div>
                       </div>
                       {summary && (
-                        <div className="pt-2 border-t border-slate-100 text-[11.5px] text-[#64748B] tabular-nums leading-snug">
+                        <div className="pt-2 border-t border-slate-100 text-[11.5px] text-[#64748B] tabular-nums leading-snug [overflow-wrap:anywhere]">
                           {summary}
                         </div>
                       )}
@@ -517,11 +502,16 @@ export function RecyclingBatches() {
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="px-3 py-2.5 w-11">
+            <div className="hidden lg:block">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-11" />
+                  <col />
+                  <col className="w-[104px]" />
+                </colgroup>
+                <thead className="bg-slate-50/80 border-y border-slate-200/80">
+                  <tr className="[&>th]:h-10 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:normal-case [&>th]:tracking-normal [&>th]:text-slate-600">
+                    <th className="px-3">
                       <input
                         type="checkbox"
                         checked={allPackSelected}
@@ -531,8 +521,8 @@ export function RecyclingBatches() {
                         aria-label="Select all unlocked items"
                       />
                     </th>
-                    <th className="py-2.5">Item &amp; materials (kg)</th>
-                    <th className="px-4 py-2.5 w-[96px] text-right">Total Wt.</th>
+                    <th>Item &amp; materials (kg)</th>
+                    <th className="pr-4 text-right">Total weight</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-[13.5px]">
@@ -576,7 +566,7 @@ export function RecyclingBatches() {
                           <td className="py-3 align-middle">
                             <div className="flex items-start gap-2.5">
                               <ItemThumbnail item={item} />
-                              <div className="min-w-0">
+                              <div className="min-w-0 [overflow-wrap:anywhere]">
                                 <div className="flex items-center flex-wrap gap-1.5">
                                   <strong className="font-bold text-[#0F172A]">{item.model}</strong>
                                   {item.isHazardous && <Pill tone="red">Hazardous</Pill>}
@@ -601,7 +591,7 @@ export function RecyclingBatches() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3 align-middle text-right font-bold text-[#0F172A] tabular-nums">
+                          <td className="pr-4 py-3 align-middle text-right font-bold text-[#0F172A] tabular-nums">
                             {kg(sumMaterialWeights(mw))}
                           </td>
                         </tr>
@@ -613,11 +603,11 @@ export function RecyclingBatches() {
             </div>
           </div>
 
-          {selectedIds.length > 0 && packingForm(false)}
+          {!packingOpen && packingForm(false)}
 
           {/* Mobile sticky bar */}
           {selectedIds.length > 0 && (
-            <div className="lg:hidden fixed z-30 bottom-[78px] inset-x-3 rounded-lg shadow-xl bg-[#111C33] text-white flex items-center justify-between p-3 text-[12.5px] font-semibold">
+            <div className="lg:hidden fixed z-30 bottom-[calc(78px+env(safe-area-inset-bottom))] inset-x-3 rounded-xl shadow-xl bg-[#111C33] text-white flex items-center justify-between p-3 text-[12.5px] font-semibold">
               <span className="tabular-nums">
                 {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} ·{' '}
                 {kg(totalBatchWeight)}
@@ -625,7 +615,7 @@ export function RecyclingBatches() {
               <button
                 type="button"
                 onClick={() => setPackingOpen(true)}
-                className="rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 h-9 text-white font-semibold"
+                className="rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 h-10 text-white font-semibold"
               >
                 Create Batch
               </button>
@@ -633,9 +623,8 @@ export function RecyclingBatches() {
           )}
         </div>
       ) : (
-        <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
-          {batchHeader}
-          <div className="max-lg:mb-3 lg:px-5 lg:py-3.5 lg:border-b lg:border-slate-100 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
+        <div className="lg:bg-white min-w-0 lg:rounded-xl lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+          <div className="max-lg:mb-3 lg:px-4 lg:py-3 flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2 lg:gap-2.5">
             <SearchBox
               value={histSearch}
               onChange={setHistSearch}
@@ -656,7 +645,7 @@ export function RecyclingBatches() {
                 <button
                   type="button"
                   onClick={() => setHistSearch('')}
-                  className="text-[#1D4ED8] hover:underline font-semibold"
+                  className="h-10 lg:h-9 text-[#1D4ED8] hover:underline font-semibold"
                 >
                   Clear search
                 </button>
@@ -674,51 +663,56 @@ export function RecyclingBatches() {
                 <div
                   key={b.id}
                   onClick={(e) => openFromRow(e, () => setOpenBatchId(b.id))}
-                  className="group bg-white rounded-xl border border-slate-200/90 p-3.5 space-y-2.5 cursor-pointer shadow-[0_1px_2px_rgba(15,30,54,0.04)]"
+                  className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-white rounded-xl border border-slate-200/90 p-3.5 cursor-pointer shadow-[0_1px_2px_rgba(15,30,54,0.04)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <button
-                          type="button"
-                          data-row-action
-                          className="text-[13.5px] font-bold text-[#0F172A] group-hover:text-[#1D4ED8] tabular-nums shrink-0"
-                        >
-                          {b.id}
-                        </button>
-                        <Pill tone={b.status === 'CONFIRMED' ? 'emerald' : 'amber'}>
-                          {b.status === 'CONFIRMED' ? 'Confirmed' : 'Pending Admin'}
-                        </Pill>
-                      </div>
-                      <div className="text-[12px] text-[#64748B] truncate mt-0.5 tabular-nums">
-                        {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'} ·{' '}
-                        {formatMYTShort(b.receipt.createdAt)} MYT
+                  <strong className="text-[13.5px] text-[#0F172A] tabular-nums">{b.id}</strong>
+                  <div className="justify-self-end">
+                    <Pill tone={b.status === 'CONFIRMED' ? 'emerald' : 'amber'}>
+                      {b.status === 'CONFIRMED' ? 'Confirmed' : 'Pending Admin'}
+                    </Pill>
+                  </div>
+                  <div className="col-span-2 text-xs text-slate-500 tabular-nums [overflow-wrap:anywhere]">
+                    {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'} · {formatMYTShort(b.receipt.createdAt)} MYT
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs tabular-nums">
+                    <div className="min-w-0 text-slate-600 [overflow-wrap:anywhere]">
+                      {b.receipt.id}
+                      <div className="mt-1">
+                        {b.items.length} item{b.items.length === 1 ? '' : 's'} ·{' '}
+                        <strong className="text-[#0F172A]">{kg(totalWeightKg)}</strong>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#1D4ED8]" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[12px] tabular-nums">
-                    <span className="text-[#64748B]">
-                      {b.items.length} item{b.items.length === 1 ? '' : 's'} ·{' '}
-                      <strong className="text-[#0F172A]">{kg(totalWeightKg)}</strong>
-                    </span>
-                    <span className="font-semibold text-slate-600">{b.receipt.id}</span>
+                    <button
+                      type="button"
+                      data-row-action
+                      className="inline-flex h-10 shrink-0 items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      Details <ChevronRight className="size-4" />
+                    </button>
                   </div>
                 </div>
               ))
             )}
           </div>
 
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="ap-history w-full text-left border-collapse min-w-[660px]">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-2.5 w-[132px]">Batch ID</th>
-                  <th className="px-4 py-2.5">Authorized Recycler</th>
-                  <th className="px-4 py-2.5 w-[156px]">Submitted (MYT)</th>
-                  <th className="px-4 py-2.5 w-[156px]">Items / Weight</th>
-                  <th className="px-4 py-2.5 w-[156px]">Receipt No.</th>
-                  <th className="w-12" />
+          <div className="hidden lg:block">
+            <table className="ap-history w-full table-fixed text-left border-collapse">
+              <colgroup>
+                <col className="w-[108px] xl:w-[132px]" />
+                <col />
+                <col className="w-[136px] xl:w-[180px]" />
+                <col className="w-[124px] xl:w-[164px]" />
+                <col className="w-[130px] xl:w-[176px]" />
+                <col className="w-9 xl:w-12" />
+              </colgroup>
+              <thead className="bg-slate-50/80 border-y border-slate-200/80">
+                <tr className="[&>th]:h-10 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:normal-case [&>th]:tracking-normal [&>th]:text-slate-600">
+                  <th className="pl-3 xl:pl-5">Batch ID</th>
+                  <th className="px-1.5 xl:px-3">Authorized recycler</th>
+                  <th className="px-1.5 xl:px-3">Submitted (MYT)</th>
+                  <th className="px-1.5 xl:px-3 text-right">Items / weight</th>
+                  <th className="px-1.5 xl:px-3">Receipt no.</th>
+                  <th />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13.5px]">
@@ -735,7 +729,7 @@ export function RecyclingBatches() {
                       onClick={(e) => openFromRow(e, () => setOpenBatchId(b.id))}
                       className="hover:bg-blue-50/40 cursor-pointer transition-colors group"
                     >
-                      <td className="px-5 py-3.5 align-middle">
+                      <td className="pl-3 xl:pl-5 py-3 align-middle">
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
@@ -747,7 +741,7 @@ export function RecyclingBatches() {
                           <CopyIdButton value={b.id} label="Batch ID" />
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 align-middle">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle [overflow-wrap:anywhere]">
                         <div className="font-semibold text-[#0F172A]">
                           {b.recyclerSnapshot?.name ?? 'Snapshot unavailable'}
                         </div>
@@ -755,17 +749,17 @@ export function RecyclingBatches() {
                           {b.recyclerSnapshot?.id ?? '—'}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 align-middle text-[12.5px] text-[#475569] tabular-nums">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle text-[12.5px] text-[#475569] tabular-nums">
                         {formatMYTShort(b.receipt.createdAt)}
                       </td>
-                      <td className="px-4 py-3.5 align-middle font-semibold text-[#0F172A] tabular-nums">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle text-right font-semibold text-[#0F172A] tabular-nums">
                         {b.items.length} item{b.items.length === 1 ? '' : 's'} ·{' '}
                         {kg(totalWeightKg)}
                       </td>
-                      <td className="px-4 py-3.5 align-middle font-mono text-[12.5px] text-slate-700">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle [overflow-wrap:anywhere] font-mono text-[12.5px] text-slate-700">
                         {b.receipt.id}
                       </td>
-                      <td className="px-5 py-3.5 align-middle text-right">
+                      <td className="pr-3 xl:pr-5 py-3 align-middle text-right">
                         <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] group-hover:translate-x-0.5 transition-all ml-auto" />
                       </td>
                     </tr>

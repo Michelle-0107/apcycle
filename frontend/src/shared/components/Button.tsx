@@ -8,9 +8,9 @@ const VARIANT_CLASSES: Record<'primary' | 'secondary' | 'ghost' | 'danger', stri
 }
 
 const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'button--sm h-[34px] px-3 text-[14px]',
-  md: 'button--md h-[42px] px-[18px] text-[14px]',
-  lg: 'button--lg h-12 px-[22px] text-[15px]',
+  sm: 'button--sm min-h-[34px] py-1.5 whitespace-nowrap px-3 text-[14px]',
+  md: 'button--md whitespace-normal min-h-11 lg:min-h-[42px] py-2.5 lg:py-2 px-4 text-[13px]',
+  lg: 'button--lg whitespace-normal min-h-12 py-2.5 px-[22px] text-[15px]',
 }
 
 export function Button({
@@ -31,7 +31,7 @@ export function Button({
 }) {
   return (
     <button
-      className={`button border border-transparent inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--r-control)] font-semibold disabled:!bg-[#F1F5F9] disabled:!text-[#94A3B8] disabled:!border disabled:!border-[#E2E8F0] disabled:!shadow-none disabled:!opacity-100 disabled:!cursor-not-allowed disabled:!transform-none disabled:[&_svg]:!text-[#94A3B8] ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${full ? 'button--full w-full' : ''} ${className}`}
+      className={`button border border-transparent inline-flex items-center justify-center gap-2 leading-snug text-center [&>svg]:shrink-0 rounded-[var(--r-control)] font-semibold disabled:!bg-[#F1F5F9] disabled:!text-[#94A3B8] disabled:!border disabled:!border-[#E2E8F0] disabled:!shadow-none disabled:!opacity-100 disabled:!cursor-not-allowed disabled:!transform-none disabled:[&_svg]:!text-[#94A3B8] ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${full ? 'button--full w-full' : ''} ${className}`}
       {...props}
     >
       {loading ? <span className="spinner" /> : icon}

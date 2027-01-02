@@ -29,7 +29,7 @@ import {
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
-import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { ItemThumbnail, useDocumentScrollLock } from '@/shared/components/uiHelpers'
 import { SIZE_TIER_OPTIONS, SIZE_TIER_SHORT_LABELS } from '@/shared/components/DeviceFields'
 import { ItemTagPrint } from '@/shared/components/ItemTagPrint'
 import { dataUrlBytes, formatKB } from '@/shared/components/BatchArtifacts'
@@ -44,10 +44,11 @@ export function ItemTagLabelModal({
   item: Item
   onClose: () => void
 }) {
+  useDocumentScrollLock()
   return createPortal(
     <div
       id="apcycle-print-tag-root"
-      className="apcycle-app fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="apcycle-app fixed inset-0 z-[70] bg-slate-950/60 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="apcycle-print-tag-title"
@@ -581,11 +582,11 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
             className="bg-white rounded-lg border border-slate-200/90 shadow-[0_1px_3px_rgba(15,30,54,0.05)] p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+              <div className="grid grid-cols-2 sm:inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80">
                 <button
                   type="button"
                   onClick={() => setMode('accept')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 max-sm:text-xs min-h-11 py-2.5 lg:min-h-10 lg:py-2 leading-snug [&>svg]:shrink-0 rounded-md text-[12.5px] font-semibold transition-all ${
                     mode === 'accept'
                       ? 'bg-white text-[#1D4ED8] shadow-sm'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -597,7 +598,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                 <button
                   type="button"
                   onClick={() => setMode('reject')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-[12.5px] font-semibold transition-all ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 max-sm:text-xs min-h-11 py-2.5 lg:min-h-10 lg:py-2 leading-snug [&>svg]:shrink-0 rounded-md text-[12.5px] font-semibold transition-all ${
                     mode === 'reject'
                       ? 'bg-white text-[#B91C1C] shadow-sm'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -788,11 +789,7 @@ export function CounterCollection({ go }: { go: (s: string) => void }) {
                     className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      {item.photo ? (
-                        <ItemPhoto imageUrl={item.photo} alt={item.model} size="sm" />
-                      ) : (
-                        <ItemThumbnail item={item} size="sm" />
-                      )}
+                      <ItemThumbnail item={item} size="sm" />
                       <div className="min-w-0">
                         <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
                           {item.model}

@@ -200,7 +200,7 @@ export function UnifiedWorkbench() {
     const batch = item.batchId ? batchesMap[item.batchId] : null
     const isLockedPending = batch?.status === 'PENDING_ADMIN'
     return (
-      <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs [overflow-wrap:anywhere]">
         {item.isHazardous && (
           <Pill tone="red" icon={AlertTriangle}>
             Hazardous
@@ -249,26 +249,23 @@ export function UnifiedWorkbench() {
     )
 
   const renderIdentity = (item: Item) => (
-    <div className="ap-identity flex items-center gap-3 min-w-0">
-      <ItemThumbnail item={item} />
-      <div className="min-w-0">
+    <div className="ap-identity flex min-w-0 items-center xl:gap-3">
+      <ItemThumbnail item={item} size="sm" />
+      <div className="min-w-0 flex-1">
         <button
           type="button"
           data-row-action
           title={item.model}
-          className="text-left text-[13.5px] font-bold text-slate-900 group-hover:text-[#1D4ED8] transition-colors truncate max-w-full"
+          className="text-left text-[13px] font-semibold text-slate-900 group-hover:text-[#1D4ED8] transition-colors whitespace-normal overflow-visible [overflow-wrap:anywhere]"
         >
           {item.model}
         </button>
-        <div className="flex items-center gap-1 text-[12px] text-slate-500">
-          <span className="min-w-0 truncate" title={CATEGORY_LABELS[item.category]}>
-            <span className="whitespace-nowrap tabular-nums">{item.id}</span>
-            <span className="ap-category">
-              <span className="ap-category-dot"> · </span>
-              {CATEGORY_LABELS[item.category]}
-            </span>
-          </span>
+        <div className="flex flex-wrap items-center gap-x-1 text-xs font-medium text-slate-500 tabular-nums">
+          <span className="whitespace-nowrap">{item.id}</span>
           <CopyIdButton value={item.id} label="Item ID" />
+          <span className="ap-category max-xl:w-full whitespace-normal overflow-visible [overflow-wrap:anywhere]">
+            <span className="ap-category-dot">· </span>{CATEGORY_LABELS[item.category]}
+          </span>
         </div>
       </div>
     </div>
@@ -282,7 +279,7 @@ export function UnifiedWorkbench() {
         </h1>
       </div>
 
-      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:overflow-hidden">
+      <div className="min-w-0 lg:bg-white lg:rounded-xl lg:border lg:border-slate-200 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
         {/* Mobile Flat Filter Bar (directly on canvas, away from top-right FAB) */}
         <div className="lg:hidden space-y-2.5 mb-3">
           <SearchBox
@@ -351,16 +348,16 @@ export function UnifiedWorkbench() {
         </div>
 
         {/* Desktop Filter Bar */}
-        <div className="hidden lg:block px-4 py-3 space-y-2.5 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-3 xl:gap-3 xl:px-5">
+          <div className="contents">
             <SearchBox
               value={search}
               onChange={setSearch}
               placeholder="Search item ID, model, or batch"
-              className="flex-1 min-w-[180px] max-w-[360px]"
+              className="min-w-0 [&_input]:bg-white [&_input:placeholder-shown]:pr-2"
             />
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 xl:col-start-2">
               <BoundedSelect
                 ariaLabel="Filter by compliance flag"
                 value={flagFilter}
@@ -386,7 +383,7 @@ export function UnifiedWorkbench() {
               />
             </div>
 
-            <div className="flex items-center gap-2 ml-auto text-[12px]">
+            <div className="flex flex-wrap items-center justify-end gap-2 text-xs font-medium lg:max-xl:col-start-2 lg:max-xl:row-start-3 xl:col-start-3 xl:row-start-1">
               <span className="text-[#64748B] tabular-nums">
                 Showing {filteredItems.length} of {sourceList.length} items
               </span>
@@ -402,9 +399,9 @@ export function UnifiedWorkbench() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative min-w-0 max-w-full overflow-x-auto ap-no-scrollbar">
-              <div className="ap-stages inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+          <div className="contents">
+            <div className="col-span-full row-start-2 min-w-0 xl:col-span-2">
+              <div className="ap-stages inline-flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg">
                 {tabs.map((tab) => {
                   const active = stageTab === tab.key
                   return (
@@ -417,7 +414,7 @@ export function UnifiedWorkbench() {
                         setFlagFilter('All Flags')
                         setStageTab(tab.key)
                       }}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-all whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
                         active
                           ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
                           : 'text-[#64748B] hover:text-[#0F172A]'
@@ -437,7 +434,7 @@ export function UnifiedWorkbench() {
               </div>
             </div>
 
-            <div className="ap-quick flex flex-wrap gap-2 ml-auto">
+            <div className="ap-quick flex items-center gap-2 lg:max-xl:row-start-3 xl:col-start-3 xl:row-start-2 xl:justify-self-end">
               {[
                 {
                   label: 'SLA At Risk',
@@ -507,34 +504,34 @@ export function UnifiedWorkbench() {
                 <div
                   key={item.id}
                   onClick={(e) => openFromRow(e, () => setSelectedItemId(item.id))}
-                  className={`group rounded-xl border shadow-[0_1px_2px_rgba(15,30,54,0.04)] p-3.5 space-y-2.5 cursor-pointer transition-all ${
+                  className={`group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2.5 rounded-xl border p-3.5 md:px-5 md:py-4 cursor-pointer transition-colors ${
                     item.isHazardous
                       ? 'border-red-200 bg-red-50/40 shadow-[inset_3px_0_0_#DC2626]'
-                      : 'bg-white border-slate-200/90'
+                      : 'bg-white border-slate-200 shadow-[0_1px_2px_rgba(15,30,54,0.04)]'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
                     <ItemThumbnail item={item} size="sm" />
                     <div className="min-w-0 flex-1">
                       <button
                         type="button"
                         data-row-action
                         title={item.model}
-                        className="block text-left text-[13.5px] font-bold text-[#0F172A] group-hover:text-[#1D4ED8] transition-colors truncate max-w-full"
+                        className="block text-left text-sm font-bold leading-5 text-slate-900 group-hover:text-[#1D4ED8] transition-colors [overflow-wrap:anywhere]"
                       >
                         {item.model}
                       </button>
-                      <div className="text-[12px] text-[#64748B] tabular-nums truncate">
-                        <span className="whitespace-nowrap">{item.id}</span> · {CATEGORY_LABELS[item.category]}
+                      <div className="mt-1 flex flex-wrap gap-x-1 text-xs font-medium text-slate-500 tabular-nums">
+                        <span className="whitespace-nowrap">{item.id}</span>
+                        <span className="max-md:w-full"><span className="max-md:hidden">· </span>{CATEGORY_LABELS[item.category]}</span>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" />
                   </div>
+                  <StageBadge status={item.status} />
 
-                  <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[12px]">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="col-span-full space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 md:justify-start md:gap-5">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <StageBadge status={item.status} />
                         {item.isHazardous && (
                           <Pill tone="red" icon={AlertTriangle}>
                             Hazardous
@@ -561,16 +558,19 @@ export function UnifiedWorkbench() {
                           </button>
                         )}
                       </div>
-                      <span className="shrink-0 text-right">{renderWeight(item)}</span>
+                      <span className="shrink-0 text-right text-[13px]">{renderWeight(item)}</span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11.5px]">
-                      <SlaText sla={sla} />
-                      {showSlaDeadline && (
-                        <span className="text-[11px] text-[#64748B] tabular-nums">
-                          {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
-                        </span>
-                      )}
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-slate-100 pt-2.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <SlaText sla={sla} />
+                        {showSlaDeadline && (
+                          <span className="text-xs font-medium text-slate-500 tabular-nums">
+                            {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
+                          </span>
+                        )}
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" />
                     </div>
                   </div>
                 </div>
@@ -580,19 +580,27 @@ export function UnifiedWorkbench() {
         </div>
 
         {/* Desktop Table View */}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[660px]">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-5 py-2.5">Item</th>
-                <th className="px-3 py-2.5">Stage</th>
-                <th className="px-3 py-2.5">SLA</th>
-                <th className="px-3 py-2.5">Flags</th>
-                <th className="px-3 py-2.5 text-right">Weight</th>
-                <th className="px-4 py-2.5 w-[44px]" />
+        <div className="hidden min-w-0 lg:block">
+          <table className="w-full table-fixed text-left border-collapse">
+            <colgroup>
+              <col />
+              <col className="w-[126px] xl:w-[158px]" />
+              <col className="w-[148px] xl:w-[232px]" />
+              <col className="w-[126px] xl:w-[224px]" />
+              <col className="w-[90px] xl:w-[104px]" />
+              <col className="w-[30px] xl:w-[40px]" />
+            </colgroup>
+            <thead className="bg-slate-50/80 border-y border-slate-200/80">
+              <tr className="[&>th]:h-10 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:normal-case [&>th]:tracking-normal [&>th]:text-slate-600">
+                <th className="pl-3 pr-1 xl:pl-5 xl:pr-3">Item</th>
+                <th className="px-1.5 xl:px-3">Stage</th>
+                <th className="px-2 xl:px-3">SLA</th>
+                <th className="px-1.5 xl:px-3">Flags</th>
+                <th className="px-2 xl:px-3 text-right">Weight</th>
+                <th className="pr-3 xl:pr-5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[13.5px]">
+            <tbody className="divide-y divide-slate-100 text-[13px]">
               {filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 px-4 text-center text-[13.5px] text-slate-500">
@@ -619,17 +627,17 @@ export function UnifiedWorkbench() {
                       className={`cursor-pointer transition-colors group ${
                         item.isHazardous
                           ? 'bg-red-50/20 hover:bg-red-50/45'
-                          : 'hover:bg-blue-50/40'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <td
-                        className={`px-5 py-3 align-middle ${
+                        className={`pl-3 pr-1 xl:pl-5 xl:pr-3 py-3 align-middle ${
                           item.isHazardous ? 'shadow-[inset_3px_0_0_#DC2626]' : ''
                         }`}
                       >
                         {renderIdentity(item)}
                       </td>
-                      <td className="px-3 py-3 align-middle">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle lg:max-xl:[&>div>span]:px-1.5">
                         <div className="flex flex-col items-start gap-1">
                           <StageBadge status={item.status} />
                           {item.status === 'UNDER_REPAIR' && activeTrack && (
@@ -644,17 +652,17 @@ export function UnifiedWorkbench() {
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-3 align-middle">
+                      <td className="px-2 xl:px-3 py-3 align-middle [&>span]:whitespace-normal">
                         <SlaText sla={sla} />
                         {item.slaDueAt && !item.slaEvaluated && (item.status === 'INSPECTING' || item.status === 'UNDER_REPAIR') && (
-                          <div className="text-[11px] text-[#64748B] tabular-nums whitespace-nowrap mt-0.5">
-                            {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} · Due {formatMYTShort(item.slaDueAt)}
+                          <div className="text-xs text-slate-500 tabular-nums mt-0.5">
+                            {item.isHazardous ? `${data.settings.hazardHours}h Hazardous` : `${data.settings.normalHours}h Normal`} <span className="max-xl:block"><span className="max-xl:hidden">· </span>Due {formatMYTShort(item.slaDueAt)}</span>
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-3 align-middle">{renderFlags(item)}</td>
-                      <td className="px-3 py-3 align-middle text-right">{renderWeight(item)}</td>
-                      <td className="px-4 py-3 align-middle text-right text-slate-400 group-hover:text-[#1D4ED8] transition-colors">
+                      <td className="px-1.5 xl:px-3 py-3 align-middle">{renderFlags(item)}</td>
+                      <td className="px-2 xl:px-3 py-3 align-middle text-right">{renderWeight(item)}</td>
+                      <td className="pr-3 xl:pr-5 py-3 align-middle text-right text-slate-400 group-hover:text-[#1D4ED8] transition-colors">
                         <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-all ml-auto" />
                       </td>
                     </tr>

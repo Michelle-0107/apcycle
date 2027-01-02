@@ -9,12 +9,7 @@ import { useWorkspace } from '@/state/AppContext'
 import { formatDate, myt } from '@/lib/format'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
-
-const STRIKE_REASON_LABELS: Record<string, string> = {
-  BOOKING_NO_SHOW: 'Priority Booking No-Show',
-  NORMAL_QUEUE_NO_SHOW: 'Normal Queue No-Show',
-  LATE_CANCELLATION: 'Late Cancellation',
-}
+import { STRIKE_REASON_LABELS } from '@/shared/components/formatLabels'
 
 export function ProfilePage({
   status = false,

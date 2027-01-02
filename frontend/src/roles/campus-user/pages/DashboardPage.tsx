@@ -7,7 +7,7 @@ import { kg, myt, units } from '@/lib/format'
 import { getTier, getTierLabel } from '@/data/tiers'
 import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
-import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { ItemThumbnail } from '@/shared/components/uiHelpers'
 
 type DisplayTier = 'Starter' | 'Bronze' | 'Silver' | 'Gold'
 
@@ -615,11 +615,7 @@ export function DashboardPage({ go, onOpenItem }: {
                       className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3 py-3.5 sm:pl-5 sm:pr-0 sm:gap-x-3 min-w-0 flex-1 text-left active:bg-slate-100 after:absolute after:inset-0"
                     >
                       <div className="row-span-2">
-                        {i.photo ? (
-                          <ItemPhoto imageUrl={i.photo} alt={i.model} size="sm" />
-                        ) : (
-                          <ItemThumbnail item={i} size="sm" />
-                        )}
+                        <ItemThumbnail item={i} size="sm" />
                       </div>
                       <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
                         {i.model}

@@ -39,9 +39,54 @@ export function APCycleLogo({ size = 36 }: { size?: number }) {
   )
 }
 
+let scrollLocks = 0
+let restoreScrollStyles: (() => void) | undefined
+
+function lockDocumentScroll() {
+  if (scrollLocks === 0) {
+    const root = document.documentElement
+    const { overflowY, scrollbarGutter } = root.style
+    // Reserve only an existing scrollbar. A new gutter would shift short pages.
+    if (window.innerWidth > root.clientWidth) root.style.scrollbarGutter = 'stable'
+    root.style.overflowY = 'clip'
+    restoreScrollStyles = () => {
+      root.style.overflowY = overflowY
+      root.style.scrollbarGutter = scrollbarGutter
+    }
+  }
+  scrollLocks++
+  return () => {
+    if (--scrollLocks === 0) {
+      restoreScrollStyles?.()
+      restoreScrollStyles = undefined
+    }
+  }
+}
+
+export function useDocumentScrollLock(active = true, media?: string) {
+  useLayoutEffect(() => {
+    if (!active) return
+    if (!media) return lockDocumentScroll()
+
+    const query = window.matchMedia(media)
+    let release: (() => void) | undefined
+    const sync = () => {
+      release?.()
+      release = query.matches ? lockDocumentScroll() : undefined
+    }
+    sync()
+    query.addEventListener('change', sync)
+    return () => {
+      query.removeEventListener('change', sync)
+      release?.()
+    }
+  }, [active, media])
+}
+
 const focusLayers: HTMLElement[] = []
 
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, onEscape?: () => void, active = true) {
+  useDocumentScrollLock(active)
   const onEscapeRef = useRef(onEscape)
   useLayoutEffect(() => {
     onEscapeRef.current = onEscape
@@ -244,7 +289,7 @@ export function DrawerConfirmLayer({
       aria-modal="true"
       aria-label={title}
       tabIndex={-1}
-      className="absolute inset-0 z-30 bg-slate-900/40 backdrop-blur-[1.5px] flex items-center justify-center p-4 ap-fade-in"
+      className="absolute inset-0 z-30 bg-slate-900/40 flex items-center justify-center p-4 ap-fade-in"
     >
       <div className="w-full max-w-[400px] max-h-[92%] overflow-y-auto ap-scroll bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-5 space-y-3.5 ap-pop-in">
         <div className="flex flex-col items-center text-center gap-1.5">
@@ -259,7 +304,7 @@ export function DrawerConfirmLayer({
           <button
             type="button"
             onClick={onCancel}
-            className="h-9 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[12px] font-semibold text-[#334155] transition-colors"
+            className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] transition-colors"
           >
             {cancelLabel}
           </button>
@@ -267,7 +312,7 @@ export function DrawerConfirmLayer({
             type="button"
             disabled={confirmDisabled}
             onClick={onConfirm}
-            className={`h-9 rounded-lg text-[12px] font-semibold shadow-sm transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${btnCls}`}
+            className={`min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg text-[13px] font-semibold shadow-sm transition-colors disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${btnCls}`}
           >
             {confirmLabel}
           </button>
@@ -306,7 +351,7 @@ export function LightboxModal({
       aria-label={media.title}
       aria-modal="true"
       tabIndex={-1}
-      className="apcycle-app fixed inset-0 z-[75] flex flex-col bg-slate-950/85 backdrop-blur-sm text-white ap-fade-in"
+      className="apcycle-app fixed inset-0 z-[75] flex flex-col bg-slate-950/85 text-white ap-fade-in"
       onClick={(e) => e.stopPropagation()}
     >
       <header className="flex items-center gap-3 p-4 border-b border-white/15 bg-slate-950/50">

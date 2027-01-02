@@ -138,7 +138,7 @@ td strong { color: var(--text); font-size: 14px; margin-bottom: 3px; }
 td small { font-size: 13px; color: #64748B; }
 .status { display: inline-flex; white-space: nowrap; }
 
-.modal-backdrop { position: fixed; inset: 0; background: rgba(17,24,39,.5); display: grid; place-items: center; z-index: 100; padding: 20px; backdrop-filter: blur(2px); }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(17,24,39,.5); display: grid; place-items: center; z-index: 100; padding: 20px; }
 .modal { width: min(450px, 100%); background: #fff; box-shadow: var(--shadow-lg); animation: modal-in .2s ease; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .modal-head { min-height: 61px; padding: 20px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }

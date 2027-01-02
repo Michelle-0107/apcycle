@@ -22,7 +22,7 @@ import { Pill } from '@/shared/components/Pill'
 import { CopyIdButton } from '@/shared/components/CopyIdButton'
 import { CenteredModal } from '@/shared/components/CenteredModal'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
-import { ItemPhoto, ItemThumbnail } from '@/shared/components/uiHelpers'
+import { ItemThumbnail } from '@/shared/components/uiHelpers'
 import { EvidencePhotoPanel, ItemTagLabelModal } from './CounterCollection'
 
 function technician(h: Handover) {
@@ -134,13 +134,13 @@ export function CollectedItems() {
       </div>
 
       {/* Filter Bar */}
-      <div className="lg:bg-white lg:rounded-lg lg:border lg:border-slate-200/90 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] lg:p-4 space-y-2.5 lg:space-y-3">
-        <div className="flex flex-col sm:flex-row lg:flex-wrap sm:items-center lg:justify-between gap-2.5">
+      <div className="grid min-w-0 gap-2.5 max-lg:mb-3 lg:items-center lg:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_auto] lg:gap-2 xl:gap-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:contents">
           <SearchBox
             value={search}
             onChange={setSearch}
             placeholder="Search item, model, shift or handover"
-            className="w-full sm:flex-1 lg:min-w-[240px] lg:max-w-[420px] max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:bg-white max-lg:[&_input]:border-slate-200 max-lg:[&_input]:shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+            className="w-full sm:flex-1 lg:max-xl:max-w-[440px] lg:[&_input:placeholder-shown]:pr-2 [&_input]:bg-white max-lg:[&_input]:h-10 max-lg:[&_input]:rounded-xl max-lg:[&_input]:border-slate-200"
           />
           <div className="lg:hidden w-full sm:w-[220px] sm:shrink-0">
             <BoundedSelect
@@ -153,7 +153,7 @@ export function CollectedItems() {
               triggerClassName="w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
             />
           </div>
-          <span className="hidden lg:inline text-[12px] text-[#64748B] tabular-nums">
+          <span className="hidden xl:order-last lg:inline text-xs font-medium text-slate-500 tabular-nums">
             Showing {visible.length} of {data.items.length} items
           </span>
         </div>
@@ -174,8 +174,8 @@ export function CollectedItems() {
             </button>
           </div>
         )}
-        <div className="hidden lg:block overflow-x-auto ap-no-scrollbar">
-          <div className="inline-flex min-w-max items-center gap-1 bg-slate-100/90 p-1 rounded-lg">
+        <div className="hidden lg:flex lg:max-xl:col-span-full">
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
             {tabs.map((t) => {
               const active = tab === t.key
               return (
@@ -183,7 +183,7 @@ export function CollectedItems() {
                   key={t.key}
                   type="button"
                   onClick={() => setTab(t.key)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-all whitespace-nowrap ${
+                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap px-2 ${
                     active
                       ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
                       : 'text-[#64748B] hover:text-[#0F172A]'
@@ -205,7 +205,7 @@ export function CollectedItems() {
       </div>
 
       {ordered.length === 0 ? (
-        <div className="bg-white rounded-xl lg:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13.5px] text-slate-500">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_2px_rgba(15,30,54,0.04)] py-12 text-center text-[13px] text-slate-500">
           No items match your search or filter.
         </div>
       ) : (
@@ -233,16 +233,16 @@ export function CollectedItems() {
           return (
             <section
               key={key}
-              className="bg-white rounded-xl lg:rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,30,54,0.04)] lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)] overflow-hidden"
+              className="min-w-0 bg-white rounded-xl border border-slate-200 shadow-[0_1px_2px_rgba(15,30,54,0.04)] lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]"
             >
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-slate-100 px-3.5 py-2.5 lg:items-start lg:gap-3 lg:px-5 lg:py-3">
+              <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 max-lg:border-b max-lg:border-slate-100 px-3.5 py-2.5 md:px-5 lg:px-4 xl:px-5 lg:gap-3 ${total === 1 ? 'lg:py-2' : 'lg:py-3'}`}>
                 <div className="contents min-w-0 lg:block">
                   <div className="contents flex-wrap items-center gap-2 lg:flex">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 [overflow-wrap:anywhere] lg:contents">
-                      <h2 className="text-sm font-bold tabular-nums text-slate-900 lg:text-[15px]">
+                      <h2 className="text-sm font-bold tabular-nums text-slate-900">
                         {isShift ? slotId : groupItems[0].handoverId || 'Handover ID unavailable'}
                       </h2>
-                      <span className="text-xs tabular-nums text-slate-500 lg:order-last">
+                      <span className="text-xs font-medium tabular-nums text-slate-500 lg:order-last">
                         {groupItems.length < total
                           ? `${groupItems.length} of ${total} items shown`
                           : itemCount(groupItems.length)}
@@ -252,7 +252,7 @@ export function CollectedItems() {
                       <Pill tone={active ? 'blue' : stage === 'confirmed' ? 'emerald' : 'amber'}>{label}</Pill>
                     </span>
                   </div>
-                  <div className="col-span-full row-start-2 mt-1 text-xs leading-5 tabular-nums text-slate-600 [overflow-wrap:anywhere]">
+                  <div className="col-span-full row-start-2 mt-1 text-xs leading-5 tabular-nums text-slate-500 [overflow-wrap:anywhere]">
                     {subtitle}
                   </div>
                 </div>
@@ -282,7 +282,7 @@ export function CollectedItems() {
               </div>
 
 
-              <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_128px_140px_124px] lg:items-center lg:gap-4 px-5 py-2 bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="hidden lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(105px,1fr)_minmax(115px,1fr)_116px] lg:gap-x-3 lg:px-4 xl:grid-cols-[minmax(0,2.4fr)_1fr_1fr_124px] xl:gap-x-4 xl:px-5 items-center h-10 bg-slate-50/80 border-y border-slate-200/80 text-xs font-semibold normal-case tracking-normal text-slate-600">
                 <span>Item</span>
                 <span>Box</span>
                 <span>Status</span>
@@ -293,21 +293,17 @@ export function CollectedItems() {
                 {groupItems.map((item) => (
                   <div
                     key={item.id}
-                    className={`max-lg:relative px-3.5 lg:px-5 py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-1 gap-y-2.5 lg:grid-cols-[minmax(0,1fr)_128px_140px_124px] items-center lg:gap-4 ${
+                    className={`max-lg:relative px-3.5 py-3 md:px-5 md:max-lg:py-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-2 lg:grid-cols-[minmax(0,2fr)_minmax(105px,1fr)_minmax(115px,1fr)_116px] lg:gap-x-3 lg:px-4 xl:grid-cols-[minmax(0,2.4fr)_1fr_1fr_124px] xl:gap-x-4 xl:px-5 items-center last:rounded-b-xl ${
                       item.isHazardous ? 'lg:bg-red-50/35 lg:shadow-[inset_3px_0_0_#DC2626]' : ''
                     }`}
                   >
                     <div className="flex items-center gap-2.5 lg:gap-3 min-w-0">
-                      {item.photo ? (
-                        <ItemPhoto imageUrl={item.photo} alt={item.model} size="sm" />
-                      ) : (
-                        <ItemThumbnail item={item} size="sm" />
-                      )}
+                      <ItemThumbnail item={item} size="sm" />
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[13.5px] text-[#0F172A] truncate">
+                        <div className="font-bold text-sm lg:text-[13px] lg:font-semibold text-slate-900 truncate">
                           {item.model}
                         </div>
-                        <div className="flex items-center gap-1 text-[11.5px] lg:text-[12px] text-[#64748B] tabular-nums min-w-0">
+                        <div className="flex items-center gap-1 text-xs font-medium text-slate-500 tabular-nums min-w-0">
                           <span className="whitespace-nowrap shrink-0">{item.id}</span>
                           <span className="hidden lg:inline-flex shrink-0">
                             <CopyIdButton value={item.id} label="Item ID" />
@@ -322,9 +318,9 @@ export function CollectedItems() {
                     </div>
 
                     <div className="contents">
-                      <div className="flex col-span-2 row-start-2 items-center gap-1.5 lg:contents">
+                      <div className="flex flex-wrap col-start-1 row-start-2 items-center gap-1.5 lg:contents">
                         <div className={item.isHazardous ? 'shrink-0 lg:min-w-0' : 'hidden lg:block min-w-0'}>
-                          <Pill tone={item.isHazardous ? 'red' : 'blue'}>
+                          <Pill tone={item.isHazardous ? 'red' : 'slate'}>
                             {item.isHazardous ? 'Fireproof Box' : 'Normal Box'}
                           </Pill>
                         </div>
@@ -332,19 +328,19 @@ export function CollectedItems() {
                           <Pill value={item.status} />
                         </div>
                         {!item.isHazardous && (
-                          <span className="lg:hidden ml-auto text-right text-[11px] font-medium text-slate-500">
+                          <span className="lg:hidden text-xs font-medium text-slate-500">
                             Normal Box
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-end gap-1 lg:gap-2 shrink-0">
+                      <div className="max-lg:contents lg:flex items-center justify-end lg:gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setPrintItem(item)}
                           aria-label="Print Tag"
                           title="Print Tag"
-                          className="max-lg:relative max-lg:z-10 h-8 w-8 rounded-lg max-lg:p-1.5 max-lg:border-0 max-lg:bg-transparent text-slate-400 max-lg:hover:text-slate-700 hover:bg-slate-100 lg:border lg:border-slate-200 lg:bg-white lg:hover:bg-slate-50 lg:text-[#334155] inline-flex items-center justify-center transition-colors"
+                          className="max-lg:relative max-lg:z-10 max-lg:col-start-2 max-lg:row-start-1 h-8 w-8 rounded-lg max-lg:p-1.5 max-lg:border-0 max-lg:bg-transparent text-slate-400 hover:text-slate-700 lg:border lg:border-slate-200 lg:bg-white lg:hover:bg-slate-50 lg:text-[#334155] inline-flex items-center justify-center transition-colors"
                         >
                           <Printer className="w-4 h-4 shrink-0" />
                         </button>
@@ -352,7 +348,7 @@ export function CollectedItems() {
                           type="button"
                           onClick={() => setEditItem(item)}
                           aria-label={item.status === 'RECEIVED' ? 'Edit' : 'Details'}
-                          className="h-8 px-0 max-lg:border-0 max-lg:bg-transparent max-lg:after:absolute max-lg:after:inset-0 max-lg:focus-visible:after:ring-2 max-lg:focus-visible:after:ring-inset lg:w-[76px] rounded-lg lg:border lg:border-slate-200 lg:bg-white lg:hover:bg-slate-50 text-[12px] font-semibold text-[#1D4ED8] inline-flex items-center justify-center whitespace-nowrap transition-colors"
+                          className="h-8 px-0 max-lg:col-start-2 max-lg:row-start-2 max-lg:w-8 max-lg:border-0 max-lg:bg-transparent max-lg:after:absolute max-lg:after:inset-0 max-lg:focus-visible:after:ring-2 max-lg:focus-visible:after:ring-inset lg:w-[76px] rounded-lg lg:border lg:border-slate-200 lg:bg-white lg:hover:bg-slate-50 text-xs font-semibold text-[#1D4ED8] inline-flex items-center justify-center whitespace-nowrap transition-colors"
                         >
                           <ChevronRight className="lg:hidden w-4 h-4 text-slate-400" />
                           <span className="hidden lg:inline">{item.status === 'RECEIVED' ? 'Edit' : 'Details'}</span>
@@ -511,11 +507,11 @@ function HandoverModal({
               Technician Room cabinets.
             </span>
           </label>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="h-10 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13.5px] font-semibold text-[#334155] transition-colors"
+              className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] transition-colors"
             >
               Cancel
             </button>
@@ -523,7 +519,7 @@ function HandoverModal({
               type="button"
               disabled={!checked || pending}
               onClick={() => onConfirm(checked)}
-              className="h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13.5px] font-semibold transition-colors"
+              className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-colors"
             >
               Submit Handover ({items.length})
             </button>
@@ -566,11 +562,7 @@ function HandoverModal({
                 <div className="divide-y divide-slate-100">
                   {group.map((it) => (
                     <div key={it.id} className="px-3.5 py-2.5 flex items-center gap-2.5 text-[12px]">
-                      {it.photo ? (
-                        <ItemPhoto imageUrl={it.photo} alt={it.model} size="xs" />
-                      ) : (
-                        <ItemThumbnail item={it} size="xs" />
-                      )}
+                      <ItemThumbnail item={it} size="xs" />
                       <div className="min-w-0 flex-1">
                         <div className="font-bold text-[#0F172A] truncate">{it.model}</div>
                         <div className="text-[#64748B] tabular-nums">
@@ -648,7 +640,7 @@ function ItemDetailModal({
           <button
             type="button"
             onClick={onPrint}
-            className="h-10 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
+            className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[13px] font-semibold text-[#334155] inline-flex items-center gap-1.5"
           >
             <Printer className="w-4 h-4" />
             Print Tag
@@ -665,7 +657,7 @@ function ItemDetailModal({
                   resync,
                 )
               }
-              className="flex-1 h-10 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13.5px] font-semibold"
+              className="flex-1 min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13px] font-semibold"
             >
               Save Changes
             </button>

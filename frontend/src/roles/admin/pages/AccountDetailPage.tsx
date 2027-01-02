@@ -549,7 +549,7 @@ export function AccountDetailPage({
                       </div>
                     </div>
 
-                    <div className="max-sm:pr-8 pt-5">
+                    <div className="pt-5">
                       <div className="flex gap-3">
                         <div className="relative h-[168px] w-5 shrink-0 select-none">
                           {attYTicks.map((t) => (
@@ -576,7 +576,7 @@ export function AccountDetailPage({
                             />
                           ))}
 
-                          <div className="relative z-10 h-full grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-4">
+                          <div className="relative z-10 h-full grid grid-cols-4 sm:gap-4 sm:px-4 lg:max-xl:gap-0 lg:max-xl:px-0">
                             {attendanceWeeks.map((w) => {
                               const isSelected = activeAttWeek?.week === w.week
                               const barPct = (w.total / attScaleMax) * 100
@@ -665,7 +665,7 @@ export function AccountDetailPage({
 
                       <div className="flex gap-3 mt-2">
                         <div className="w-5 shrink-0" />
-                        <div className="flex-1 grid grid-cols-4 gap-2 sm:gap-4 px-1 sm:px-4">
+                        <div className="flex-1 grid grid-cols-4 sm:gap-4 sm:px-4 lg:max-xl:gap-0 lg:max-xl:px-0">
                           {attendanceWeeks.map((w) => {
                             const isSelected = activeAttWeek?.week === w.week
                             return (
@@ -676,7 +676,7 @@ export function AccountDetailPage({
                                 className="flex flex-col items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer focus:outline-none"
                               >
                                 <span
-                                  className={`max-sm:text-[11px] text-[12px] whitespace-nowrap ${
+                                  className={`text-[11px] sm:text-[12px] lg:max-xl:text-[11px] tracking-tight whitespace-nowrap ${
                                     isSelected
                                       ? 'font-bold text-[#0F172A]'
                                       : 'font-medium text-[#64748B] hover:text-[#0F172A]'
@@ -1182,7 +1182,7 @@ export function AccountDetailPage({
               <button
                 type="button"
                 onClick={() => setResetStakeOpen(false)}
-                className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700"
               >
                 Cancel
               </button>
@@ -1199,7 +1199,7 @@ export function AccountDetailPage({
                     setResetStakeOpen(false)
                   }, `${account.name}'s deposit stake reset to 75 pts`)
                 }
-                className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13px] font-semibold"
               >
                 Confirm Reset
               </button>
@@ -1232,7 +1232,7 @@ export function AccountDetailPage({
               <button
                 type="button"
                 onClick={() => setUnsuspendOpen(false)}
-                className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700"
               >
                 Cancel
               </button>
@@ -1249,7 +1249,7 @@ export function AccountDetailPage({
                     setUnsuspendOpen(false)
                   }, `${account.name} unsuspended (strikes retained)`)
                 }
-                className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13px] font-semibold"
               >
                 Confirm Unsuspend
               </button>

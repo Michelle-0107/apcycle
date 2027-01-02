@@ -79,6 +79,13 @@ export function ledgerReference(entry: OpsLedgerEntry, accountCode?: string) {
   return 'Unavailable'
 }
 
+export const DISPOSITION_LABELS: Record<string, string> = {
+  DIRECT_REUSE: 'Direct Reuse',
+  REPAIRED_TO_REUSE: 'Repaired to Reuse',
+  DIRECT_RECYCLE: 'Direct Recycle',
+  BER_RECYCLE: 'BER Recycle',
+}
+
 export const EVENT_LABELS: Record<string, string> = {
   ...LEDGER_LABELS,
   OPS_POINTS_AWARDED: 'Ops Points Awarded',
@@ -119,10 +126,7 @@ export const EVENT_LABELS: Record<string, string> = {
   ITEM_REASSIGNED: 'Item Reassigned',
   BATCH_SUBMITTED: 'Batch Submitted',
   BATCH_CONFIRMED: 'Batch Confirmed',
-  DIRECT_REUSE: 'Direct Reuse',
-  REPAIRED_TO_REUSE: 'Repaired to Reuse',
-  DIRECT_RECYCLE: 'Direct Recycle',
-  BER_RECYCLE: 'BER Recycle',
+  ...DISPOSITION_LABELS,
   RECYCLED: 'Recycled',
   INTAKE_EDITED: 'Intake Edited',
   'COL-15': 'Item Rejected',

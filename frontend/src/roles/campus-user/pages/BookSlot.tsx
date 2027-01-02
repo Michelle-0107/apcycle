@@ -734,7 +734,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                 <button
                   type="button"
                   onClick={() => setRescheduleId(null)}
-                  className="h-9 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700"
+                  className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-700"
                 >
                   Cancel
                 </button>
@@ -752,7 +752,7 @@ export function BookSlot({go}: {go: (page: string) => void}) {
                       setRescheduleSlotId('')
                     }
                   }}
-                  className="h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold"
+                  className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[13px] font-semibold"
                 >
                   Confirm Reschedule
                 </button>

@@ -72,7 +72,7 @@ export function OverlaySheet({
 
   return createPortal(
     <div
-      className="apcycle-app fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1.5px] flex items-end sm:items-stretch sm:justify-end ap-fade-in"
+      className="apcycle-app fixed inset-0 z-50 bg-slate-900/45 flex items-end sm:items-stretch sm:justify-end ap-fade-in"
       onClick={(e) => {
         if (dismissOnBackdrop && e.target === e.currentTarget) handleClose()
       }}

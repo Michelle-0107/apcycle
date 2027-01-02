@@ -134,10 +134,6 @@
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
-@keyframes rpt-spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
 
 @layer components {
   .apcycle-app .ap-scroll {
@@ -191,11 +187,6 @@
   .apcycle-app .tnum {
     font-variant-numeric: tabular-nums;
   }
-  .apcycle-app .rpt-skeleton {
-    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
-    background-size: 200% 100%;
-    animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
-  }
   .ap-skeleton {
     background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
     background-size: 200% 100%;
@@ -210,9 +201,6 @@
     background: linear-gradient(90deg, #C7DCEE 25%, #DBEAF6 50%, #C7DCEE 75%);
     background-size: 200% 100%;
     animation: rpt-skeleton-shimmer 1.4s ease-in-out infinite;
-  }
-  .apcycle-app .rpt-spin-slow {
-    animation: rpt-spin-slow 0.9s linear infinite;
   }
 
   .apcycle-app .ap-fade-in { animation: apFadeIn 150ms ease-out; }
@@ -298,7 +286,6 @@
     .ap-skeleton,
     .ap-skeleton-dark,
     .ap-skeleton-blue,
-    .apcycle-app .rpt-skeleton,
     .apcycle-app .ap-sheet-or-drawer,
     .apcycle-app .ap-pop-in,
     .apcycle-app .ap-fade-in,

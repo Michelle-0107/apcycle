@@ -1,5 +1,5 @@
 import { useDialogFocus } from '@/shared/components/uiHelpers'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function AdminDrawer({
@@ -25,15 +25,6 @@ export function AdminDrawer({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useDialogFocus(ref, onClose, open)
-
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [open])
 
   if (!open) return null
 
@@ -81,7 +72,7 @@ export function AdminDrawer({
           {children}
         </div>
         {footer && (
-          <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-[#E2E8F0] flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-[#E2E8F0] flex items-center justify-end gap-2.5 shrink-0 [&>button]:h-auto [&>button]:min-h-11 [&>button]:py-2.5 [&>button]:leading-snug lg:[&>button]:min-h-[42px] lg:[&>button]:py-2">
             {footer}
           </div>
         )}

@@ -626,7 +626,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
-                className="h-10 px-4 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-semibold text-[#0F172A]"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg border border-[#E2E8F0] bg-white text-[13px] font-semibold text-[#0F172A]"
               >
                 Cancel
               </button>
@@ -647,7 +647,7 @@ export function SystemSettings({ go }: { go?: (page: string) => void }) {
                     setConfirmOpen(false)
                   }
                 }}
-                className="h-10 px-5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold disabled:opacity-50"
+                className="min-h-11 h-auto px-3.5 py-2.5 leading-snug lg:min-h-10 lg:py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[13px] font-semibold disabled:opacity-50"
               >
                 Confirm &amp; Publish
               </button>

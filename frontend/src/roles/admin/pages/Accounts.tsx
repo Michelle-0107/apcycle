@@ -142,7 +142,7 @@ export function Accounts({
   }
 
   return (
-    <div className="max-lg:pb-14 space-y-5 max-w-[1156px]">
+    <div className="max-lg:pb-14 space-y-4 max-w-[1156px]">
       <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
         <h1 className="min-w-0 max-lg:leading-tight max-sm:text-[21px] text-[24px] sm:text-[30px]/[38px] font-bold text-[#0F172A] tracking-[-0.02em]">
           Accounts &amp; Moderation
@@ -183,9 +183,9 @@ export function Accounts({
         </div>
       )}
 
-      {/* Status Underline Tabs */}
-      <div className="hidden lg:block overflow-x-auto no-scrollbar border-b border-[#E2E8F0]">
-        <div role="tablist" aria-label="Filter accounts by status" className="flex items-center gap-6 min-w-max">
+      {/* Status filters */}
+      <div className="grid min-w-0 gap-2.5 lg:gap-2 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-3">
+        <div role="tablist" aria-label="Filter accounts by status" className="hidden lg:inline-flex lg:order-last w-fit max-w-full items-center flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {STATUS_TABS.map((t) => {
             const active = statusTab === t.key
             return (
@@ -195,67 +195,64 @@ export function Accounts({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setStatusTab(t.key)}
-                className={`relative pb-2.5 text-[14px] inline-flex items-center gap-2 whitespace-nowrap ${
+                className={`inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? 'font-semibold text-[#0F172A]'
-                    : 'font-medium text-[#475569] hover:text-[#0F172A]'
+                    ? 'bg-blue-50/80 text-[#1D4ED8] ring-1 ring-blue-200'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <span>{t.label}</span>
                 <span
-                  className={`inline-flex items-center justify-center min-w-[24px] h-[20px] px-1.5 rounded-[6px] text-[12px] font-semibold tabular-nums ${
-                    active ? 'bg-[#DBEAFE] text-[#1D4ED8]' : 'bg-[#F1F5F9] text-[#475569]'
+                  className={`px-1.5 rounded-full text-[11px] font-bold tabular-nums ${
+                    active ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-200/80 text-slate-600'
                   }`}
                 >
                   {counts[t.key] ?? 0}
                 </span>
-                {active && (
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#1D4ED8]" />
-                )}
               </button>
             )
           })}
         </div>
-      </div>
 
-      {/* Search & Role Filter */}
-      <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:justify-between lg:gap-3">
-        <div className="col-span-full relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, or account code..."
-            className="w-full h-[42px] pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13.5px] text-[#0F172A] placeholder:text-[#64748B] outline-none"
+        {/* Search & Role Filter */}
+        <div className="grid min-w-0 grid-cols-2 gap-2 md:max-lg:grid-cols-[minmax(0,1fr)_180px_180px] lg:flex lg:items-center">
+          <div className="max-md:col-span-full relative min-w-0 flex-1">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, email, or account code..."
+              className="w-full h-10 lg:h-9 max-lg:rounded-xl pl-10 pr-3 rounded-[8px] border border-[#E2E8F0] focus:border-[#1D4ED8] bg-white text-[13px] xl:text-xs text-[#0F172A] placeholder:text-[#64748B] outline-none"
+            />
+          </div>
+          <BoundedSelect
+            ariaLabel="Filter accounts by status"
+            value={statusTab}
+            onChange={setStatusTab}
+            options={STATUS_TABS.map(({ key, label }) => ({
+              value: key,
+              label: `${key === 'ALL' ? 'All statuses' : label} (${counts[key] ?? 0})`,
+            }))}
+            compact
+            triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
+          />
+          <BoundedSelect
+            ariaLabel="Filter by role"
+            value={roleFilter}
+            onChange={setRoleFilter}
+            options={[
+              { value: 'ALL', label: 'All roles' },
+              { value: 'ADMIN', label: 'Admin' },
+              { value: 'TECHNICIAN', label: 'Unified Technician' },
+              { value: 'COLLECTOR', label: 'Collector' },
+              { value: 'CAMPUS_USER', label: 'Campus User' },
+            ]}
+            minMenuWidth={205}
+            compact
+            triggerClassName="w-full lg:w-[172px] h-10 lg:h-9 max-lg:rounded-xl text-[13px] shrink-0 font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
           />
         </div>
-        <BoundedSelect
-          ariaLabel="Filter accounts by status"
-          value={statusTab}
-          onChange={setStatusTab}
-          options={STATUS_TABS.map(({ key, label }) => ({
-            value: key,
-            label: `${key === 'ALL' ? 'All statuses' : label} (${counts[key] ?? 0})`,
-          }))}
-          compact
-          triggerClassName="lg:hidden w-full h-10 rounded-xl font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-        />
-        <BoundedSelect
-          ariaLabel="Filter by role"
-          value={roleFilter}
-          onChange={setRoleFilter}
-          options={[
-            { value: 'ALL', label: 'All roles' },
-            { value: 'ADMIN', label: 'Admin' },
-            { value: 'TECHNICIAN', label: 'Unified Technician' },
-            { value: 'COLLECTOR', label: 'Collector' },
-            { value: 'CAMPUS_USER', label: 'Campus User' },
-          ]}
-          minMenuWidth={205}
-          compact
-          triggerClassName="w-full lg:w-[172px] h-10 max-lg:rounded-xl text-[13px] shrink-0 font-medium bg-white border-slate-200 text-slate-800 shadow-[0_1px_2px_rgba(15,30,54,0.03)]"
-        />
       </div>
 
       {filtered.length === 0 ? (
@@ -263,21 +260,30 @@ export function Accounts({
           <h3 className="text-[16px] font-semibold text-[#0F172A]">No matching accounts found</h3>
         </section>
       ) : (
-        <section className="max-lg:border-0 max-lg:bg-transparent max-lg:overflow-visible bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
-          <div className="lg:overflow-x-auto">
-            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full text-left border-collapse">
-              <thead className="max-lg:sr-only">
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[12px] font-semibold text-[#475569]">
-                  <th className="py-3.5 pl-4 pr-3 whitespace-nowrap">User</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap">Role &amp; Account Code</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap">Standing</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap">Strikes</th>
-                  <th className="py-3.5 px-3 whitespace-nowrap">Workload</th>
-                  <th className="py-3.5 px-3 text-right whitespace-nowrap">Points</th>
-                  <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Action</th>
+        <section className="min-w-0 lg:bg-white lg:rounded-xl lg:border lg:border-slate-200 lg:shadow-[0_1px_3px_rgba(15,30,54,0.05)]">
+          <div className="min-w-0">
+            <table className="max-lg:block max-lg:min-w-0 max-lg:[&_td]:h-auto max-lg:[&_td]:border-0 max-lg:[&_td]:p-0 max-lg:[&_td]:text-[13px] w-full lg:table-fixed text-left border-collapse">
+              <colgroup className="max-lg:hidden">
+                <col />
+                <col className="w-[126px] xl:w-[166px]" />
+                <col className="w-[118px] xl:w-[178px]" />
+                <col className="w-[58px] xl:w-[72px]" />
+                <col className="w-[100px] xl:w-[166px]" />
+                <col className="w-[80px] xl:w-[122px]" />
+                <col className="w-[96px] xl:w-[140px]" />
+              </colgroup>
+              <thead className="max-lg:sr-only lg:bg-slate-50/80 lg:border-y lg:border-slate-200/80">
+                <tr className="[&>th]:h-10 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:normal-case [&>th]:tracking-normal [&>th]:text-slate-600">
+                  <th className="pl-3 pr-1 xl:pl-5 xl:pr-3">User</th>
+                  <th className="px-1 xl:px-3">Role &amp; Account Code</th>
+                  <th className="px-1 xl:px-3">Standing</th>
+                  <th className="pl-1 pr-3 xl:pr-4 text-right">Strikes</th>
+                  <th className="pl-3 pr-1 xl:pl-4 xl:pr-3">Workload</th>
+                  <th className="px-1 xl:px-3 text-right">Points</th>
+                  <th className="pl-1 pr-3 xl:pr-5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y divide-[#E2E8F0] text-[13.5px]">
+              <tbody className="max-lg:block max-lg:space-y-2.5 lg:divide-y lg:divide-slate-100 text-[13px] text-slate-700">
                 {filtered.map((u) => {
                   const isOps = u.role === 'TECHNICIAN' || u.role === 'COLLECTOR'
                   const stakeLocked = u.role === 'COLLECTOR' && u.status === 'ACTIVE' && (u.depositStakePts ?? 0) < 25
@@ -286,29 +292,29 @@ export function Accounts({
                     <tr
                       key={u.id}
                       onClick={() => setSelectedId(u.id)}
-                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.03)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-5 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-[#F8FAFC] cursor-pointer transition"
+                      className="max-lg:rounded-xl max-lg:border max-lg:border-slate-200 max-lg:bg-white max-lg:p-3.5 md:max-lg:px-5 md:max-lg:py-4 max-lg:shadow-[0_1px_2px_rgba(15,30,54,0.04)] max-lg:[overflow-wrap:anywhere] max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-2 max-lg:before:col-span-full max-lg:before:row-start-5 max-lg:before:mt-2.5 max-lg:before:border-t max-lg:before:border-slate-100 max-lg:before:pt-2.5 hover:bg-slate-50 cursor-pointer transition"
                     >
-                      <td className="max-lg:contents py-3.5 pl-4 pr-3 max-w-[225px] xl:max-w-[245px]">
+                      <td className="max-lg:contents py-3 pl-3 pr-1 xl:pl-5 xl:pr-3">
                         <div className="flex min-w-0 items-center gap-1.5 max-lg:row-start-1 max-lg:col-span-2 max-lg:self-start">
-                          <span className="truncate font-semibold text-[#0F172A]" title={u.name}>{u.name}</span>
+                          <span className="min-w-0 [overflow-wrap:anywhere] max-lg:text-sm max-lg:font-bold font-semibold text-[#0F172A]" title={u.name}>{u.name}</span>
                           {stakeLocked && (
                             <span className="shrink-0 whitespace-nowrap rounded-[6px] bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
                               Stake Locked
                             </span>
                           )}
                         </div>
-                        <div className="max-lg:row-start-2 max-lg:col-span-full max-lg:whitespace-normal text-[12px] text-[#64748B] mt-0.5 truncate" title={u.email}>{u.email}</div>
+                        <div className="max-lg:row-start-2 max-lg:col-span-full md:max-lg:col-span-2 text-xs font-medium text-slate-500 mt-1 [overflow-wrap:anywhere]" title={u.email}>{u.email}</div>
                       </td>
-                      <td className="max-lg:col-span-full max-lg:row-start-3 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:text-xs py-3.5 px-3 whitespace-nowrap">
+                      <td className="max-lg:col-span-full max-lg:row-start-3 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:text-xs md:max-lg:row-start-2 md:max-lg:col-start-3 md:max-lg:col-span-1 md:max-lg:justify-self-end py-3 px-1 xl:px-3">
                         <div className="max-lg:text-slate-500 font-medium text-[#0F172A]">{RoleLabel(u.role, u.email)}</div>
                         <div className="text-[12px] text-[#64748B] tabular-nums mt-0.5"><span className="lg:hidden">&nbsp;· </span>
                           <span className="font-semibold text-[#334155] whitespace-nowrap">{u.accountCode}</span>
                         </div>
                       </td>
-                      <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-lg:self-start max-lg:[&_span]:text-[11px] max-lg:[&_span]:px-1.5 py-3.5 px-3 whitespace-nowrap">
+                      <td className="max-lg:row-start-1 max-lg:col-start-3 max-lg:justify-self-end max-lg:self-start max-md:max-w-[118px] max-md:[&_span]:text-[11px] [&>span]:px-1.5 [&>span]:max-w-full [&>span]:whitespace-normal [&>span]:leading-4 [&_svg]:shrink-0 py-3 px-1 xl:px-2">
                         {stakeLocked ? <AdminBadge value="ACTIVE" /> : <StandingBadge account={u} />}
                       </td>
-                      <td className={`max-lg:row-start-6 max-lg:col-start-1 ${u.role !== 'CAMPUS_USER' ? 'max-lg:hidden' : ''} py-3.5 px-3 tabular-nums font-semibold whitespace-nowrap`}>
+                      <td className={`max-lg:row-start-6 max-lg:col-start-1 ${u.role !== 'CAMPUS_USER' ? 'max-lg:hidden' : ''} py-3 pl-1 pr-3 xl:pr-4 lg:text-right tabular-nums font-semibold whitespace-nowrap`}>
                         {u.role !== 'CAMPUS_USER' ? (
                           <span className="text-[#94A3B8] font-normal">—</span>
                         ) : (
@@ -325,7 +331,7 @@ export function Accounts({
                           </span>
                         )}
                       </td>
-                      <td className={`max-lg:row-start-6 max-lg:col-start-1 max-lg:whitespace-normal max-lg:max-w-32 ${workload.primary === '—' ? 'max-lg:hidden' : ''} py-3.5 px-3 text-[13px] font-medium text-[#334155] whitespace-nowrap`}>
+                      <td className={`max-lg:row-start-6 max-lg:col-start-1 max-lg:whitespace-normal max-md:max-w-32 ${workload.primary === '—' ? 'max-lg:hidden' : ''} py-3 pl-3 pr-1 xl:pl-4 xl:pr-3 text-[13px] font-medium text-[#334155] [overflow-wrap:anywhere]`}>
                         <div>{workload.primary}</div>
                         {workload.secondary && (
                           <div className="text-[11.5px] font-medium text-[#64748B] mt-0.5">
@@ -333,7 +339,7 @@ export function Accounts({
                           </div>
                         )}
                       </td>
-                      <td className={`max-lg:row-start-6 max-lg:text-left ${workload.primary === '—' && isOps ? 'max-lg:col-span-2' : 'max-lg:col-start-2 max-lg:before:content-["·_"]'} ${u.role === 'ADMIN' ? 'max-lg:hidden' : ''} py-3.5 px-3 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap`}>
+                      <td className={`max-lg:row-start-6 max-lg:text-left ${workload.primary === '—' && isOps ? 'max-lg:col-span-2' : 'max-lg:col-start-2 max-lg:before:content-["·_"]'} ${u.role === 'ADMIN' ? 'max-lg:hidden' : ''} py-3 px-1 xl:px-3 text-right font-semibold text-[#0F172A] tabular-nums [overflow-wrap:anywhere]`}>
                         {isOps
                           ? `${u.opsPointsBalance ?? 0} Ops pts`
                           : u.role === 'ADMIN'
@@ -343,14 +349,14 @@ export function Accounts({
                               : `${u.ecoPoints} pts`}
                       </td>
                       <td
-                        className="max-lg:row-start-6 max-lg:col-start-3 max-lg:justify-self-end py-3.5 pl-3 pr-4 text-right whitespace-nowrap"
+                        className="max-lg:row-start-6 max-lg:col-start-3 max-lg:justify-self-end py-3 pl-1 pr-3 xl:pr-5 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           onClick={() => setSelectedId(u.id)}
                           aria-label={`View ${u.name}`}
-                          className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#1D4ED8] hover:underline"
+                          className="inline-flex items-center gap-0.5 text-xs xl:text-[13px] font-semibold text-[#1D4ED8] hover:underline"
                         >
                           {u.status === 'DEACTIVATED'
                             ? 'Reactivate'
